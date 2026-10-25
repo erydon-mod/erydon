@@ -319,9 +319,19 @@ public final class FinialCopingCompatLaunchProbe implements PreLaunchEntrypoint 
 
     private static void assertPose(FinialSupport.Fit fit, CopingBlock.AttachmentPose coping, String context) {
         require(fit.mounted(), "Fitted pose lost its support");
-        close(fit.centreX(), coping.centreX(), context + " centreX");
-        close(fit.centreZ(), coping.centreZ(), context + " centreZ");
-        close(fit.planeY(), coping.topCentreY() - 1, context + " mounting plane");
+        // FINIAL_SUPPORT_BASE keeps full-width pitched ornaments over their owner,
+        // while finite half-width and diagonal decks retain their authored centres.
+        // Derive that contract from the coping dimensions, never from the fitted pose.
+        boolean fullWidthPitch = Math.abs(coping.runLength() - 1) < 1e-9
+                && (Math.abs(coping.gradientX()) > 1e-9 || Math.abs(coping.gradientZ()) > 1e-9);
+        double expectedX = fullWidthPitch ? .5 : coping.centreX();
+        double expectedZ = fullWidthPitch ? .5 : coping.centreZ();
+        close(fit.centreX(), expectedX, context + " centreX");
+        close(fit.centreZ(), expectedZ, context + " centreZ");
+        double expectedPlane = coping.topCentreY() - 1
+                + coping.gradientX() * (expectedX - coping.centreX())
+                + coping.gradientZ() * (expectedZ - coping.centreZ());
+        close(fit.planeY(), expectedPlane, context + " mounting plane");
         close(fit.gradientX(), coping.gradientX(), context + " gradientX");
         close(fit.gradientZ(), coping.gradientZ(), context + " gradientZ");
         close(Math.sin(fit.yaw()), Math.sin(coping.yawRadians()), context + " yaw sine");

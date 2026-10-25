@@ -10,12 +10,40 @@ def finialCompanionSources = [
         'com/oliver/daedalon/block/FinialBlock.java',
         'com/oliver/daedalon/block/FinialSupport.java',
         'com/oliver/daedalon/block/FinialSupportPlacement.java',
+        'com/oliver/daedalon/block/TallDecorPlacement.java',
         'com/oliver/daedalon/block/FinialRaycast.java',
         'com/oliver/daedalon/client/model/obj/FinialMeshTransform.java',
         'com/oliver/daedalon/client/model/obj/FinialBaseMesh.java',
         'com/oliver/daedalon/client/model/obj/ShaderTerrainNormalBridge.java',
         'com/oliver/daedalon/mixin/FinialRaycastMixin.java'
 ]
+
+// The selected placement helper needs only this compile-time constant from
+// Daedalon's initializer. Check both authoritative declarations before supplying
+// it, so the narrow probe never depends on a prebuilt companion or boots its mod.
+def finialNamespaceDirectory = layout.buildDirectory.dir('generated/sources/finialCompatNamespace')
+def finialNamespaceSource = finialNamespaceDirectory.map {
+    it.file('com/oliver/daedalon/Daedalon.java')
+}
+def prepareFinialNamespace = tasks.register('prepareFinialCompatNamespace') {
+    def metadata = new File(finialCompanionRoot, 'src/main/resources/fabric.mod.json')
+    def initializer = new File(finialCompanionRoot, 'src/main/java/com/oliver/daedalon/Daedalon.java')
+    inputs.files(metadata, initializer)
+    outputs.file(finialNamespaceSource)
+    doLast {
+        def namespace = new groovy.json.JsonSlurper().parse(metadata).id
+        def declaration = initializer.getText('UTF-8') =~ /public\s+static\s+final\s+String\s+MOD_ID\s*=\s*"([a-z][a-z0-9_]*)"/
+        if (!(namespace instanceof String) || !(namespace ==~ /[a-z][a-z0-9_]*/)
+                || !declaration.find() || declaration.group(1) != namespace) {
+            throw new GradleException('Finial probe namespace differs between companion metadata and initializer')
+        }
+        def output = finialNamespaceSource.get().asFile
+        output.parentFile.mkdirs()
+        output.setText('package com.oliver.daedalon;\npublic final class Daedalon {\n'
+                + '    public static final String MOD_ID = ' + groovy.json.JsonOutput.toJson(namespace) + ';\n'
+                + '    private Daedalon() {}\n}\n', 'UTF-8')
+    }
+}
 
 sourceSets {
     finialCompat {
@@ -32,6 +60,11 @@ sourceSets {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
+}
+
+tasks.named('compileFinialCompatJava') {
+    dependsOn prepareFinialNamespace
+    source(finialNamespaceSource)
 }
 
 tasks.register('verifyFinialCopingCompat', JavaExec) {
