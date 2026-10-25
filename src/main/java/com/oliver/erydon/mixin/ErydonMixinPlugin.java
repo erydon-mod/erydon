@@ -1,6 +1,7 @@
 package com.oliver.erydon.mixin;
 
 import com.oliver.erydon.client.pom.InlaySubstrateVertexFormat;
+import com.oliver.erydon.client.compat.sodium.SodiumArenaUploadCompat;
 import net.fabricmc.loader.api.FabricLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -21,6 +22,9 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.contains(".compat.sodium.")) {
+            return !Boolean.getBoolean(SodiumArenaUploadCompat.DISABLE_PROPERTY) && SodiumArenaHooks.SUPPORTED;
+        }
         if (mixinClassName.contains(".compat.axiom.")) {
             return FabricLoader.getInstance().isModLoaded("axiom");
         }
@@ -53,6 +57,12 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
 
     private static final class IrisTerrainHooks {
         private static final boolean SUPPORTED = InlaySubstrateVertexFormat.supported();
+    }
+
+    private static final class SodiumArenaHooks {
+        private static final boolean SUPPORTED = FabricLoader.getInstance().getModContainer("sodium")
+                .map(mod -> SodiumArenaUploadCompat.supported(mod.getMetadata().getVersion().getFriendlyString()))
+                .orElse(false);
     }
 
     @Override

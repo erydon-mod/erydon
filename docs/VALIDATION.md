@@ -48,6 +48,18 @@ Additional model geometry tooling remains available through:
 In-game visual and lighting validation remains a release test; it is not
 represented as a clean-clone CI assertion.
 
+`verifySodiumArenaUploads`, included in `check`, exercises the actual Sodium
+0.5.13 allocator through Fabric/Mixin with CPU arrays replacing graphics
+commands. It verifies 20/40-byte vertex formats, multiple uploads, fragmented
+arena compaction, exact storage sizes, unchanged payload bytes and the disabled
+control. Unit tests cover byte-sum overflow without allocating large buffers,
+misaligned inputs and rejection of changed or already-fixed renderer code.
+The optional backport applies only to Sodium `0.5.13+mc1.20.1` with the original
+bytecode contract; it converts pending bytes to vertices before summing them,
+following [Sodium PR #3139](https://github.com/CaffeineMC/sodium/pull/3139).
+This CPU check does not establish live scene FPS, driver memory consumption or
+long-term stability; those require the separate restarted-client comparison.
+
 `verifyCopingPlacement` also runs the shared-cell cornice checks. They exercise a
 closed eight-edge room with multiple wall attachments and a ceiling cover in one
 cell, placement-order independence, paid item consumption, partial removal,

@@ -47,6 +47,7 @@
     "client.compat.iris.HighPolishShaderPackMixin",
     "client.compat.iris.ProgramSetMixin",
     "client.compat.iris.ShaderPropertiesMixin",
+    "client.compat.sodium.SodiumArenaUploadMixin",
     "client.compat.rei.ReiFullBlockArgumentMixin",
     "client.compat.rei.ReiIdentifierArgumentTypeMixin",
     "client.compat.rei.ReiTextArgumentTypeMixin",
