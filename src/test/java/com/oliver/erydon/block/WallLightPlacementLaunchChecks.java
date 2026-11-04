@@ -102,6 +102,7 @@ public final class WallLightPlacementLaunchChecks {
                     }
         System.out.println("ERYDON_WALL_LIGHT_LAYERS_OK placements=" + placements + " rays=" + rays
                 + " collisions=" + collisions + " depth=1..8 types=solid+translucent savedStates=32 unchanged=true");
+        WallLightShapeSafetyLaunchChecks.run(light, layers);
     }
 
     private static Vec3d faceCentre(Box bounds, Direction side) {

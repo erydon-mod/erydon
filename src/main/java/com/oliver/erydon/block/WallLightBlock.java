@@ -38,4 +38,16 @@ public final class WallLightBlock extends LightBlock {
         MOUNTED_SHAPES.compareAndSet(index, null, ordinary.offset(mount.x(), 0, mount.z()));
         return MOUNTED_SHAPES.get(index);
     }
+
+    @Override
+    public int getOpacity(BlockState state, BlockView world, BlockPos pos) {
+        // A narrow, non-opaque fixture never blocks a whole cell of light.
+        // Avoid AbstractBlock's outline-based default on lighting workers.
+        return 0;
+    }
+
+    @Override
+    public boolean isTransparent(BlockState state, BlockView world, BlockPos pos) {
+        return true;
+    }
 }

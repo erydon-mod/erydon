@@ -661,6 +661,10 @@ public final class CorniceAssemblyLaunchChecks {
             world.server = DoubleColumnRepairLaunchProbe.allocate(MemoryServer.class); world.server.owner = Thread.currentThread();
             world.states = new HashMap<>(); world.entities = new HashMap<>(); world.writes = new LinkedHashSet<>(); world.border = new WorldBorder(); world.placementAllowed = true; world.loaded = true; world.modificationAllowed = true; world.writeAllowed = true;
             world.unloadedChunks = new java.util.HashSet<>();
+            world.chunkManager = DoubleColumnRepairLaunchProbe.allocate(MemoryChunkManager.class);
+            world.chunkManager.world = world;
+            world.chunkManager.chunk = DoubleColumnRepairLaunchProbe.allocate(MemoryChunk.class);
+            world.chunkManager.chunk.world = world;
             world.rules = new net.minecraft.world.GameRules();
             var random = net.minecraft.world.World.class.getDeclaredField("random"); random.setAccessible(true);
             random.set(world, net.minecraft.util.math.random.Random.create(0));
@@ -675,6 +679,7 @@ public final class CorniceAssemblyLaunchChecks {
     /** Only required world operations are replaced; production part/shape/NBT/item code runs normally. */
     static final class MemoryWorld extends ServerWorld {
         MemoryServer server;
+        MemoryChunkManager chunkManager;
         Map<BlockPos, BlockState> states; Map<BlockPos, BlockEntity> entities; Set<BlockPos> writes; WorldBorder border;
         Set<Long> unloadedChunks;
         int reads, entityReads, sounds, events, breakEvents, lastBreakRawId, spawnedItems;
@@ -682,6 +687,7 @@ public final class CorniceAssemblyLaunchChecks {
         boolean lifecycle, placementAllowed, loaded, modificationAllowed, writeAllowed;
         private MemoryWorld() { super(null, null, null, null, null, null, null, false, 0, List.of(), false, null); }
         @Override public MinecraftServer getServer() { return server; }
+        @Override public net.minecraft.server.world.ServerChunkManager getChunkManager() { return chunkManager; }
         @Override public BlockState getBlockState(BlockPos pos) { require(server.isOnThread(), "Background assembly performed a world read"); require(!unloadedChunks.contains(net.minecraft.util.math.ChunkPos.toLong(pos)), "Assembly read an unloaded dependency"); reads++; return states.getOrDefault(pos, Blocks.AIR.getDefaultState()); }
         @Override public BlockEntity getBlockEntity(BlockPos pos) { require(server.isOnThread(), "Background assembly performed an entity read"); require(!unloadedChunks.contains(net.minecraft.util.math.ChunkPos.toLong(pos)), "Assembly read an unloaded entity dependency"); entityReads++; return entities.get(pos); }
         @Override public BlockView getChunkAsView(int x, int z) { return this; }
@@ -726,5 +732,32 @@ public final class CorniceAssemblyLaunchChecks {
         }
         @Override public void playSound(PlayerEntity player, BlockPos pos, SoundEvent sound, SoundCategory category, float volume, float pitch) { sounds++; }
         @Override public void emitGameEvent(GameEvent event, Vec3d pos, GameEvent.Emitter emitter) { events++; }
+    }
+
+    /** Models the non-loading get-now path separately from forbidden chunk loads. */
+    private static final class MemoryChunkManager extends net.minecraft.server.world.ServerChunkManager {
+        MemoryWorld world;
+        MemoryChunk chunk;
+        private MemoryChunkManager() { super(null, null, null, null, null, null, 0, 0, false, null, null, null); }
+        @Override public net.minecraft.world.chunk.WorldChunk getWorldChunk(int x, int z) {
+            require(world.server.isOnThread(), "Worker queried the server chunk manager");
+            chunk.x = x; chunk.z = z;
+            return world.loaded && !world.unloadedChunks.contains(net.minecraft.util.math.ChunkPos.toLong(x, z))
+                    ? chunk : null;
+        }
+        @Override public net.minecraft.world.chunk.Chunk getChunk(int x, int z,
+                net.minecraft.world.chunk.ChunkStatus status, boolean create) {
+            throw new AssertionError("Shape query attempted to load or await a chunk");
+        }
+    }
+
+    private static final class MemoryChunk extends net.minecraft.world.chunk.WorldChunk {
+        MemoryWorld world;
+        int x, z;
+        private MemoryChunk() { super(null, new net.minecraft.util.math.ChunkPos(0, 0)); }
+        @Override public BlockState getBlockState(BlockPos pos) {
+            require(pos.getX() >> 4 == x && pos.getZ() >> 4 == z, "Shape used the owner's chunk for its neighbour");
+            return world.getBlockState(pos);
+        }
     }
 }
