@@ -58,6 +58,7 @@ public final class ErydonClient implements ClientModInitializer {
         );
         ModelLoadingPlugin.register(new GothicArchCtmModelLoadingPlugin());
         ModelLoadingPlugin.register(new ModernArchCtmModelLoadingPlugin());
+        ModelLoadingPlugin.register(new com.oliver.erydon.client.model.WallLightModelLoadingPlugin());
         SynapheiaModelLoadingPlugin.register();
         ErydonCtmService.registerReloadListener();
         if (ErydonLoadProfiler.isEnabled()) {

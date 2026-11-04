@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.oliver.erydon.block.CorniceBlock;
 import com.oliver.erydon.block.CorniceAssembly;
 import com.oliver.erydon.block.CorniceSlopePlacement;
+import com.oliver.erydon.block.WallLightBlock;
 import com.oliver.erydon.block.SlopeVerticalBlock;
 import com.oliver.erydon.block.SlopeVerticalShallowBroadBlock;
 import com.oliver.erydon.block.SlopeVerticalShallowNarrowBlock;
@@ -55,7 +56,8 @@ public abstract class CorniceCollisionIteratorMixin<T> {
     @WrapOperation(method = "computeNext", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/block/BlockState;isOf(Lnet/minecraft/block/Block;)Z"))
     private boolean erydon$admitCorniceCorners(BlockState state, Block block, Operation<Boolean> original) {
-        return original.call(state, block) || block == Blocks.MOVING_PISTON && CorniceAssembly.isOwner(state);
+        return original.call(state, block) || block == Blocks.MOVING_PISTON
+                && (CorniceAssembly.isOwner(state) || state.getBlock() instanceof WallLightBlock);
     }
 
     @WrapOperation(method = "computeNext", at = @At(value = "INVOKE",

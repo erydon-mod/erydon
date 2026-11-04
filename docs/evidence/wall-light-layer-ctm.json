@@ -1,0 +1,2540 @@
+{
+  "wall_light_count": 31,
+  "public_ids_and_model_resources_unchanged": true,
+  "material_and_frame_variants_covered": true,
+  "scenarios": [
+    {
+      "pack": "native",
+      "pack_sha256": null,
+      "wall_light_count": 31,
+      "rows": [
+        {
+          "block": "erydon:aganite_light_wall",
+          "models": [
+            "erydon:block/light/wall/aganite_light_wall_bronze",
+            "erydon:block/light/wall/aganite_light_wall_double_bronze",
+            "erydon:block/light/wall/aganite_light_wall_double_silver",
+            "erydon:block/light/wall/aganite_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/aganite/a_aganite_light_wall.properties",
+          "rule_sha256": "1284a407e0f6f57e37de0fea8c3519db1b2922ed5964302839cbb5cd533ef4ec",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:aterzon_light_wall",
+          "models": [
+            "erydon:block/light/wall/aterzon_light_wall_bronze",
+            "erydon:block/light/wall/aterzon_light_wall_double_bronze",
+            "erydon:block/light/wall/aterzon_light_wall_double_silver",
+            "erydon:block/light/wall/aterzon_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/aterzon/a_aterzon_light_wall.properties",
+          "rule_sha256": "7a612084ba44ce8c7df86e3e5a5d6d891918677d45481ef35b7f96ec83149c4a",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:borealis_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/borealis_diaphanes/a_borealis_diaphanes_light_wall.properties",
+          "rule_sha256": "0a046daf8850b2be3757362f3026c397011270e57ac73ca2cd45753bd5f5b524",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:borealis_light_wall",
+          "models": [
+            "erydon:block/light/wall/borealis_light_wall_bronze",
+            "erydon:block/light/wall/borealis_light_wall_double_bronze",
+            "erydon:block/light/wall/borealis_light_wall_double_silver",
+            "erydon:block/light/wall/borealis_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/borealis/a_borealis_light_wall.properties",
+          "rule_sha256": "4bc7a2dc8e7c580e913e29aa5e576912e318ff340d5f77be0b4386c34f0f8899",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:brectite_light_wall",
+          "models": [
+            "erydon:block/light/wall/brectite_light_wall_bronze",
+            "erydon:block/light/wall/brectite_light_wall_double_bronze",
+            "erydon:block/light/wall/brectite_light_wall_double_silver",
+            "erydon:block/light/wall/brectite_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/brectite/a_brectite_light_wall.properties",
+          "rule_sha256": "8c0e5361319a424a0c538f50afc4e671d88f5ccfcbdd98d2ca41b30b7ce02fba",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:calacattum_light_wall",
+          "models": [
+            "erydon:block/light/wall/calacattum_light_wall_bronze",
+            "erydon:block/light/wall/calacattum_light_wall_double_bronze",
+            "erydon:block/light/wall/calacattum_light_wall_double_silver",
+            "erydon:block/light/wall/calacattum_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/calacattum/a_calacattum_light_wall.properties",
+          "rule_sha256": "92eb00e45980ba96a7e03a7c3dadc1dbd1d6a35a6b316aa9772291de5f1bfce0",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:chalstrom_light_wall",
+          "models": [
+            "erydon:block/light/wall/chalstrom_light_wall_bronze",
+            "erydon:block/light/wall/chalstrom_light_wall_double_bronze",
+            "erydon:block/light/wall/chalstrom_light_wall_double_silver",
+            "erydon:block/light/wall/chalstrom_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/chalstrom/a_chalstrom_light_wall.properties",
+          "rule_sha256": "0f4736b3c907e0dd836acc46612180ac330bf5616b2cee4e874e13c38d7c395b",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:chrysonyx_light_wall",
+          "models": [
+            "erydon:block/light/wall/chrysonyx_light_wall_bronze",
+            "erydon:block/light/wall/chrysonyx_light_wall_double_bronze",
+            "erydon:block/light/wall/chrysonyx_light_wall_double_silver",
+            "erydon:block/light/wall/chrysonyx_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/chrysonyx/a_chrysonyx_light_wall.properties",
+          "rule_sha256": "cfcc68adc0adbc3eb1352eb9340fb50b353059330184782a0da53df3d8d4bc81",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:etruscus_light_wall",
+          "models": [
+            "erydon:block/light/wall/etruscus_light_wall_bronze",
+            "erydon:block/light/wall/etruscus_light_wall_double_bronze",
+            "erydon:block/light/wall/etruscus_light_wall_double_silver",
+            "erydon:block/light/wall/etruscus_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/etruscus/a_etruscus_light_wall.properties",
+          "rule_sha256": "2b64addadc7dd1eb48f2e3d1cd75651698f8cb4947b4104eca04a53fe229fe68",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:gelastrum_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/gelastrum_diaphanes/a_gelastrum_diaphanes_light_wall.properties",
+          "rule_sha256": "39640ce7333f9e068abc6dec368d601dd2705e5a22316116619f70b74ca408cc",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:gelastrum_light_wall",
+          "models": [
+            "erydon:block/light/wall/gelastrum_light_wall_bronze",
+            "erydon:block/light/wall/gelastrum_light_wall_double_bronze",
+            "erydon:block/light/wall/gelastrum_light_wall_double_silver",
+            "erydon:block/light/wall/gelastrum_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/gelastrum/a_gelastrum_light_wall.properties",
+          "rule_sha256": "13be82c7b4f1711aa37b0d55081b28c9c683730673b31a1aa9e5750f216b934d",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:glacium_light_wall",
+          "models": [
+            "erydon:block/light/wall/glacium_light_wall_bronze",
+            "erydon:block/light/wall/glacium_light_wall_double_bronze",
+            "erydon:block/light/wall/glacium_light_wall_double_silver",
+            "erydon:block/light/wall/glacium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/glacium/a_glacium_light_wall.properties",
+          "rule_sha256": "17063d53a0014721ffe95d9d7a303c9947b32f6357371f49d65796cc63286afe",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:hesperion_light_wall",
+          "models": [
+            "erydon:block/light/wall/hesperion_light_wall_bronze",
+            "erydon:block/light/wall/hesperion_light_wall_double_bronze",
+            "erydon:block/light/wall/hesperion_light_wall_double_silver",
+            "erydon:block/light/wall/hesperion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/hesperion/a_hesperion_light_wall.properties",
+          "rule_sha256": "5bf04dff56093ce12175cff5bf1309d762985ccdd697320345b1b6f48ca8afeb",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:imperium_light_wall",
+          "models": [
+            "erydon:block/light/wall/imperium_light_wall_bronze",
+            "erydon:block/light/wall/imperium_light_wall_double_bronze",
+            "erydon:block/light/wall/imperium_light_wall_double_silver",
+            "erydon:block/light/wall/imperium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/imperium/a_imperium_light_wall.properties",
+          "rule_sha256": "32f6021dce7474f8083c6b0db205803207af2a673f7a9c62295b2377c1d2cb73",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:kelastrion_light_wall",
+          "models": [
+            "erydon:block/light/wall/kelastrion_light_wall_bronze",
+            "erydon:block/light/wall/kelastrion_light_wall_double_bronze",
+            "erydon:block/light/wall/kelastrion_light_wall_double_silver",
+            "erydon:block/light/wall/kelastrion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/kelastrion/a_kelastrion_light_wall.properties",
+          "rule_sha256": "9eedccd4a47a6f5d40470e2a65dd9496c37cb997fbbc4659925062993bd3b924",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:kylorion_light_wall",
+          "models": [
+            "erydon:block/light/wall/kylorion_light_wall_bronze",
+            "erydon:block/light/wall/kylorion_light_wall_double_bronze",
+            "erydon:block/light/wall/kylorion_light_wall_double_silver",
+            "erydon:block/light/wall/kylorion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/kylorion/a_kylorion_light_wall.properties",
+          "rule_sha256": "1c1300a1c52ad72ce297f0db86e35866bfb3999982f534f1fb64d482cf14acda",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:latmion_light_wall",
+          "models": [
+            "erydon:block/light/wall/latmion_light_wall_bronze",
+            "erydon:block/light/wall/latmion_light_wall_double_bronze",
+            "erydon:block/light/wall/latmion_light_wall_double_silver",
+            "erydon:block/light/wall/latmion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/latmion/a_latmion_light_wall.properties",
+          "rule_sha256": "3dc96021d02e9d61e2130831e3720f8b33dfd2ebd9287a320b69a02c4bf0759a",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:laurentium_light_wall",
+          "models": [
+            "erydon:block/light/wall/laurentium_light_wall_bronze",
+            "erydon:block/light/wall/laurentium_light_wall_double_bronze",
+            "erydon:block/light/wall/laurentium_light_wall_double_silver",
+            "erydon:block/light/wall/laurentium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/laurentium/a_laurentium_light_wall.properties",
+          "rule_sha256": "75b4a0323203021ea2579379493bac85ae251ac27052954e0624c1e839b3db9e",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:mielonyx_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/mielonyx_diaphanes/a_mielonyx_diaphanes_light_wall.properties",
+          "rule_sha256": "9d97b0c8f4e687fcd3e02760c9a6c8c515a2adbd0570a1a8de1590e542c95473",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:mielonyx_light_wall",
+          "models": [
+            "erydon:block/light/wall/mielonyx_light_wall_bronze",
+            "erydon:block/light/wall/mielonyx_light_wall_double_bronze",
+            "erydon:block/light/wall/mielonyx_light_wall_double_silver",
+            "erydon:block/light/wall/mielonyx_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/mielonyx/a_mielonyx_light_wall.properties",
+          "rule_sha256": "d9417762902db4ff09b094502239c29a377e12f51e75bd59cfc713dc44f6d35a",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:nerium_light_wall",
+          "models": [
+            "erydon:block/light/wall/nerium_light_wall_bronze",
+            "erydon:block/light/wall/nerium_light_wall_double_bronze",
+            "erydon:block/light/wall/nerium_light_wall_double_silver",
+            "erydon:block/light/wall/nerium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/nerium/a_nerium_light_wall.properties",
+          "rule_sha256": "ea87af5c6d29765dfcfa15f96e85dbfac61ac328cd13f81aa57296d75a84211b",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:noxoplis_light_wall",
+          "models": [
+            "erydon:block/light/wall/noxoplis_light_wall_bronze",
+            "erydon:block/light/wall/noxoplis_light_wall_double_bronze",
+            "erydon:block/light/wall/noxoplis_light_wall_double_silver",
+            "erydon:block/light/wall/noxoplis_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/noxoplis/a_noxoplis_light_wall.properties",
+          "rule_sha256": "b335af992f0a13636b15b43e24ca4d2ee9a646fcf75b31b47e878cdcc04888c9",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:porphyros_light_wall",
+          "models": [
+            "erydon:block/light/wall/porphyros_light_wall_bronze",
+            "erydon:block/light/wall/porphyros_light_wall_double_bronze",
+            "erydon:block/light/wall/porphyros_light_wall_double_silver",
+            "erydon:block/light/wall/porphyros_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/porphyros/a_porphyros_light_wall.properties",
+          "rule_sha256": "6a658037141594b1708ceaf1311bb7003b96e7804d1f81d6c06732dc0cdc5218",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:portorium_light_wall",
+          "models": [
+            "erydon:block/light/wall/portorium_light_wall_bronze",
+            "erydon:block/light/wall/portorium_light_wall_double_bronze",
+            "erydon:block/light/wall/portorium_light_wall_double_silver",
+            "erydon:block/light/wall/portorium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/portorium/a_portorium_light_wall.properties",
+          "rule_sha256": "26c5f230036cfa3f25715cbb7c301a3b2a4f656c8002047168a4d88a045001ae",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:psamatheon_light_wall",
+          "models": [
+            "erydon:block/light/wall/psamatheon_light_wall_bronze",
+            "erydon:block/light/wall/psamatheon_light_wall_double_bronze",
+            "erydon:block/light/wall/psamatheon_light_wall_double_silver",
+            "erydon:block/light/wall/psamatheon_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/psamatheon/a_psamatheon_light_wall.properties",
+          "rule_sha256": "52bf3f8d868a32f10dafea868283874570dac938c0d69ed70ef38b33e64779bf",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:rosinium_light_wall",
+          "models": [
+            "erydon:block/light/wall/rosinium_light_wall_bronze",
+            "erydon:block/light/wall/rosinium_light_wall_double_bronze",
+            "erydon:block/light/wall/rosinium_light_wall_double_silver",
+            "erydon:block/light/wall/rosinium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/rosinium/a_rosinium_light_wall.properties",
+          "rule_sha256": "202f7893859981e5c5c1080d9e568c77ba74d37adcea62c5af3f59e03123196c",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:sanguenite_light_wall",
+          "models": [
+            "erydon:block/light/wall/sanguenite_light_wall_bronze",
+            "erydon:block/light/wall/sanguenite_light_wall_double_bronze",
+            "erydon:block/light/wall/sanguenite_light_wall_double_silver",
+            "erydon:block/light/wall/sanguenite_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/sanguenite/a_sanguenite_light_wall.properties",
+          "rule_sha256": "b71358963bf0401011f423b2e5cc5598d6fecb78d006af0a476d6919a09ad9c2",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:selenephos_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/selenephos_diaphanes/a_selenephos_diaphanes_light_wall.properties",
+          "rule_sha256": "05659b30397c16e5ea683a6a043157b3b0fd1ab6750caf7eba7b3639dda6ffdf",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:selenephos_light_wall",
+          "models": [
+            "erydon:block/light/wall/selenephos_light_wall_bronze",
+            "erydon:block/light/wall/selenephos_light_wall_double_bronze",
+            "erydon:block/light/wall/selenephos_light_wall_double_silver",
+            "erydon:block/light/wall/selenephos_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/selenephos/a_selenephos_light_wall.properties",
+          "rule_sha256": "b0a8a8869e358334b7c54e9f09be4f0be9b0c8ade46c9b0b5625f4788cbca855",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:solistra_light_wall",
+          "models": [
+            "erydon:block/light/wall/solistra_light_wall_bronze",
+            "erydon:block/light/wall/solistra_light_wall_double_bronze",
+            "erydon:block/light/wall/solistra_light_wall_double_silver",
+            "erydon:block/light/wall/solistra_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/solistra/a_solistra_light_wall.properties",
+          "rule_sha256": "f1affbe627e324fd4ef6bca802467aa6adac9e97214f280d7035aec41975e099",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:striatus_light_wall",
+          "models": [
+            "erydon:block/light/wall/striatus_light_wall_bronze",
+            "erydon:block/light/wall/striatus_light_wall_double_bronze",
+            "erydon:block/light/wall/striatus_light_wall_double_silver",
+            "erydon:block/light/wall/striatus_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/striatus/a_striatus_light_wall.properties",
+          "rule_sha256": "50fd0910192230f193303ab499390de8e85af42be5c0e27ced7785a39fec3ea4",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              16,
+              16
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        }
+      ]
+    },
+    {
+      "pack": "ERYDON-Collection-32x-compat2-v1.5.17.zip",
+      "pack_sha256": "ac2e32e61d6afab1908e3f26beb9638dca598f8f46da83d33340a6308a034175",
+      "wall_light_count": 31,
+      "rows": [
+        {
+          "block": "erydon:aganite_light_wall",
+          "models": [
+            "erydon:block/light/wall/aganite_light_wall_bronze",
+            "erydon:block/light/wall/aganite_light_wall_double_bronze",
+            "erydon:block/light/wall/aganite_light_wall_double_silver",
+            "erydon:block/light/wall/aganite_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/aganite/a_aganite_light_wall.properties",
+          "rule_sha256": "1284a407e0f6f57e37de0fea8c3519db1b2922ed5964302839cbb5cd533ef4ec",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:aterzon_light_wall",
+          "models": [
+            "erydon:block/light/wall/aterzon_light_wall_bronze",
+            "erydon:block/light/wall/aterzon_light_wall_double_bronze",
+            "erydon:block/light/wall/aterzon_light_wall_double_silver",
+            "erydon:block/light/wall/aterzon_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/aterzon/a_aterzon_light_wall.properties",
+          "rule_sha256": "7a612084ba44ce8c7df86e3e5a5d6d891918677d45481ef35b7f96ec83149c4a",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:borealis_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/borealis_diaphanes/a_borealis_diaphanes_light_wall.properties",
+          "rule_sha256": "0a046daf8850b2be3757362f3026c397011270e57ac73ca2cd45753bd5f5b524",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:borealis_light_wall",
+          "models": [
+            "erydon:block/light/wall/borealis_light_wall_bronze",
+            "erydon:block/light/wall/borealis_light_wall_double_bronze",
+            "erydon:block/light/wall/borealis_light_wall_double_silver",
+            "erydon:block/light/wall/borealis_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/borealis/a_borealis_light_wall.properties",
+          "rule_sha256": "4bc7a2dc8e7c580e913e29aa5e576912e318ff340d5f77be0b4386c34f0f8899",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:brectite_light_wall",
+          "models": [
+            "erydon:block/light/wall/brectite_light_wall_bronze",
+            "erydon:block/light/wall/brectite_light_wall_double_bronze",
+            "erydon:block/light/wall/brectite_light_wall_double_silver",
+            "erydon:block/light/wall/brectite_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/brectite/a_brectite_light_wall.properties",
+          "rule_sha256": "8c0e5361319a424a0c538f50afc4e671d88f5ccfcbdd98d2ca41b30b7ce02fba",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:calacattum_light_wall",
+          "models": [
+            "erydon:block/light/wall/calacattum_light_wall_bronze",
+            "erydon:block/light/wall/calacattum_light_wall_double_bronze",
+            "erydon:block/light/wall/calacattum_light_wall_double_silver",
+            "erydon:block/light/wall/calacattum_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/calacattum/a_calacattum_light_wall.properties",
+          "rule_sha256": "92eb00e45980ba96a7e03a7c3dadc1dbd1d6a35a6b316aa9772291de5f1bfce0",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:chalstrom_light_wall",
+          "models": [
+            "erydon:block/light/wall/chalstrom_light_wall_bronze",
+            "erydon:block/light/wall/chalstrom_light_wall_double_bronze",
+            "erydon:block/light/wall/chalstrom_light_wall_double_silver",
+            "erydon:block/light/wall/chalstrom_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/chalstrom/a_chalstrom_light_wall.properties",
+          "rule_sha256": "0f4736b3c907e0dd836acc46612180ac330bf5616b2cee4e874e13c38d7c395b",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:chrysonyx_light_wall",
+          "models": [
+            "erydon:block/light/wall/chrysonyx_light_wall_bronze",
+            "erydon:block/light/wall/chrysonyx_light_wall_double_bronze",
+            "erydon:block/light/wall/chrysonyx_light_wall_double_silver",
+            "erydon:block/light/wall/chrysonyx_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/chrysonyx/a_chrysonyx_light_wall.properties",
+          "rule_sha256": "cfcc68adc0adbc3eb1352eb9340fb50b353059330184782a0da53df3d8d4bc81",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:etruscus_light_wall",
+          "models": [
+            "erydon:block/light/wall/etruscus_light_wall_bronze",
+            "erydon:block/light/wall/etruscus_light_wall_double_bronze",
+            "erydon:block/light/wall/etruscus_light_wall_double_silver",
+            "erydon:block/light/wall/etruscus_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/etruscus/a_etruscus_light_wall.properties",
+          "rule_sha256": "2b64addadc7dd1eb48f2e3d1cd75651698f8cb4947b4104eca04a53fe229fe68",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:gelastrum_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/gelastrum_diaphanes/a_gelastrum_diaphanes_light_wall.properties",
+          "rule_sha256": "39640ce7333f9e068abc6dec368d601dd2705e5a22316116619f70b74ca408cc",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:gelastrum_light_wall",
+          "models": [
+            "erydon:block/light/wall/gelastrum_light_wall_bronze",
+            "erydon:block/light/wall/gelastrum_light_wall_double_bronze",
+            "erydon:block/light/wall/gelastrum_light_wall_double_silver",
+            "erydon:block/light/wall/gelastrum_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/gelastrum/a_gelastrum_light_wall.properties",
+          "rule_sha256": "13be82c7b4f1711aa37b0d55081b28c9c683730673b31a1aa9e5750f216b934d",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:glacium_light_wall",
+          "models": [
+            "erydon:block/light/wall/glacium_light_wall_bronze",
+            "erydon:block/light/wall/glacium_light_wall_double_bronze",
+            "erydon:block/light/wall/glacium_light_wall_double_silver",
+            "erydon:block/light/wall/glacium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/glacium/a_glacium_light_wall.properties",
+          "rule_sha256": "17063d53a0014721ffe95d9d7a303c9947b32f6357371f49d65796cc63286afe",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:hesperion_light_wall",
+          "models": [
+            "erydon:block/light/wall/hesperion_light_wall_bronze",
+            "erydon:block/light/wall/hesperion_light_wall_double_bronze",
+            "erydon:block/light/wall/hesperion_light_wall_double_silver",
+            "erydon:block/light/wall/hesperion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/hesperion/a_hesperion_light_wall.properties",
+          "rule_sha256": "5bf04dff56093ce12175cff5bf1309d762985ccdd697320345b1b6f48ca8afeb",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:imperium_light_wall",
+          "models": [
+            "erydon:block/light/wall/imperium_light_wall_bronze",
+            "erydon:block/light/wall/imperium_light_wall_double_bronze",
+            "erydon:block/light/wall/imperium_light_wall_double_silver",
+            "erydon:block/light/wall/imperium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/imperium/a_imperium_light_wall.properties",
+          "rule_sha256": "32f6021dce7474f8083c6b0db205803207af2a673f7a9c62295b2377c1d2cb73",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:kelastrion_light_wall",
+          "models": [
+            "erydon:block/light/wall/kelastrion_light_wall_bronze",
+            "erydon:block/light/wall/kelastrion_light_wall_double_bronze",
+            "erydon:block/light/wall/kelastrion_light_wall_double_silver",
+            "erydon:block/light/wall/kelastrion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/kelastrion/a_kelastrion_light_wall.properties",
+          "rule_sha256": "9eedccd4a47a6f5d40470e2a65dd9496c37cb997fbbc4659925062993bd3b924",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:kylorion_light_wall",
+          "models": [
+            "erydon:block/light/wall/kylorion_light_wall_bronze",
+            "erydon:block/light/wall/kylorion_light_wall_double_bronze",
+            "erydon:block/light/wall/kylorion_light_wall_double_silver",
+            "erydon:block/light/wall/kylorion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/kylorion/a_kylorion_light_wall.properties",
+          "rule_sha256": "1c1300a1c52ad72ce297f0db86e35866bfb3999982f534f1fb64d482cf14acda",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:latmion_light_wall",
+          "models": [
+            "erydon:block/light/wall/latmion_light_wall_bronze",
+            "erydon:block/light/wall/latmion_light_wall_double_bronze",
+            "erydon:block/light/wall/latmion_light_wall_double_silver",
+            "erydon:block/light/wall/latmion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/latmion/a_latmion_light_wall.properties",
+          "rule_sha256": "3dc96021d02e9d61e2130831e3720f8b33dfd2ebd9287a320b69a02c4bf0759a",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:laurentium_light_wall",
+          "models": [
+            "erydon:block/light/wall/laurentium_light_wall_bronze",
+            "erydon:block/light/wall/laurentium_light_wall_double_bronze",
+            "erydon:block/light/wall/laurentium_light_wall_double_silver",
+            "erydon:block/light/wall/laurentium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/laurentium/a_laurentium_light_wall.properties",
+          "rule_sha256": "75b4a0323203021ea2579379493bac85ae251ac27052954e0624c1e839b3db9e",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:mielonyx_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/mielonyx_diaphanes/a_mielonyx_diaphanes_light_wall.properties",
+          "rule_sha256": "9d97b0c8f4e687fcd3e02760c9a6c8c515a2adbd0570a1a8de1590e542c95473",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:mielonyx_light_wall",
+          "models": [
+            "erydon:block/light/wall/mielonyx_light_wall_bronze",
+            "erydon:block/light/wall/mielonyx_light_wall_double_bronze",
+            "erydon:block/light/wall/mielonyx_light_wall_double_silver",
+            "erydon:block/light/wall/mielonyx_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/mielonyx/a_mielonyx_light_wall.properties",
+          "rule_sha256": "d9417762902db4ff09b094502239c29a377e12f51e75bd59cfc713dc44f6d35a",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:nerium_light_wall",
+          "models": [
+            "erydon:block/light/wall/nerium_light_wall_bronze",
+            "erydon:block/light/wall/nerium_light_wall_double_bronze",
+            "erydon:block/light/wall/nerium_light_wall_double_silver",
+            "erydon:block/light/wall/nerium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/nerium/a_nerium_light_wall.properties",
+          "rule_sha256": "ea87af5c6d29765dfcfa15f96e85dbfac61ac328cd13f81aa57296d75a84211b",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:noxoplis_light_wall",
+          "models": [
+            "erydon:block/light/wall/noxoplis_light_wall_bronze",
+            "erydon:block/light/wall/noxoplis_light_wall_double_bronze",
+            "erydon:block/light/wall/noxoplis_light_wall_double_silver",
+            "erydon:block/light/wall/noxoplis_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/noxoplis/a_noxoplis_light_wall.properties",
+          "rule_sha256": "b335af992f0a13636b15b43e24ca4d2ee9a646fcf75b31b47e878cdcc04888c9",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:porphyros_light_wall",
+          "models": [
+            "erydon:block/light/wall/porphyros_light_wall_bronze",
+            "erydon:block/light/wall/porphyros_light_wall_double_bronze",
+            "erydon:block/light/wall/porphyros_light_wall_double_silver",
+            "erydon:block/light/wall/porphyros_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/porphyros/a_porphyros_light_wall.properties",
+          "rule_sha256": "6a658037141594b1708ceaf1311bb7003b96e7804d1f81d6c06732dc0cdc5218",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:portorium_light_wall",
+          "models": [
+            "erydon:block/light/wall/portorium_light_wall_bronze",
+            "erydon:block/light/wall/portorium_light_wall_double_bronze",
+            "erydon:block/light/wall/portorium_light_wall_double_silver",
+            "erydon:block/light/wall/portorium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/portorium/a_portorium_light_wall.properties",
+          "rule_sha256": "26c5f230036cfa3f25715cbb7c301a3b2a4f656c8002047168a4d88a045001ae",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:psamatheon_light_wall",
+          "models": [
+            "erydon:block/light/wall/psamatheon_light_wall_bronze",
+            "erydon:block/light/wall/psamatheon_light_wall_double_bronze",
+            "erydon:block/light/wall/psamatheon_light_wall_double_silver",
+            "erydon:block/light/wall/psamatheon_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/psamatheon/a_psamatheon_light_wall.properties",
+          "rule_sha256": "52bf3f8d868a32f10dafea868283874570dac938c0d69ed70ef38b33e64779bf",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:rosinium_light_wall",
+          "models": [
+            "erydon:block/light/wall/rosinium_light_wall_bronze",
+            "erydon:block/light/wall/rosinium_light_wall_double_bronze",
+            "erydon:block/light/wall/rosinium_light_wall_double_silver",
+            "erydon:block/light/wall/rosinium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/rosinium/a_rosinium_light_wall.properties",
+          "rule_sha256": "202f7893859981e5c5c1080d9e568c77ba74d37adcea62c5af3f59e03123196c",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:sanguenite_light_wall",
+          "models": [
+            "erydon:block/light/wall/sanguenite_light_wall_bronze",
+            "erydon:block/light/wall/sanguenite_light_wall_double_bronze",
+            "erydon:block/light/wall/sanguenite_light_wall_double_silver",
+            "erydon:block/light/wall/sanguenite_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/sanguenite/a_sanguenite_light_wall.properties",
+          "rule_sha256": "b71358963bf0401011f423b2e5cc5598d6fecb78d006af0a476d6919a09ad9c2",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:selenephos_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/selenephos_diaphanes/a_selenephos_diaphanes_light_wall.properties",
+          "rule_sha256": "05659b30397c16e5ea683a6a043157b3b0fd1ab6750caf7eba7b3639dda6ffdf",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:selenephos_light_wall",
+          "models": [
+            "erydon:block/light/wall/selenephos_light_wall_bronze",
+            "erydon:block/light/wall/selenephos_light_wall_double_bronze",
+            "erydon:block/light/wall/selenephos_light_wall_double_silver",
+            "erydon:block/light/wall/selenephos_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/selenephos/a_selenephos_light_wall.properties",
+          "rule_sha256": "b0a8a8869e358334b7c54e9f09be4f0be9b0c8ade46c9b0b5625f4788cbca855",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:solistra_light_wall",
+          "models": [
+            "erydon:block/light/wall/solistra_light_wall_bronze",
+            "erydon:block/light/wall/solistra_light_wall_double_bronze",
+            "erydon:block/light/wall/solistra_light_wall_double_silver",
+            "erydon:block/light/wall/solistra_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/solistra/a_solistra_light_wall.properties",
+          "rule_sha256": "f1affbe627e324fd4ef6bca802467aa6adac9e97214f280d7035aec41975e099",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:striatus_light_wall",
+          "models": [
+            "erydon:block/light/wall/striatus_light_wall_bronze",
+            "erydon:block/light/wall/striatus_light_wall_double_bronze",
+            "erydon:block/light/wall/striatus_light_wall_double_silver",
+            "erydon:block/light/wall/striatus_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/striatus/a_striatus_light_wall.properties",
+          "rule_sha256": "50fd0910192230f193303ab499390de8e85af42be5c0e27ced7785a39fec3ea4",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              32,
+              32
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        }
+      ]
+    },
+    {
+      "pack": "ERYDON-64x-Resource-Pack-compat2-v1.6.0.1.zip",
+      "pack_sha256": "5b5c7e023d24ec07f361f4e6cbc4dc8ada13645252e6e9bac18e36b851bc8d47",
+      "wall_light_count": 31,
+      "rows": [
+        {
+          "block": "erydon:aganite_light_wall",
+          "models": [
+            "erydon:block/light/wall/aganite_light_wall_bronze",
+            "erydon:block/light/wall/aganite_light_wall_double_bronze",
+            "erydon:block/light/wall/aganite_light_wall_double_silver",
+            "erydon:block/light/wall/aganite_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/aganite/a_aganite_light_wall.properties",
+          "rule_sha256": "1284a407e0f6f57e37de0fea8c3519db1b2922ed5964302839cbb5cd533ef4ec",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:aterzon_light_wall",
+          "models": [
+            "erydon:block/light/wall/aterzon_light_wall_bronze",
+            "erydon:block/light/wall/aterzon_light_wall_double_bronze",
+            "erydon:block/light/wall/aterzon_light_wall_double_silver",
+            "erydon:block/light/wall/aterzon_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/aterzon/a_aterzon_light_wall.properties",
+          "rule_sha256": "7a612084ba44ce8c7df86e3e5a5d6d891918677d45481ef35b7f96ec83149c4a",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:borealis_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/borealis_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/borealis_diaphanes/a_borealis_diaphanes_light_wall.properties",
+          "rule_sha256": "0a046daf8850b2be3757362f3026c397011270e57ac73ca2cd45753bd5f5b524",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:borealis_light_wall",
+          "models": [
+            "erydon:block/light/wall/borealis_light_wall_bronze",
+            "erydon:block/light/wall/borealis_light_wall_double_bronze",
+            "erydon:block/light/wall/borealis_light_wall_double_silver",
+            "erydon:block/light/wall/borealis_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/borealis/a_borealis_light_wall.properties",
+          "rule_sha256": "4bc7a2dc8e7c580e913e29aa5e576912e318ff340d5f77be0b4386c34f0f8899",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:brectite_light_wall",
+          "models": [
+            "erydon:block/light/wall/brectite_light_wall_bronze",
+            "erydon:block/light/wall/brectite_light_wall_double_bronze",
+            "erydon:block/light/wall/brectite_light_wall_double_silver",
+            "erydon:block/light/wall/brectite_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/brectite/a_brectite_light_wall.properties",
+          "rule_sha256": "8c0e5361319a424a0c538f50afc4e671d88f5ccfcbdd98d2ca41b30b7ce02fba",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:calacattum_light_wall",
+          "models": [
+            "erydon:block/light/wall/calacattum_light_wall_bronze",
+            "erydon:block/light/wall/calacattum_light_wall_double_bronze",
+            "erydon:block/light/wall/calacattum_light_wall_double_silver",
+            "erydon:block/light/wall/calacattum_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/calacattum/a_calacattum_light_wall.properties",
+          "rule_sha256": "92eb00e45980ba96a7e03a7c3dadc1dbd1d6a35a6b316aa9772291de5f1bfce0",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:chalstrom_light_wall",
+          "models": [
+            "erydon:block/light/wall/chalstrom_light_wall_bronze",
+            "erydon:block/light/wall/chalstrom_light_wall_double_bronze",
+            "erydon:block/light/wall/chalstrom_light_wall_double_silver",
+            "erydon:block/light/wall/chalstrom_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/chalstrom/a_chalstrom_light_wall.properties",
+          "rule_sha256": "0f4736b3c907e0dd836acc46612180ac330bf5616b2cee4e874e13c38d7c395b",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:chrysonyx_light_wall",
+          "models": [
+            "erydon:block/light/wall/chrysonyx_light_wall_bronze",
+            "erydon:block/light/wall/chrysonyx_light_wall_double_bronze",
+            "erydon:block/light/wall/chrysonyx_light_wall_double_silver",
+            "erydon:block/light/wall/chrysonyx_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/chrysonyx/a_chrysonyx_light_wall.properties",
+          "rule_sha256": "cfcc68adc0adbc3eb1352eb9340fb50b353059330184782a0da53df3d8d4bc81",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:etruscus_light_wall",
+          "models": [
+            "erydon:block/light/wall/etruscus_light_wall_bronze",
+            "erydon:block/light/wall/etruscus_light_wall_double_bronze",
+            "erydon:block/light/wall/etruscus_light_wall_double_silver",
+            "erydon:block/light/wall/etruscus_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/etruscus/a_etruscus_light_wall.properties",
+          "rule_sha256": "2b64addadc7dd1eb48f2e3d1cd75651698f8cb4947b4104eca04a53fe229fe68",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:gelastrum_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/gelastrum_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/gelastrum_diaphanes/a_gelastrum_diaphanes_light_wall.properties",
+          "rule_sha256": "39640ce7333f9e068abc6dec368d601dd2705e5a22316116619f70b74ca408cc",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:gelastrum_light_wall",
+          "models": [
+            "erydon:block/light/wall/gelastrum_light_wall_bronze",
+            "erydon:block/light/wall/gelastrum_light_wall_double_bronze",
+            "erydon:block/light/wall/gelastrum_light_wall_double_silver",
+            "erydon:block/light/wall/gelastrum_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/gelastrum/a_gelastrum_light_wall.properties",
+          "rule_sha256": "13be82c7b4f1711aa37b0d55081b28c9c683730673b31a1aa9e5750f216b934d",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:glacium_light_wall",
+          "models": [
+            "erydon:block/light/wall/glacium_light_wall_bronze",
+            "erydon:block/light/wall/glacium_light_wall_double_bronze",
+            "erydon:block/light/wall/glacium_light_wall_double_silver",
+            "erydon:block/light/wall/glacium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/glacium/a_glacium_light_wall.properties",
+          "rule_sha256": "17063d53a0014721ffe95d9d7a303c9947b32f6357371f49d65796cc63286afe",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:hesperion_light_wall",
+          "models": [
+            "erydon:block/light/wall/hesperion_light_wall_bronze",
+            "erydon:block/light/wall/hesperion_light_wall_double_bronze",
+            "erydon:block/light/wall/hesperion_light_wall_double_silver",
+            "erydon:block/light/wall/hesperion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/hesperion/a_hesperion_light_wall.properties",
+          "rule_sha256": "5bf04dff56093ce12175cff5bf1309d762985ccdd697320345b1b6f48ca8afeb",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:imperium_light_wall",
+          "models": [
+            "erydon:block/light/wall/imperium_light_wall_bronze",
+            "erydon:block/light/wall/imperium_light_wall_double_bronze",
+            "erydon:block/light/wall/imperium_light_wall_double_silver",
+            "erydon:block/light/wall/imperium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/imperium/a_imperium_light_wall.properties",
+          "rule_sha256": "32f6021dce7474f8083c6b0db205803207af2a673f7a9c62295b2377c1d2cb73",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:kelastrion_light_wall",
+          "models": [
+            "erydon:block/light/wall/kelastrion_light_wall_bronze",
+            "erydon:block/light/wall/kelastrion_light_wall_double_bronze",
+            "erydon:block/light/wall/kelastrion_light_wall_double_silver",
+            "erydon:block/light/wall/kelastrion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/kelastrion/a_kelastrion_light_wall.properties",
+          "rule_sha256": "9eedccd4a47a6f5d40470e2a65dd9496c37cb997fbbc4659925062993bd3b924",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:kylorion_light_wall",
+          "models": [
+            "erydon:block/light/wall/kylorion_light_wall_bronze",
+            "erydon:block/light/wall/kylorion_light_wall_double_bronze",
+            "erydon:block/light/wall/kylorion_light_wall_double_silver",
+            "erydon:block/light/wall/kylorion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/kylorion/a_kylorion_light_wall.properties",
+          "rule_sha256": "1c1300a1c52ad72ce297f0db86e35866bfb3999982f534f1fb64d482cf14acda",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:latmion_light_wall",
+          "models": [
+            "erydon:block/light/wall/latmion_light_wall_bronze",
+            "erydon:block/light/wall/latmion_light_wall_double_bronze",
+            "erydon:block/light/wall/latmion_light_wall_double_silver",
+            "erydon:block/light/wall/latmion_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/latmion/a_latmion_light_wall.properties",
+          "rule_sha256": "3dc96021d02e9d61e2130831e3720f8b33dfd2ebd9287a320b69a02c4bf0759a",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:laurentium_light_wall",
+          "models": [
+            "erydon:block/light/wall/laurentium_light_wall_bronze",
+            "erydon:block/light/wall/laurentium_light_wall_double_bronze",
+            "erydon:block/light/wall/laurentium_light_wall_double_silver",
+            "erydon:block/light/wall/laurentium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/laurentium/a_laurentium_light_wall.properties",
+          "rule_sha256": "75b4a0323203021ea2579379493bac85ae251ac27052954e0624c1e839b3db9e",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:mielonyx_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/mielonyx_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/mielonyx_diaphanes/a_mielonyx_diaphanes_light_wall.properties",
+          "rule_sha256": "9d97b0c8f4e687fcd3e02760c9a6c8c515a2adbd0570a1a8de1590e542c95473",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:mielonyx_light_wall",
+          "models": [
+            "erydon:block/light/wall/mielonyx_light_wall_bronze",
+            "erydon:block/light/wall/mielonyx_light_wall_double_bronze",
+            "erydon:block/light/wall/mielonyx_light_wall_double_silver",
+            "erydon:block/light/wall/mielonyx_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/mielonyx/a_mielonyx_light_wall.properties",
+          "rule_sha256": "d9417762902db4ff09b094502239c29a377e12f51e75bd59cfc713dc44f6d35a",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:nerium_light_wall",
+          "models": [
+            "erydon:block/light/wall/nerium_light_wall_bronze",
+            "erydon:block/light/wall/nerium_light_wall_double_bronze",
+            "erydon:block/light/wall/nerium_light_wall_double_silver",
+            "erydon:block/light/wall/nerium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/nerium/a_nerium_light_wall.properties",
+          "rule_sha256": "ea87af5c6d29765dfcfa15f96e85dbfac61ac328cd13f81aa57296d75a84211b",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:noxoplis_light_wall",
+          "models": [
+            "erydon:block/light/wall/noxoplis_light_wall_bronze",
+            "erydon:block/light/wall/noxoplis_light_wall_double_bronze",
+            "erydon:block/light/wall/noxoplis_light_wall_double_silver",
+            "erydon:block/light/wall/noxoplis_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/noxoplis/a_noxoplis_light_wall.properties",
+          "rule_sha256": "b335af992f0a13636b15b43e24ca4d2ee9a646fcf75b31b47e878cdcc04888c9",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:porphyros_light_wall",
+          "models": [
+            "erydon:block/light/wall/porphyros_light_wall_bronze",
+            "erydon:block/light/wall/porphyros_light_wall_double_bronze",
+            "erydon:block/light/wall/porphyros_light_wall_double_silver",
+            "erydon:block/light/wall/porphyros_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/porphyros/a_porphyros_light_wall.properties",
+          "rule_sha256": "6a658037141594b1708ceaf1311bb7003b96e7804d1f81d6c06732dc0cdc5218",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:portorium_light_wall",
+          "models": [
+            "erydon:block/light/wall/portorium_light_wall_bronze",
+            "erydon:block/light/wall/portorium_light_wall_double_bronze",
+            "erydon:block/light/wall/portorium_light_wall_double_silver",
+            "erydon:block/light/wall/portorium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/portorium/a_portorium_light_wall.properties",
+          "rule_sha256": "26c5f230036cfa3f25715cbb7c301a3b2a4f656c8002047168a4d88a045001ae",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:psamatheon_light_wall",
+          "models": [
+            "erydon:block/light/wall/psamatheon_light_wall_bronze",
+            "erydon:block/light/wall/psamatheon_light_wall_double_bronze",
+            "erydon:block/light/wall/psamatheon_light_wall_double_silver",
+            "erydon:block/light/wall/psamatheon_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/psamatheon/a_psamatheon_light_wall.properties",
+          "rule_sha256": "52bf3f8d868a32f10dafea868283874570dac938c0d69ed70ef38b33e64779bf",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:rosinium_light_wall",
+          "models": [
+            "erydon:block/light/wall/rosinium_light_wall_bronze",
+            "erydon:block/light/wall/rosinium_light_wall_double_bronze",
+            "erydon:block/light/wall/rosinium_light_wall_double_silver",
+            "erydon:block/light/wall/rosinium_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/rosinium/a_rosinium_light_wall.properties",
+          "rule_sha256": "202f7893859981e5c5c1080d9e568c77ba74d37adcea62c5af3f59e03123196c",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:sanguenite_light_wall",
+          "models": [
+            "erydon:block/light/wall/sanguenite_light_wall_bronze",
+            "erydon:block/light/wall/sanguenite_light_wall_double_bronze",
+            "erydon:block/light/wall/sanguenite_light_wall_double_silver",
+            "erydon:block/light/wall/sanguenite_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/sanguenite/a_sanguenite_light_wall.properties",
+          "rule_sha256": "b71358963bf0401011f423b2e5cc5598d6fecb78d006af0a476d6919a09ad9c2",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:selenephos_diaphanes_light_wall",
+          "models": [
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_bronze",
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_double_bronze",
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_double_silver",
+            "erydon:block/light/wall/selenephos_diaphanes_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/selenephos_diaphanes/a_selenephos_diaphanes_light_wall.properties",
+          "rule_sha256": "05659b30397c16e5ea683a6a043157b3b0fd1ab6750caf7eba7b3639dda6ffdf",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:selenephos_light_wall",
+          "models": [
+            "erydon:block/light/wall/selenephos_light_wall_bronze",
+            "erydon:block/light/wall/selenephos_light_wall_double_bronze",
+            "erydon:block/light/wall/selenephos_light_wall_double_silver",
+            "erydon:block/light/wall/selenephos_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/selenephos/a_selenephos_light_wall.properties",
+          "rule_sha256": "b0a8a8869e358334b7c54e9f09be4f0be9b0c8ade46c9b0b5625f4788cbca855",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:solistra_light_wall",
+          "models": [
+            "erydon:block/light/wall/solistra_light_wall_bronze",
+            "erydon:block/light/wall/solistra_light_wall_double_bronze",
+            "erydon:block/light/wall/solistra_light_wall_double_silver",
+            "erydon:block/light/wall/solistra_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/solistra/a_solistra_light_wall.properties",
+          "rule_sha256": "f1affbe627e324fd4ef6bca802467aa6adac9e97214f280d7035aec41975e099",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        },
+        {
+          "block": "erydon:striatus_light_wall",
+          "models": [
+            "erydon:block/light/wall/striatus_light_wall_bronze",
+            "erydon:block/light/wall/striatus_light_wall_double_bronze",
+            "erydon:block/light/wall/striatus_light_wall_double_silver",
+            "erydon:block/light/wall/striatus_light_wall_silver"
+          ],
+          "placed_geometry_variants": 16,
+          "rule": "assets/minecraft/optifine/ctm/striatus/a_striatus_light_wall.properties",
+          "rule_sha256": "50fd0910192230f193303ab499390de8e85af42be5c0e27ced7785a39fec3ea4",
+          "repeat_grid": [
+            6,
+            6
+          ],
+          "tile_count": 36,
+          "tile_dimensions": [
+            [
+              64,
+              64
+            ]
+          ],
+          "available_tile_maps": {
+            "normal": 0,
+            "specular": 36
+          }
+        }
+      ]
+    }
+  ],
+  "scope": "Resource coverage and unchanged model/texture phase transport; live placed shader/CTM appearance requires a separate in-game check"
+}

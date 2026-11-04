@@ -219,7 +219,34 @@ tasks.register('validateSlopeWorldUvs', JavaExec) {
     mainClass = 'com.oliver.erydon.client.model.SlopeWorldUvAudit'
 }
 
+tasks.register('verifyWallLightLayerPlacement', JavaExec) {
+    group = 'verification'
+    description = 'Checks real wall-light placement, collision and ray ownership on all vertical-layer depths without opening Minecraft.'
+    dependsOn tasks.named('testClasses')
+    def probeRoot = layout.buildDirectory.dir('wall-light-layer-placement')
+    def probeMod = probeRoot.map { it.dir('probe-mod') }
+    classpath = sourceSets.test.runtimeClasspath + files(probeMod)
+    mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+    maxHeapSize = '1G'
+    systemProperty 'fabric.development', 'true'
+    systemProperty 'fabric.remapClasspathFile', file('.gradle/loom-cache/remapClasspath.txt').absolutePath
+    systemProperty 'fabric.log.disableAnsi', 'true'
+    doFirst {
+        def root = probeRoot.get().asFile
+        root.mkdirs()
+        workingDir = root
+        def metadata = probeMod.get().file('fabric.mod.json').asFile
+        metadata.parentFile.mkdirs()
+        metadata.text = groovy.json.JsonOutput.toJson([
+                schemaVersion: 1, id: 'erydon_wall_light_placement_probe', version: '1.0.0', environment: 'client',
+                entrypoints: [preLaunch: ['com.oliver.erydon.block.WallLightPlacementLaunchProbe']]
+        ])
+    }
+}
+
 tasks.named('check') {
+    dependsOn tasks.named('verifyWallLightLayerPlacement')
     dependsOn tasks.named('validateSteepSlopeGeometry')
     dependsOn tasks.named('validateSlopeWorldUvs')
 }
