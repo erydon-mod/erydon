@@ -16,11 +16,18 @@ def arenaProbes = [true, false].collect { enabled ->
             mod.mkdirs()
             new File(mod, 'fabric.mod.json').text = groovy.json.JsonOutput.toJson([
                     schemaVersion: 1, id: 'erydon_sodium_arena_probe', version: '1.0.0',
-                    environment: 'client', entrypoints: [preLaunch: ['com.oliver.erydon.client.compat.sodium.SodiumArenaUploadLaunchProbe']]
+                    environment: 'client', entrypoints: [preLaunch: ['com.oliver.erydon.client.compat.sodium.SodiumArenaUploadLaunchProbe']],
+                    mixins: ['erydon-sodium-chunk-probe.mixins.json']
+            ])
+            new File(mod, 'erydon-sodium-chunk-probe.mixins.json').text = groovy.json.JsonOutput.toJson([
+                    required: true, minVersion: '0.8', compatibilityLevel: 'JAVA_17',
+                    'package': 'com.oliver.erydon.client.compat.sodium.fixture',
+                    client: ['SodiumChunkBufferFailureFixtureMixin'], injectors: [defaultRequire: 1]
             ])
             systemProperty 'fabric.development', 'true'
             systemProperty 'fabric.addMods', mod.absolutePath
             systemProperty 'erydon.debug.disableSodiumArenaUploadFix', (!enabled).toString()
+            systemProperty 'erydon.debug.disableSodiumChunkBufferDiagnostics', (!enabled).toString()
             args '--gameDir', root.absolutePath, '--version', '1.20.1', '--accessToken', '0'
         }
     }

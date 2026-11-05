@@ -2,6 +2,7 @@ package com.oliver.erydon.mixin;
 
 import com.oliver.erydon.client.pom.InlaySubstrateVertexFormat;
 import com.oliver.erydon.client.compat.sodium.SodiumArenaUploadCompat;
+import com.oliver.erydon.client.compat.sodium.SodiumChunkBufferDiagnostics;
 import net.fabricmc.loader.api.FabricLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -22,6 +23,9 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.equals("com.oliver.erydon.mixin.client.compat.sodium.SodiumChunkBufferAllocationMixin")) {
+            return !Boolean.getBoolean(SodiumChunkBufferDiagnostics.DISABLE_PROPERTY) && SodiumChunkBufferHooks.SUPPORTED;
+        }
         if (mixinClassName.contains(".compat.sodium.")) {
             return !Boolean.getBoolean(SodiumArenaUploadCompat.DISABLE_PROPERTY) && SodiumArenaHooks.SUPPORTED;
         }
@@ -62,6 +66,12 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
     private static final class SodiumArenaHooks {
         private static final boolean SUPPORTED = FabricLoader.getInstance().getModContainer("sodium")
                 .map(mod -> SodiumArenaUploadCompat.supported(mod.getMetadata().getVersion().getFriendlyString()))
+                .orElse(false);
+    }
+
+    private static final class SodiumChunkBufferHooks {
+        private static final boolean SUPPORTED = FabricLoader.getInstance().getModContainer("sodium")
+                .map(mod -> SodiumChunkBufferDiagnostics.supported(mod.getMetadata().getVersion().getFriendlyString()))
                 .orElse(false);
     }
 

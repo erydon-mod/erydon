@@ -35,6 +35,7 @@ public final class SodiumArenaUploadLaunchProbe implements PreLaunchEntrypoint {
                 growth(stride, enabled);
                 fragmentation(stride, enabled);
             }
+            SodiumChunkBufferDiagnosticsLaunchChecks.run();
             System.out.println("ERYDON_SODIUM_ARENA_PROBE_OK: fix=" + enabled
                     + "; actual Sodium mixed in; strides20/40; multiple uploads, compaction, exact capacities and all payload bytes preserved; no GL context");
             System.exit(0);
