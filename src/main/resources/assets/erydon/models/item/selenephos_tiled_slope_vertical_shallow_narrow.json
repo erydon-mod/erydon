@@ -1,0 +1,6 @@
+{
+    "parent":  "erydon:block/internal/wrapped/selenephos_tiled_slope_vertical_shallow_narrow",
+    "textures":  {
+                     "texture":  "erydon:block/selenephos_tiled_block"
+                 }
+}

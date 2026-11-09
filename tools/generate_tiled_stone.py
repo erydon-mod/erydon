@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Composite the square-jointed stone pilot from each tier's authored CTM tiles."""
+"""Composite square-jointed stone from each tier's authored CTM tiles."""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from random import Random
 
 from PIL import Image
 
+from generate_tiled_shapes import MATERIALS
 
 NATIVE_ASSETS = Path(__file__).resolve().parents[1] / "src/main/resources/assets"
 CTM_ROOT = Path("minecraft/textures/optifine/ctm")
 BLOCK_ROOT = Path("erydon/textures/block")
-GROUT = {"calacattum": 0, "gelastrum": 255, "portorium": 255}
+DARK_GROUT = {"calacattum", "glacium", "latmion", "mielonyx", "rosinium", "striatus"}
+AGED_GROUT_VARIANCE = round(255 * 0.05)
 MAP_SUFFIXES = ("", "_n", "_s")
 FLAT_NORMAL = (128, 128, 255, 255)
 # LabPBR: fully rough, zero dielectric F0, no porosity/SSS or emission.
@@ -40,6 +43,15 @@ def grout_mask(resolution: int, width: int) -> Image.Image:
     return mask
 
 
+def aged_grout(grout: int, resolution: int, index: int) -> Image.Image:
+    random = Random(index)
+    shades = bytes(
+        abs(grout - random.randrange(AGED_GROUT_VARIANCE + 1))
+        for _ in range(resolution * resolution)
+    )
+    return Image.frombytes("L", (resolution, resolution), shades).convert("RGBA")
+
+
 def tiled_maps(
     source: Path, index: int, resolution: int, aged: bool, grout: int, mask: Image.Image
 ) -> tuple[Image.Image, Image.Image, Image.Image]:
@@ -51,7 +63,10 @@ def tiled_maps(
         MATTE_SPECULAR if aged and resolution == 16 else None,
     )
 
-    albedo.paste((grout, grout, grout, 255), mask=mask)
+    if aged:
+        albedo.paste(aged_grout(grout, resolution, index), mask=mask)
+    else:
+        albedo.paste((grout, grout, grout, 255), mask=mask)
     # Keep opaque 64x colour tiles in the compact RGB format of their sources.
     if resolution == 64 and albedo.getchannel("A").getextrema() == (255, 255):
         albedo = albedo.convert("RGB")
@@ -76,10 +91,11 @@ def update_image(path: Path, expected: Image.Image, write: bool) -> bool:
 
 def update_assets(assets: Path, resolution: int, write: bool) -> int:
     count = 0
+    width = 1 if resolution == 16 else 2
+    mask = grout_mask(resolution, width)
     for aged in (False, True):
-        width = 1 if resolution == 16 else (3 if aged else 2)
-        mask = grout_mask(resolution, width)
-        for material, grout in GROUT.items():
+        for material in MATERIALS:
+            grout = 0 if material in DARK_GROUT else 255
             stem = f"{material}_aged" if aged else material
             source = assets / CTM_ROOT / stem
             destination = assets / CTM_ROOT / f"{stem}_tiled"

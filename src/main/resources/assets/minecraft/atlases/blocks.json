@@ -7,8 +7,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/aganite_tiled",
+                        "prefix":  "optifine/ctm/aganite_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/aganite_aged",
                         "prefix":  "optifine/ctm/aganite_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/aganite_aged_tiled",
+                        "prefix":  "optifine/ctm/aganite_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -42,8 +52,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/aterzon_tiled",
+                        "prefix":  "optifine/ctm/aterzon_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/aterzon_aged",
                         "prefix":  "optifine/ctm/aterzon_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/aterzon_aged_tiled",
+                        "prefix":  "optifine/ctm/aterzon_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -77,8 +97,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/borealis_tiled",
+                        "prefix":  "optifine/ctm/borealis_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/borealis_aged",
                         "prefix":  "optifine/ctm/borealis_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/borealis_aged_tiled",
+                        "prefix":  "optifine/ctm/borealis_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -117,8 +147,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/brectite_tiled",
+                        "prefix":  "optifine/ctm/brectite_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/brectite_aged",
                         "prefix":  "optifine/ctm/brectite_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/brectite_aged_tiled",
+                        "prefix":  "optifine/ctm/brectite_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -207,8 +247,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/chalstrom_tiled",
+                        "prefix":  "optifine/ctm/chalstrom_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/chalstrom_aged",
                         "prefix":  "optifine/ctm/chalstrom_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/chalstrom_aged_tiled",
+                        "prefix":  "optifine/ctm/chalstrom_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -252,8 +302,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/chrysonyx_tiled",
+                        "prefix":  "optifine/ctm/chrysonyx_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/chrysonyx_aged",
                         "prefix":  "optifine/ctm/chrysonyx_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/chrysonyx_aged_tiled",
+                        "prefix":  "optifine/ctm/chrysonyx_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -297,8 +357,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/etruscus_tiled",
+                        "prefix":  "optifine/ctm/etruscus_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/etruscus_aged",
                         "prefix":  "optifine/ctm/etruscus_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/etruscus_aged_tiled",
+                        "prefix":  "optifine/ctm/etruscus_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -392,8 +462,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/glacium_tiled",
+                        "prefix":  "optifine/ctm/glacium_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/glacium_aged",
                         "prefix":  "optifine/ctm/glacium_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/glacium_aged_tiled",
+                        "prefix":  "optifine/ctm/glacium_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -437,8 +517,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/hesperion_tiled",
+                        "prefix":  "optifine/ctm/hesperion_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/hesperion_aged",
                         "prefix":  "optifine/ctm/hesperion_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/hesperion_aged_tiled",
+                        "prefix":  "optifine/ctm/hesperion_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -482,8 +572,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/imperium_tiled",
+                        "prefix":  "optifine/ctm/imperium_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/imperium_aged",
                         "prefix":  "optifine/ctm/imperium_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/imperium_aged_tiled",
+                        "prefix":  "optifine/ctm/imperium_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -517,8 +617,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/kelastrion_tiled",
+                        "prefix":  "optifine/ctm/kelastrion_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/kelastrion_aged",
                         "prefix":  "optifine/ctm/kelastrion_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/kelastrion_aged_tiled",
+                        "prefix":  "optifine/ctm/kelastrion_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -552,8 +662,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/kylorion_tiled",
+                        "prefix":  "optifine/ctm/kylorion_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/kylorion_aged",
                         "prefix":  "optifine/ctm/kylorion_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/kylorion_aged_tiled",
+                        "prefix":  "optifine/ctm/kylorion_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -597,8 +717,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/latmion_tiled",
+                        "prefix":  "optifine/ctm/latmion_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/latmion_aged",
                         "prefix":  "optifine/ctm/latmion_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/latmion_aged_tiled",
+                        "prefix":  "optifine/ctm/latmion_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -632,8 +762,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/laurentium_tiled",
+                        "prefix":  "optifine/ctm/laurentium_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/laurentium_aged",
                         "prefix":  "optifine/ctm/laurentium_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/laurentium_aged_tiled",
+                        "prefix":  "optifine/ctm/laurentium_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -677,8 +817,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/mielonyx_tiled",
+                        "prefix":  "optifine/ctm/mielonyx_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/mielonyx_aged",
                         "prefix":  "optifine/ctm/mielonyx_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/mielonyx_aged_tiled",
+                        "prefix":  "optifine/ctm/mielonyx_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -727,8 +877,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/nerium_tiled",
+                        "prefix":  "optifine/ctm/nerium_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/nerium_aged",
                         "prefix":  "optifine/ctm/nerium_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/nerium_aged_tiled",
+                        "prefix":  "optifine/ctm/nerium_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -762,8 +922,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/noxoplis_tiled",
+                        "prefix":  "optifine/ctm/noxoplis_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/noxoplis_aged",
                         "prefix":  "optifine/ctm/noxoplis_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/noxoplis_aged_tiled",
+                        "prefix":  "optifine/ctm/noxoplis_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -837,8 +1007,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/porphyros_tiled",
+                        "prefix":  "optifine/ctm/porphyros_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/porphyros_aged",
                         "prefix":  "optifine/ctm/porphyros_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/porphyros_aged_tiled",
+                        "prefix":  "optifine/ctm/porphyros_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -917,8 +1097,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/psamatheon_tiled",
+                        "prefix":  "optifine/ctm/psamatheon_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/psamatheon_aged",
                         "prefix":  "optifine/ctm/psamatheon_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/psamatheon_aged_tiled",
+                        "prefix":  "optifine/ctm/psamatheon_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -952,8 +1142,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/rosinium_tiled",
+                        "prefix":  "optifine/ctm/rosinium_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/rosinium_aged",
                         "prefix":  "optifine/ctm/rosinium_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/rosinium_aged_tiled",
+                        "prefix":  "optifine/ctm/rosinium_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -997,8 +1197,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/sanguenite_tiled",
+                        "prefix":  "optifine/ctm/sanguenite_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/sanguenite_aged",
                         "prefix":  "optifine/ctm/sanguenite_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/sanguenite_aged_tiled",
+                        "prefix":  "optifine/ctm/sanguenite_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -1032,8 +1242,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/selenephos_tiled",
+                        "prefix":  "optifine/ctm/selenephos_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/selenephos_aged",
                         "prefix":  "optifine/ctm/selenephos_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/selenephos_aged_tiled",
+                        "prefix":  "optifine/ctm/selenephos_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -1072,8 +1292,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/solistra_tiled",
+                        "prefix":  "optifine/ctm/solistra_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/solistra_aged",
                         "prefix":  "optifine/ctm/solistra_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/solistra_aged_tiled",
+                        "prefix":  "optifine/ctm/solistra_aged_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -1117,8 +1347,18 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/striatus_tiled",
+                        "prefix":  "optifine/ctm/striatus_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/striatus_aged",
                         "prefix":  "optifine/ctm/striatus_aged/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/striatus_aged_tiled",
+                        "prefix":  "optifine/ctm/striatus_aged_tiled/"
                     },
                     {
                         "type":  "directory",

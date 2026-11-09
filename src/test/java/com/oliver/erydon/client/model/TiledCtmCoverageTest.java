@@ -2,6 +2,8 @@ package com.oliver.erydon.client.model;
 
 import com.google.gson.JsonParser;
 import com.oliver.erydon.client.texturealias.TextureAliasResourcePack;
+import net.minecraft.client.texture.TextureStitcher;
+import net.minecraft.client.texture.atlas.AtlasLoader;
 import net.minecraft.client.util.ModelIdentifier;
 import net.minecraft.resource.DirectoryResourcePack;
 import net.minecraft.resource.LifecycledResourceManagerImpl;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,22 +32,27 @@ final class TiledCtmCoverageTest {
     private static final Identifier ATLAS = new Identifier("minecraft", "atlases/blocks.json");
 
     @Test
-    void allPlacedTiledVariantsHaveTheirOwnRuleAndPbrSprites() throws IOException {
+    void allPlacedTiledVariantsHaveTheirOwnRuleAndPbrSprites() throws IOException, URISyntaxException {
         verify(null, 16);
         verifyPackFromEnvironment("ERYDON_TILED_OLDER_PACK", 16);
         verifyPackFromEnvironment("ERYDON_TILED_32X_PACK", 32);
         verifyPackFromEnvironment("ERYDON_TILED_64X_PACK", 64);
     }
 
-    private static void verifyPackFromEnvironment(String name, int resolution) throws IOException {
+    private static void verifyPackFromEnvironment(String name, int resolution) throws IOException, URISyntaxException {
         String path = System.getenv(name);
         if (path != null && !path.isBlank()) {
             verify(Path.of(path), resolution);
         }
     }
 
-    private static void verify(Path pack, int resolution) throws IOException {
+    private static void verify(Path pack, int resolution) throws IOException, URISyntaxException {
         List<ResourcePack> packs = new ArrayList<>();
+        boolean stitchAtlas = Boolean.parseBoolean(System.getenv("ERYDON_TILED_STITCH_ATLAS"));
+        if (stitchAtlas) {
+            Path minecraft = Path.of(AtlasLoader.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            packs.add(new ZipResourcePack("vanilla", minecraft.toFile(), true));
+        }
         packs.add(new DirectoryResourcePack("erydon-native", NATIVE, true));
         if (pack != null) {
             assertTrue(Files.exists(pack), pack::toString);
@@ -88,10 +96,37 @@ final class TiledCtmCoverageTest {
                 }
                 blocks++;
             }
-            assertEquals(96, blocks);
-            assertEquals(6 * 37, validatedTiles.size());
+            assertEquals(54 * 17, blocks);
+            assertEquals(54 * 37, validatedTiles.size());
+            if (stitchAtlas) {
+                verifyAtlasStitch(resources, resolution);
+            }
         }
     }
+
+    private static void verifyAtlasStitch(ResourceManager resources, int resolution) {
+        // Use Minecraft's stitcher and discard pixel buffers as we read each sprite.
+        int maxAxis = com.oliver.erydon.client.pom.ErydonCuPomLookupLayout.MAX_ATLAS_DIMENSION;
+        var stitcher = new TextureStitcher<SpriteSize>(maxAxis, maxAxis, 4);
+        int tiledSprites = 0;
+        for (var supplier : AtlasLoader.of(resources, new Identifier("blocks")).loadSources(resources)) {
+            try (var sprite = supplier.get()) {
+                if (sprite != null) {
+                    stitcher.add(new SpriteSize(sprite.getId(), sprite.getWidth(), sprite.getHeight()));
+                    String spritePath = sprite.getId().getPath();
+                    if (spritePath.contains("_tiled") && !spritePath.endsWith("_n") && !spritePath.endsWith("_s")) {
+                        tiledSprites++;
+                    }
+                }
+            }
+        }
+        stitcher.stitch();
+        assertEquals(54 * 37, tiledSprites);
+        System.out.printf("Tiled %dx: %d sprites in a %dx%d block atlas%n", resolution, tiledSprites,
+                stitcher.getWidth(), stitcher.getHeight());
+    }
+
+    private record SpriteSize(Identifier getId, int getWidth, int getHeight) implements TextureStitcher.Stitchable {}
 
     private static Set<String> atlasDirectories(ResourceManager resources) throws IOException {
         Set<String> directories = new HashSet<>();

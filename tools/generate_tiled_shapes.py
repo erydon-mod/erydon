@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Tiled pilot's models, language entries, loot and shader mappings."""
+"""Generate the Tiled models, language entries, loot and texture rules."""
 
 import argparse
 import json
@@ -10,9 +10,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ROOT / "src/main/resources"
 ASSETS = RESOURCES / "assets/erydon"
-MATERIALS = ("calacattum", "gelastrum", "portorium")
+MATERIALS = (
+    "aganite", "aterzon", "borealis", "brectite", "calacattum", "chalstrom",
+    "chrysonyx", "etruscus", "gelastrum", "glacium", "hesperion", "imperium",
+    "kelastrion", "kylorion", "latmion", "laurentium", "mielonyx", "nerium",
+    "noxoplis", "porphyros", "portorium", "psamatheon", "rosinium",
+    "sanguenite", "selenephos", "solistra", "striatus",
+)
 FORMS = (
-    "block", "slab", "layer", "layer_vertical", "layer_multiface",
+    "block", "slab", "stairs", "layer", "layer_multiface", "layer_vertical",
     "slope", "slope_shallow_lower", "slope_shallow_upper", "slope_steep_lower", "slope_steep_upper",
     "slope_vertical", "slope_vertical_shallow_broad", "slope_vertical_shallow_narrow",
     "slice_horizontal", "slice_vertical", "post",
@@ -137,6 +143,45 @@ def generate_shader_mappings(outputs):
     outputs[path] = "".join(lines).encode("utf-8")
 
 
+def generate_ctm(outputs):
+    minecraft = RESOURCES / "assets/minecraft"
+    atlas = minecraft / "atlases/blocks.json"
+    atlas_text = atlas.read_bytes().decode("utf-8")
+    directories = {
+        source["source"] for source in json.loads(atlas_text)["sources"]
+        if source["type"] == "directory"
+    }
+    # Alternate source phases between the two selection pools.
+    phases = (*range(0, 36, 2), *range(1, 36, 2))
+    for material in MATERIALS:
+        for stone in (material, material + "_aged"):
+            tiled = stone + "_tiled"
+            base_dir = f"optifine/ctm/{stone}"
+            tiled_dir = f"optifine/ctm/{tiled}"
+            if tiled_dir not in directories:
+                anchor = re.compile(
+                    r"(?m)^\s{20}\{\r?\n"
+                    r'[^\n]*"type":\s+"directory",\r?\n'
+                    r'[^\n]*"source":\s+"' + re.escape(base_dir) + r'",\r?\n'
+                    r'[^\n]*"prefix":\s+"' + re.escape(base_dir) + r'/"\r?\n'
+                    r"[^\n]*\},\r?\n"
+                )
+                atlas_text, inserted = anchor.subn(
+                    lambda match: match[0] + match[0].replace(base_dir, tiled_dir), atlas_text,
+                )
+                if inserted != 1:
+                    raise ValueError(f"Expected a single atlas entry for {base_dir}")
+
+            tiles = " ".join(f"textures/{tiled_dir}/{index}" for index in phases)
+            matches = (" " + chr(92) + "\n  ").join(f"erydon:{tiled}_{form}" for form in FORMS)
+            outputs[minecraft / tiled_dir / f"a_{tiled}_base.properties"] = (
+                "method=repeat\nwidth=6\nheight=6\nsynapheiaRepeatSelection=staggered_random\n"
+                "# Separate even and odd source phases to keep the two selection pools tonally balanced.\n"
+                f"tiles={tiles}\nmatchBlocks={matches}\n"
+            ).encode("ascii")
+    outputs[atlas] = atlas_text.encode("utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
@@ -151,6 +196,7 @@ def main():
                 outputs[RESOURCES / "data/erydon/loot_tables/blocks" / (path + ".json")] = generate_loot(path, form)
     generate_languages(outputs)
     generate_shader_mappings(outputs)
+    generate_ctm(outputs)
 
     changes = [path for path, content in outputs.items() if not path.is_file() or path.read_bytes() != content]
     if not args.check:

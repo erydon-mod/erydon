@@ -519,6 +519,8 @@
     "erydon:calacattum_tiled_slope_steep_upper",
     "erydon:calacattum_tiled_slope_vertical",
     "erydon:calacattum_tiled_slope_vertical_shallow_broad",
-    "erydon:calacattum_tiled_slope_vertical_shallow_narrow"
+    "erydon:calacattum_tiled_slope_vertical_shallow_narrow",
+    "erydon:calacattum_aged_tiled_stairs",
+    "erydon:calacattum_tiled_stairs"
   ]
 }

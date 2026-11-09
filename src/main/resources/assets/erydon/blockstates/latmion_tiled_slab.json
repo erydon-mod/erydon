@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "erydon:block/slab/latmion_tiled_slab"
+    },
+    "type=top": {
+      "model": "erydon:block/slab/latmion_tiled_slab_top"
+    },
+    "type=double": {
+      "model": "erydon:block/block/latmion_tiled_block"
+    }
+  }
+}
