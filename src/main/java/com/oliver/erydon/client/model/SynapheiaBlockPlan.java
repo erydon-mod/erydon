@@ -51,6 +51,18 @@ final class SynapheiaBlockPlan {
         return !rules.repeatRules.isEmpty();
     }
 
+    SynapheiaManifest.Rule staggeredRepeatRule(Direction face, Identifier sourceSprite) {
+        if (!rules.hasStaggeredRepeat) {
+            return null;
+        }
+        for (SynapheiaManifest.Rule rule : rules.repeatRules) {
+            if (rule.matches(face, sourceSprite)) {
+                return rule.repeatSelection() == SynapheiaRepeatSelection.STAGGERED_RANDOM ? rule : null;
+            }
+        }
+        return null;
+    }
+
     boolean isRepeatOutput(Identifier sprite) {
         return sprite != null && rules.repeatOutputTiles.contains(sprite);
     }
@@ -114,6 +126,7 @@ final class SynapheiaBlockPlan {
 
     static final class CompiledRules {
         private final List<SynapheiaManifest.Rule> repeatRules;
+        private final boolean hasStaggeredRepeat;
         private final List<SynapheiaManifest.Rule> overlayRules;
         private final Set<Identifier> repeatOutputTiles;
         private final SynapheiaManifest.Rule singleRepeatRule;
@@ -123,6 +136,8 @@ final class SynapheiaBlockPlan {
                               List<SynapheiaManifest.Rule> overlayRules,
                               Set<Identifier> repeatOutputTiles) {
             this.repeatRules = List.copyOf(repeatRules);
+            this.hasStaggeredRepeat = repeatRules.stream().anyMatch(
+                    rule -> rule.repeatSelection() == SynapheiaRepeatSelection.STAGGERED_RANDOM);
             this.overlayRules = List.copyOf(overlayRules);
             this.repeatOutputTiles = Set.copyOf(repeatOutputTiles);
             this.singleRepeatRule = repeatRules.size() == 1 ? repeatRules.get(0) : null;

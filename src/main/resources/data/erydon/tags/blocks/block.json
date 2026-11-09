@@ -440,6 +440,12 @@
     "erydon:striatus_rock_block",
     "erydon:striatus_nerium_weave_bronze_block",
     "erydon:striatus_nerium_weave_grout_block",
-    "erydon:striatus_rusticated_block"
+    "erydon:striatus_rusticated_block",
+    "erydon:calacattum_aged_tiled_block",
+    "erydon:calacattum_tiled_block",
+    "erydon:gelastrum_aged_tiled_block",
+    "erydon:gelastrum_tiled_block",
+    "erydon:portorium_aged_tiled_block",
+    "erydon:portorium_tiled_block"
   ]
 }

@@ -244,6 +244,12 @@
     "erydon:striatus_nerium_weave_grout_slab",
     "erydon:striatus_rusticated_slab",
     "erydon:striatus_slab",
-    "erydon:striatus_aged_slab"
+    "erydon:striatus_aged_slab",
+    "erydon:calacattum_aged_tiled_slab",
+    "erydon:calacattum_tiled_slab",
+    "erydon:gelastrum_aged_tiled_slab",
+    "erydon:gelastrum_tiled_slab",
+    "erydon:portorium_aged_tiled_slab",
+    "erydon:portorium_tiled_slab"
   ]
 }

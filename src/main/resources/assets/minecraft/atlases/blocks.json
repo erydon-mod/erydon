@@ -157,6 +157,11 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/calacattum_aged_tiled",
+                        "prefix":  "optifine/ctm/calacattum_aged_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/calacattum_ashlar",
                         "prefix":  "optifine/ctm/calacattum_ashlar/"
                     },
@@ -189,6 +194,11 @@
                         "type":  "directory",
                         "source":  "optifine/ctm/calacattum_rusticated",
                         "prefix":  "optifine/ctm/calacattum_rusticated/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/calacattum_tiled",
+                        "prefix":  "optifine/ctm/calacattum_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -327,6 +337,11 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/gelastrum_aged_tiled",
+                        "prefix":  "optifine/ctm/gelastrum_aged_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/gelastrum_ashlar",
                         "prefix":  "optifine/ctm/gelastrum_ashlar/"
                     },
@@ -364,6 +379,11 @@
                         "type":  "directory",
                         "source":  "optifine/ctm/gelastrum_rusticated",
                         "prefix":  "optifine/ctm/gelastrum_rusticated/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/gelastrum_tiled",
+                        "prefix":  "optifine/ctm/gelastrum_tiled/"
                     },
                     {
                         "type":  "directory",
@@ -857,6 +877,11 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/portorium_aged_tiled",
+                        "prefix":  "optifine/ctm/portorium_aged_tiled/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/portorium_ashlar",
                         "prefix":  "optifine/ctm/portorium_ashlar/"
                     },
@@ -879,6 +904,11 @@
                         "type":  "directory",
                         "source":  "optifine/ctm/portorium_rusticated",
                         "prefix":  "optifine/ctm/portorium_rusticated/"
+                    },
+                    {
+                        "type":  "directory",
+                        "source":  "optifine/ctm/portorium_tiled",
+                        "prefix":  "optifine/ctm/portorium_tiled/"
                     },
                     {
                         "type":  "directory",

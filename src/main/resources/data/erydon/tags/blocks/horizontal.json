@@ -240,6 +240,12 @@
     "erydon:striatus_aged_slice_horizontal",
     "erydon:striatus_nerium_weave_bronze_slice_horizontal",
     "erydon:striatus_nerium_weave_grout_slice_horizontal",
-    "erydon:striatus_rusticated_slice_horizontal"
+    "erydon:striatus_rusticated_slice_horizontal",
+    "erydon:calacattum_aged_tiled_slice_horizontal",
+    "erydon:calacattum_tiled_slice_horizontal",
+    "erydon:gelastrum_aged_tiled_slice_horizontal",
+    "erydon:gelastrum_tiled_slice_horizontal",
+    "erydon:portorium_aged_tiled_slice_horizontal",
+    "erydon:portorium_tiled_slice_horizontal"
   ]
 }

@@ -33,12 +33,16 @@ public final class ErydonCuPomLookupPlan {
         }
     }
 
-    public record SpriteFamily(String name, List<SpritePhase> phases) {
+    public record SpriteFamily(String name, List<SpritePhase> phases, boolean tileLocal) {
         public SpriteFamily {
             if (name == null || name.isBlank()) {
                 throw new IllegalArgumentException("A CTM family name is required");
             }
             phases = List.copyOf(phases);
+        }
+
+        public SpriteFamily(String name, List<SpritePhase> phases) {
+            this(name, phases, false);
         }
     }
 
@@ -57,6 +61,7 @@ public final class ErydonCuPomLookupPlan {
         SpritePhase atlasReference = requireCompleteFamily(families.get(0)).get(0);
         List<List<ErydonCuPomLookupLayout.SpriteBounds>> boundsByFamily =
                 new ArrayList<>(families.size());
+        List<Boolean> tileLocalFamilies = new ArrayList<>(families.size());
         for (SpriteFamily family : families) {
             List<SpritePhase> phases = requireCompleteFamily(family);
             SpritePhase familyReference = phases.get(0);
@@ -76,9 +81,10 @@ public final class ErydonCuPomLookupPlan {
                 bounds.add(sprite.bounds());
             }
             boundsByFamily.add(List.copyOf(bounds));
+            tileLocalFamilies.add(family.tileLocal());
         }
         return ErydonCuPomLookupLayout.encode(
-                atlasReference.atlasWidth(), atlasReference.atlasHeight(), boundsByFamily);
+                atlasReference.atlasWidth(), atlasReference.atlasHeight(), boundsByFamily, tileLocalFamilies);
     }
 
     private static List<SpritePhase> requireCompleteFamily(SpriteFamily family) {

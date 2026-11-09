@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "src/main/resources"
 TAGS = RES / "data/erydon/tags"
 NON_STANDARD_FINISH_TOKENS = {
-    "aged", "ashlar", "hewn", "rusticated", "rock", "weave", "herringbone",
+    "aged", "ashlar", "hewn", "rusticated", "rock", "weave", "herringbone", "tiled",
     "trim", "guilloche", "quatrefoil", "rosette", "rose", "diaphanes",
 }
 
@@ -73,7 +73,7 @@ def synchronise(check=False):
                    or ("_weave_" in path and material in path.split("_weave_", 1)[0].split("_"))}
         material_members[material] = matches
         extend(blocks, material, matches)
-    for finish in ("aged", "rusticated", "hewn", "ashlar", "rock"):
+    for finish in ("aged", "rusticated", "hewn", "ashlar", "rock", "tiled"):
         extend(blocks, finish, {path for path in ids if finish in path.split("_")})
     standard = {path for path in ids if is_standard_finish(path, materials)}
     extend(blocks, "polished", standard)
@@ -101,6 +101,8 @@ def synchronise(check=False):
                  "arch_modern", "arch_gothic", "arch_romanesque", "arch_georgian", "alcove_georgian", "alcove_gothic", "alcove_modern",
                  "chimney_circular", "window_arch", "window_french_georgian", "post"):
         extend(blocks, form, {path for path in ids if path.endswith("_" + form)})
+    for orientation in ("horizontal", "vertical"):
+        extend(blocks, orientation + "_slice", {path for path in ids if path.endswith("_slice_" + orientation)})
     for colour in ("black", "white", "bronze", "silver", "crystal", "tinted"):
         extend(blocks, colour, {path for path in ids if colour in path.split("_")})
     for name in ("herringbone", "herringbone_bronze", "herringbone_grout", "weave", "weave_bronze", "weave_grout",

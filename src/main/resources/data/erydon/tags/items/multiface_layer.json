@@ -432,6 +432,12 @@
     "erydon:striatus_rosette_silver_layer_multiface",
     "erydon:striatus_rusticated_layer_multiface",
     "erydon:striatus_trim_bronze_layer_multiface",
-    "erydon:striatus_trim_silver_layer_multiface"
+    "erydon:striatus_trim_silver_layer_multiface",
+    "erydon:calacattum_aged_tiled_layer_multiface",
+    "erydon:calacattum_tiled_layer_multiface",
+    "erydon:gelastrum_aged_tiled_layer_multiface",
+    "erydon:gelastrum_tiled_layer_multiface",
+    "erydon:portorium_aged_tiled_layer_multiface",
+    "erydon:portorium_tiled_layer_multiface"
   ]
 }

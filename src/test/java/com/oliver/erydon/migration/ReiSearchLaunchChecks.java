@@ -35,7 +35,7 @@ public final class ReiSearchLaunchChecks {
         var language=JsonParser.parseReader(new InputStreamReader(
                 ReiSearchLaunchChecks.class.getResourceAsStream("/assets/erydon/lang/en_us.json"),
                 StandardCharsets.UTF_8)).getAsJsonObject();
-        int full=0,copings=0,standard=0,checked=0,georgianArches=0;
+        int full=0,copings=0,standard=0,checked=0,georgianArches=0,tiled=0;
         var copingDesigns=new java.util.EnumMap<CopingDesign,Integer>(CopingDesign.class);
         for(var name:language.entrySet()) {
             if(!name.getKey().startsWith("block.erydon.")) continue;
@@ -72,12 +72,17 @@ public final class ReiSearchLaunchChecks {
             }
             if(standardFinish) standard++;
             if(path.endsWith("_arch_georgian")) georgianArches++;
+            if(path.contains("_tiled_")) {
+                if(!indexed.contains("tiled") || !indexed.contains("grout"))
+                    throw new AssertionError("REI misses Tiled search terms: "+path);
+                tiled++;
+            }
             checked++;
         }
-        if(full!=440 || copings!=270 || standard!=1440+27+27 || checked!=9698+162+135 || georgianArches!=162
+        if(full!=440+6 || copings!=270 || standard!=1440+27+27 || checked!=9698+162+135+96 || georgianArches!=162 || tiled!=96
                 || java.util.Arrays.stream(CopingDesign.values()).anyMatch(design -> !Integer.valueOf(135).equals(copingDesigns.get(design))))
             throw new AssertionError("Incomplete REI catalogue check: full="+full+" coping="+copings+" standard="+standard
-                    +" catalogue="+checked+" georgianArches="+georgianArches+" copingDesigns="+copingDesigns);
+                    +" catalogue="+checked+" georgianArches="+georgianArches+" tiled="+tiled+" copingDesigns="+copingDesigns);
         System.out.println("ERYDON_REI_SEARCH_OK: "+checked+" catalogue items, "+full+" full blocks, "+copings
                 +" copings, "+standard+" standard-finish items through actual REI cacheData");
         ReiFullBlockSearchLaunchChecks.run();

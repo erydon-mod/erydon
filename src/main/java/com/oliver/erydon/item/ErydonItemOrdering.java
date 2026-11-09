@@ -281,6 +281,9 @@ public final class ErydonItemOrdering {
         if (base.equals("hewn") || base.startsWith("hewn_")) {
             return new TextureShape(30, "hewn", 0, ageOrder, afterPrefix(base, "hewn", "block"));
         }
+        if (base.startsWith("tiled_")) {
+            return new TextureShape(35, "tiled", 0, ageOrder, afterPrefix(base, "tiled", "block"));
+        }
         if (base.equals("herringbone_grout") || base.startsWith("herringbone_grout_")) {
             return new TextureShape(40, "herringbone_grout", 0, ageOrder,
                     afterPrefix(base, "herringbone_grout", "block"));

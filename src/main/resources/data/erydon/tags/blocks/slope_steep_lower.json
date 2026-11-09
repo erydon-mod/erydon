@@ -432,6 +432,12 @@
     "erydon:striatus_quatrefoil_bronze_slope_steep_lower",
     "erydon:striatus_quatrefoil_silver_slope_steep_lower",
     "erydon:striatus_rosette_bronze_slope_steep_lower",
-    "erydon:striatus_rosette_silver_slope_steep_lower"
+    "erydon:striatus_rosette_silver_slope_steep_lower",
+    "erydon:calacattum_aged_tiled_slope_steep_lower",
+    "erydon:calacattum_tiled_slope_steep_lower",
+    "erydon:gelastrum_aged_tiled_slope_steep_lower",
+    "erydon:gelastrum_tiled_slope_steep_lower",
+    "erydon:portorium_aged_tiled_slope_steep_lower",
+    "erydon:portorium_tiled_slope_steep_lower"
   ]
 }

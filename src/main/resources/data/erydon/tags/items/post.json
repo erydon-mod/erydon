@@ -240,6 +240,12 @@
     "erydon:striatus_nerium_weave_grout_post",
     "erydon:striatus_post",
     "erydon:striatus_rock_post",
-    "erydon:striatus_rusticated_post"
+    "erydon:striatus_rusticated_post",
+    "erydon:calacattum_aged_tiled_post",
+    "erydon:calacattum_tiled_post",
+    "erydon:gelastrum_aged_tiled_post",
+    "erydon:gelastrum_tiled_post",
+    "erydon:portorium_aged_tiled_post",
+    "erydon:portorium_tiled_post"
   ]
 }

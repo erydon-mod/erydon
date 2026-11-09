@@ -864,6 +864,18 @@
     "erydon:striatus_trim_bronze_slope_vertical_shallow_broad",
     "erydon:striatus_trim_bronze_slope_vertical_shallow_narrow",
     "erydon:striatus_trim_silver_slope_vertical_shallow_broad",
-    "erydon:striatus_trim_silver_slope_vertical_shallow_narrow"
+    "erydon:striatus_trim_silver_slope_vertical_shallow_narrow",
+    "erydon:calacattum_aged_tiled_slope_vertical_shallow_broad",
+    "erydon:calacattum_aged_tiled_slope_vertical_shallow_narrow",
+    "erydon:calacattum_tiled_slope_vertical_shallow_broad",
+    "erydon:calacattum_tiled_slope_vertical_shallow_narrow",
+    "erydon:gelastrum_aged_tiled_slope_vertical_shallow_broad",
+    "erydon:gelastrum_aged_tiled_slope_vertical_shallow_narrow",
+    "erydon:gelastrum_tiled_slope_vertical_shallow_broad",
+    "erydon:gelastrum_tiled_slope_vertical_shallow_narrow",
+    "erydon:portorium_aged_tiled_slope_vertical_shallow_broad",
+    "erydon:portorium_aged_tiled_slope_vertical_shallow_narrow",
+    "erydon:portorium_tiled_slope_vertical_shallow_broad",
+    "erydon:portorium_tiled_slope_vertical_shallow_narrow"
   ]
 }

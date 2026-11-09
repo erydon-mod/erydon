@@ -140,10 +140,18 @@ class ErydonSwapFamilyDatabaseTest {
             ErydonSwapFamilyDatabase.FamilyMatch match = ErydonSwapFamilyDatabase
                     .match(new Identifier(Erydon.MOD_ID, path))
                     .orElseThrow(() -> new AssertionError("Aged block was not matched: " + path));
-            assertTrue(match.family().canonicalKey().endsWith("_aged"), path);
+            assertTrue(ErydonIdNaming.isAged(match.family().canonicalKey()), path);
             assertEquals(path, match.targetPath(match.family()), path);
             assertFalse(path.endsWith("_aged"), path);
         }
+    }
+
+    @Test
+    void tiledSwapsKeepTheFormAcrossMaterialsAndFinishes() {
+        assertMapping("erydon", "calacattum_tiled_slope_steep_lower", "calacattum_tiled",
+                "gelastrum_aged_tiled", "gelastrum_aged_tiled_slope_steep_lower");
+        assertMapping("erydon", "gelastrum_aged_tiled_slice_vertical", "gelastrum_family",
+                "portorium_family", "portorium_aged_tiled_slice_vertical");
     }
 
     @Test

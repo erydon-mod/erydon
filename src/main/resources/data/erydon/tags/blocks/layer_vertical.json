@@ -248,6 +248,12 @@
     "erydon:striatus_aged_layer_vertical",
     "erydon:striatus_nerium_weave_bronze_layer_vertical",
     "erydon:striatus_nerium_weave_grout_layer_vertical",
-    "erydon:striatus_rusticated_layer_vertical"
+    "erydon:striatus_rusticated_layer_vertical",
+    "erydon:calacattum_aged_tiled_layer_vertical",
+    "erydon:calacattum_tiled_layer_vertical",
+    "erydon:gelastrum_aged_tiled_layer_vertical",
+    "erydon:gelastrum_tiled_layer_vertical",
+    "erydon:portorium_aged_tiled_layer_vertical",
+    "erydon:portorium_tiled_layer_vertical"
   ]
 }

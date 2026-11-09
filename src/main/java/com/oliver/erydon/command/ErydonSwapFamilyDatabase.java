@@ -103,15 +103,16 @@ final class ErydonSwapFamilyDatabase {
 
     private static final Map<String, List<String>> EXTRA_PREFIX_VARIANTS = Map.ofEntries(
             Map.entry("borealis", List.of("_diaphanes")),
-            Map.entry("calacattum", List.of("_portorium_weave_bronze", "_portorium_weave_grout")),
+            Map.entry("calacattum", List.of("_portorium_weave_bronze", "_portorium_weave_grout", "_tiled", "_aged_tiled")),
             Map.entry("chalstrom", List.of("_calacattum_weave_bronze", "_calacattum_weave_grout")),
             Map.entry("chrysonyx", List.of("_glacium_weave_bronze", "_glacium_weave_grout")),
-            Map.entry("gelastrum", List.of("_diaphanes", "_etruscus_weave_bronze", "_etruscus_weave_grout")),
+            Map.entry("gelastrum", List.of("_diaphanes", "_etruscus_weave_bronze", "_etruscus_weave_grout", "_tiled", "_aged_tiled")),
             Map.entry("glacium", List.of("_nerium_weave_bronze", "_nerium_weave_grout")),
             Map.entry("hesperion", List.of("_glacium_weave_bronze", "_glacium_weave_grout")),
             Map.entry("kylorion", List.of("_glacium_weave_bronze", "_glacium_weave_grout")),
             Map.entry("laurentium", List.of("_calacattum_weave_bronze", "_calacattum_weave_grout")),
             Map.entry("mielonyx", List.of("_diaphanes", "_imperium_weave_bronze", "_imperium_weave_grout")),
+            Map.entry("portorium", List.of("_tiled", "_aged_tiled")),
             Map.entry("rosinium", List.of("_sanguenite_weave_bronze", "_sanguenite_weave_grout")),
             Map.entry("selenephos", List.of("_diaphanes")),
             Map.entry("solistra", List.of("_etruscus_weave_bronze", "_etruscus_weave_grout")),

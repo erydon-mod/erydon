@@ -30,7 +30,7 @@ public final class ErydonCuPomLookupTexture {
             List<ErydonCuPomLookupPlan.SpriteFamily> stitchedFamilies = new ArrayList<>(activeFamilies.size());
             for (ErydonCuPomFamilyDiscovery.Family family : activeFamilies) {
                 stitchedFamilies.add(new ErydonCuPomLookupPlan.SpriteFamily(
-                        family.name(), readPhases(atlas, family)));
+                        family.name(), readPhases(atlas, family), family.tileLocal()));
             }
             ErydonCuPomLookupLayout.Encoded encoded =
                     ErydonCuPomLookupPlan.buildFamilies(stitchedFamilies);

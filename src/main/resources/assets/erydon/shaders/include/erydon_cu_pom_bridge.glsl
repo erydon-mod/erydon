@@ -17,6 +17,8 @@ const float ERYDON_CTM_POM_RECORD_TEXELS = 2.0;
 const float ERYDON_CTM_POM_ATLAS_QUANTUM = 16.0;
 const float ERYDON_CTM_POM_PHASES_PER_FAMILY = 36.0;
 const float ERYDON_CTM_POM_GRID_WIDTH = 6.0;
+// Records use at most 14 bits. The flag rides with the flat vertex record.
+const int ERYDON_CTM_POM_TILE_LOCAL = 16384;
 
 vec2 erydonCtmPomTexelUv(float linearIndex) {
     float y = floor(linearIndex / ERYDON_CTM_POM_LUT_SIZE.x);
@@ -132,7 +134,7 @@ int erydonCtmPomFindRecord(vec2 interiorUv, vec2 currentAtlasSize) {
         any(greaterThanEqual(atlasPx, boundsPx.xy + boundsPx.zw))) {
         return -1;
     }
-    return int(floor(record + 0.5));
+    return int(floor(record + 0.5)) + (entry.z > 0.5 ? ERYDON_CTM_POM_TILE_LOCAL : 0);
 }
 
 #ifdef ERYDON_CTM_POM_VERTEX_STAGE
@@ -145,7 +147,7 @@ void erydonCtmPomApplyExactBounds(
     inout vec2 spriteRadius,
     inout vec2 spriteMidpoint
 ) {
-    vec4 exactBounds = erydonCtmPomReadBoundsUv(float(record), currentAtlasSize);
+    vec4 exactBounds = erydonCtmPomReadBoundsUv(float(record % ERYDON_CTM_POM_TILE_LOCAL), currentAtlasSize);
     vec2 localUv = (atlasUv - exactBounds.xy) / exactBounds.zw;
     spriteBounds = exactBounds;
     localSign = localUv * 2.0 - 1.0;
@@ -247,6 +249,11 @@ vec2 erydonCtmPomAtlasUv(vec2 unwrappedLocalUv) {
     }
     int resolvedRecord = erydonCtmPomResolveFragmentRecord();
     if (resolvedRecord < 0) return ordinaryUv;
+    if (resolvedRecord >= ERYDON_CTM_POM_TILE_LOCAL) {
+        // A grout seam closes the height field. Keep the ray in the selected tile.
+        vec2 halfTexel = 0.5 / (vec2(atlasSize) * vTexCoordAM.pq);
+        return vTexCoordAM.st + clamp(unwrappedLocalUv, halfTexel, 1.0 - halfTexel) * vTexCoordAM.pq;
+    }
 
     vec2 localTile = floor(unwrappedLocalUv);
     if (erydonPomLastLocalTileValid && all(equal(localTile, erydonPomLastLocalTile))) {

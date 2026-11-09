@@ -291,7 +291,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         Direction face = quad.lightFace();
         if (repeatRule != null) {
             // The base's pending repeat operation and overlay both use this exact cell projection.
-            int phase = ErydonCtmService.repeatTileIndex(pos.getX() + cell.offsetX(face),
+            int phase = repeatRule.repeatSelection().tileIndex(pos.getX() + cell.offsetX(face),
                     pos.getY() + cell.offsetY(face), pos.getZ() + cell.offsetZ(face), face);
             return InlaySubstrateTransport.recordForSprite(repeatRule.tiles().get(phase));
         }
@@ -426,7 +426,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         int offsetX = cell.offsetX(face);
         int offsetY = cell.offsetY(face);
         int offsetZ = cell.offsetZ(face);
-        int tileIndex = ErydonCtmService.repeatTileIndex(
+        int tileIndex = rule.repeatSelection().tileIndex(
                 pos.getX() + offsetX, pos.getY() + offsetY, pos.getZ() + offsetZ, face);
         for (int vertex = 0; vertex < 4; vertex++) {
             quad.uv(vertex, SynapheiaCellGeometry.u(face, quad, vertex, cell),
@@ -474,7 +474,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             int offsetX = SpiralStairCtmGeometry.offsetX(quad.lightFace(), fragment);
             int offsetY = SpiralStairCtmGeometry.offsetY(quad.lightFace(), fragment);
             int offsetZ = SpiralStairCtmGeometry.offsetZ(quad.lightFace(), fragment);
-            int tileIndex = ErydonCtmService.repeatTileIndex(
+            int tileIndex = rule.repeatSelection().tileIndex(
                     pos.getX() + offsetX, pos.getY() + offsetY, pos.getZ() + offsetZ,
                     quad.lightFace());
             Direction cullFace = cullFaceForOffset(quad.cullFace(), offsetX, offsetY, offsetZ);

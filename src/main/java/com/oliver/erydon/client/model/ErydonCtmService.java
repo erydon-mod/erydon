@@ -112,6 +112,9 @@ public final class ErydonCtmService {
         for (String suffix : SLOPE_SUFFIXES) {
             if (basePath.endsWith(suffix)) {
                 String ctmSet = basePath.substring(0, basePath.length() - suffix.length());
+                if (aged && ctmSet.endsWith("_tiled")) {
+                    return ctmSet.substring(0, ctmSet.length() - "_tiled".length()) + "_aged_tiled";
+                }
                 return aged ? ctmSet + "_aged" : ctmSet;
             }
         }
@@ -124,6 +127,42 @@ public final class ErydonCtmService {
                                            Direction face,
                                            String baseSetName) {
         return repeatSprites(baseSetName)[repeatTileIndex(pos, face)];
+    }
+
+    static FaceSprites slopeSprites(BlockState state, BlockPos pos, Sprite fallback) {
+        Identifier blockId = Registries.BLOCK.getId(state.getBlock());
+        String ctmSet = blockId == null ? null : INSTANCE.slopeCtmSetName(blockId.getPath());
+        if (ctmSet == null) {
+            return face -> fallback;
+        }
+
+        // Slopes choose sprites before Synapheia's outer transform so their authored UVs survive.
+        SynapheiaService.Snapshot snapshot = SynapheiaService.current();
+        SynapheiaBlockPlan plan = snapshot.planFor(blockId);
+        Identifier sourceSprite = fallback.getContents().getId();
+        Sprite[] spriteCache = new Sprite[SlopeQuadUtil.DIRECTION_COUNT];
+        return face -> {
+            if (face == null) {
+                return fallback;
+            }
+            Sprite cached = spriteCache[face.ordinal()];
+            if (cached == null) {
+                SynapheiaManifest.Rule staggered = plan == null ? null : plan.staggeredRepeatRule(face, sourceSprite);
+                if (staggered == null) {
+                    cached = INSTANCE.resolveSlopeRepeatSprite(state, pos, face, ctmSet);
+                } else {
+                    int index = staggered.repeatSelection().tileIndex(pos.getX(), pos.getY(), pos.getZ(), face);
+                    cached = SynapheiaService.sprites(snapshot, staggered).get(index);
+                }
+                spriteCache[face.ordinal()] = cached;
+            }
+            return cached;
+        };
+    }
+
+    @FunctionalInterface
+    interface FaceSprites {
+        Sprite sprite(Direction face);
     }
 
     Sprite[] repeatSprites(String baseSetName) {

@@ -26263,6 +26263,39 @@ public final class ModBlocks {
         OVERLAY_SHAPE_BLOCKS.put(id, registerBlock(id, block));
     }
 
+    private static void initTiledBlocks() {
+        registerTiledFamily("calacattum", CALACATTUM_BLOCK);
+        registerTiledFamily("calacattum_aged", CALACATTUM_BLOCK_AGED);
+        registerTiledFamily("gelastrum", GELASTRUM_BLOCK);
+        registerTiledFamily("gelastrum_aged", GELASTRUM_BLOCK_AGED);
+        registerTiledFamily("portorium", PORTORIUM_BLOCK);
+        registerTiledFamily("portorium_aged", PORTORIUM_BLOCK_AGED);
+    }
+
+    private static void registerTiledFamily(String stone, Block base) {
+        String prefix = stone + "_tiled";
+        registerBlock(prefix + "_block", new Block(AbstractBlock.Settings.copy(base)));
+        // initSlitherBlocks creates the matching horizontal slice, vertical slice and post.
+        registerBlock(prefix + "_slab", new SlabBlock(AbstractBlock.Settings.copy(base).nonOpaque()));
+        registerBlock(prefix + "_layer", new LayerBlock(AbstractBlock.Settings.copy(base).nonOpaque()));
+        registerBlock(prefix + "_layer_vertical", new LayerVerticalBlock(AbstractBlock.Settings.copy(base).nonOpaque()));
+        registerBlock(prefix + "_layer_multiface", new LayerMultifaceBlock(AbstractBlock.Settings.copy(base).nonOpaque()));
+        registerBlock(prefix + "_slope", new SlopeBlock(AbstractBlock.Settings.copy(base).nonOpaque()));
+        registerBlock(prefix + "_slope_shallow_lower",
+                new ShallowSlopeBlock(AbstractBlock.Settings.copy(base).nonOpaque(), ShallowSlopeBlock.Variant.LOWER));
+        registerBlock(prefix + "_slope_shallow_upper",
+                new ShallowSlopeBlock(AbstractBlock.Settings.copy(base).nonOpaque(), ShallowSlopeBlock.Variant.UPPER));
+        registerBlock(prefix + "_slope_steep_lower",
+                new SlopeSteepBlock(AbstractBlock.Settings.copy(base).nonOpaque(), SlopeSteepBlock.Variant.LOWER));
+        registerBlock(prefix + "_slope_steep_upper",
+                new SlopeSteepBlock(AbstractBlock.Settings.copy(base).nonOpaque(), SlopeSteepBlock.Variant.UPPER));
+        registerBlock(prefix + "_slope_vertical", new SlopeVerticalBlock(AbstractBlock.Settings.copy(base).nonOpaque()));
+        registerBlock(prefix + "_slope_vertical_shallow_broad",
+                new SlopeVerticalShallowBroadBlock(AbstractBlock.Settings.copy(base).nonOpaque()));
+        registerBlock(prefix + "_slope_vertical_shallow_narrow",
+                new SlopeVerticalShallowNarrowBlock(AbstractBlock.Settings.copy(base).nonOpaque()));
+    }
+
     private static void initSlitherBlocks() {
         java.util.List<String> slabIds = new java.util.ArrayList<>();
         for (Identifier id : Registries.BLOCK.getIds()) {
@@ -26605,6 +26638,7 @@ private static Block registerBlock(String name, Block block) {
         initSolistraEtruscusWeave();
         initStriatusNeriumWeave();
         initOverlayShapeFamilies();
+        initTiledBlocks();
         initSlitherBlocks();
         registerCopings();
     }

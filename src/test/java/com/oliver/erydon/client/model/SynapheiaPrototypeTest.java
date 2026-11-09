@@ -490,7 +490,18 @@ final class SynapheiaPrototypeTest {
                 new Identifier("minecraft", "optifine/ctm/aganite/base.properties"),
                 "test", repeat, Set.of(block));
         assertEquals(SynapheiaManifest.Method.REPEAT, repeatRule.method());
+        assertEquals(SynapheiaRepeatSelection.GRID, repeatRule.repeatSelection());
         assertEquals(36, repeatRule.tiles().size());
+
+        repeat.setProperty("synapheiaRepeatSelection", "staggered_random");
+        SynapheiaManifest.Rule staggeredRule = SynapheiaManifest.parseRule(
+                repeatRule.resourceId(), "test", repeat, Set.of(block));
+        assertEquals(SynapheiaRepeatSelection.STAGGERED_RANDOM, staggeredRule.repeatSelection());
+        assertEquals(staggeredRule.repeatSelection(), staggeredRule.withTiles(staggeredRule.tiles()).repeatSelection());
+
+        repeat.setProperty("tiles", repeat.getProperty("tiles").replace("/35", "/0"));
+        assertThrows(IllegalStateException.class, () -> SynapheiaManifest.parseRule(
+                repeatRule.resourceId(), "test", repeat, Set.of(block)));
 
         Properties overlay = new Properties();
         overlay.setProperty("method", "overlay_ctm");
@@ -561,6 +572,37 @@ final class SynapheiaPrototypeTest {
     }
 
     @Test
+    void staggeredRepeatUsesAllTilesAndSeparatesEveryEdgeNeighbour() {
+        var selection = SynapheiaRepeatSelection.STAGGERED_RANDOM;
+        Set<Integer> seen = new java.util.HashSet<>();
+        int changedAfterSixCells = 0;
+        for (int x = -24; x <= 24; x++) {
+            for (int z = -24; z <= 24; z++) {
+                int y = -13;
+                int tile = selection.tileIndex(x, y, z, Direction.UP);
+                seen.add(tile);
+                assertEquals(tile, selection.tileIndex(x, y, z, Direction.NORTH));
+                assertNotEquals(tile, selection.tileIndex(x + 1, y, z, Direction.UP));
+                assertNotEquals(tile, selection.tileIndex(x, y + 1, z, Direction.NORTH));
+                assertNotEquals(tile, selection.tileIndex(x, y, z + 1, Direction.UP));
+                if (tile != selection.tileIndex(x + 6, y, z, Direction.UP)) {
+                    changedAfterSixCells++;
+                }
+            }
+        }
+        assertEquals(IntStream.range(0, 36).boxed().collect(java.util.stream.Collectors.toSet()), seen);
+        assertTrue(changedAfterSixCells > 2000);
+    }
+
+    @Test
+    void tiledSlopesUseCanonicalAgedTextureDirectory() {
+        ErydonCtmService service = ErydonCtmService.get(null);
+        assertEquals("portorium_tiled", service.slopeCtmSetName("portorium_tiled_slope"));
+        assertEquals("portorium_aged_tiled", service.slopeCtmSetName("portorium_aged_tiled_slope_shallow_upper"));
+        assertEquals("portorium_aged", service.slopeCtmSetName("portorium_aged_slope_shallow_upper"));
+    }
+
+    @Test
     void connectedTextureMapCoversAllFortySevenCanonicalMasks() {
         Set<Integer> tileIndices = IntStream.range(0, 256)
                 .filter(SynapheiaPrototypeTest::isCanonicalConnectionMask)
@@ -574,6 +616,7 @@ final class SynapheiaPrototypeTest {
     void everyProductionErydonRuleUsesTheSupportedSharedEngines() throws Exception {
         Path namespaceRoot = Path.of("src/main/resources/assets/minecraft");
         int repeatRules = 0;
+        int staggeredRepeatRules = 0;
         int overlayRules = 0;
         int sourceOverlayRules = 0;
         int ruleConnectedOverlays = 0;
@@ -614,7 +657,12 @@ final class SynapheiaPrototypeTest {
                     assertEquals(36, rule.tiles().size(), relative);
                 }
                 if (rule.method() == SynapheiaManifest.Method.REPEAT) {
-                    repeatRules++;
+                    if (rule.repeatSelection() == SynapheiaRepeatSelection.STAGGERED_RANDOM) {
+                        staggeredRepeatRules++;
+                        assertTrue(blocks.stream().allMatch(block -> block.getPath().contains("_tiled_")), relative);
+                    } else {
+                        repeatRules++;
+                    }
                 } else {
                     overlayRules++;
                     assertEquals(14, rule.blocks().size(), path.toString());
@@ -635,6 +683,7 @@ final class SynapheiaPrototypeTest {
         assertEquals(27 * 6, georgianArches.size(), "Every Georgian material and finish needs its own native rule");
         assertEquals(27 * 5, grandCopings.size(), "Every Grand Coping material and finish needs its own native rule");
         assertEquals(1322 + 27 * 6 + 27 * 5, repeatRules); // Existing families, Georgian arches and Grand Coping.
+        assertEquals(3 * 2, staggeredRepeatRules); // Tiled pilot stones and finishes.
         assertEquals(192, overlayRules);
         assertEquals(192, sourceOverlayRules);
         assertEquals(192, ruleConnectedOverlays);

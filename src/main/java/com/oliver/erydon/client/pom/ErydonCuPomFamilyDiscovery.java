@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.pom;
 
 import com.oliver.erydon.Erydon;
+import com.oliver.erydon.client.model.SynapheiaRepeatSelection;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
@@ -20,9 +21,13 @@ import java.util.TreeMap;
 final class ErydonCuPomFamilyDiscovery {
     private static final List<String> ROOTS = List.of("optifine/ctm", "mcpatcher/ctm");
 
-    record Family(String name, List<Identifier> phases) {
+    record Family(String name, List<Identifier> phases, boolean tileLocal) {
         Family {
             phases = List.copyOf(phases);
+        }
+
+        Family(String name, List<Identifier> phases) {
+            this(name, phases, false);
         }
     }
 
@@ -55,7 +60,10 @@ final class ErydonCuPomFamilyDiscovery {
                     .map(Identifier::toString)
                     .reduce((left, right) -> left + "\n" + right)
                     .orElseThrow();
-            uniqueFamilies.putIfAbsent(key, family);
+            Family previous = uniqueFamilies.putIfAbsent(key, family);
+            if (previous != null && previous.tileLocal() != family.tileLocal()) {
+                throw invalid(entry.getKey(), "the same sprites cannot use both grid and staggered POM");
+            }
         }
         if (uniqueFamilies.isEmpty()) {
             throw new IllegalArgumentException("No active 6x6 repeat CTM families target ERYDON blocks");
@@ -84,7 +92,9 @@ final class ErydonCuPomFamilyDiscovery {
         if (distinct.size() != phases.size()) {
             throw invalid(resourceId, "repeat phases must use 36 distinct sprite identifiers");
         }
-        return new Family(familyName(resourceId, phases), phases);
+        boolean tileLocal = SynapheiaRepeatSelection.fromProperties(properties)
+                == SynapheiaRepeatSelection.STAGGERED_RANDOM;
+        return new Family(familyName(resourceId, phases), phases, tileLocal);
     }
 
     private static Properties loadProperties(Identifier resourceId, byte[] bytes) {

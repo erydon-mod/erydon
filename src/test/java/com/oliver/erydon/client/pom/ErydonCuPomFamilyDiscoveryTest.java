@@ -8,7 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ErydonCuPomFamilyDiscoveryTest {
     @Test
@@ -36,6 +38,18 @@ class ErydonCuPomFamilyDiscoveryTest {
                 id("optifine/ctm/glacium_rock/a.properties"), bytes(invalid));
 
         assertThrows(IllegalArgumentException.class, () -> ErydonCuPomFamilyDiscovery.discover(rules));
+    }
+
+    @Test
+    void distinguishesTileLocalAndGridFamiliesInTheSameLookup() {
+        var families = ErydonCuPomFamilyDiscovery.discover(Map.of(
+                id("optifine/ctm/aganite/base.properties"), bytes(repeat("erydon:aganite_block")),
+                id("optifine/ctm/aganite_tiled/base.properties"), bytes(repeat("erydon:aganite_tiled_block")
+                        + "synapheiaRepeatSelection=staggered_random\n")));
+
+        assertEquals(2, families.size());
+        assertFalse(families.get(0).tileLocal());
+        assertTrue(families.get(1).tileLocal());
     }
 
     private static String repeat(String matchBlock) {

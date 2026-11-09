@@ -436,6 +436,12 @@
     "erydon:striatus_rusticated_slope_vertical",
     "erydon:striatus_slope_vertical",
     "erydon:striatus_trim_bronze_slope_vertical",
-    "erydon:striatus_trim_silver_slope_vertical"
+    "erydon:striatus_trim_silver_slope_vertical",
+    "erydon:calacattum_aged_tiled_slope_vertical",
+    "erydon:calacattum_tiled_slope_vertical",
+    "erydon:gelastrum_aged_tiled_slope_vertical",
+    "erydon:gelastrum_tiled_slope_vertical",
+    "erydon:portorium_aged_tiled_slope_vertical",
+    "erydon:portorium_tiled_slope_vertical"
   ]
 }
