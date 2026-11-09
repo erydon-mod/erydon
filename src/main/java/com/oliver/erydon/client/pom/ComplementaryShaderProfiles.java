@@ -13,7 +13,8 @@ public final class ComplementaryShaderProfiles {
             "a4c4e2156ad5aeb66c0ad495a2721ea092952f2cdebfaaf89a20dfa3409ef2e8", "r5.9_dev5",
             "b29be050d6296bc5df769a66e351adbaaa9108eec801eb0442137a7a81266ab7", "r5.9.3 / r5.9.4_dev1",
             "d44f78b1bc01ec483fdbe70f812ee6752e57d4d203123950a1fbd398c57c73a2", "r5.10_dev2",
-            "96a0cc7b19d08cde82665295bcc2078087963cb2a8e3dea36dc0415010da9615", "Reimagined r5.10_dev3");
+            "96a0cc7b19d08cde82665295bcc2078087963cb2a8e3dea36dc0415010da9615", "Reimagined r5.10_dev3",
+            "c7f2c6be3bb48a7aa757600ec7c6e44e7b03a9625bf061d03139546237b780f2", "r5.10_dev5");
     private static final String OLD_PROPERTIES =
             "4ab67e840f6daeb5d34260acea26f41fa64370c7da23a1efbb5eb8ca443e8f75";
 
