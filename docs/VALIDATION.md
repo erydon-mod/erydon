@@ -5,7 +5,7 @@ geology, form and colour members, and synchronises searchable item tags with
 the block tags, including the material/style/colour namespace bridges.
 `verifyCatalogueTags`, included in `check`, rejects new coverage gaps. Internal
 blocks without player items are excluded from item tags; legacy aliases are
-preserved. Full-block tags contain all 440 full cubes and exclude partial shapes.
+preserved. Full-block tags contain all full cubes and exclude partial shapes.
 Gothic and Gothic Ornate have separate tags; Byzantine and Guilloche share
 search vocabulary. Geology follows each material's plain block classification,
 including its contribution to mixed weaves.

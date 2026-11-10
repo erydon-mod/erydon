@@ -1,0 +1,7 @@
+{
+  "parent": "erydon:block/layer/slice_vertical/slice_vertical_size14",
+  "textures": {
+    "texture": "minecraft:optifine/ctm/hesperion/0",
+    "particle": "minecraft:optifine/ctm/hesperion/0"
+  }
+}

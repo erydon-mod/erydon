@@ -1,0 +1,9 @@
+{
+    "multipart":  [
+                      {
+                          "apply":  {
+                                        "model":  "erydon:block/internal/wrapped/brectite_tiled_layer_vertical"
+                                    }
+                      }
+                  ]
+}

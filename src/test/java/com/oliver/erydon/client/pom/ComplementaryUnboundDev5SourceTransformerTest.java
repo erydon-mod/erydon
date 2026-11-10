@@ -13,6 +13,9 @@ class ComplementaryUnboundDev5SourceTransformerTest {
     private static final String HELPER = """
             uniform sampler2D erydonCtmPomLookup;
             int erydonCtmPomFindRecord(vec2 uv, vec2 size) { return 0; }
+            bool erydonCtmPomTiledTag(float renderType) { return false; }
+            bool erydonCtmPomReadTiledPair(float renderType, int record, vec2 atlasSize,
+                    out vec4 partner, out int mode) { return false; }
             void erydonCtmPomApplyExactBounds(vec2 uv, vec2 size, int record,
                     inout vec4 bounds, inout vec2 signValue, inout vec2 radius, inout vec2 midpoint) {}
             vec2 erydonCtmPomAtlasUv(vec2 value) { return value; }
@@ -62,12 +65,19 @@ class ComplementaryUnboundDev5SourceTransformerTest {
         assertFalse(result.vertexText().contains("if (mat == 32120)"),
                 "Cropped elements need full sprite bounds regardless of their finish material ID");
         assertTrue(result.vertexText().contains("erydonCtmPomApplyExactBounds("));
+        assertTrue(result.vertexText().contains("flat out vec4 erydonPomTiledPartner;"));
+        assertTrue(result.vertexText().contains("erydonPomTiledMode = -1;"));
+        assertTrue(result.vertexText().contains("erydonCtmPomReadTiledPair(mc_Entity.y,"));
         assertTrue(result.fragmentText().contains("flat in int erydonPomRecord;"));
+        assertTrue(result.fragmentText().contains("flat in int erydonPomTiledMode;"));
         assertTrue(result.fragmentText().contains("bool skipPom = mat == 32120 && erydonPomRecord < 0;"));
         assertTrue(result.fragmentText().contains("coord = erydonCtmPomAtlasUv(coord);"));
         assertTrue(result.fragmentText().contains("newCoord = erydonCtmPomAtlasUv(localCoord);"));
         assertTrue(result.fragmentText().contains("vec2 parallaxCoord = erydonCtmPomAtlasUv("));
         assertTrue(result.fragmentText().contains("vec2 atlasCoord = erydonCtmPomAtlasUv(texCoord);"));
+        assertTrue(result.fragmentText().contains("vec4 specularMap = texture2D(specular, texCoordM);"));
+        assertTrue(result.fragmentText().contains(
+                "if (erydonPomTiledMode >= 0) specularMap = textureGrad(specular, texCoordM, dcdx, dcdy);"));
     }
 
     @Test
@@ -125,6 +135,9 @@ class ComplementaryUnboundDev5SourceTransformerTest {
                         FRAGMENT_SOURCE.replace(
                                 "vec2 atlasCoord = fract(texCoord) * vTexCoordAM.pq + vTexCoordAM.st;",
                                 "vec2 atlasCoord = fract(texCoord);")),
+                new SourcePair(VERTEX_SOURCE,
+                        FRAGMENT_SOURCE.replace("vec4 specularMap = texture2D(specular, texCoordM);",
+                                "vec4 specularMap = vec4(0.0);")),
                 new SourcePair(VERTEX_SOURCE,
                         FRAGMENT_SOURCE.replace("bool skipPom = false;",
                                 "bool skipPom = false;\n    bool skipPom = false;"))
@@ -218,6 +231,7 @@ class ComplementaryUnboundDev5SourceTransformerTest {
             }
             void material() {
                 bool skipPom = false;
+                vec4 specularMap = texture2D(specular, texCoordM);
             }
             """;
 

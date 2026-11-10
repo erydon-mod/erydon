@@ -1,0 +1,6 @@
+{
+  "parent": "erydon:block/layer/layer_multiface/parent/height6",
+  "textures": {
+    "texture": "minecraft:optifine/ctm/chrysonyx_aged/0"
+  }
+}

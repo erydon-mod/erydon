@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/snow_height14",
+  "textures": {
+    "texture": "minecraft:optifine/ctm/latmion_aged/0",
+    "particle": "minecraft:optifine/ctm/latmion_aged/0"
+  }
+}

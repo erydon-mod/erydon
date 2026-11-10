@@ -1,5 +1,6 @@
 package com.oliver.erydon.client.model;
 
+import com.oliver.erydon.client.model.ErydonCtmService.FaceSprites;
 import com.oliver.erydon.Erydon;
 import com.oliver.erydon.migration.ErydonIdMigration;
 import com.oliver.erydon.block.SlopeBlock;
@@ -8,14 +9,12 @@ import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.enums.BlockHalf;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.render.model.json.ModelOverrideList;
 import net.minecraft.client.render.model.json.ModelTransformation;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
 import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -78,7 +77,7 @@ public final class SlopeBakedModel implements BakedModel, FabricBakedModel {
                     ? rotationForFacing(state.get(SlopeBlock.FACING))
                     : normalRotationForState(state);
             FixedSlopeRotation transform = FixedSlopeRotation.of(xDegrees, yDegrees);
-            FaceSprites sprites = repeatCtmSprites(state, pos, particle);
+            FaceSprites sprites = ErydonCtmService.slopeSprites(state, pos, particle);
             if (state.get(SlopeBlock.SHAPE) != SlopeBlock.SlopeShape.STRAIGHT) {
                 emitNativeCornerSlope(state, context, sprites, transform);
             } else {
@@ -405,35 +404,6 @@ public final class SlopeBakedModel implements BakedModel, FabricBakedModel {
         return shape == SlopeBlock.SlopeShape.OUTER_LEFT || shape == SlopeBlock.SlopeShape.OUTER_RIGHT;
     }
 
-    private static FaceSprites repeatCtmSprites(BlockState state,
-                                                BlockPos pos,
-                                                Sprite fallback) {
-        Identifier blockId = Registries.BLOCK.getId(state.getBlock());
-        if (blockId == null) {
-            return face -> fallback;
-        }
-
-        ErydonCtmService ctmService = ErydonCtmService.get(MinecraftClient.getInstance().getResourceManager());
-        String ctmSet = ctmService.slopeCtmSetName(blockId.getPath());
-        if (ctmSet == null) {
-            return face -> fallback;
-        }
-
-        Sprite[] spriteCache = new Sprite[SlopeQuadUtil.DIRECTION_COUNT];
-        return face -> {
-            if (face == null) {
-                return fallback;
-            }
-            Sprite cached = spriteCache[face.ordinal()];
-            if (cached == null) {
-                cached = ctmService.resolveSlopeRepeatSprite(state, pos, face, ctmSet);
-                spriteCache[face.ordinal()] = cached;
-            }
-            return cached;
-        };
-    }
-
-
     public static Identifier modelId(String blockPath, String suffix) {
         String resourcePath = ErydonIdMigration.legacyResourcePath(blockPath);
         boolean aged = resourcePath.endsWith("_aged");
@@ -481,10 +451,6 @@ public final class SlopeBakedModel implements BakedModel, FabricBakedModel {
         return Math.floorMod(tileY, 6) * 6 + Math.floorMod(tileX, 6);
     }
 
-    @FunctionalInterface
-    private interface FaceSprites {
-        Sprite sprite(Direction face);
-    }
 
     private static int normalRotationForState(BlockState state) {
         return normalRotationForState(

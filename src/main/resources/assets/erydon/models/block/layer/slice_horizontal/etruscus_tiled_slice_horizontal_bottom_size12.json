@@ -1,0 +1,7 @@
+{
+  "parent": "erydon:block/layer/slice_horizontal/slice_horizontal_bottom_size12",
+  "textures": {
+    "texture": "minecraft:optifine/ctm/etruscus/0",
+    "particle": "minecraft:optifine/ctm/etruscus/0"
+  }
+}

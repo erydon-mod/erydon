@@ -11,7 +11,7 @@ import java.util.Set;
 public final class ErydonBlockCategories {
     private static final Set<String> MATERIAL_PREFIXES = Set.copyOf(ErydonMaterialSources.materialPrefixes());
     private static final Set<String> NON_STANDARD_FINISH_TOKENS = Set.of(
-            "aged", "ashlar", "hewn", "rusticated", "rock", "weave", "herringbone",
+            "aged", "ashlar", "hewn", "rusticated", "rock", "weave", "herringbone", "tiled",
             "trim", "guilloche", "quatrefoil", "rosette", "rose", "diaphanes");
 
     private ErydonBlockCategories() {
@@ -239,6 +239,10 @@ public final class ErydonBlockCategories {
         }
         if (path.contains("_herringbone_")) {
             terms.add("zigzag");
+        }
+        if (path.contains("_tiled_")) {
+            addAll(terms, "tiled", "square tile", "stone tile", "grout", "paving");
+            terms.add(Text.translatable("search.erydon.tiled").getString());
         }
 
         return List.copyOf(terms);

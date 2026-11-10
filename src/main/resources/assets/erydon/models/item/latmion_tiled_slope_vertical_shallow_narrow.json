@@ -1,0 +1,6 @@
+{
+    "parent":  "erydon:block/internal/wrapped/latmion_tiled_slope_vertical_shallow_narrow",
+    "textures":  {
+                     "texture":  "minecraft:optifine/ctm/latmion/0"
+                 }
+}

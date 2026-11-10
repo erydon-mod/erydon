@@ -75,16 +75,17 @@ public final class SynapheiaModelLoadingPlugin
                 ModernArchCtmModelLoadingPlugin.REPEAT_CTM_PHASE, CTM_PHASE);
         pluginContext.modifyModelAfterBake().register(CTM_PHASE, (model, context) -> {
             if (model == null || !(context.id() instanceof ModelIdentifier modelId)
-                    || "inventory".equals(modelId.getVariant())) {
-                return model;
-            }
-            if (!ownsCtmModel(modelId)) {
+                    || !Erydon.MOD_ID.equals(modelId.getNamespace())) {
                 return model;
             }
             Identifier blockId = new Identifier(modelId.getNamespace(), modelId.getPath());
             SynapheiaBlockPlan plan = snapshot.planFor(blockId);
             if (plan == null) {
                 return model;
+            }
+            if ("inventory".equals(modelId.getVariant())) {
+                SynapheiaManifest.Rule groutRule = plan.previewGroutRule();
+                return groutRule == null ? model : new SynapheiaGroutPreviewModel(model, groutRule);
             }
             return new SynapheiaRepeatBakedModel(model, modelId, plan, snapshot);
         });

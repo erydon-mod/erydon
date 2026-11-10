@@ -28,16 +28,14 @@ class ShallowSlopePreviewTest {
     void previewsMatchPlacedGeometryForBothVariantsAllShapesAndRotations() throws Exception {
         try (SpriteContents contents = contents()) {
             Sprite sprite = new TestSprite(contents);
-            Class<?> spritesType = Class.forName(ShallowSlopeBakedModel.class.getName() + "$FaceSprites");
-            Object sprites = Proxy.newProxyInstance(getClass().getClassLoader(),
-                    new Class<?>[]{spritesType}, (proxy, method, args) -> null);
+            ErydonCtmService.FaceSprites sprites = face -> null;
             int configurations = 0;
             for (boolean upper : new boolean[]{false, true}) {
                 for (SlopeShape shape : SlopeShape.values()) {
                     String methodName = shape == SlopeShape.STRAIGHT ? "emitNativeStraightSlope"
                             : isOuter(shape) ? "emitNativeOuterCorner" : "emitNativeInnerCorner";
                     Method emit = ShallowSlopeBakedModel.class.getDeclaredMethod(methodName,
-                            RenderContext.class, spritesType, FixedSlopeRotation.class, boolean.class);
+                            RenderContext.class, ErydonCtmService.FaceSprites.class, FixedSlopeRotation.class, boolean.class);
                     emit.setAccessible(true);
                     for (int x : new int[]{0, 180}) {
                         for (int y : new int[]{0, 90, 180, 270}) {

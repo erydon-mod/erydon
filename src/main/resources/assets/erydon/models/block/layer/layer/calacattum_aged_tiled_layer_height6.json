@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/snow_height6",
+  "textures": {
+    "texture": "minecraft:optifine/ctm/calacattum_aged/0",
+    "particle": "minecraft:optifine/ctm/calacattum_aged/0"
+  }
+}

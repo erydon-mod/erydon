@@ -112,6 +112,24 @@ class ErydonCuPomNeighbourCacheTest {
         }
     }
 
+    @Test void groutBoundsTheRayWithoutReadingAProjectedNeighbour() {
+        InstalledShaderTestSupport.ensureContext();
+        byte[] lookup = ErydonCuPomLookupLayout.encode(ATLAS, ATLAS, List.of(BOUNDS), List.of(true)).rgba();
+        try (Gpu gpu = new Gpu()) {
+            gpu.upload(lookup);
+            gpu.basis(new float[]{1, 0, 0}, new float[]{0, 0, 1}, new float[]{0, 1, 0});
+
+            int phase = 14;
+            var source = BOUNDS.get(phase);
+            float[] crossed = gpu.sample(phase, -1, new float[][]{{1.25f, -.2f}});
+            assertEquals((source.x() + 3.2f - .5f) / ATLAS + SPAN, crossed[0], .000003);
+            assertEquals((source.y() + 3.2f + .5f) / ATLAS, crossed[1], .000003);
+            assertEquals(8, crossed[2], 0, "Only current sprite lookup reads");
+
+            assertSample(gpu, phase, -1, new float[][]{{.25f, .4f}}, false, 0);
+        }
+    }
+
     private static void assertSample(Gpu gpu, int phase, int vertexRecord, float[][] samples,
                                      boolean mapped, int reads) {
         float[] actual = gpu.sample(phase, vertexRecord, samples);
@@ -166,6 +184,8 @@ class ErydonCuPomNeighbourCacheTest {
                     uniform vec4 vTexCoordAM;
                     uniform ivec2 atlasSize;
                     uniform int erydonPomRecord;
+                    const vec4 erydonPomTiledPartner = vec4(0.0);
+                    const int erydonPomTiledMode = -1;
                     uniform mat4 gbufferModelViewInverse;
                     uniform vec3 tangent, binormal, normal;
                     uniform int testCount;

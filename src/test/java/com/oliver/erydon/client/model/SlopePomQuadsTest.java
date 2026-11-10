@@ -18,11 +18,9 @@ class SlopePomQuadsTest {
     @Test
     void everyEmittedSlopeFaceHasStablePomBoundsAcrossRotationsAndVariants() throws Exception {
         int meshes = 0;
+        ErydonCtmService.FaceSprites sprites = face -> null;
         for (Class<?> model : List.of(SlopeBakedModel.class, ShallowSlopeBakedModel.class,
                 SlopeSteepBakedModel.class, SlopeVerticalBakedModel.class)) {
-            Class<?> spritesType = Class.forName(model.getName() + "$FaceSprites");
-            Object sprites = Proxy.newProxyInstance(model.getClassLoader(),
-                    new Class<?>[]{spritesType}, (proxy, method, args) -> null);
             for (Method method : model.getDeclaredMethods()) {
                 if (!List.of("emitNativeStraightSlope", "emitNativeOuterCorner",
                         "emitNativeInnerCorner", "emitPrism").contains(method.getName())) continue;

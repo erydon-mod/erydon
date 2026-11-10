@@ -75,6 +75,22 @@ class ErydonCuPomLookupLayoutTest {
     }
 
     @Test
+    void isolatedGroutKeepsItsExactBoundsWithoutShiftingStockRecords() {
+        var grout = new ErydonCuPomLookupPlan.SpritePhase(4096, 4096, 2048, 2048, 32, 32);
+        var encoded = ErydonCuPomLookupPlan.buildFamilies(
+                List.of(new ErydonCuPomLookupPlan.SpriteFamily("stone", standardPhases())), List.of(grout));
+        assertEquals(1, encoded.familyCount());
+        assertEquals(37, encoded.recordCount());
+        byte[] rgba = encoded.rgba();
+        assertEquals(35, ErydonCuPomLookupLayout.findRecord(rgba, standardX(35), standardY(35)));
+        assertEquals(36, ErydonCuPomLookupLayout.findRecord(rgba, 2079, 2079));
+        assertEquals(grout.bounds(), ErydonCuPomLookupLayout.readBounds(rgba, 36));
+        int groutCell = ErydonCuPomLookupLayout.OCCUPANCY_START
+                + 128 * ErydonCuPomLookupLayout.OCCUPANCY_WIDTH + 128;
+        assertEquals(1, rgba[groutCell * 4 + 2], "Grout samples stay within their own sprite");
+    }
+
+    @Test
     void rejectsIncompleteDuplicateMixedSizeAndAtlasMismatchInputs() {
         List<ErydonCuPomLookupPlan.SpritePhase> phases = standardPhases();
         assertThrows(IllegalArgumentException.class,

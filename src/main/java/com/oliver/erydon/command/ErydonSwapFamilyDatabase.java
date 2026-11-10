@@ -98,7 +98,9 @@ final class ErydonSwapFamilyDatabase {
             "_herringbone_bronze",
             "_herringbone_grout",
             "_rusticated",
-            "_hewn"
+            "_hewn",
+            "_tiled",
+            "_aged_tiled"
     );
 
     private static final Map<String, List<String>> EXTRA_PREFIX_VARIANTS = Map.ofEntries(
@@ -314,6 +316,8 @@ final class ErydonSwapFamilyDatabase {
         }
         for (String groupMaterial : EXTRA_GROUP_MATERIALS) {
             registerMaterialGroup(families, groupMaterial);
+            registerPrefix(families, groupMaterial + "_tiled");
+            registerPrefix(families, groupMaterial + "_aged_tiled");
         }
         // Inlays are finishes of their own, not part of the plain polished/honed set.
         for (String material : java.util.stream.Stream.concat(BASE_MATERIALS.stream(), EXTRA_GROUP_MATERIALS.stream()).toList()) {

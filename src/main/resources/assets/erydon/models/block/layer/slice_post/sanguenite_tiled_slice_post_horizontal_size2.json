@@ -1,0 +1,7 @@
+{
+  "parent": "erydon:block/layer/slice_post/slice_post_horizontal_size2",
+  "textures": {
+    "texture": "minecraft:optifine/ctm/sanguenite/0",
+    "particle": "minecraft:optifine/ctm/sanguenite/0"
+  }
+}

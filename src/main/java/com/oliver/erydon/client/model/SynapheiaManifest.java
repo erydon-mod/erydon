@@ -105,6 +105,23 @@ final class SynapheiaManifest {
         }
 
         OverlayLayer overlayLayer = OverlayLayer.CUTOUT_MIPPED;
+        SynapheiaRepeatSelection repeatSelection;
+        SynapheiaGrout grout = null;
+        try {
+            repeatSelection = SynapheiaRepeatSelection.fromProperties(properties);
+            if (properties.containsKey("synapheiaGrout")) {
+                grout = SynapheiaGrout.parse(properties.getProperty("synapheiaGrout"));
+            }
+        } catch (IllegalArgumentException exception) {
+            throw invalid(resourceId, exception.getMessage());
+        }
+        if (repeatSelection == SynapheiaRepeatSelection.STAGGERED_RANDOM
+                && (method != Method.REPEAT || Set.copyOf(tiles).size() != tiles.size())) {
+            throw invalid(resourceId, "staggered_random requires a repeat rule with 36 distinct tiles");
+        }
+        if (grout != null && repeatSelection != SynapheiaRepeatSelection.STAGGERED_RANDOM) {
+            throw invalid(resourceId, "synapheiaGrout requires staggered_random repeat selection");
+        }
         if (method == Method.REPEAT) {
             int width = parseInt(properties.getProperty("width", "0"), "width", resourceId);
             int height = parseInt(properties.getProperty("height", "0"), "height", resourceId);
@@ -150,7 +167,7 @@ final class SynapheiaManifest {
 
         return new Rule(resourceId, sourcePack, method, List.copyOf(tiles), faces,
                 Set.copyOf(blocks), matchTiles, overlayLayer, overlayShape, overlayConnection,
-                innerSeams, priority);
+                innerSeams, priority, repeatSelection, grout);
     }
 
     static Set<Identifier> parseBlocks(String value) {
@@ -421,7 +438,9 @@ final class SynapheiaManifest {
                 OverlayShape overlayShape,
                 OverlayConnection overlayConnection,
                 boolean innerSeams,
-                int priority) {
+                int priority,
+                SynapheiaRepeatSelection repeatSelection,
+                SynapheiaGrout grout) {
         Rule {
             LinkedHashSet<Identifier> canonicalBlocks = new LinkedHashSet<>(blocks);
             for (Identifier block : blocks) {
@@ -442,7 +461,7 @@ final class SynapheiaManifest {
              int priority) {
             this(resourceId, sourcePack, method, tiles, faces, blocks, matchTiles,
                     OverlayLayer.CUTOUT_MIPPED, OverlayShape.UNIT_FACE,
-                    OverlayConnection.BLOCK, innerSeams, priority);
+                    OverlayConnection.BLOCK, innerSeams, priority, SynapheiaRepeatSelection.GRID, null);
         }
 
         Rule(Identifier resourceId,
@@ -457,7 +476,7 @@ final class SynapheiaManifest {
              int priority) {
             this(resourceId, sourcePack, method, tiles, faces, blocks, matchTiles,
                     OverlayLayer.CUTOUT_MIPPED, overlayShape,
-                    OverlayConnection.BLOCK, innerSeams, priority);
+                    OverlayConnection.BLOCK, innerSeams, priority, SynapheiaRepeatSelection.GRID, null);
         }
 
         Rule(Identifier resourceId,
@@ -473,7 +492,7 @@ final class SynapheiaManifest {
              int priority) {
             this(resourceId, sourcePack, method, tiles, faces, blocks, matchTiles,
                     OverlayLayer.CUTOUT_MIPPED, overlayShape,
-                    overlayConnection, innerSeams, priority);
+                    overlayConnection, innerSeams, priority, SynapheiaRepeatSelection.GRID, null);
         }
 
         String id() {
@@ -483,7 +502,7 @@ final class SynapheiaManifest {
         Rule withTiles(List<Identifier> replacementTiles) {
             return new Rule(resourceId, sourcePack, method, replacementTiles, faces,
                     blocks, matchTiles, overlayLayer, overlayShape, overlayConnection,
-                    innerSeams, priority);
+                    innerSeams, priority, repeatSelection, grout);
         }
 
         boolean matches(Direction face, Identifier sourceSprite) {

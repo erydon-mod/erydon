@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "minecraft:optifine/ctm/borealis_aged/0",
+    "top": "minecraft:optifine/ctm/borealis_aged/0",
+    "side": "minecraft:optifine/ctm/borealis_aged/0"
+  }
+}

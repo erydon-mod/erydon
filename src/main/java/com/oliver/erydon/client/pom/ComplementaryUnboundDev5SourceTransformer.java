@@ -79,6 +79,9 @@ public final class ComplementaryUnboundDev5SourceTransformer {
     private static final Pattern SLOPE_COORD = Pattern.compile(
             "(?m)^(?<indent>[ \\t]*)vec2\\s+atlasCoord\\s*=\\s*fract\\s*\\(\\s*texCoord\\s*\\)"
                     + "\\s*\\*\\s*vTexCoordAM\\.pq\\s*\\+\\s*vTexCoordAM\\.st\\s*;[ \\t]*$");
+    private static final Pattern SPECULAR_SAMPLE = Pattern.compile(
+            "(?m)^(?<indent>[ \\t]*)vec4\\s+specularMap\\s*=\\s*texture2D\\s*\\("
+                    + "\\s*specular\\s*,\\s*texCoordM\\s*\\)\\s*;[ \\t]*$");
 
     public static Result adaptProperties(String contents, Mode mode) {
         return adaptProperties(contents, mode, matchesSupportedProperties(contents));
@@ -161,6 +164,7 @@ public final class ComplementaryUnboundDev5SourceTransformer {
         counts.put("fragment_final_coord", count(FINAL_COORD, fragmentSource));
         counts.put("fragment_shadow_coord", count(SHADOW_COORD, fragmentSource));
         counts.put("fragment_slope_coord", count(SLOPE_COORD, fragmentSource));
+        counts.put("fragment_specular_sample", count(SPECULAR_SAMPLE, fragmentSource));
         if (counts.values().stream().anyMatch(value -> value != 1)) {
             return unchanged(vertexSource, fragmentSource, true,
                     "ANCHOR_MISMATCH_NO_CHANGE", Map.copyOf(counts));
@@ -169,21 +173,29 @@ public final class ComplementaryUnboundDev5SourceTransformer {
         String vertexHelper = vertexHelperSource.stripTrailing();
         String fragmentHelper = fragmentHelperSource.stripTrailing();
         String vertexCandidate = replaceFirst(VERTEX_VTEX_DECLARATION, vertexSource,
-                match -> match.group() + "\n" + match.group("indent") + "flat out int erydonPomRecord;");
+                match -> match.group() + pomVaryings(match.group("indent"), "out"));
         vertexCandidate = replaceFirst(VERTEX_INSERT_MARKER, vertexCandidate,
                 match -> vertexHelper + "\n\n" + match.group());
         vertexCandidate = replaceFirst(VERTEX_BOUNDS, vertexCandidate,
                 match -> match.group() + "\n"
                         + match.group("indent")
                         + "erydonPomRecord = erydonCtmPomFindRecord(midCoord, vec2(atlasSize));\n"
+                        + match.group("indent") + "erydonPomTiledPartner = vec4(0.0);\n"
+                        + match.group("indent") + "erydonPomTiledMode = -1;\n"
                         + match.group("indent") + "if (erydonPomRecord >= 0) {\n"
+                        + match.group("indent") + "    bool erydonTiledDraw = erydonCtmPomTiledTag(mc_Entity.y);\n"
+                        + match.group("indent") + "    if ((erydonTiledDraw || mc_Entity.y == "
+                        + InlaySubstrateTransport.TILE_LOCAL_RENDER_TYPE
+                        + ".0) && erydonPomRecord < ERYDON_CTM_POM_TILE_LOCAL) erydonPomRecord += ERYDON_CTM_POM_TILE_LOCAL;\n"
                         + match.group("indent")
                         + "    erydonCtmPomApplyExactBounds(texCoord, vec2(atlasSize), erydonPomRecord, "
                         + "vTexCoordAM, signMidCoordPos, absMidCoordPos, midCoord);\n"
+                        + match.group("indent") + "    if (erydonTiledDraw) erydonCtmPomReadTiledPair(mc_Entity.y, "
+                        + "erydonPomRecord, vec2(atlasSize), erydonPomTiledPartner, erydonPomTiledMode);\n"
                         + match.group("indent") + "}");
 
         String fragmentCandidate = replaceFirst(FRAGMENT_VTEX_DECLARATION, fragmentSource,
-                match -> match.group() + "\n" + match.group("indent") + "flat in int erydonPomRecord;");
+                match -> match.group() + pomVaryings(match.group("indent"), "in"));
         fragmentCandidate = replaceFirst(FRAGMENT_INSERT_MARKER, fragmentCandidate,
                 match -> fragmentHelper + "\n\n" + match.group());
         fragmentCandidate = replaceFirst(SKIP_POM, fragmentCandidate,
@@ -200,6 +212,11 @@ public final class ComplementaryUnboundDev5SourceTransformer {
                         + "vec2 parallaxCoord = erydonCtmPomAtlasUv(coord + parallaxdir.xy * stepLC);");
         fragmentCandidate = replaceFirst(SLOPE_COORD, fragmentCandidate,
                 match -> match.group("indent") + "vec2 atlasCoord = erydonCtmPomAtlasUv(texCoord);");
+        // Paired rays can finish on another atlas sprite. Use the original UV
+        // gradients and retain the native declaration for the metal adapter.
+        fragmentCandidate = replaceFirst(SPECULAR_SAMPLE, fragmentCandidate,
+                match -> match.group() + "\n" + match.group("indent")
+                        + "if (erydonPomTiledMode >= 0) specularMap = textureGrad(specular, texCoordM, dcdx, dcdy);");
 
         Map<String, Integer> post = new LinkedHashMap<>();
         post.put("post_vertex_helper", occurrences(vertexCandidate, HELPER_SENTINEL));
@@ -214,6 +231,8 @@ public final class ComplementaryUnboundDev5SourceTransformer {
                 "erydonPomRecord = erydonCtmPomFindRecord(midCoord, vec2(atlasSize));"));
         post.put("post_vertex_record_gate", occurrences(vertexCandidate,
                 "if (erydonPomRecord >= 0)"));
+        post.put("post_vertex_tiled_pair", occurrences(vertexCandidate,
+                "erydonCtmPomReadTiledPair(mc_Entity.y,"));
         post.put("post_skip_pom", occurrences(fragmentCandidate,
                 "bool skipPom = mat == " + SPIRAL_MATERIAL_ID + " && erydonPomRecord < 0;"));
         post.put("post_read_normal", occurrences(fragmentCandidate,
@@ -224,6 +243,8 @@ public final class ComplementaryUnboundDev5SourceTransformer {
                 "vec2 parallaxCoord = erydonCtmPomAtlasUv("));
         post.put("post_slope_coord", occurrences(fragmentCandidate,
                 "vec2 atlasCoord = erydonCtmPomAtlasUv(texCoord);"));
+        post.put("post_tiled_specular_sample", occurrences(fragmentCandidate,
+                "if (erydonPomTiledMode >= 0) specularMap = textureGrad(specular, texCoordM, dcdx, dcdy);"));
         if (post.values().stream().anyMatch(value -> value != 1)) {
             counts.putAll(post);
             return unchanged(vertexSource, fragmentSource, true,
@@ -255,6 +276,13 @@ public final class ComplementaryUnboundDev5SourceTransformer {
             Map<String, Integer> counts
     ) {
         return new ProgramResult(vertexSource, fragmentSource, false, eligible, status, counts);
+    }
+
+    private static String pomVaryings(String indent, String qualifier) {
+        String prefix = "\n" + indent + "flat " + qualifier + " ";
+        return prefix + "int erydonPomRecord;"
+                + prefix + "vec4 erydonPomTiledPartner;"
+                + prefix + "int erydonPomTiledMode;";
     }
 
     private static String replaceFirst(Pattern pattern, String source, Replacer replacer) {

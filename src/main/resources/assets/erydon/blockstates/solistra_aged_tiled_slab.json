@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "erydon:block/slab/solistra_aged_tiled_slab"
+    },
+    "type=top": {
+      "model": "erydon:block/slab/solistra_aged_tiled_slab_top"
+    },
+    "type=double": {
+      "model": "erydon:block/block/solistra_aged_tiled_block"
+    }
+  }
+}

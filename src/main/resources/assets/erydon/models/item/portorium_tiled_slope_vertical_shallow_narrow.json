@@ -1,0 +1,6 @@
+{
+    "parent":  "erydon:block/internal/wrapped/portorium_tiled_slope_vertical_shallow_narrow",
+    "textures":  {
+                     "texture":  "minecraft:optifine/ctm/portorium/0"
+                 }
+}

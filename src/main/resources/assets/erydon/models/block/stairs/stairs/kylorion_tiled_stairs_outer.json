@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "side": "minecraft:optifine/ctm/kylorion/0",
+    "top": "minecraft:optifine/ctm/kylorion/0",
+    "bottom": "minecraft:optifine/ctm/kylorion/0"
+  }
+}

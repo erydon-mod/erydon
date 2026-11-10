@@ -25,14 +25,13 @@ public abstract class InlaySubstrateVertexMixin {
                                            ChunkVertexEncoder.Vertex[] vertices, int section) {
         // Independent +28 guard: a changed normal layout disables only this tagged mesh bridge.
         ColumnMeshNormalTransport.writeNormals(result, vertices);
-        int record = InlaySubstrateTransport.currentRecord();
+        short renderType = InlaySubstrateTransport.currentEncodedRenderType();
         var part = CornicePartMaterialTransport.current();
-        if ((record < 0 && part == null) || vertices.length != 4) return result;
+        if ((renderType == 0 && part == null) || vertices.length != 4) return result;
         // The guard verifies this exact bytecode layout before any payload can be active.
         long start = result - 4L * 40;
-        if (record >= 0) {
-            short encoded = InlaySubstrateTransport.encodedRenderType(record, InlaySubstrateTransport.currentRibbon());
-            for (int vertex = 0; vertex < 4; vertex++) MemoryUtil.memPutShort(start + vertex * 40L + 34, encoded);
+        if (renderType != 0) {
+            for (int vertex = 0; vertex < 4; vertex++) MemoryUtil.memPutShort(start + vertex * 40L + 34, renderType);
         }
         if (part != null && InlaySubstrateTransport.rendererSupported()) {
             var ids = contextHolder == null ? null

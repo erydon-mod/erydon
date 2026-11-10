@@ -66,7 +66,7 @@ python -m pip install -r requirements.txt
 
 The release-shaped output is written to:
 
-`build/libs/erydon-fabric-mc1.20.1-compat2-2.0.0.jar`
+`build/libs/erydon-fabric-mc1.20.1-compat2-2.0.2.jar`
 
 The standard `build` task runs compilation, tests, source audits, texture-alias
 validation, restored-family fixture checks, and the final JAR audit. For the

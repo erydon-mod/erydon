@@ -1,0 +1,7 @@
+{
+  "parent": "erydon:block/layer/slice_post/slice_post_horizontal_size10",
+  "textures": {
+    "texture": "minecraft:optifine/ctm/portorium_aged/0",
+    "particle": "minecraft:optifine/ctm/portorium_aged/0"
+  }
+}

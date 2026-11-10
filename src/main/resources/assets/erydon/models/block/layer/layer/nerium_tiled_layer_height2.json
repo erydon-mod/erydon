@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/snow_height2",
+  "textures": {
+    "texture": "minecraft:optifine/ctm/nerium/0",
+    "particle": "minecraft:optifine/ctm/nerium/0"
+  }
+}

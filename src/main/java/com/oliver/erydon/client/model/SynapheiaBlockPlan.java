@@ -51,6 +51,30 @@ final class SynapheiaBlockPlan {
         return !rules.repeatRules.isEmpty();
     }
 
+    SynapheiaManifest.Rule previewGroutRule() {
+        return rules.previewGroutRule;
+    }
+
+    SynapheiaManifest.Rule groutRule(Direction face, Identifier sourceSprite) {
+        if (rules.previewGroutRule == null) return null;
+        for (SynapheiaManifest.Rule rule : rules.repeatRules) {
+            if (rule.matches(face, sourceSprite)) return rule.grout() == null ? null : rule;
+        }
+        return null;
+    }
+
+    SynapheiaManifest.Rule staggeredRepeatRule(Direction face, Identifier sourceSprite) {
+        if (!rules.hasStaggeredRepeat) {
+            return null;
+        }
+        for (SynapheiaManifest.Rule rule : rules.repeatRules) {
+            if (rule.matches(face, sourceSprite)) {
+                return rule.repeatSelection() == SynapheiaRepeatSelection.STAGGERED_RANDOM ? rule : null;
+            }
+        }
+        return null;
+    }
+
     boolean isRepeatOutput(Identifier sprite) {
         return sprite != null && rules.repeatOutputTiles.contains(sprite);
     }
@@ -114,18 +138,24 @@ final class SynapheiaBlockPlan {
 
     static final class CompiledRules {
         private final List<SynapheiaManifest.Rule> repeatRules;
+        private final boolean hasStaggeredRepeat;
         private final List<SynapheiaManifest.Rule> overlayRules;
         private final Set<Identifier> repeatOutputTiles;
         private final SynapheiaManifest.Rule singleRepeatRule;
+        private final SynapheiaManifest.Rule previewGroutRule;
         private final boolean sourceShapedOverlays;
 
         private CompiledRules(List<SynapheiaManifest.Rule> repeatRules,
                               List<SynapheiaManifest.Rule> overlayRules,
                               Set<Identifier> repeatOutputTiles) {
             this.repeatRules = List.copyOf(repeatRules);
+            this.hasStaggeredRepeat = repeatRules.stream().anyMatch(
+                    rule -> rule.repeatSelection() == SynapheiaRepeatSelection.STAGGERED_RANDOM);
             this.overlayRules = List.copyOf(overlayRules);
             this.repeatOutputTiles = Set.copyOf(repeatOutputTiles);
             this.singleRepeatRule = repeatRules.size() == 1 ? repeatRules.get(0) : null;
+            this.previewGroutRule = repeatRules.stream().filter(rule -> rule.grout() != null)
+                    .findFirst().orElse(null);
             this.sourceShapedOverlays = overlayRules.stream().anyMatch(
                     rule -> rule.overlayShape() == SynapheiaManifest.OverlayShape.SOURCE);
         }

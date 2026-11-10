@@ -116,7 +116,7 @@ public final class ReiFullBlockSearchLaunchChecks {
                 checked++;
                 hash++;
             }
-            require(checked > 9000 && full == 440 && inlays > 0 && nativeFalsePositives == checked - full,
+            require(checked > 9000 && full == 440 + 54 && inlays > 0 && nativeFalsePositives == checked - full,
                     "Incomplete actual REI category catalogue coverage");
             EntryStack<?> slab = entry(new Identifier("erydon", "glacium_slab"), "Glacium Slab", "A full block supports this slab; blockade.");
             EntryStack<?> stairs = entry(new Identifier("erydon", "glacium_stairs"), "Glacium Stairs", "A full block supports these stairs; blockade.");

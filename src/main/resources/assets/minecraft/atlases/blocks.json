@@ -7,6 +7,11 @@
                     },
                     {
                         "type":  "directory",
+                        "source":  "optifine/ctm/tiled_grout",
+                        "prefix":  "optifine/ctm/tiled_grout/"
+                    },
+                    {
+                        "type":  "directory",
                         "source":  "optifine/ctm/aganite_aged",
                         "prefix":  "optifine/ctm/aganite_aged/"
                     },

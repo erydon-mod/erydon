@@ -1,0 +1,6 @@
+{
+  "parent": "erydon:block/layer/layer_multiface/parent/vertical_depth6",
+  "textures": {
+    "texture": "minecraft:optifine/ctm/calacattum/0"
+  }
+}

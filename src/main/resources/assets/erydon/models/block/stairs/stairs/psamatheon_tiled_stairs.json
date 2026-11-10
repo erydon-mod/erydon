@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "side": "minecraft:optifine/ctm/psamatheon/0",
+    "top": "minecraft:optifine/ctm/psamatheon/0",
+    "bottom": "minecraft:optifine/ctm/psamatheon/0"
+  }
+}

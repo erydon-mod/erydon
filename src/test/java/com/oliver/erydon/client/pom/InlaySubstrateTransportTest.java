@@ -1,5 +1,6 @@
 package com.oliver.erydon.client.pom;
 
+import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.minecraft.util.Identifier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -7,6 +8,7 @@ import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 
 import java.util.List;
+import java.lang.reflect.Proxy;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 
@@ -50,6 +52,42 @@ class InlaySubstrateTransportTest {
         assertEquals(17, InlaySubstrateTransport.pushRecord(-1));
         assertEquals(-1, InlaySubstrateTransport.pushRecord(-1));
         assertEquals(-1, InlaySubstrateTransport.currentRecord(), "Shader path has not passed preflight");
+    }
+
+    @Test void tiledDrawKeepsAnIndependentRenderTypeAndRestoresItsCaller() {
+        checkTiledScope(InlaySubstrateTransport.TILE_LOCAL_RENDER_TYPE);
+        checkTiledScope((short) 531);
+    }
+
+    private static void checkTiledScope(short renderType) {
+        QuadEmitter emitter = (QuadEmitter) Proxy.newProxyInstance(
+                QuadEmitter.class.getClassLoader(), new Class<?>[]{QuadEmitter.class}, (proxy, method, arguments) -> {
+                    assertEquals("emit", method.getName());
+                    assertEquals(renderType, InlaySubstrateTransport.currentEncodedRenderType());
+                    int previous = InlaySubstrateTransport.pushRecord(17);
+                    InlaySubstrateTransport.restoreRecord(previous);
+                    assertEquals(renderType, InlaySubstrateTransport.currentEncodedRenderType());
+                    return null;
+                });
+        InlaySubstrateTransport.pushRecord(31);
+        InlaySubstrateTransport.emitTileLocal(emitter, renderType);
+        assertEquals(31, InlaySubstrateTransport.pushRecord(-1));
+        assertEquals(0, InlaySubstrateTransport.currentEncodedRenderType());
+    }
+
+    @Test void tiledPairFitsThePositiveRenderTypesAndFallsBackOnMissingInputs() {
+        var families = IntStream.range(0, 57).mapToObj(i -> family("bank_" + i)).toList();
+        InlaySubstrateTransport.installRecords(families);
+        var first = families.get(0).phases().get(0);
+        var last = families.get(56).phases().get(31);
+        var outside = families.get(56).phases().get(32);
+        assertEquals(512, InlaySubstrateTransport.tiledRenderType(first, 0, 0));
+        assertEquals(25087, InlaySubstrateTransport.tiledRenderType(last, 3, 2));
+        assertEquals(Short.MAX_VALUE, InlaySubstrateTransport.tiledRenderType(outside, 0, 0));
+        assertEquals(Short.MAX_VALUE, InlaySubstrateTransport.tiledRenderType(first, 0, -1));
+        assertEquals(Short.MAX_VALUE, InlaySubstrateTransport.tiledRenderType(first, 4, 0));
+        assertEquals(Short.MAX_VALUE,
+                InlaySubstrateTransport.tiledRenderType(new Identifier("minecraft", "missingno"), 0, 0));
     }
 
     @Test void ribbonFlagRetainsEveryEncodablePhaseWithoutOverlappingOrdinaryQuads() {

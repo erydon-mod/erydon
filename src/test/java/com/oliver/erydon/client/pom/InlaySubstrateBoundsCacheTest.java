@@ -111,6 +111,8 @@ class InlaySubstrateBoundsCacheTest {
                     uniform ivec2 atlasSize;
                     uniform vec4 vTexCoordAM, erydonInlayBaseBounds;
                     uniform int erydonPomRecord, erydonInlaySubstrateRecord, erydonInlayRibbon;
+                    const vec4 erydonPomTiledPartner = vec4(0.0);
+                    const int erydonPomTiledMode = -1;
                     uniform mat4 gbufferModelViewInverse;
                     uniform vec3 tangent, binormal, normal;
                     uniform mat2 erydonInlayRibbonToBase;

@@ -17,6 +17,8 @@ const float ERYDON_CTM_POM_RECORD_TEXELS = 2.0;
 const float ERYDON_CTM_POM_ATLAS_QUANTUM = 16.0;
 const float ERYDON_CTM_POM_PHASES_PER_FAMILY = 36.0;
 const float ERYDON_CTM_POM_GRID_WIDTH = 6.0;
+// Records use at most 14 bits. The flag rides with the flat vertex record.
+const int ERYDON_CTM_POM_TILE_LOCAL = 16384;
 
 vec2 erydonCtmPomTexelUv(float linearIndex) {
     float y = floor(linearIndex / ERYDON_CTM_POM_LUT_SIZE.x);
@@ -132,10 +134,47 @@ int erydonCtmPomFindRecord(vec2 interiorUv, vec2 currentAtlasSize) {
         any(greaterThanEqual(atlasPx, boundsPx.xy + boundsPx.zw))) {
         return -1;
     }
-    return int(floor(record + 0.5));
+    return int(floor(record + 0.5)) + (entry.z > 0.5 ? ERYDON_CTM_POM_TILE_LOCAL : 0);
 }
 
 #ifdef ERYDON_CTM_POM_VERTEX_STAGE
+bool erydonCtmPomTiledTag(float renderType) {
+    return renderType >= 512.0 && renderType < 25088.0;
+}
+
+bool erydonCtmPomReadTiledPair(float renderType, int record, vec2 currentAtlasSize,
+                              out vec4 partnerBounds, out int mode) {
+    partnerBounds = vec4(0.0);
+    mode = -1;
+    if (record < 0 || !erydonCtmPomTiledTag(renderType)) return false;
+
+    // One pair is sent on both pieces. The selected stock phase is kept
+    // separate from the grout style and the orientation of the two strips.
+    int payload = int(renderType) - 512;
+    int stock = payload / 12;
+    int ordinal = (payload % 12) / 3;
+    int orientation = payload % 3;
+    vec4 counts = erydonCtmPomReadBytes(2.0);
+    int firstGrout = int(erydonCtmPomDecodeU16(counts.zw)) * int(ERYDON_CTM_POM_PHASES_PER_FAMILY);
+    int recordCount = int(erydonCtmPomDecodeU16(counts.xy));
+    if (stock >= firstGrout || firstGrout + 12 != recordCount) return false;
+
+    vec4 stockPx = erydonCtmPomReadBoundsPx(float(stock));
+    if (stockPx.z != stockPx.w) return false;
+    int tier = stockPx.z == 16.0 ? 0 : stockPx.z == 32.0 ? 1 : stockPx.z == 64.0 ? 2 : -1;
+    if (tier < 0) return false;
+    int grout = firstGrout + ordinal * 3 + tier;
+    int current = record % ERYDON_CTM_POM_TILE_LOCAL;
+    if (current != stock && current != grout) return false;
+
+    vec4 groutPx = erydonCtmPomReadBoundsPx(float(grout));
+    if (any(notEqual(stockPx.zw, groutPx.zw))) return false;
+    vec4 partnerPx = current == stock ? groutPx : stockPx;
+    partnerBounds = vec4(partnerPx.xy / currentAtlasSize, partnerPx.zw / currentAtlasSize);
+    mode = orientation + (current == grout ? 3 : 0);
+    return true;
+}
+
 void erydonCtmPomApplyExactBounds(
     vec2 atlasUv,
     vec2 currentAtlasSize,
@@ -145,7 +184,7 @@ void erydonCtmPomApplyExactBounds(
     inout vec2 spriteRadius,
     inout vec2 spriteMidpoint
 ) {
-    vec4 exactBounds = erydonCtmPomReadBoundsUv(float(record), currentAtlasSize);
+    vec4 exactBounds = erydonCtmPomReadBoundsUv(float(record % ERYDON_CTM_POM_TILE_LOCAL), currentAtlasSize);
     vec2 localUv = (atlasUv - exactBounds.xy) / exactBounds.zw;
     spriteBounds = exactBounds;
     localSign = localUv * 2.0 - 1.0;
@@ -236,7 +275,26 @@ bool erydonCtmPomRepeatDelta(vec2 localTiles, out vec2 repeatTiles) {
     return true;
 }
 
+vec2 erydonCtmPomTiledAtlasUv(vec2 unwrappedLocalUv) {
+    vec2 local = fract(unwrappedLocalUv);
+    int orientation = erydonPomTiledMode % 3;
+    vec2 aligned = local;
+    if (orientation == 1) aligned.x = 1.0 - aligned.x;
+    if (orientation == 2) aligned.y = 1.0 - aligned.y;
+    vec2 spritePixels = vec2(atlasSize) * vTexCoordAM.pq;
+    float width = (spritePixels.x >= 32.0 ? 2.0 : 1.0) / spritePixels.x;
+    bool useGrout = aligned.x < width || aligned.y < width;
+    bool currentIsGrout = erydonPomTiledMode >= 3;
+    vec4 bounds = useGrout == currentIsGrout ? vTexCoordAM : erydonPomTiledPartner;
+    // Grout repeats on the adjoining edge. Its next random stone phase is
+    // unknown, so an out-of-cell stone sample holds the selected phase's edge.
+    vec2 sampleLocal = useGrout ? local : unwrappedLocalUv;
+    vec2 halfTexel = 0.5 / spritePixels;
+    return bounds.xy + clamp(sampleLocal, halfTexel, 1.0 - halfTexel) * bounds.zw;
+}
+
 vec2 erydonCtmPomAtlasUv(vec2 unwrappedLocalUv) {
+    if (erydonPomTiledMode >= 0) return erydonCtmPomTiledAtlasUv(unwrappedLocalUv);
     vec2 wrapped = fract(unwrappedLocalUv);
     vec2 ordinaryUv = vTexCoordAM.st + wrapped * vTexCoordAM.pq;
     bool crossed =
@@ -247,6 +305,11 @@ vec2 erydonCtmPomAtlasUv(vec2 unwrappedLocalUv) {
     }
     int resolvedRecord = erydonCtmPomResolveFragmentRecord();
     if (resolvedRecord < 0) return ordinaryUv;
+    if (resolvedRecord >= ERYDON_CTM_POM_TILE_LOCAL) {
+        // A grout seam closes the height field. Keep the ray in the selected tile.
+        vec2 halfTexel = 0.5 / (vec2(atlasSize) * vTexCoordAM.pq);
+        return vTexCoordAM.st + clamp(unwrappedLocalUv, halfTexel, 1.0 - halfTexel) * vTexCoordAM.pq;
+    }
 
     vec2 localTile = floor(unwrappedLocalUv);
     if (erydonPomLastLocalTileValid && all(equal(localTile, erydonPomLastLocalTile))) {

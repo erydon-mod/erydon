@@ -18,6 +18,7 @@ import net.fabricmc.fabric.api.util.TriState;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.model.BakedModel;
+import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.util.ModelIdentifier;
 import net.minecraft.registry.Registries;
@@ -84,6 +85,14 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
     }
 
     @Override
+    public List<BakedQuad> getQuads(BlockState state, Direction face, Random random) {
+        List<BakedQuad> quads = wrapped.getQuads(state, face, random);
+        SynapheiaManifest.Rule grout = plan.previewGroutRule();
+        return grout == null || snapshot.generation() != SynapheiaService.current().generation()
+                ? quads : SynapheiaGroutPreviewModel.withGrout(quads, grout);
+    }
+
+    @Override
     @SuppressWarnings("removal")
     public void emitBlockQuads(BlockRenderView view,
                                BlockState state,
@@ -101,6 +110,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         boolean geometryPomFallback = projectedRepeatGeometry
                 && ErydonCuPomRuntimeState.requiresGeometryFallback();
         boolean transportSubstrate = plan.hasSourceShapedOverlay() && InlaySubstrateTransport.supportsContext(context);
+        boolean transportTiled = plan.previewGroutRule() != null && InlaySubstrateTransport.supportsTileLocalContext(context);
         RenderCallState renderCall = new RenderCallState(plan.hasOverlay(), metricsEnabled);
         boolean noExternalTransforms = !context.hasTransform();
         context.pushTransform(quad -> {
@@ -110,9 +120,16 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             Identifier overlaySourceSprite = resolveOverlaySourceSprite(
                     blockId, sourceSprite, overlaySourceSpriteOverride);
             Direction face = repeatProjectionFace(blockId, quad.lightFace(), quad.nominalFace(),quad.tag());
-            SynapheiaManifest.Rule repeatRule = projectedRepeatGeometry
-                    ? plan.repeatRuleForProjectedGeometry(face)
-                    : resolveRepeatRule(plan, face, sourceSprite, overlaySourceSpriteOverride);
+            SynapheiaManifest.Rule groutRule = plan.groutRule(face, overlaySourceSprite);
+            boolean slopeAlreadySelected = groutRule != null && overlaySourceSpriteOverride != null;
+            // A regular Tiled model starts on stock tile zero. A slope has already selected its phase.
+            SynapheiaManifest.Rule repeatRule;
+            if (groutRule != null) {
+                repeatRule = slopeAlreadySelected ? null : groutRule;
+            } else {
+                repeatRule = projectedRepeatGeometry ? plan.repeatRuleForProjectedGeometry(face)
+                        : resolveRepeatRule(plan, face, sourceSprite, overlaySourceSpriteOverride);
+            }
             if (renderCall.tracksOverlays()) {
                 if (plan.hasSourceShapedOverlay()) {
                     observeOverlays(renderCall, quad, plan.overlayRules(face, overlaySourceSprite),
@@ -125,15 +142,22 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             SynapheiaCellGeometry.Cell cell = repeatRule == null || geometryPomFallback
                     ? null : SynapheiaCellGeometry.singleCell(face, quad);
             RepeatDisposition disposition = repeatDisposition(repeatRule, cell);
-            if (disposition == RepeatDisposition.STREAM_UNCHANGED) {
-                renderCall.recordStreamedSurface();
-            } else if (disposition == RepeatDisposition.STREAM_SINGLE_CELL) {
-                applySingleCellRepeat(quad, repeatRule, state, pos, cell, face);
-                renderCall.recordStreamedSurface();
-            } else {
+            if (disposition == RepeatDisposition.CAPTURE_CROSS_CELL) {
                 renderCall.captureCrossCell(capture(quad, repeatRule, face));
+                return false;
             }
-            return disposition.streamsOriginal();
+            Sprite baseSprite = disposition == RepeatDisposition.STREAM_SINGLE_CELL
+                    ? applySingleCellRepeat(quad, repeatRule, state, pos, cell, face) : capturedSprite;
+            if (groutRule != null) {
+                if (slopeAlreadySelected && !groutRule.tiles().contains(sourceSprite)) {
+                    int phase = groutRule.repeatSelection().tileIndex(pos.getX(), pos.getY(), pos.getZ(), face);
+                    baseSprite = SynapheiaService.sprites(snapshot, groutRule).get(phase);
+                }
+                renderCall.captureGrout(new GroutQuad(capture(quad, groutRule, face, baseSprite), baseSprite));
+                return false;
+            }
+            renderCall.recordStreamedSurface();
+            return true;
         });
         try {
             if (ArchQuadSources.canCullThroughSynapheia(wrapped, !noExternalTransforms)) {
@@ -152,7 +176,12 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         Map<OverlayKey, OverlayTile> selectedOverlays = renderCall.overlayCount() == 0
                 ? Map.of() : new LinkedHashMap<>(6);
         for (CapturedQuad quad : renderCall.crossCellQuads()) {
-            emitted += emitRepeat(emitter, quad, quad.repeatRule(), state, pos, geometryPomFallback);
+            emitted += emitRepeat(emitter, quad, quad.repeatRule(), state, pos, geometryPomFallback, transportTiled);
+        }
+        for (GroutQuad grout : renderCall.groutQuads()) {
+            CapturedQuad quad = grout.source();
+            Direction face = quad.nominalFace() == null ? quad.lightFace() : quad.nominalFace();
+            emitted += emitGrout(emitter, quad, quad.cullFace(), face, quad.vertices(), grout.sprite(), transportTiled);
         }
         for (Map.Entry<OverlayKey, SynapheiaManifest.Rule> entry : renderCall.overlayEntries()) {
             emitOverlay(emitter, neighbourCache, selectedOverlays, state, pos,
@@ -291,7 +320,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         Direction face = quad.lightFace();
         if (repeatRule != null) {
             // The base's pending repeat operation and overlay both use this exact cell projection.
-            int phase = ErydonCtmService.repeatTileIndex(pos.getX() + cell.offsetX(face),
+            int phase = repeatRule.repeatSelection().tileIndex(pos.getX() + cell.offsetX(face),
                     pos.getY() + cell.offsetY(face), pos.getZ() + cell.offsetZ(face), face);
             return InlaySubstrateTransport.recordForSprite(repeatRule.tiles().get(phase));
         }
@@ -397,6 +426,12 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
 
     private static CapturedQuad capture(MutableQuadView quad,
                                         SynapheiaManifest.Rule repeatRule, Direction projectionFace) {
+        return capture(quad, repeatRule, projectionFace, null);
+    }
+
+    private static CapturedQuad capture(MutableQuadView quad,
+                                        SynapheiaManifest.Rule repeatRule, Direction projectionFace,
+                                        Sprite normalizeTo) {
         List<SpiralStairCtmGeometry.Vertex> vertices = new ArrayList<>(4);
         for (int vertexIndex = 0; vertexIndex < 4; vertexIndex++) {
             boolean hasNormal = quad.hasNormal(vertexIndex);
@@ -406,14 +441,23 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                     hasNormal ? quad.normalX(vertexIndex) : 0.0F,
                     hasNormal ? quad.normalY(vertexIndex) : 0.0F,
                     hasNormal ? quad.normalZ(vertexIndex) : 0.0F,
-                    quad.u(vertexIndex), quad.v(vertexIndex)
+                    normalizeTo == null ? quad.u(vertexIndex) : normalizeU(normalizeTo, quad.u(vertexIndex)),
+                    normalizeTo == null ? quad.v(vertexIndex) : normalizeV(normalizeTo, quad.v(vertexIndex))
             ));
         }
         return new CapturedQuad(projectionFace, quad.nominalFace(), quad.cullFace(),
                 quad.material(), quad.colorIndex(), quad.tag(), List.copyOf(vertices), repeatRule);
     }
 
-    private void applySingleCellRepeat(MutableQuadView quad,
+    private static float normalizeU(Sprite sprite, float u) {
+        return (u - sprite.getMinU()) / (sprite.getMaxU() - sprite.getMinU());
+    }
+
+    private static float normalizeV(Sprite sprite, float v) {
+        return (v - sprite.getMinV()) / (sprite.getMaxV() - sprite.getMinV());
+    }
+
+    private Sprite applySingleCellRepeat(MutableQuadView quad,
                                        SynapheiaManifest.Rule rule,
                                        BlockState state,
                                        BlockPos pos,
@@ -426,7 +470,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         int offsetX = cell.offsetX(face);
         int offsetY = cell.offsetY(face);
         int offsetZ = cell.offsetZ(face);
-        int tileIndex = ErydonCtmService.repeatTileIndex(
+        int tileIndex = rule.repeatSelection().tileIndex(
                 pos.getX() + offsetX, pos.getY() + offsetY, pos.getZ() + offsetZ, face);
         for (int vertex = 0; vertex < 4; vertex++) {
             quad.uv(vertex, SynapheiaCellGeometry.u(face, quad, vertex, cell),
@@ -435,7 +479,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         Direction nominal=quad.nominalFace();
         quad.cullFace(cullFaceForOffset(quad.cullFace(), offsetX, offsetY, offsetZ));
         quad.nominalFace(nominal);
-        quad.spriteBake(sprites.get(tileIndex), MutableQuadView.BAKE_NORMALIZED);
+        Sprite sprite = sprites.get(tileIndex);
+        quad.spriteBake(sprite, MutableQuadView.BAKE_NORMALIZED);
 
         if (SynapheiaMetrics.enabled()) {
             SynapheiaMetrics.event("stage_invoked", SynapheiaMode.SYNAPHEIA,
@@ -446,6 +491,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                             "emitted_surface_count", 1, "blockstate", state.toString()
                     ));
         }
+        return sprite;
     }
 
     private int emitRepeat(QuadEmitter emitter,
@@ -453,7 +499,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                            SynapheiaManifest.Rule rule,
                            BlockState state,
                            BlockPos pos,
-                           boolean geometryPomFallback) {
+                           boolean geometryPomFallback,
+                           boolean transportTiled) {
         List<SpiralStairCtmGeometry.Fragment> fragments =
                 SpiralStairCtmGeometry.split(quad.lightFace(), quad.vertices());
         if (fragments.isEmpty()) {
@@ -474,10 +521,24 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             int offsetX = SpiralStairCtmGeometry.offsetX(quad.lightFace(), fragment);
             int offsetY = SpiralStairCtmGeometry.offsetY(quad.lightFace(), fragment);
             int offsetZ = SpiralStairCtmGeometry.offsetZ(quad.lightFace(), fragment);
-            int tileIndex = ErydonCtmService.repeatTileIndex(
+            int tileIndex = rule.repeatSelection().tileIndex(
                     pos.getX() + offsetX, pos.getY() + offsetY, pos.getZ() + offsetZ,
                     quad.lightFace());
             Direction cullFace = cullFaceForOffset(quad.cullFace(), offsetX, offsetY, offsetZ);
+            Sprite sprite = sprites.get(tileIndex);
+
+            if (rule.grout() != null) {
+                List<SpiralStairCtmGeometry.Vertex> normalized = new ArrayList<>(vertices.size());
+                for (var cellVertex : vertices) {
+                    var vertex = cellVertex.vertex();
+                    normalized.add(new SpiralStairCtmGeometry.Vertex(vertex.x(), vertex.y(), vertex.z(),
+                            vertex.color(), vertex.lightmap(), vertex.hasNormal(), vertex.normalX(),
+                            vertex.normalY(), vertex.normalZ(), SpiralStairCtmGeometry.u(quad.lightFace(), cellVertex),
+                            SpiralStairCtmGeometry.v(quad.lightFace(), cellVertex)));
+                }
+                emitted += emitGrout(emitter, quad, cullFace, quad.lightFace(), normalized, sprite, transportTiled);
+                continue;
+            }
 
             for (List<SpiralStairCtmGeometry.CellVertex> primitive
                     : repeatPrimitives(vertices, geometryPomFallback)) {
@@ -486,7 +547,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                         ? padPomSafeTriangle(primitive.get(0), primitive.get(1), primitive.get(2))
                         : padTriangle(primitive.get(0), primitive.get(1), primitive.get(2)))
                         : primitive;
-                emitRepeatPrimitive(emitter, quad, cullFace, emittedVertices, sprites.get(tileIndex));
+                emitRepeatPrimitive(emitter, quad, cullFace, emittedVertices, sprite);
                 emitted++;
             }
         }
@@ -499,6 +560,58 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             ));
         }
         return emitted;
+    }
+
+    private static int emitGrout(QuadEmitter emitter, CapturedQuad source, Direction cullFace, Direction groutFace,
+                                 List<SpiralStairCtmGeometry.Vertex> vertices, Sprite stock, boolean transportTiled) {
+        int stockWidth = stock.getContents().getWidth();
+        SynapheiaGrout grout = source.repeatRule().grout();
+        var partition = SynapheiaGrout.partition(vertices, stockWidth, groutFace, transportTiled);
+        short renderType = transportTiled
+                ? InlaySubstrateTransport.tiledRenderType(stock.getContents().getId(), grout.ordinal(),
+                        partition.orientation())
+                : 0;
+        Sprite mask = null;
+        int emitted = 0;
+        for (var piece : partition.pieces()) {
+            if (piece.grout() && mask == null) mask = grout.sprite(stockWidth);
+            Sprite sprite = piece.grout() ? mask : stock;
+            var polygon = piece.vertices();
+            if (polygon.size() <= 4) {
+                emitGroutPrimitive(emitter, source, cullFace, polygon, sprite, renderType);
+                emitted++;
+                continue;
+            }
+            for (int index = 1; index < polygon.size() - 1; index++) {
+                emitGroutPrimitive(emitter, source, cullFace,
+                        List.of(polygon.get(0), polygon.get(index), polygon.get(index + 1)), sprite, renderType);
+                emitted++;
+            }
+        }
+        return emitted;
+    }
+
+    private static void emitGroutPrimitive(QuadEmitter emitter, CapturedQuad source, Direction cullFace,
+                                            List<SpiralStairCtmGeometry.Vertex> vertices, Sprite sprite,
+                                            short renderType) {
+        emitter.material(source.material());
+        emitter.colorIndex(source.colorIndex());
+        emitter.tag(source.tag());
+        emitter.cullFace(cullFace);
+        emitter.nominalFace(source.nominalFace());
+        for (int index = 0; index < 4; index++) {
+            var vertex = vertices.get(index < vertices.size() ? index : 0);
+            emitter.pos(index, vertex.x(), vertex.y(), vertex.z());
+            emitter.uv(index, vertex.sourceU(), vertex.sourceV());
+            emitter.color(index, vertex.color());
+            emitter.lightmap(index, vertex.lightmap());
+            if (vertex.hasNormal()) {
+                emitter.normal(index, vertex.normalX(), vertex.normalY(), vertex.normalZ());
+            }
+        }
+        emitter.spriteBake(sprite, MutableQuadView.BAKE_NORMALIZED);
+        if (renderType != 0) InlaySubstrateTransport.emitTileLocal(emitter, renderType);
+        else emitter.emit();
     }
 
     static List<List<SpiralStairCtmGeometry.CellVertex>> repeatPrimitives(
@@ -1125,6 +1238,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         private final boolean overlayCapable;
         private final boolean metricsEnabled;
         private List<CapturedQuad> crossCellQuads;
+        private List<GroutQuad> groutQuads;
         private Map<OverlayKey, SynapheiaManifest.Rule> overlays;
         private List<SourceOverlay> sourceOverlays;
         private int inputSurfaceCount;
@@ -1194,6 +1308,15 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             return crossCellQuads == null ? List.of() : crossCellQuads;
         }
 
+        private void captureGrout(GroutQuad quad) {
+            if (groutQuads == null) groutQuads = new ArrayList<>(6);
+            groutQuads.add(quad);
+        }
+
+        private Iterable<GroutQuad> groutQuads() {
+            return groutQuads == null ? List.of() : groutQuads;
+        }
+
         private void recordInputSurface() {
             if (metricsEnabled) {
                 inputSurfaceCount++;
@@ -1224,6 +1347,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                                 List<SpiralStairCtmGeometry.Vertex> vertices,
                                 SynapheiaManifest.Rule repeatRule) {
     }
+
+    private record GroutQuad(CapturedQuad source, Sprite sprite) { }
 
     private record OverlayKey(String ruleId, Direction face, Object surface) {
         private OverlayKey(String ruleId, Direction face) { this(ruleId, face, null); }

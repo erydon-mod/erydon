@@ -1,0 +1,6 @@
+{
+    "parent":  "erydon:block/internal/wrapped/chalstrom_tiled_slope_vertical_shallow_broad",
+    "textures":  {
+                     "texture":  "minecraft:optifine/ctm/chalstrom/0"
+                 }
+}

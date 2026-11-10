@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.pom;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -62,7 +63,20 @@ public final class ErydonCuPomLookupLayout {
 
     /** Every family must contain exactly 36 stitched bounds in phase order 0..35. */
     public static Encoded encode(int atlasWidth, int atlasHeight, List<List<SpriteBounds>> families) {
+        return encode(atlasWidth, atlasHeight, families, Collections.nCopies(families.size(), false));
+    }
+
+    static Encoded encode(int atlasWidth, int atlasHeight, List<List<SpriteBounds>> families,
+                          List<Boolean> tileLocalFamilies) {
+        return encode(atlasWidth, atlasHeight, families, tileLocalFamilies, List.of());
+    }
+
+    static Encoded encode(int atlasWidth, int atlasHeight, List<List<SpriteBounds>> families,
+                          List<Boolean> tileLocalFamilies, List<SpriteBounds> isolatedSprites) {
         Objects.requireNonNull(families, "families");
+        if (tileLocalFamilies.size() != families.size()) {
+            throw new IllegalArgumentException("Every CTM family must specify its POM edge handling");
+        }
         if (atlasWidth <= 0 || atlasWidth > MAX_ATLAS_DIMENSION
                 || atlasHeight <= 0 || atlasHeight > MAX_ATLAS_DIMENSION) {
             throw new IllegalArgumentException("Invalid atlas dimensions");
@@ -90,6 +104,14 @@ public final class ErydonCuPomLookupLayout {
                 flat.add(bounds);
             }
         }
+        int familyRecords = flat.size();
+        for (SpriteBounds bounds : isolatedSprites) {
+            requireInsideAtlas(bounds, atlasWidth, atlasHeight);
+            if (!allBounds.add(bounds)) {
+                throw new IllegalArgumentException("A stitched sprite belongs to multiple records: " + bounds);
+            }
+            flat.add(bounds);
+        }
         if (flat.size() > MAX_RECORDS) {
             throw new IllegalArgumentException("Too many CTM phase records: " + flat.size());
         }
@@ -103,7 +125,8 @@ public final class ErydonCuPomLookupLayout {
 
         for (int record = 0; record < flat.size(); record++) {
             SpriteBounds bounds = flat.get(record);
-            occupy(rgba, bounds, record);
+            // Isolated grout sprites carry exact bounds without participating in any repeat grid.
+            occupy(rgba, bounds, record, record >= familyRecords || tileLocalFamilies.get(record / PHASES_PER_FAMILY));
             int recordTexel = RECORD_START + record * RECORD_TEXELS;
             putU16Pair(rgba, recordTexel, bounds.x(), bounds.y());
             putU16Pair(rgba, recordTexel + 1, bounds.width(), bounds.height());
@@ -161,7 +184,7 @@ public final class ErydonCuPomLookupLayout {
         }
     }
 
-    private static void occupy(byte[] rgba, SpriteBounds bounds, int record) {
+    private static void occupy(byte[] rgba, SpriteBounds bounds, int record, boolean tileLocal) {
         int minCellX = bounds.x() / ATLAS_QUANTUM;
         int minCellY = bounds.y() / ATLAS_QUANTUM;
         int cellWidth = bounds.width() / ATLAS_QUANTUM;
@@ -173,7 +196,7 @@ public final class ErydonCuPomLookupLayout {
                     throw new IllegalArgumentException("Stitched sprite bounds overlap at atlas cell "
                             + cellX + "," + cellY);
                 }
-                putU16Pair(rgba, occupancyTexel, record + 1, 0);
+                putU16Pair(rgba, occupancyTexel, record + 1, tileLocal ? 1 : 0);
             }
         }
     }
