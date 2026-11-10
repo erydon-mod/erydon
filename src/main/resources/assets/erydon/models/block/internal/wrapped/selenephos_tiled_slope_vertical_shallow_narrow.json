@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/selenephos_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/selenephos/0"
                  },
     "elements":  [
 

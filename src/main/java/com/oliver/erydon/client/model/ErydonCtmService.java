@@ -112,9 +112,7 @@ public final class ErydonCtmService {
         for (String suffix : SLOPE_SUFFIXES) {
             if (basePath.endsWith(suffix)) {
                 String ctmSet = basePath.substring(0, basePath.length() - suffix.length());
-                if (aged && ctmSet.endsWith("_tiled")) {
-                    return ctmSet.substring(0, ctmSet.length() - "_tiled".length()) + "_aged_tiled";
-                }
+                if (ctmSet.endsWith("_tiled")) ctmSet = ctmSet.substring(0, ctmSet.length() - "_tiled".length());
                 return aged ? ctmSet + "_aged" : ctmSet;
             }
         }

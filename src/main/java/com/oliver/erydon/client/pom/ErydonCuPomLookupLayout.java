@@ -68,6 +68,11 @@ public final class ErydonCuPomLookupLayout {
 
     static Encoded encode(int atlasWidth, int atlasHeight, List<List<SpriteBounds>> families,
                           List<Boolean> tileLocalFamilies) {
+        return encode(atlasWidth, atlasHeight, families, tileLocalFamilies, List.of());
+    }
+
+    static Encoded encode(int atlasWidth, int atlasHeight, List<List<SpriteBounds>> families,
+                          List<Boolean> tileLocalFamilies, List<SpriteBounds> isolatedSprites) {
         Objects.requireNonNull(families, "families");
         if (tileLocalFamilies.size() != families.size()) {
             throw new IllegalArgumentException("Every CTM family must specify its POM edge handling");
@@ -99,6 +104,14 @@ public final class ErydonCuPomLookupLayout {
                 flat.add(bounds);
             }
         }
+        int familyRecords = flat.size();
+        for (SpriteBounds bounds : isolatedSprites) {
+            requireInsideAtlas(bounds, atlasWidth, atlasHeight);
+            if (!allBounds.add(bounds)) {
+                throw new IllegalArgumentException("A stitched sprite belongs to multiple records: " + bounds);
+            }
+            flat.add(bounds);
+        }
         if (flat.size() > MAX_RECORDS) {
             throw new IllegalArgumentException("Too many CTM phase records: " + flat.size());
         }
@@ -112,7 +125,8 @@ public final class ErydonCuPomLookupLayout {
 
         for (int record = 0; record < flat.size(); record++) {
             SpriteBounds bounds = flat.get(record);
-            occupy(rgba, bounds, record, tileLocalFamilies.get(record / PHASES_PER_FAMILY));
+            // Isolated grout sprites carry exact bounds without participating in any repeat grid.
+            occupy(rgba, bounds, record, record >= familyRecords || tileLocalFamilies.get(record / PHASES_PER_FAMILY));
             int recordTexel = RECORD_START + record * RECORD_TEXELS;
             putU16Pair(rgba, recordTexel, bounds.x(), bounds.y());
             putU16Pair(rgba, recordTexel + 1, bounds.width(), bounds.height());

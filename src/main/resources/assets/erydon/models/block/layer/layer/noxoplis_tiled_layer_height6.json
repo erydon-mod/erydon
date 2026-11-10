@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/snow_height6",
   "textures": {
-    "texture": "erydon:block/noxoplis_tiled_block",
-    "particle": "erydon:block/noxoplis_tiled_block"
+    "texture": "minecraft:optifine/ctm/noxoplis/0",
+    "particle": "minecraft:optifine/ctm/noxoplis/0"
   }
 }

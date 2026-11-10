@@ -1,6 +1,6 @@
 {
   "parent": "erydon:block/layer/layer_multiface/parent/top_height8",
   "textures": {
-    "texture": "erydon:block/rosinium_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/rosinium_aged/0"
   }
 }

@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/aterzon_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/aterzon/0"
                  },
     "elements":  [
 

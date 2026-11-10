@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/latmion_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/latmion/0"
                  },
     "elements":  [
 

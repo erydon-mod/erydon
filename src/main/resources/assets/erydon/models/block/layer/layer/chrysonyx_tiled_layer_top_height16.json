@@ -40,7 +40,7 @@
                      }
                  ],
     "textures":  {
-                     "texture":  "erydon:block/chrysonyx_tiled_block",
-                     "particle":  "erydon:block/chrysonyx_tiled_block"
+                     "texture":  "minecraft:optifine/ctm/chrysonyx/0",
+                     "particle":  "minecraft:optifine/ctm/chrysonyx/0"
                  }
 }

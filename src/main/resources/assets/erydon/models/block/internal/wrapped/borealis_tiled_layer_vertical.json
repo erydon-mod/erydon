@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/borealis_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/borealis/0"
                  },
     "elements":  [
 

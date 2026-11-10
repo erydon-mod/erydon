@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/sanguenite_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/sanguenite/0"
                  },
     "elements":  [
 

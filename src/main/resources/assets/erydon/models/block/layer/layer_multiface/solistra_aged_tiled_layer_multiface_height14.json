@@ -1,6 +1,6 @@
 {
   "parent": "erydon:block/layer/layer_multiface/parent/height14",
   "textures": {
-    "texture": "erydon:block/solistra_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/solistra_aged/0"
   }
 }

@@ -1,6 +1,6 @@
 {
     "parent":  "erydon:block/internal/wrapped/porphyros_tiled_slope_vertical_shallow_narrow",
     "textures":  {
-                     "texture":  "erydon:block/porphyros_tiled_block"
+                     "texture":  "minecraft:optifine/ctm/porphyros/0"
                  }
 }

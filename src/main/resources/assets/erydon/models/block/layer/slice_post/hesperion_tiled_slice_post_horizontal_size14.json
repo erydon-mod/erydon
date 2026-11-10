@@ -1,7 +1,7 @@
 {
   "parent": "erydon:block/layer/slice_post/slice_post_horizontal_size14",
   "textures": {
-    "texture": "erydon:block/hesperion_tiled_block",
-    "particle": "erydon:block/hesperion_tiled_block"
+    "texture": "minecraft:optifine/ctm/hesperion/0",
+    "particle": "minecraft:optifine/ctm/hesperion/0"
   }
 }

@@ -16,6 +16,7 @@ import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -34,7 +35,7 @@ final class TiledCtmCoverageTest {
     @Test
     void allPlacedTiledVariantsHaveTheirOwnRuleAndPbrSprites() throws IOException, URISyntaxException {
         verify(null, 16);
-        verifyPackFromEnvironment("ERYDON_TILED_OLDER_PACK", 16);
+        verifyPackFromEnvironment("ERYDON_TILED_OLDER_PACK", 64);
         verifyPackFromEnvironment("ERYDON_TILED_32X_PACK", 32);
         verifyPackFromEnvironment("ERYDON_TILED_64X_PACK", 64);
     }
@@ -65,39 +66,43 @@ final class TiledCtmCoverageTest {
             var snapshot = SynapheiaService.publish(SynapheiaManifest.load(resources));
             Set<Identifier> validatedTiles = new HashSet<>();
             Set<String> atlasDirectories = atlasDirectories(resources);
+            assertTrue(atlasDirectories.contains("optifine/ctm/tiled_grout"));
+            assertTrue(resources.findResources("textures", id ->
+                    id.getPath().contains("_tiled/") || id.getPath().contains("_tiled_block")).isEmpty(),
+                    "Baked Tiled textures must be absent from this stack");
+            verifySharedGrout(resources);
             int blocks = 0;
             for (Identifier state : resources.findResources("blockstates",
                     id -> id.getNamespace().equals("erydon") && id.getPath().contains("_tiled_")
                             && id.getPath().endsWith(".json")).keySet()) {
                 String path = state.getPath();
                 Identifier block = new Identifier("erydon", path.substring("blockstates/".length(), path.length() - 5));
-                String finish = block.getPath().split("_tiled_")[0] + "_tiled";
-                Identifier fallback = new Identifier("erydon", "block/" + finish + "_block");
+                String stockDirectory = "optifine/ctm/" + block.getPath().split("_tiled_")[0];
+                Identifier fallback = new Identifier("minecraft", stockDirectory + "/0");
                 var plan = snapshot.planFor(block);
                 assertNotNull(plan, block::toString);
                 assertFalse(plan.hasOverlay(), block::toString);
                 assertTrue(SynapheiaModelLoadingPlugin.ownsCtmModel(new ModelIdentifier(block, "")), block::toString);
                 for (Direction face : Direction.values()) {
-                    var rule = plan.repeatRule(face, fallback);
+                    var rule = plan.groutRule(face, fallback);
                     assertNotNull(rule, () -> block + " " + face);
+                    assertSame(rule, plan.staggeredRepeatRule(face, fallback));
                     assertEquals("erydon-native", rule.sourcePack());
                     assertEquals(SynapheiaRepeatSelection.STAGGERED_RANDOM, rule.repeatSelection());
+                    assertNotNull(rule.grout(), block::toString);
                     assertEquals(36, rule.tiles().size());
                     for (Identifier tile : rule.tiles()) {
-                        assertTrue(tile.getPath().startsWith("optifine/ctm/" + finish + "/"), tile::toString);
+                        assertTrue(tile.getPath().startsWith(stockDirectory + "/"), tile::toString);
                         if (validatedTiles.add(tile)) {
-                            assertTrue(atlasDirectories.contains("optifine/ctm/" + finish), tile::toString);
-                            verifyMaps(resources, tile, resolution);
+                            assertTrue(atlasDirectories.contains(stockDirectory), tile::toString);
+                            readSprite(resources, tile, "", resolution);
                         }
                     }
-                }
-                if (validatedTiles.add(fallback)) {
-                    verifyMaps(resources, fallback, resolution);
                 }
                 blocks++;
             }
             assertEquals(54 * 17, blocks);
-            assertEquals(54 * 37, validatedTiles.size());
+            assertEquals(54 * 36, validatedTiles.size());
             if (stitchAtlas) {
                 verifyAtlasStitch(resources, resolution);
             }
@@ -108,21 +113,20 @@ final class TiledCtmCoverageTest {
         // Use Minecraft's stitcher and discard pixel buffers as we read each sprite.
         int maxAxis = com.oliver.erydon.client.pom.ErydonCuPomLookupLayout.MAX_ATLAS_DIMENSION;
         var stitcher = new TextureStitcher<SpriteSize>(maxAxis, maxAxis, 4);
-        int tiledSprites = 0;
+        Set<Identifier> groutSprites = new HashSet<>();
         for (var supplier : AtlasLoader.of(resources, new Identifier("blocks")).loadSources(resources)) {
             try (var sprite = supplier.get()) {
                 if (sprite != null) {
                     stitcher.add(new SpriteSize(sprite.getId(), sprite.getWidth(), sprite.getHeight()));
-                    String spritePath = sprite.getId().getPath();
-                    if (spritePath.contains("_tiled") && !spritePath.endsWith("_n") && !spritePath.endsWith("_s")) {
-                        tiledSprites++;
+                    if (SynapheiaGrout.maskIds().contains(sprite.getId())) {
+                        groutSprites.add(sprite.getId());
                     }
                 }
             }
         }
         stitcher.stitch();
-        assertEquals(54 * 37, tiledSprites);
-        System.out.printf("Tiled %dx: %d sprites in a %dx%d block atlas%n", resolution, tiledSprites,
+        assertEquals(Set.copyOf(SynapheiaGrout.maskIds()), groutSprites);
+        System.out.printf("Tiled %dx: %d shared grout sprites in a %dx%d block atlas%n", resolution, groutSprites.size(),
                 stitcher.getWidth(), stitcher.getHeight());
     }
 
@@ -144,15 +148,42 @@ final class TiledCtmCoverageTest {
         return directories;
     }
 
-    private static void verifyMaps(ResourceManager resources, Identifier sprite, int resolution) throws IOException {
-        for (String suffix : List.of("", "_n", "_s")) {
-            Identifier texture = sprite.withPath("textures/" + sprite.getPath() + suffix + ".png");
-            try (var stream = resources.getResource(texture).orElseThrow().getInputStream()) {
-                var image = ImageIO.read(stream);
-                assertNotNull(image, texture::toString);
-                assertEquals(resolution, image.getWidth(), texture::toString);
-                assertEquals(resolution, image.getHeight(), texture::toString);
+    private static void verifySharedGrout(ResourceManager resources) throws IOException {
+        assertEquals(12, SynapheiaGrout.maskIds().size());
+        for (Identifier sprite : SynapheiaGrout.maskIds()) {
+            String[] parts = sprite.getPath().split("/");
+            int resolution = Integer.parseInt(parts[3]);
+            String finish = parts[4];
+            BufferedImage color = readSprite(resources, sprite, "", resolution);
+            BufferedImage height = readSprite(resources, sprite, "_n", resolution);
+            BufferedImage specular = readSprite(resources, sprite, "_s", resolution);
+            int base = finish.endsWith("_dark") ? 0 : 255;
+            int maximumDelta = finish.startsWith("aged_") ? 13 : 0;
+            Set<Integer> shades = new HashSet<>();
+            for (int y = 0; y < resolution; y++) {
+                for (int x = 0; x < resolution; x++) {
+                    int albedo = color.getRGB(x, y);
+                    int shade = albedo & 255;
+                    assertEquals(0xff000000 | shade * 0x010101, albedo, sprite::toString);
+                    assertTrue(Math.abs(base - shade) <= maximumDelta, sprite::toString);
+                    assertEquals(0xf58080ff, height.getRGB(x, y), sprite::toString);
+                    assertEquals(0xff000000, specular.getRGB(x, y), sprite::toString);
+                    shades.add(shade);
+                }
             }
+            assertEquals(maximumDelta + 1, shades.size(), sprite::toString);
+        }
+    }
+
+    private static BufferedImage readSprite(ResourceManager resources, Identifier sprite,
+                                            String suffix, int resolution) throws IOException {
+        Identifier texture = sprite.withPath("textures/" + sprite.getPath() + suffix + ".png");
+        try (var stream = resources.getResource(texture).orElseThrow().getInputStream()) {
+            var image = ImageIO.read(stream);
+            assertNotNull(image, texture::toString);
+            assertEquals(resolution, image.getWidth(), texture::toString);
+            assertEquals(resolution, image.getHeight(), texture::toString);
+            return image;
         }
     }
 }

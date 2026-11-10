@@ -1,6 +1,6 @@
 {
   "parent": "erydon:block/layer/layer_multiface/parent/top_height14",
   "textures": {
-    "texture": "erydon:block/striatus_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/striatus_aged/0"
   }
 }

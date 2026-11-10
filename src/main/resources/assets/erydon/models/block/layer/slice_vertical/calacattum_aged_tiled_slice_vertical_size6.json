@@ -1,7 +1,7 @@
 {
   "parent": "erydon:block/layer/slice_vertical/slice_vertical_size6",
   "textures": {
-    "texture": "erydon:block/calacattum_aged_tiled_block",
-    "particle": "erydon:block/calacattum_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/calacattum_aged/0",
+    "particle": "minecraft:optifine/ctm/calacattum_aged/0"
   }
 }

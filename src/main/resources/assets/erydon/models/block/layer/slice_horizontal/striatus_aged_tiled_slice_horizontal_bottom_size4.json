@@ -1,7 +1,7 @@
 {
   "parent": "erydon:block/layer/slice_horizontal/slice_horizontal_bottom_size4",
   "textures": {
-    "texture": "erydon:block/striatus_aged_tiled_block",
-    "particle": "erydon:block/striatus_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/striatus_aged/0",
+    "particle": "minecraft:optifine/ctm/striatus_aged/0"
   }
 }

@@ -1,5 +1,6 @@
 package com.oliver.erydon.client.pom;
 
+import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.minecraft.util.Identifier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -7,6 +8,7 @@ import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 
 import java.util.List;
+import java.lang.reflect.Proxy;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 
@@ -50,6 +52,22 @@ class InlaySubstrateTransportTest {
         assertEquals(17, InlaySubstrateTransport.pushRecord(-1));
         assertEquals(-1, InlaySubstrateTransport.pushRecord(-1));
         assertEquals(-1, InlaySubstrateTransport.currentRecord(), "Shader path has not passed preflight");
+    }
+
+    @Test void tiledDrawKeepsAnIndependentRenderTypeAndRestoresItsCaller() {
+        QuadEmitter emitter = (QuadEmitter) Proxy.newProxyInstance(
+                QuadEmitter.class.getClassLoader(), new Class<?>[]{QuadEmitter.class}, (proxy, method, arguments) -> {
+                    assertEquals("emit", method.getName());
+                    assertEquals(Short.MAX_VALUE, InlaySubstrateTransport.currentEncodedRenderType());
+                    int previous = InlaySubstrateTransport.pushRecord(17);
+                    InlaySubstrateTransport.restoreRecord(previous);
+                    assertEquals(Short.MAX_VALUE, InlaySubstrateTransport.currentEncodedRenderType());
+                    return null;
+                });
+        InlaySubstrateTransport.pushRecord(31);
+        InlaySubstrateTransport.emitTileLocal(emitter);
+        assertEquals(31, InlaySubstrateTransport.pushRecord(-1));
+        assertEquals(0, InlaySubstrateTransport.currentEncodedRenderType());
     }
 
     @Test void ribbonFlagRetainsEveryEncodablePhaseWithoutOverlappingOrdinaryQuads() {

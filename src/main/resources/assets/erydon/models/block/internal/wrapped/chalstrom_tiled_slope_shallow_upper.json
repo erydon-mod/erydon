@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/chalstrom_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/chalstrom/0"
                  },
     "elements":  [
 

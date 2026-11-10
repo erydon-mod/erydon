@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/psamatheon_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/psamatheon/0"
                  },
     "elements":  [
 

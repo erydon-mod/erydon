@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/snow_height2",
   "textures": {
-    "texture": "erydon:block/porphyros_tiled_block",
-    "particle": "erydon:block/porphyros_tiled_block"
+    "texture": "minecraft:optifine/ctm/porphyros/0",
+    "particle": "minecraft:optifine/ctm/porphyros/0"
   }
 }

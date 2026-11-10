@@ -1,7 +1,7 @@
 {
   "parent": "erydon:block/layer/slice_horizontal/slice_horizontal_bottom_size8",
   "textures": {
-    "texture": "erydon:block/kelastrion_aged_tiled_block",
-    "particle": "erydon:block/kelastrion_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/kelastrion_aged/0",
+    "particle": "minecraft:optifine/ctm/kelastrion_aged/0"
   }
 }

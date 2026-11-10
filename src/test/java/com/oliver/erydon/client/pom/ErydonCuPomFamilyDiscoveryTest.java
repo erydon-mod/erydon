@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -50,6 +52,22 @@ class ErydonCuPomFamilyDiscoveryTest {
         assertEquals(2, families.size());
         assertFalse(families.get(0).tileLocal());
         assertTrue(families.get(1).tileLocal());
+    }
+
+    @Test
+    void sharedGroutKeepsTheStockGridRecordOrder() {
+        String reordered = IntStream.range(0, 36)
+                .mapToObj(index -> "optifine/ctm/aganite/" + (35 - index))
+                .collect(Collectors.joining(" "));
+        var families = ErydonCuPomFamilyDiscovery.discover(Map.of(
+                id("optifine/ctm/aganite/base.properties"), bytes(repeat("erydon:aganite_block")),
+                id("optifine/ctm/aganite_tiled/base.properties"), bytes(
+                        repeat("erydon:aganite_tiled_block").replace("0-35", reordered)
+                        + "synapheiaRepeatSelection=staggered_random\nsynapheiaGrout=polished_light\n")));
+        assertEquals(1, families.size());
+        assertFalse(families.get(0).tileLocal());
+        assertEquals(id("optifine/ctm/aganite/0"), families.get(0).phases().get(0));
+        assertEquals(id("optifine/ctm/aganite/35"), families.get(0).phases().get(35));
     }
 
     private static String repeat(String matchBlock) {

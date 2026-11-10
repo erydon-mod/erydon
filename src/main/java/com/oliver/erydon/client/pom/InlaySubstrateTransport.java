@@ -17,6 +17,8 @@ public final class InlaySubstrateTransport {
     // Pre-box once: synchronous per-quad transport must not allocate a payload.
     private static final Integer[] PAYLOADS = payloads();
     private static final Integer NO_PAYLOAD = -1;
+    private static final Integer TILE_LOCAL_PAYLOAD = -2;
+    static final short TILE_LOCAL_RENDER_TYPE = Short.MAX_VALUE;
     private static final ThreadLocal<Integer> CURRENT = new ThreadLocal<>();
     private static volatile Map<Identifier, Integer> records = Map.of();
     private static volatile boolean sourceSupported;
@@ -45,10 +47,19 @@ public final class InlaySubstrateTransport {
     public static int recordForSprite(Identifier sprite) { return records.getOrDefault(sprite, -1); }
 
     public static boolean supportsContext(RenderContext context) {
+        return enabled() && isSynchronousTerrain(context);
+    }
+
+    public static boolean supportsTileLocalContext(RenderContext context) {
+        return ErydonCuPomRuntimeState.state() == ErydonCuPomRuntimeState.State.EXACT_BOUNDS
+                && RendererSupport.SUPPORTED && isSynchronousTerrain(context);
+    }
+
+    private static boolean isSynchronousTerrain(RenderContext context) {
         // This emitter calls renderQuad -> bufferQuad -> the vertex encoder synchronously.
         // A mesh-building/caching context must never capture this transient payload.
         context = CornicePartMaterialTransport.unwrap(context);
-        return enabled() && context != null && context.getClass().getName().equals(
+        return context != null && context.getClass().getName().equals(
                 "link.infra.indium.renderer.render.TerrainRenderContext");
     }
 
@@ -77,6 +88,18 @@ public final class InlaySubstrateTransport {
         }
     }
 
+    /** Marks a Tiled face without altering its block material, light or vertex colour. */
+    public static void emitTileLocal(QuadEmitter emitter) {
+        Integer previous = CURRENT.get();
+        CURRENT.set(TILE_LOCAL_PAYLOAD);
+        try {
+            emitter.emit();
+        } finally {
+            if (previous == null) CURRENT.remove();
+            else CURRENT.set(previous);
+        }
+    }
+
     static int pushRecord(int record) {
         return pushPayload(record >= 0 && record <= MAX_RECORD ? record : -1);
     }
@@ -89,8 +112,17 @@ public final class InlaySubstrateTransport {
     }
 
     static void restoreRecord(int record) {
-        if (record < 0) CURRENT.set(NO_PAYLOAD);
+        if (record == TILE_LOCAL_PAYLOAD) CURRENT.set(TILE_LOCAL_PAYLOAD);
+        else if (record < 0) CURRENT.set(NO_PAYLOAD);
         else CURRENT.set(PAYLOADS[record]);
+    }
+
+    /** Zero leaves the encoder's ordinary render type in place. */
+    public static short currentEncodedRenderType() {
+        Integer payload = CURRENT.get();
+        if (payload == null || payload == NO_PAYLOAD) return 0;
+        if (payload == TILE_LOCAL_PAYLOAD) return TILE_LOCAL_RENDER_TYPE;
+        return enabled() ? (short) (-2 - payload) : 0;
     }
 
     /** Called only by the supported Iris encoder after its ordinary 40-byte vertex writes. */

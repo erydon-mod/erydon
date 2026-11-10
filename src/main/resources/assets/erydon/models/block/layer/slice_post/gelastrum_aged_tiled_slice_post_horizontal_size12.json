@@ -1,7 +1,7 @@
 {
   "parent": "erydon:block/layer/slice_post/slice_post_horizontal_size12",
   "textures": {
-    "texture": "erydon:block/gelastrum_aged_tiled_block",
-    "particle": "erydon:block/gelastrum_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/gelastrum_aged/0",
+    "particle": "minecraft:optifine/ctm/gelastrum_aged/0"
   }
 }

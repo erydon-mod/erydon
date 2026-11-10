@@ -1,6 +1,6 @@
 {
   "parent": "erydon:block/layer/layer_multiface/parent/vertical_depth2",
   "textures": {
-    "texture": "erydon:block/aterzon_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/aterzon_aged/0"
   }
 }

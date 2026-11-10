@@ -1,6 +1,6 @@
 {
   "parent": "erydon:block/layer/layer_multiface/parent/height10",
   "textures": {
-    "texture": "erydon:block/portorium_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/portorium_aged/0"
   }
 }

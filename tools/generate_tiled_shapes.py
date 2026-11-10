@@ -17,6 +17,7 @@ MATERIALS = (
     "noxoplis", "porphyros", "portorium", "psamatheon", "rosinium",
     "sanguenite", "selenephos", "solistra", "striatus",
 )
+DARK_GROUT = {"calacattum", "glacium", "latmion", "mielonyx", "rosinium", "striatus"}
 FORMS = (
     "block", "slab", "stairs", "layer", "layer_multiface", "layer_vertical",
     "slope", "slope_shallow_lower", "slope_shallow_upper", "slope_steep_lower", "slope_steep_upper",
@@ -33,13 +34,17 @@ def json_bytes(value):
 
 
 def generate_models(outputs, prefix):
+    stone = prefix.removesuffix("_tiled")
+    stock_sprite = f'"minecraft:optifine/ctm/{stone}/0"'.encode("ascii")
+
     def clone(source):
         destination = source.with_name(source.name.replace("calacattum_", prefix + "_", 1))
         if destination in outputs:
             return
 
         template = source.read_bytes()
-        outputs[destination] = template.replace(b"calacattum_", (prefix + "_").encode("ascii"))
+        content = template.replace(b"calacattum_", (prefix + "_").encode("ascii"))
+        outputs[destination] = content.replace(f'"erydon:block/{prefix}_block"'.encode("ascii"), stock_sprite)
         # Block models refer to nested block model paths. Textures use the flat block/ path.
         for model in MODEL_REFERENCE.findall(template.decode("utf-8")):
             clone(ASSETS / "models" / (model + ".json"))
@@ -147,10 +152,21 @@ def generate_ctm(outputs):
     minecraft = RESOURCES / "assets/minecraft"
     atlas = minecraft / "atlases/blocks.json"
     atlas_text = atlas.read_bytes().decode("utf-8")
-    directories = {
-        source["source"] for source in json.loads(atlas_text)["sources"]
-        if source["type"] == "directory"
-    }
+    mask_directory = "optifine/ctm/tiled_grout"
+    if mask_directory not in {source.get("source") for source in json.loads(atlas_text)["sources"]}:
+        base_dir = "optifine/ctm/aganite"
+        anchor = re.compile(
+            r"(?m)^ {20}\{\r?\n"
+            r'[^\n]*"type":\s+"directory",\r?\n'
+            r'[^\n]*"source":\s+"' + re.escape(base_dir) + r'",\r?\n'
+            r'[^\n]*"prefix":\s+"' + re.escape(base_dir) + r'/"\r?\n'
+            r"[^\n]*\},\r?\n"
+        )
+        atlas_text, inserted = anchor.subn(
+            lambda match: match[0] + match[0].replace(base_dir, mask_directory), atlas_text,
+        )
+        if inserted != 1:
+            raise ValueError(f"Expected a single atlas entry for {base_dir}")
     # Alternate source phases between the two selection pools.
     phases = (*range(0, 36, 2), *range(1, 36, 2))
     for material in MATERIALS:
@@ -158,24 +174,13 @@ def generate_ctm(outputs):
             tiled = stone + "_tiled"
             base_dir = f"optifine/ctm/{stone}"
             tiled_dir = f"optifine/ctm/{tiled}"
-            if tiled_dir not in directories:
-                anchor = re.compile(
-                    r"(?m)^\s{20}\{\r?\n"
-                    r'[^\n]*"type":\s+"directory",\r?\n'
-                    r'[^\n]*"source":\s+"' + re.escape(base_dir) + r'",\r?\n'
-                    r'[^\n]*"prefix":\s+"' + re.escape(base_dir) + r'/"\r?\n'
-                    r"[^\n]*\},\r?\n"
-                )
-                atlas_text, inserted = anchor.subn(
-                    lambda match: match[0] + match[0].replace(base_dir, tiled_dir), atlas_text,
-                )
-                if inserted != 1:
-                    raise ValueError(f"Expected a single atlas entry for {base_dir}")
-
-            tiles = " ".join(f"textures/{tiled_dir}/{index}" for index in phases)
+            tiles = " ".join(f"textures/{base_dir}/{index}" for index in phases)
+            finish = "aged" if stone.endswith("_aged") else "polished"
+            tone = "dark" if material in DARK_GROUT else "light"
             matches = (" " + chr(92) + "\n  ").join(f"erydon:{tiled}_{form}" for form in FORMS)
             outputs[minecraft / tiled_dir / f"a_{tiled}_base.properties"] = (
                 "method=repeat\nwidth=6\nheight=6\nsynapheiaRepeatSelection=staggered_random\n"
+                f"synapheiaGrout={finish}_{tone}\n"
                 "# Separate even and odd source phases to keep the two selection pools tonally balanced.\n"
                 f"tiles={tiles}\nmatchBlocks={matches}\n"
             ).encode("ascii")

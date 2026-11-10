@@ -39,7 +39,7 @@
                      }
                  ],
     "textures":  {
-                     "texture":  "erydon:block/borealis_tiled_block",
-                     "particle":  "erydon:block/borealis_tiled_block"
+                     "texture":  "minecraft:optifine/ctm/borealis/0",
+                     "particle":  "minecraft:optifine/ctm/borealis/0"
                  }
 }

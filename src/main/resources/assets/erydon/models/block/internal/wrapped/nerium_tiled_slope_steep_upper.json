@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/nerium_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/nerium/0"
                  },
     "elements":  [
 

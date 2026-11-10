@@ -1,7 +1,7 @@
 {
   "parent": "erydon:block/layer/slice_vertical/slice_vertical_size14",
   "textures": {
-    "texture": "erydon:block/borealis_aged_tiled_block",
-    "particle": "erydon:block/borealis_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/borealis_aged/0",
+    "particle": "minecraft:optifine/ctm/borealis_aged/0"
   }
 }

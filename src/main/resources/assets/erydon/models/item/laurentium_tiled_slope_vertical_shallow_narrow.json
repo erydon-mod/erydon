@@ -1,6 +1,6 @@
 {
     "parent":  "erydon:block/internal/wrapped/laurentium_tiled_slope_vertical_shallow_narrow",
     "textures":  {
-                     "texture":  "erydon:block/laurentium_tiled_block"
+                     "texture":  "minecraft:optifine/ctm/laurentium/0"
                  }
 }

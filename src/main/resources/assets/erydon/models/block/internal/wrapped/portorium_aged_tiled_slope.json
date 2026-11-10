@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/portorium_aged_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/portorium_aged/0"
                  },
     "elements":  [
 

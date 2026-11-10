@@ -39,7 +39,7 @@
                      }
                  ],
     "textures":  {
-                     "texture":  "erydon:block/sanguenite_tiled_block",
-                     "particle":  "erydon:block/sanguenite_tiled_block"
+                     "texture":  "minecraft:optifine/ctm/sanguenite/0",
+                     "particle":  "minecraft:optifine/ctm/sanguenite/0"
                  }
 }

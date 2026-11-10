@@ -1,8 +1,8 @@
 {
   "parent": "minecraft:block/slab",
   "textures": {
-    "bottom": "erydon:block/mielonyx_aged_tiled_block",
-    "top": "erydon:block/mielonyx_aged_tiled_block",
-    "side": "erydon:block/mielonyx_aged_tiled_block"
+    "bottom": "minecraft:optifine/ctm/mielonyx_aged/0",
+    "top": "minecraft:optifine/ctm/mielonyx_aged/0",
+    "side": "minecraft:optifine/ctm/mielonyx_aged/0"
   }
 }

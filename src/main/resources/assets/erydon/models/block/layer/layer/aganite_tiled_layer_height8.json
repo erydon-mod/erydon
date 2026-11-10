@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/snow_height8",
   "textures": {
-    "texture": "erydon:block/aganite_tiled_block",
-    "particle": "erydon:block/aganite_tiled_block"
+    "texture": "minecraft:optifine/ctm/aganite/0",
+    "particle": "minecraft:optifine/ctm/aganite/0"
   }
 }

@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/snow_height14",
   "textures": {
-    "texture": "erydon:block/sanguenite_aged_tiled_block",
-    "particle": "erydon:block/sanguenite_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/sanguenite_aged/0",
+    "particle": "minecraft:optifine/ctm/sanguenite_aged/0"
   }
 }

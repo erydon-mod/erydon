@@ -1,6 +1,6 @@
 {
   "parent": "erydon:block/layer/layer_multiface/parent/height10",
   "textures": {
-    "texture": "erydon:block/latmion_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/latmion_aged/0"
   }
 }

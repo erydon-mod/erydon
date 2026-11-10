@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "erydon:block/gelastrum_tiled_block"
+    "all": "minecraft:optifine/ctm/gelastrum/0"
   }
 }

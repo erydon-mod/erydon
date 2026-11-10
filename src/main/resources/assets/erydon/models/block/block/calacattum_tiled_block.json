@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "erydon:block/calacattum_tiled_block"
+    "all": "minecraft:optifine/ctm/calacattum/0"
   }
 }

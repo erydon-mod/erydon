@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/aganite_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/aganite/0"
                  },
     "elements":  [
 

@@ -1,7 +1,7 @@
 {
   "parent": "erydon:block/layer/slice_post/slice_post_horizontal_size10",
   "textures": {
-    "texture": "erydon:block/rosinium_tiled_block",
-    "particle": "erydon:block/rosinium_tiled_block"
+    "texture": "minecraft:optifine/ctm/rosinium/0",
+    "particle": "minecraft:optifine/ctm/rosinium/0"
   }
 }

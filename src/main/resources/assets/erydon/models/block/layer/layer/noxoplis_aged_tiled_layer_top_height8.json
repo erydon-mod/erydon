@@ -39,7 +39,7 @@
                      }
                  ],
     "textures":  {
-                     "texture":  "erydon:block/noxoplis_aged_tiled_block",
-                     "particle":  "erydon:block/noxoplis_aged_tiled_block"
+                     "texture":  "minecraft:optifine/ctm/noxoplis_aged/0",
+                     "particle":  "minecraft:optifine/ctm/noxoplis_aged/0"
                  }
 }

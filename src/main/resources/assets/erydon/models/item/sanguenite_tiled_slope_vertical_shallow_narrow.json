@@ -1,6 +1,6 @@
 {
     "parent":  "erydon:block/internal/wrapped/sanguenite_tiled_slope_vertical_shallow_narrow",
     "textures":  {
-                     "texture":  "erydon:block/sanguenite_tiled_block"
+                     "texture":  "minecraft:optifine/ctm/sanguenite/0"
                  }
 }

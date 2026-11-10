@@ -177,6 +177,9 @@ public final class ComplementaryUnboundDev5SourceTransformer {
                         + match.group("indent")
                         + "erydonPomRecord = erydonCtmPomFindRecord(midCoord, vec2(atlasSize));\n"
                         + match.group("indent") + "if (erydonPomRecord >= 0) {\n"
+                        + match.group("indent") + "    if (mc_Entity.y == "
+                        + InlaySubstrateTransport.TILE_LOCAL_RENDER_TYPE
+                        + ".0 && erydonPomRecord < ERYDON_CTM_POM_TILE_LOCAL) erydonPomRecord += ERYDON_CTM_POM_TILE_LOCAL;\n"
                         + match.group("indent")
                         + "    erydonCtmPomApplyExactBounds(texCoord, vec2(atlasSize), erydonPomRecord, "
                         + "vTexCoordAM, signMidCoordPos, absMidCoordPos, midCoord);\n"

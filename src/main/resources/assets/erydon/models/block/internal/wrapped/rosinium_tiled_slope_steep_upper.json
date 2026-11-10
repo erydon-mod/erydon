@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/rosinium_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/rosinium/0"
                  },
     "elements":  [
 

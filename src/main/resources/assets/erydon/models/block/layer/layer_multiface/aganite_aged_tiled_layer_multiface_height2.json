@@ -1,6 +1,6 @@
 {
   "parent": "erydon:block/layer/layer_multiface/parent/height2",
   "textures": {
-    "texture": "erydon:block/aganite_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/aganite_aged/0"
   }
 }

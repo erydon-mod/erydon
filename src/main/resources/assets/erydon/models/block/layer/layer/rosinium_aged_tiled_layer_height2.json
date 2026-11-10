@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/snow_height2",
   "textures": {
-    "texture": "erydon:block/rosinium_aged_tiled_block",
-    "particle": "erydon:block/rosinium_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/rosinium_aged/0",
+    "particle": "minecraft:optifine/ctm/rosinium_aged/0"
   }
 }

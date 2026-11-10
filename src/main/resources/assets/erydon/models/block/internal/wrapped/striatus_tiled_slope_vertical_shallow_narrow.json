@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/striatus_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/striatus/0"
                  },
     "elements":  [
 

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "erydon:block/porphyros_aged_tiled_block"
+    "all": "minecraft:optifine/ctm/porphyros_aged/0"
   }
 }

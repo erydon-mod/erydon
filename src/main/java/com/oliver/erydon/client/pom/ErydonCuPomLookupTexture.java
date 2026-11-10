@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.pom;
 
 import com.oliver.erydon.Erydon;
+import com.oliver.erydon.client.model.SynapheiaGrout;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
@@ -32,8 +33,11 @@ public final class ErydonCuPomLookupTexture {
                 stitchedFamilies.add(new ErydonCuPomLookupPlan.SpriteFamily(
                         family.name(), readPhases(atlas, family), family.tileLocal()));
             }
+            List<ErydonCuPomLookupPlan.SpritePhase> groutBounds = SynapheiaGrout.maskIds().stream()
+                    .map(id -> readBounds(atlas, id, "Tiled grout"))
+                    .toList();
             ErydonCuPomLookupLayout.Encoded encoded =
-                    ErydonCuPomLookupPlan.buildFamilies(stitchedFamilies);
+                    ErydonCuPomLookupPlan.buildFamilies(stitchedFamilies, groutBounds);
             install(createTexture(encoded.rgba(), encoded.lookupWidth(), encoded.lookupHeight()));
             InlaySubstrateTransport.installRecords(activeFamilies);
             Erydon.LOGGER.info(
@@ -60,27 +64,28 @@ public final class ErydonCuPomLookupTexture {
         List<ErydonCuPomLookupPlan.SpritePhase> phases =
                 new ArrayList<>(ErydonCuPomLookupLayout.PHASES_PER_FAMILY);
         for (int phase = 0; phase < ErydonCuPomLookupLayout.PHASES_PER_FAMILY; phase++) {
-            Identifier spriteId = family.phases().get(phase);
-            Sprite sprite = atlas.getSprite(spriteId);
-            if (sprite == null || !spriteId.equals(sprite.getContents().getId())) {
-                throw new IllegalArgumentException(
-                        "Missing stitched sprite " + spriteId + " for " + family.name());
-            }
-            int width = sprite.getContents().getWidth();
-            int height = sprite.getContents().getHeight();
-            int atlasWidth = inferAtlasDimension(
-                    width, sprite.getMaxU() - sprite.getMinU(), "width", spriteId);
-            int atlasHeight = inferAtlasDimension(
-                    height, sprite.getMaxV() - sprite.getMinV(), "height", spriteId);
-            try {
-                phases.add(new ErydonCuPomLookupPlan.SpritePhase(
-                        atlasWidth, atlasHeight, sprite.getX(), sprite.getY(), width, height));
-            } catch (IllegalArgumentException exception) {
-                throw new IllegalArgumentException("Invalid stitched bounds for " + spriteId
-                        + " in " + family.name() + ": " + exception.getMessage(), exception);
-            }
+            phases.add(readBounds(atlas, family.phases().get(phase), family.name()));
         }
         return phases;
+    }
+
+    private static ErydonCuPomLookupPlan.SpritePhase readBounds(
+            SpriteAtlasTexture atlas, Identifier spriteId, String use) {
+        Sprite sprite = atlas.getSprite(spriteId);
+        if (sprite == null || !spriteId.equals(sprite.getContents().getId())) {
+            throw new IllegalArgumentException("Missing stitched sprite " + spriteId + " for " + use);
+        }
+        int width = sprite.getContents().getWidth();
+        int height = sprite.getContents().getHeight();
+        int atlasWidth = inferAtlasDimension(width, sprite.getMaxU() - sprite.getMinU(), "width", spriteId);
+        int atlasHeight = inferAtlasDimension(height, sprite.getMaxV() - sprite.getMinV(), "height", spriteId);
+        try {
+            return new ErydonCuPomLookupPlan.SpritePhase(
+                    atlasWidth, atlasHeight, sprite.getX(), sprite.getY(), width, height);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Invalid stitched bounds for " + spriteId
+                    + " in " + use + ": " + exception.getMessage(), exception);
+        }
     }
 
     private static int inferAtlasDimension(int spriteSize, float uvSpan, String axis, Identifier spriteId) {

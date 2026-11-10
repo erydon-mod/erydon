@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/snow_height4",
   "textures": {
-    "texture": "erydon:block/chalstrom_tiled_block",
-    "particle": "erydon:block/chalstrom_tiled_block"
+    "texture": "minecraft:optifine/ctm/chalstrom/0",
+    "particle": "minecraft:optifine/ctm/chalstrom/0"
   }
 }

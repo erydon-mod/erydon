@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/snow_height10",
   "textures": {
-    "texture": "erydon:block/kylorion_tiled_block",
-    "particle": "erydon:block/kylorion_tiled_block"
+    "texture": "minecraft:optifine/ctm/kylorion/0",
+    "particle": "minecraft:optifine/ctm/kylorion/0"
   }
 }

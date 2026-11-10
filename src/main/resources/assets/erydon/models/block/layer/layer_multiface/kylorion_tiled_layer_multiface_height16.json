@@ -1,6 +1,6 @@
 {
   "parent": "erydon:block/layer/layer_multiface/parent/height16",
   "textures": {
-    "texture": "erydon:block/kylorion_tiled_block"
+    "texture": "minecraft:optifine/ctm/kylorion/0"
   }
 }

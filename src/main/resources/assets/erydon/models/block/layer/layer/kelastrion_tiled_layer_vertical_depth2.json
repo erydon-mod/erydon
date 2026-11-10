@@ -39,7 +39,7 @@
                      }
                  ],
     "textures":  {
-                     "texture":  "erydon:block/kelastrion_tiled_block",
-                     "particle":  "erydon:block/kelastrion_tiled_block"
+                     "texture":  "minecraft:optifine/ctm/kelastrion/0",
+                     "particle":  "minecraft:optifine/ctm/kelastrion/0"
                  }
 }

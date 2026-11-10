@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/calacattum_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/calacattum/0"
                  },
     "elements":  [
 

@@ -1,7 +1,7 @@
 {
   "parent": "erydon:block/layer/slice_vertical/slice_vertical_size12",
   "textures": {
-    "texture": "erydon:block/imperium_tiled_block",
-    "particle": "erydon:block/imperium_tiled_block"
+    "texture": "minecraft:optifine/ctm/imperium/0",
+    "particle": "minecraft:optifine/ctm/imperium/0"
   }
 }

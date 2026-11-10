@@ -39,7 +39,7 @@
                      }
                  ],
     "textures":  {
-                     "texture":  "erydon:block/psamatheon_aged_tiled_block",
-                     "particle":  "erydon:block/psamatheon_aged_tiled_block"
+                     "texture":  "minecraft:optifine/ctm/psamatheon_aged/0",
+                     "particle":  "minecraft:optifine/ctm/psamatheon_aged/0"
                  }
 }

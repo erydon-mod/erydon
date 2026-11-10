@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/etruscus_aged_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/etruscus_aged/0"
                  },
     "elements":  [
 

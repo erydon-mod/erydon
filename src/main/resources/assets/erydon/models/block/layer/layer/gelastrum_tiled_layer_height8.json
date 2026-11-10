@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/snow_height8",
   "textures": {
-    "texture": "erydon:block/gelastrum_tiled_block",
-    "particle": "erydon:block/gelastrum_tiled_block"
+    "texture": "minecraft:optifine/ctm/gelastrum/0",
+    "particle": "minecraft:optifine/ctm/gelastrum/0"
   }
 }

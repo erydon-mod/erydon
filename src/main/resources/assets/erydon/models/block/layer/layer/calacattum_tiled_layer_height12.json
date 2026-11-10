@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/snow_height12",
   "textures": {
-    "texture": "erydon:block/calacattum_tiled_block",
-    "particle": "erydon:block/calacattum_tiled_block"
+    "texture": "minecraft:optifine/ctm/calacattum/0",
+    "particle": "minecraft:optifine/ctm/calacattum/0"
   }
 }

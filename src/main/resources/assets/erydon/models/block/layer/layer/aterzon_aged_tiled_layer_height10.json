@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/snow_height10",
   "textures": {
-    "texture": "erydon:block/aterzon_aged_tiled_block",
-    "particle": "erydon:block/aterzon_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/aterzon_aged/0",
+    "particle": "minecraft:optifine/ctm/aterzon_aged/0"
   }
 }

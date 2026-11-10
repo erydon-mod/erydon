@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "erydon:block/sanguenite_tiled_block"
+    "all": "minecraft:optifine/ctm/sanguenite/0"
   }
 }

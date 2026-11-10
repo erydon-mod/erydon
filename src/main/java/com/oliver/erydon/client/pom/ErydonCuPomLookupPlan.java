@@ -51,6 +51,11 @@ public final class ErydonCuPomLookupPlan {
     }
 
     public static ErydonCuPomLookupLayout.Encoded buildFamilies(List<SpriteFamily> families) {
+        return buildFamilies(families, List.of());
+    }
+
+    static ErydonCuPomLookupLayout.Encoded buildFamilies(List<SpriteFamily> families,
+                                                        List<SpritePhase> isolatedSprites) {
         if (families == null || families.isEmpty()) {
             throw new IllegalArgumentException("At least one complete CTM family is required");
         }
@@ -83,8 +88,17 @@ public final class ErydonCuPomLookupPlan {
             boundsByFamily.add(List.copyOf(bounds));
             tileLocalFamilies.add(family.tileLocal());
         }
+        List<ErydonCuPomLookupLayout.SpriteBounds> isolatedBounds = new ArrayList<>(isolatedSprites.size());
+        for (SpritePhase sprite : isolatedSprites) {
+            if (sprite.atlasWidth() != atlasReference.atlasWidth()
+                    || sprite.atlasHeight() != atlasReference.atlasHeight()) {
+                throw new IllegalArgumentException("An isolated sprite reports a different atlas size");
+            }
+            isolatedBounds.add(sprite.bounds());
+        }
         return ErydonCuPomLookupLayout.encode(
-                atlasReference.atlasWidth(), atlasReference.atlasHeight(), boundsByFamily, tileLocalFamilies);
+                atlasReference.atlasWidth(), atlasReference.atlasHeight(), boundsByFamily, tileLocalFamilies,
+                isolatedBounds);
     }
 
     private static List<SpritePhase> requireCompleteFamily(SpriteFamily family) {

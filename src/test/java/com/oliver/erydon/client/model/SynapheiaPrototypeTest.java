@@ -493,11 +493,18 @@ final class SynapheiaPrototypeTest {
         assertEquals(SynapheiaRepeatSelection.GRID, repeatRule.repeatSelection());
         assertEquals(36, repeatRule.tiles().size());
 
+        repeat.setProperty("synapheiaGrout", "polished_dark");
+        assertThrows(IllegalStateException.class, () -> SynapheiaManifest.parseRule(
+                repeatRule.resourceId(), "test", repeat, Set.of(block)));
+
         repeat.setProperty("synapheiaRepeatSelection", "staggered_random");
         SynapheiaManifest.Rule staggeredRule = SynapheiaManifest.parseRule(
                 repeatRule.resourceId(), "test", repeat, Set.of(block));
         assertEquals(SynapheiaRepeatSelection.STAGGERED_RANDOM, staggeredRule.repeatSelection());
-        assertEquals(staggeredRule.repeatSelection(), staggeredRule.withTiles(staggeredRule.tiles()).repeatSelection());
+        assertEquals(SynapheiaGrout.POLISHED_DARK, staggeredRule.grout());
+        var internedRule = staggeredRule.withTiles(staggeredRule.tiles());
+        assertEquals(staggeredRule.repeatSelection(), internedRule.repeatSelection());
+        assertEquals(staggeredRule.grout(), internedRule.grout());
 
         repeat.setProperty("tiles", repeat.getProperty("tiles").replace("/35", "/0"));
         assertThrows(IllegalStateException.class, () -> SynapheiaManifest.parseRule(
@@ -595,10 +602,10 @@ final class SynapheiaPrototypeTest {
     }
 
     @Test
-    void tiledSlopesUseCanonicalAgedTextureDirectory() {
+    void tiledSlopesFallBackToStockTextureDirectory() {
         ErydonCtmService service = ErydonCtmService.get(null);
-        assertEquals("portorium_tiled", service.slopeCtmSetName("portorium_tiled_slope"));
-        assertEquals("portorium_aged_tiled", service.slopeCtmSetName("portorium_aged_tiled_slope_shallow_upper"));
+        assertEquals("portorium", service.slopeCtmSetName("portorium_tiled_slope"));
+        assertEquals("portorium_aged", service.slopeCtmSetName("portorium_aged_tiled_slope_shallow_upper"));
         assertEquals("portorium_aged", service.slopeCtmSetName("portorium_aged_slope_shallow_upper"));
     }
 

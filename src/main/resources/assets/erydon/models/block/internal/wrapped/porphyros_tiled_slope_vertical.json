@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/porphyros_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/porphyros/0"
                  },
     "elements":  [
 

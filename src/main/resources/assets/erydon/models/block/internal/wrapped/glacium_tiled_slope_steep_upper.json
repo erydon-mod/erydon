@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/glacium_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/glacium/0"
                  },
     "elements":  [
 

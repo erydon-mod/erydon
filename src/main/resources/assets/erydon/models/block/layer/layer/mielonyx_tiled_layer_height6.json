@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/snow_height6",
   "textures": {
-    "texture": "erydon:block/mielonyx_tiled_block",
-    "particle": "erydon:block/mielonyx_tiled_block"
+    "texture": "minecraft:optifine/ctm/mielonyx/0",
+    "particle": "minecraft:optifine/ctm/mielonyx/0"
   }
 }

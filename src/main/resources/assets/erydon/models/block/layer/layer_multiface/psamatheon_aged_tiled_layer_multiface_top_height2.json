@@ -1,6 +1,6 @@
 {
   "parent": "erydon:block/layer/layer_multiface/parent/top_height2",
   "textures": {
-    "texture": "erydon:block/psamatheon_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/psamatheon_aged/0"
   }
 }

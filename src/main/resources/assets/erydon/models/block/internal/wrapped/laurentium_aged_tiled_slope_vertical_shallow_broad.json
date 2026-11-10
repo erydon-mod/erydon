@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/laurentium_aged_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/laurentium_aged/0"
                  },
     "elements":  [
 

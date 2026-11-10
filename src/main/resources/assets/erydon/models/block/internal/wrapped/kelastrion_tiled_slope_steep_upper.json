@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/kelastrion_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/kelastrion/0"
                  },
     "elements":  [
 

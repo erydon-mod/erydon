@@ -77,6 +77,11 @@ final class ErydonCuPomFamilyDiscovery {
                 || !targetsErydon(properties.getProperty("matchBlocks"))) {
             return null;
         }
+        // Shared grout rules select the same stock sprites in a different order.
+        // The ordinary rules own those atlas records; Tiled flags its own draws.
+        if (properties.containsKey("synapheiaGrout")) {
+            return null;
+        }
 
         int width = parseInt(properties.getProperty("width"), "width", resourceId);
         int height = parseInt(properties.getProperty("height"), "height", resourceId);

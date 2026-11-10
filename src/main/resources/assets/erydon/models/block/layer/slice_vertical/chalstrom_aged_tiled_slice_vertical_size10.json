@@ -1,7 +1,7 @@
 {
   "parent": "erydon:block/layer/slice_vertical/slice_vertical_size10",
   "textures": {
-    "texture": "erydon:block/chalstrom_aged_tiled_block",
-    "particle": "erydon:block/chalstrom_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/chalstrom_aged/0",
+    "particle": "minecraft:optifine/ctm/chalstrom_aged/0"
   }
 }

@@ -1,6 +1,6 @@
 {
     "textures":  {
-                     "particle":  "erydon:block/hesperion_tiled_block"
+                     "particle":  "minecraft:optifine/ctm/hesperion/0"
                  },
     "elements":  [
 

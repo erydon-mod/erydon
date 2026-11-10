@@ -1,7 +1,7 @@
 {
   "parent": "erydon:block/layer/slice_post/slice_post_horizontal_size4",
   "textures": {
-    "texture": "erydon:block/selenephos_aged_tiled_block",
-    "particle": "erydon:block/selenephos_aged_tiled_block"
+    "texture": "minecraft:optifine/ctm/selenephos_aged/0",
+    "particle": "minecraft:optifine/ctm/selenephos_aged/0"
   }
 }

@@ -40,7 +40,7 @@
                      }
                  ],
     "textures":  {
-                     "texture":  "erydon:block/rosinium_tiled_block",
-                     "particle":  "erydon:block/rosinium_tiled_block"
+                     "texture":  "minecraft:optifine/ctm/rosinium/0",
+                     "particle":  "minecraft:optifine/ctm/rosinium/0"
                  }
 }

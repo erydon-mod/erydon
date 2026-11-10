@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "erydon:block/mielonyx_tiled_block"
+    "all": "minecraft:optifine/ctm/mielonyx/0"
   }
 }

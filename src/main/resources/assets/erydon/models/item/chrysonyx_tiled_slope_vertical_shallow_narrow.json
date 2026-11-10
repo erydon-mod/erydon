@@ -1,6 +1,6 @@
 {
     "parent":  "erydon:block/internal/wrapped/chrysonyx_tiled_slope_vertical_shallow_narrow",
     "textures":  {
-                     "texture":  "erydon:block/chrysonyx_tiled_block"
+                     "texture":  "minecraft:optifine/ctm/chrysonyx/0"
                  }
 }

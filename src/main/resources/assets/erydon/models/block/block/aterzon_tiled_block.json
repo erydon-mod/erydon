@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "erydon:block/aterzon_tiled_block"
+    "all": "minecraft:optifine/ctm/aterzon/0"
   }
 }
