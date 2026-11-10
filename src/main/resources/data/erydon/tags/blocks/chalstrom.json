@@ -437,6 +437,10 @@
     "erydon:chalstrom_tiled_slope_vertical",
     "erydon:chalstrom_tiled_slope_vertical_shallow_broad",
     "erydon:chalstrom_tiled_slope_vertical_shallow_narrow",
-    "erydon:chalstrom_tiled_stairs"
+    "erydon:chalstrom_tiled_stairs",
+    "erydon:chalstrom_aged_tiled_stairs_shallow_bottom",
+    "erydon:chalstrom_aged_tiled_stairs_shallow_top",
+    "erydon:chalstrom_tiled_stairs_shallow_bottom",
+    "erydon:chalstrom_tiled_stairs_shallow_top"
   ]
 }

@@ -77,12 +77,16 @@ final class TiledCtmCoverageTest {
                             && id.getPath().endsWith(".json")).keySet()) {
                 String path = state.getPath();
                 Identifier block = new Identifier("erydon", path.substring("blockstates/".length(), path.length() - 5));
-                String stockDirectory = "optifine/ctm/" + block.getPath().split("_tiled_")[0];
+                String stone = block.getPath().split("_tiled_")[0];
+                String stockDirectory = "optifine/ctm/" + stone;
                 Identifier fallback = new Identifier("minecraft", stockDirectory + "/0");
                 var plan = snapshot.planFor(block);
                 assertNotNull(plan, block::toString);
                 assertFalse(plan.hasOverlay(), block::toString);
                 assertTrue(SynapheiaModelLoadingPlugin.ownsCtmModel(new ModelIdentifier(block, "")), block::toString);
+                boolean shallow = block.getPath().contains("_tiled_stairs_shallow_");
+                var standardStair = shallow ? snapshot.planFor(new Identifier("erydon", stone + "_tiled_stairs")) : null;
+                if (shallow) assertNotNull(standardStair, block::toString);
                 for (Direction face : Direction.values()) {
                     var rule = plan.groutRule(face, fallback);
                     assertNotNull(rule, () -> block + " " + face);
@@ -90,6 +94,7 @@ final class TiledCtmCoverageTest {
                     assertEquals("erydon-native", rule.sourcePack());
                     assertEquals(SynapheiaRepeatSelection.STAGGERED_RANDOM, rule.repeatSelection());
                     assertNotNull(rule.grout(), block::toString);
+                    if (shallow) assertSame(standardStair.groutRule(face, fallback), rule);
                     assertEquals(36, rule.tiles().size());
                     for (Identifier tile : rule.tiles()) {
                         assertTrue(tile.getPath().startsWith(stockDirectory + "/"), tile::toString);
@@ -101,7 +106,7 @@ final class TiledCtmCoverageTest {
                 }
                 blocks++;
             }
-            assertEquals(54 * 17, blocks);
+            assertEquals(54 * 19, blocks);
             assertEquals(54 * 36, validatedTiles.size());
             if (stitchAtlas) {
                 verifyAtlasStitch(resources, resolution);

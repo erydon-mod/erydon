@@ -437,6 +437,10 @@
     "erydon:kylorion_tiled_slope_vertical",
     "erydon:kylorion_tiled_slope_vertical_shallow_broad",
     "erydon:kylorion_tiled_slope_vertical_shallow_narrow",
-    "erydon:kylorion_tiled_stairs"
+    "erydon:kylorion_tiled_stairs",
+    "erydon:kylorion_aged_tiled_stairs_shallow_bottom",
+    "erydon:kylorion_aged_tiled_stairs_shallow_top",
+    "erydon:kylorion_tiled_stairs_shallow_bottom",
+    "erydon:kylorion_tiled_stairs_shallow_top"
   ]
 }

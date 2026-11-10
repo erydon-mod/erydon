@@ -479,6 +479,10 @@
     "erydon:nerium_tiled_slope_vertical",
     "erydon:nerium_tiled_slope_vertical_shallow_broad",
     "erydon:nerium_tiled_slope_vertical_shallow_narrow",
-    "erydon:nerium_tiled_stairs"
+    "erydon:nerium_tiled_stairs",
+    "erydon:nerium_aged_tiled_stairs_shallow_bottom",
+    "erydon:nerium_aged_tiled_stairs_shallow_top",
+    "erydon:nerium_tiled_stairs_shallow_bottom",
+    "erydon:nerium_tiled_stairs_shallow_top"
   ]
 }

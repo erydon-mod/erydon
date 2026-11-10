@@ -285,6 +285,10 @@
     "erydon:psamatheon_tiled_slope_vertical",
     "erydon:psamatheon_tiled_slope_vertical_shallow_broad",
     "erydon:psamatheon_tiled_slope_vertical_shallow_narrow",
-    "erydon:psamatheon_tiled_stairs"
+    "erydon:psamatheon_tiled_stairs",
+    "erydon:psamatheon_aged_tiled_stairs_shallow_bottom",
+    "erydon:psamatheon_aged_tiled_stairs_shallow_top",
+    "erydon:psamatheon_tiled_stairs_shallow_bottom",
+    "erydon:psamatheon_tiled_stairs_shallow_top"
   ]
 }

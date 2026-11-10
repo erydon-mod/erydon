@@ -79,7 +79,8 @@ public final class ReiSearchLaunchChecks {
             }
             checked++;
         }
-        if(full!=440+54 || copings!=270 || standard!=1440+27+27 || checked!=9698+162+135+918 || georgianArches!=162 || tiled!=918
+        int expectedTiled = 54 * 19;
+        if(full!=440+54 || copings!=270 || standard!=1440+27+27 || checked!=9698+162+135+expectedTiled || georgianArches!=162 || tiled!=expectedTiled
                 || java.util.Arrays.stream(CopingDesign.values()).anyMatch(design -> !Integer.valueOf(135).equals(copingDesigns.get(design))))
             throw new AssertionError("Incomplete REI catalogue check: full="+full+" coping="+copings+" standard="+standard
                     +" catalogue="+checked+" georgianArches="+georgianArches+" tiled="+tiled+" copingDesigns="+copingDesigns);

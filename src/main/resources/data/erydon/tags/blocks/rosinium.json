@@ -437,6 +437,10 @@
     "erydon:rosinium_tiled_slope_vertical",
     "erydon:rosinium_tiled_slope_vertical_shallow_broad",
     "erydon:rosinium_tiled_slope_vertical_shallow_narrow",
-    "erydon:rosinium_tiled_stairs"
+    "erydon:rosinium_tiled_stairs",
+    "erydon:rosinium_aged_tiled_stairs_shallow_bottom",
+    "erydon:rosinium_aged_tiled_stairs_shallow_top",
+    "erydon:rosinium_tiled_stairs_shallow_bottom",
+    "erydon:rosinium_tiled_stairs_shallow_top"
   ]
 }

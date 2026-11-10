@@ -437,6 +437,10 @@
     "erydon:solistra_tiled_slope_vertical",
     "erydon:solistra_tiled_slope_vertical_shallow_broad",
     "erydon:solistra_tiled_slope_vertical_shallow_narrow",
-    "erydon:solistra_tiled_stairs"
+    "erydon:solistra_tiled_stairs",
+    "erydon:solistra_aged_tiled_stairs_shallow_bottom",
+    "erydon:solistra_aged_tiled_stairs_shallow_top",
+    "erydon:solistra_tiled_stairs_shallow_bottom",
+    "erydon:solistra_tiled_stairs_shallow_top"
   ]
 }

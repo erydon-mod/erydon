@@ -528,15 +528,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             Sprite sprite = sprites.get(tileIndex);
 
             if (rule.grout() != null) {
-                List<SpiralStairCtmGeometry.Vertex> normalized = new ArrayList<>(vertices.size());
-                for (var cellVertex : vertices) {
-                    var vertex = cellVertex.vertex();
-                    normalized.add(new SpiralStairCtmGeometry.Vertex(vertex.x(), vertex.y(), vertex.z(),
-                            vertex.color(), vertex.lightmap(), vertex.hasNormal(), vertex.normalX(),
-                            vertex.normalY(), vertex.normalZ(), SpiralStairCtmGeometry.u(quad.lightFace(), cellVertex),
-                            SpiralStairCtmGeometry.v(quad.lightFace(), cellVertex)));
-                }
-                emitted += emitGrout(emitter, quad, cullFace, quad.lightFace(), normalized, sprite, transportTiled);
+                emitted += emitGrout(emitter, quad, cullFace, quad.lightFace(),
+                        fragment.spriteVertices(quad.lightFace()), sprite, transportTiled);
                 continue;
             }
 

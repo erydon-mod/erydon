@@ -437,6 +437,10 @@
     "erydon:striatus_tiled_slope_vertical",
     "erydon:striatus_tiled_slope_vertical_shallow_broad",
     "erydon:striatus_tiled_slope_vertical_shallow_narrow",
-    "erydon:striatus_tiled_stairs"
+    "erydon:striatus_tiled_stairs",
+    "erydon:striatus_aged_tiled_stairs_shallow_bottom",
+    "erydon:striatus_aged_tiled_stairs_shallow_top",
+    "erydon:striatus_tiled_stairs_shallow_bottom",
+    "erydon:striatus_tiled_stairs_shallow_top"
   ]
 }

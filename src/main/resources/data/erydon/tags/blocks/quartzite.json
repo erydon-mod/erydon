@@ -445,6 +445,10 @@
     "erydon:gelastrum_tiled_slope_vertical_shallow_broad",
     "erydon:gelastrum_tiled_slope_vertical_shallow_narrow",
     "erydon:gelastrum_aged_tiled_stairs",
-    "erydon:gelastrum_tiled_stairs"
+    "erydon:gelastrum_tiled_stairs",
+    "erydon:gelastrum_aged_tiled_stairs_shallow_bottom",
+    "erydon:gelastrum_aged_tiled_stairs_shallow_top",
+    "erydon:gelastrum_tiled_stairs_shallow_bottom",
+    "erydon:gelastrum_tiled_stairs_shallow_top"
   ]
 }

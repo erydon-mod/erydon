@@ -563,6 +563,10 @@
     "erydon:glacium_tiled_slope_vertical",
     "erydon:glacium_tiled_slope_vertical_shallow_broad",
     "erydon:glacium_tiled_slope_vertical_shallow_narrow",
-    "erydon:glacium_tiled_stairs"
+    "erydon:glacium_tiled_stairs",
+    "erydon:glacium_aged_tiled_stairs_shallow_bottom",
+    "erydon:glacium_aged_tiled_stairs_shallow_top",
+    "erydon:glacium_tiled_stairs_shallow_bottom",
+    "erydon:glacium_tiled_stairs_shallow_top"
   ]
 }

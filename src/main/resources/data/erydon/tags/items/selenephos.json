@@ -403,6 +403,10 @@
     "erydon:selenephos_tiled_slope_vertical",
     "erydon:selenephos_tiled_slope_vertical_shallow_broad",
     "erydon:selenephos_tiled_slope_vertical_shallow_narrow",
-    "erydon:selenephos_tiled_stairs"
+    "erydon:selenephos_tiled_stairs",
+    "erydon:selenephos_aged_tiled_stairs_shallow_bottom",
+    "erydon:selenephos_aged_tiled_stairs_shallow_top",
+    "erydon:selenephos_tiled_stairs_shallow_bottom",
+    "erydon:selenephos_tiled_stairs_shallow_top"
   ]
 }

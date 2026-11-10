@@ -353,6 +353,16 @@ final class SpiralStairCtmGeometry {
     }
 
     record Fragment(int cellS, int cellT, List<CellVertex> vertices) {
+        List<Vertex> spriteVertices(Direction face) {
+            List<Vertex> mapped = new ArrayList<>(vertices.size());
+            for (CellVertex cellVertex : vertices) {
+                Vertex vertex = cellVertex.vertex();
+                mapped.add(new Vertex(vertex.x(), vertex.y(), vertex.z(), vertex.color(), vertex.lightmap(),
+                        vertex.hasNormal(), vertex.normalX(), vertex.normalY(), vertex.normalZ(),
+                        u(face, cellVertex), v(face, cellVertex)));
+            }
+            return mapped;
+        }
     }
 
     private record ProjectedVertex(Vertex vertex, float s, float t) {

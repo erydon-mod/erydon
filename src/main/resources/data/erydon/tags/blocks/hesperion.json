@@ -437,6 +437,10 @@
     "erydon:hesperion_tiled_slope_vertical",
     "erydon:hesperion_tiled_slope_vertical_shallow_broad",
     "erydon:hesperion_tiled_slope_vertical_shallow_narrow",
-    "erydon:hesperion_tiled_stairs"
+    "erydon:hesperion_tiled_stairs",
+    "erydon:hesperion_aged_tiled_stairs_shallow_bottom",
+    "erydon:hesperion_aged_tiled_stairs_shallow_top",
+    "erydon:hesperion_tiled_stairs_shallow_bottom",
+    "erydon:hesperion_tiled_stairs_shallow_top"
   ]
 }

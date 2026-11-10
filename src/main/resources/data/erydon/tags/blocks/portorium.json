@@ -437,6 +437,10 @@
     "erydon:portorium_tiled_slope_vertical_shallow_broad",
     "erydon:portorium_tiled_slope_vertical_shallow_narrow",
     "erydon:portorium_aged_tiled_stairs",
-    "erydon:portorium_tiled_stairs"
+    "erydon:portorium_tiled_stairs",
+    "erydon:portorium_aged_tiled_stairs_shallow_bottom",
+    "erydon:portorium_aged_tiled_stairs_shallow_top",
+    "erydon:portorium_tiled_stairs_shallow_bottom",
+    "erydon:portorium_tiled_stairs_shallow_top"
   ]
 }

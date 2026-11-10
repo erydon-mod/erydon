@@ -1,0 +1,7 @@
+{
+    "parent":  "erydon:block/stairs/shallow/shallow_stairs_inner_top",
+    "textures":  {
+                     "all":  "minecraft:optifine/ctm/chalstrom_aged/0",
+                     "particle":  "#all"
+                 }
+}

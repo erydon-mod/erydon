@@ -479,6 +479,10 @@
     "erydon:etruscus_tiled_slope_vertical",
     "erydon:etruscus_tiled_slope_vertical_shallow_broad",
     "erydon:etruscus_tiled_slope_vertical_shallow_narrow",
-    "erydon:etruscus_tiled_stairs"
+    "erydon:etruscus_tiled_stairs",
+    "erydon:etruscus_aged_tiled_stairs_shallow_bottom",
+    "erydon:etruscus_aged_tiled_stairs_shallow_top",
+    "erydon:etruscus_tiled_stairs_shallow_bottom",
+    "erydon:etruscus_tiled_stairs_shallow_top"
   ]
 }

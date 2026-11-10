@@ -445,6 +445,10 @@
     "erydon:mielonyx_tiled_slope_vertical",
     "erydon:mielonyx_tiled_slope_vertical_shallow_broad",
     "erydon:mielonyx_tiled_slope_vertical_shallow_narrow",
-    "erydon:mielonyx_tiled_stairs"
+    "erydon:mielonyx_tiled_stairs",
+    "erydon:mielonyx_aged_tiled_stairs_shallow_bottom",
+    "erydon:mielonyx_aged_tiled_stairs_shallow_top",
+    "erydon:mielonyx_tiled_stairs_shallow_bottom",
+    "erydon:mielonyx_tiled_stairs_shallow_top"
   ]
 }

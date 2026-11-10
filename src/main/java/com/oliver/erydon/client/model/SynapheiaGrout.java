@@ -125,9 +125,13 @@ public enum SynapheiaGrout {
     }
 
     private static boolean matchesUv(float uv, float expected) {
-        return expected >= -SpiralStairCtmGeometry.RANGE_EPSILON
-                && expected <= 1.0F + SpiralStairCtmGeometry.RANGE_EPSILON
-                && Math.abs(uv - expected) <= SpiralStairCtmGeometry.RANGE_EPSILON;
+        float epsilon = SpiralStairCtmGeometry.RANGE_EPSILON;
+        if (expected >= -epsilon && expected <= 1.0F + epsilon && Math.abs(uv - expected) <= epsilon) {
+            return true;
+        }
+        // The world projector also snaps tiny authored offsets to the cell edge.
+        float snapped = SpiralStairCtmGeometry.snapToCell(expected);
+        return (snapped == 0.0F || snapped == 1.0F) && Math.abs(uv - snapped) <= epsilon;
     }
 
     private static boolean liesInFacePlane(List<Vertex> source, Axis normal) {

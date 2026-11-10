@@ -529,6 +529,10 @@
     "erydon:borealis_tiled_slope_vertical",
     "erydon:borealis_tiled_slope_vertical_shallow_broad",
     "erydon:borealis_tiled_slope_vertical_shallow_narrow",
-    "erydon:borealis_tiled_stairs"
+    "erydon:borealis_tiled_stairs",
+    "erydon:borealis_aged_tiled_stairs_shallow_bottom",
+    "erydon:borealis_aged_tiled_stairs_shallow_top",
+    "erydon:borealis_tiled_stairs_shallow_bottom",
+    "erydon:borealis_tiled_stairs_shallow_top"
   ]
 }

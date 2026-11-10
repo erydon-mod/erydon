@@ -26280,6 +26280,10 @@ public final class ModBlocks {
         Block tiledBlock = registerBlock(prefix + "_block", new Block(AbstractBlock.Settings.copy(base)));
         registerBlock(prefix + "_stairs",
                 new StairsBlock(tiledBlock.getDefaultState(), AbstractBlock.Settings.copy(base)));
+        registerBlock(prefix + "_stairs_shallow_bottom",
+                new ShallowStairsBottomBlock(tiledBlock.getDefaultState(), AbstractBlock.Settings.copy(base).nonOpaque()));
+        registerBlock(prefix + "_stairs_shallow_top",
+                new ShallowStairsTopBlock(tiledBlock.getDefaultState(), AbstractBlock.Settings.copy(base).nonOpaque()));
         // initSlitherBlocks creates the matching horizontal slice, vertical slice and post.
         registerBlock(prefix + "_slab", new SlabBlock(AbstractBlock.Settings.copy(base).nonOpaque()));
         registerBlock(prefix + "_layer", new LayerBlock(AbstractBlock.Settings.copy(base).nonOpaque()));

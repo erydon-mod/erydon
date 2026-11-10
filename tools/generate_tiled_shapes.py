@@ -22,7 +22,7 @@ FORMS = (
     "block", "slab", "stairs", "layer", "layer_multiface", "layer_vertical",
     "slope", "slope_shallow_lower", "slope_shallow_upper", "slope_steep_lower", "slope_steep_upper",
     "slope_vertical", "slope_vertical_shallow_broad", "slope_vertical_shallow_narrow",
-    "slice_horizontal", "slice_vertical", "post",
+    "slice_horizontal", "slice_vertical", "post", "stairs_shallow_bottom", "stairs_shallow_top",
 )
 PITCHED_SLOPES = ("slope", "slope_shallow_lower", "slope_shallow_upper", "slope_steep_lower", "slope_steep_upper")
 STACKED_FORMS = {"layer", "layer_vertical", "layer_multiface", "slice_horizontal", "slice_vertical", "post"}

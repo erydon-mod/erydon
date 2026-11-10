@@ -437,6 +437,10 @@
     "erydon:imperium_tiled_slope_vertical",
     "erydon:imperium_tiled_slope_vertical_shallow_broad",
     "erydon:imperium_tiled_slope_vertical_shallow_narrow",
-    "erydon:imperium_tiled_stairs"
+    "erydon:imperium_tiled_stairs",
+    "erydon:imperium_aged_tiled_stairs_shallow_bottom",
+    "erydon:imperium_aged_tiled_stairs_shallow_top",
+    "erydon:imperium_tiled_stairs_shallow_bottom",
+    "erydon:imperium_tiled_stairs_shallow_top"
   ]
 }

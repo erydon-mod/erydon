@@ -437,6 +437,10 @@
     "erydon:laurentium_tiled_slope_vertical",
     "erydon:laurentium_tiled_slope_vertical_shallow_broad",
     "erydon:laurentium_tiled_slope_vertical_shallow_narrow",
-    "erydon:laurentium_tiled_stairs"
+    "erydon:laurentium_tiled_stairs",
+    "erydon:laurentium_aged_tiled_stairs_shallow_bottom",
+    "erydon:laurentium_aged_tiled_stairs_shallow_top",
+    "erydon:laurentium_tiled_stairs_shallow_bottom",
+    "erydon:laurentium_tiled_stairs_shallow_top"
   ]
 }

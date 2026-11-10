@@ -395,6 +395,10 @@
     "erydon:aganite_tiled_slope_vertical",
     "erydon:aganite_tiled_slope_vertical_shallow_broad",
     "erydon:aganite_tiled_slope_vertical_shallow_narrow",
-    "erydon:aganite_tiled_stairs"
+    "erydon:aganite_tiled_stairs",
+    "erydon:aganite_aged_tiled_stairs_shallow_bottom",
+    "erydon:aganite_aged_tiled_stairs_shallow_top",
+    "erydon:aganite_tiled_stairs_shallow_bottom",
+    "erydon:aganite_tiled_stairs_shallow_top"
   ]
 }

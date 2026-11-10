@@ -395,6 +395,10 @@
     "erydon:aterzon_tiled_slope_vertical",
     "erydon:aterzon_tiled_slope_vertical_shallow_broad",
     "erydon:aterzon_tiled_slope_vertical_shallow_narrow",
-    "erydon:aterzon_tiled_stairs"
+    "erydon:aterzon_tiled_stairs",
+    "erydon:aterzon_aged_tiled_stairs_shallow_bottom",
+    "erydon:aterzon_aged_tiled_stairs_shallow_top",
+    "erydon:aterzon_tiled_stairs_shallow_bottom",
+    "erydon:aterzon_tiled_stairs_shallow_top"
   ]
 }

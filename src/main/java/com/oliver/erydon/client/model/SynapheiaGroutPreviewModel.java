@@ -93,7 +93,7 @@ final class SynapheiaGroutPreviewModel extends ForwardingBakedModel {
 
     private static boolean forEachPiece(List<Vertex> vertices, Direction face, Sprite stock, Sprite grout,
                                         BiConsumer<List<Vertex>, Sprite> output) {
-        var pieces = SynapheiaGrout.split(vertices, stock.getContents().getWidth(), face);
+        var pieces = previewPieces(vertices, face, stock.getContents().getWidth());
         for (var piece : pieces) {
             Sprite sprite = piece.grout() ? grout : stock;
             var corners = piece.vertices();
@@ -107,6 +107,30 @@ final class SynapheiaGroutPreviewModel extends ForwardingBakedModel {
             }
         }
         return !pieces.isEmpty();
+    }
+
+    private static List<SynapheiaGrout.Piece> previewPieces(List<Vertex> vertices, Direction face, int width) {
+        // Lower shallow stairs extend below their block. Match the placed model's
+        // UV and grout grid when the preview also enters a neighbouring texture cell.
+        for (Vertex vertex : vertices) {
+            float s = SpiralStairCtmGeometry.textureS(face, vertex.x(), vertex.y(), vertex.z());
+            float t = SpiralStairCtmGeometry.textureT(face, vertex.x(), vertex.y(), vertex.z());
+            if (outsideCell(s) || outsideCell(t)) {
+                var fragments = SpiralStairCtmGeometry.splitPreservingThinSurfaces(face, vertices);
+                if (fragments.isEmpty()) break;
+                var pieces = new ArrayList<SynapheiaGrout.Piece>(fragments.size() * 3);
+                for (var fragment : fragments) {
+                    pieces.addAll(SynapheiaGrout.split(fragment.spriteVertices(face), width, face));
+                }
+                return pieces;
+            }
+        }
+        return SynapheiaGrout.split(vertices, width, face);
+    }
+
+    private static boolean outsideCell(float coordinate) {
+        return coordinate < -SpiralStairCtmGeometry.CELL_SNAP_EPSILON
+                || coordinate > 1.0F + SpiralStairCtmGeometry.CELL_SNAP_EPSILON;
     }
 
     private static List<Vertex> vertices(MutableQuadView quad, Sprite sprite) {

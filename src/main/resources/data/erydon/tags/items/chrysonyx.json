@@ -437,6 +437,10 @@
     "erydon:chrysonyx_tiled_slope_vertical",
     "erydon:chrysonyx_tiled_slope_vertical_shallow_broad",
     "erydon:chrysonyx_tiled_slope_vertical_shallow_narrow",
-    "erydon:chrysonyx_tiled_stairs"
+    "erydon:chrysonyx_tiled_stairs",
+    "erydon:chrysonyx_aged_tiled_stairs_shallow_bottom",
+    "erydon:chrysonyx_aged_tiled_stairs_shallow_top",
+    "erydon:chrysonyx_tiled_stairs_shallow_bottom",
+    "erydon:chrysonyx_tiled_stairs_shallow_top"
   ]
 }

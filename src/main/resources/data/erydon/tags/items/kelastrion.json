@@ -285,6 +285,10 @@
     "erydon:kelastrion_tiled_slope_vertical",
     "erydon:kelastrion_tiled_slope_vertical_shallow_broad",
     "erydon:kelastrion_tiled_slope_vertical_shallow_narrow",
-    "erydon:kelastrion_tiled_stairs"
+    "erydon:kelastrion_tiled_stairs",
+    "erydon:kelastrion_aged_tiled_stairs_shallow_bottom",
+    "erydon:kelastrion_aged_tiled_stairs_shallow_top",
+    "erydon:kelastrion_tiled_stairs_shallow_bottom",
+    "erydon:kelastrion_tiled_stairs_shallow_top"
   ]
 }

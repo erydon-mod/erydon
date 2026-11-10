@@ -395,6 +395,10 @@
     "erydon:porphyros_tiled_slope_vertical",
     "erydon:porphyros_tiled_slope_vertical_shallow_broad",
     "erydon:porphyros_tiled_slope_vertical_shallow_narrow",
-    "erydon:porphyros_tiled_stairs"
+    "erydon:porphyros_tiled_stairs",
+    "erydon:porphyros_aged_tiled_stairs_shallow_bottom",
+    "erydon:porphyros_aged_tiled_stairs_shallow_top",
+    "erydon:porphyros_tiled_stairs_shallow_bottom",
+    "erydon:porphyros_tiled_stairs_shallow_top"
   ]
 }

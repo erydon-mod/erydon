@@ -395,6 +395,10 @@
     "erydon:noxoplis_tiled_slope_vertical",
     "erydon:noxoplis_tiled_slope_vertical_shallow_broad",
     "erydon:noxoplis_tiled_slope_vertical_shallow_narrow",
-    "erydon:noxoplis_tiled_stairs"
+    "erydon:noxoplis_tiled_stairs",
+    "erydon:noxoplis_aged_tiled_stairs_shallow_bottom",
+    "erydon:noxoplis_aged_tiled_stairs_shallow_top",
+    "erydon:noxoplis_tiled_stairs_shallow_bottom",
+    "erydon:noxoplis_tiled_stairs_shallow_top"
   ]
 }

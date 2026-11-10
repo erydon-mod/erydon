@@ -437,6 +437,10 @@
     "erydon:sanguenite_tiled_slope_vertical",
     "erydon:sanguenite_tiled_slope_vertical_shallow_broad",
     "erydon:sanguenite_tiled_slope_vertical_shallow_narrow",
-    "erydon:sanguenite_tiled_stairs"
+    "erydon:sanguenite_tiled_stairs",
+    "erydon:sanguenite_aged_tiled_stairs_shallow_bottom",
+    "erydon:sanguenite_aged_tiled_stairs_shallow_top",
+    "erydon:sanguenite_tiled_stairs_shallow_bottom",
+    "erydon:sanguenite_tiled_stairs_shallow_top"
   ]
 }

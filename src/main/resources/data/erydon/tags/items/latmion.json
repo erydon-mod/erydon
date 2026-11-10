@@ -285,6 +285,10 @@
     "erydon:latmion_tiled_slope_vertical",
     "erydon:latmion_tiled_slope_vertical_shallow_broad",
     "erydon:latmion_tiled_slope_vertical_shallow_narrow",
-    "erydon:latmion_tiled_stairs"
+    "erydon:latmion_tiled_stairs",
+    "erydon:latmion_aged_tiled_stairs_shallow_bottom",
+    "erydon:latmion_aged_tiled_stairs_shallow_top",
+    "erydon:latmion_tiled_stairs_shallow_bottom",
+    "erydon:latmion_tiled_stairs_shallow_top"
   ]
 }
