@@ -79,8 +79,19 @@ final class TiledStairGroutAlignmentTest {
         Direction face = source.getFace();
         List<Vertex> vertices = vertices(source);
         Bounds sourceBounds = bounds(vertices, face);
-        var worldPieces = SynapheiaGrout.split(vertices, source.getSprite().getContents().getWidth(), face);
-        verifyPieces("Placed " + label, worldPieces, face, sourceBounds, width);
+        // Placed stairs select a stock tile and reproject its UVs into this world texture cell.
+        var cell = new SynapheiaCellGeometry.Cell(0, 0);
+        List<Vertex> projected = vertices.stream().map(vertex -> new Vertex(
+                vertex.x(), vertex.y(), vertex.z(), vertex.color(), vertex.lightmap(), false, 0, 0, 0,
+                SynapheiaCellGeometry.u(face, vertex, cell), SynapheiaCellGeometry.v(face, vertex, cell))).toList();
+        var partition = SynapheiaGrout.partition(projected, source.getSprite().getContents().getWidth(), face, true);
+        int expectedOrientation = switch (face) {
+            case NORTH, EAST -> 1;
+            case DOWN -> 2;
+            default -> 0;
+        };
+        assertEquals(expectedOrientation, partition.orientation(), label);
+        verifyPieces("Placed " + label, partition.pieces(), face, sourceBounds, width);
 
         var preview = new ArrayList<BakedQuad>();
         SynapheiaGroutPreviewModel.appendGrout(source, grout, preview);

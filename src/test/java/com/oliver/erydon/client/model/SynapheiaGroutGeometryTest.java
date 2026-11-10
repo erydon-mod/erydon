@@ -62,11 +62,12 @@ class SynapheiaGroutGeometryTest {
         Vertex collinearGhost = new Vertex(.5F, .5F, .5F, -1, 0, false, 0, 0, 0, -1, 2);
         Vertex duplicateGhost = new Vertex(third.x(), third.y(), third.z(), -1, 0, false, 0, 0, 0, 2, -1);
         for (int resolution : new int[]{16, 32, 64}) {
-            var visible = SynapheiaGrout.split(List.of(first, second, third), resolution, Direction.UP);
-            assertEquals(visible, SynapheiaGrout.split(List.of(first, collinearGhost, second, third), resolution,
-                    Direction.UP));
-            assertEquals(visible, SynapheiaGrout.split(List.of(first, second, third, duplicateGhost), resolution,
-                    Direction.UP));
+            var visible = SynapheiaGrout.partition(List.of(first, second, third), resolution, Direction.UP, true);
+            assertEquals(0, visible.orientation());
+            assertEquals(visible, SynapheiaGrout.partition(List.of(first, collinearGhost, second, third), resolution,
+                    Direction.UP, true));
+            assertEquals(visible, SynapheiaGrout.partition(List.of(first, second, third, duplicateGhost), resolution,
+                    Direction.UP, true));
         }
     }
 
@@ -75,7 +76,9 @@ class SynapheiaGroutGeometryTest {
         List<Vertex> fragment = List.of(northVertex(0, 0), northVertex(1, 0),
                 northVertex(1, 1), northVertex(0, 1));
         for (int resolution : new int[]{16, 32, 64}) {
-            var pieces = SynapheiaGrout.split(fragment, resolution, Direction.NORTH);
+            var partition = SynapheiaGrout.partition(fragment, resolution, Direction.NORTH, true);
+            assertEquals(1, partition.orientation());
+            var pieces = partition.pieces();
             assertEquals(3, pieces.size());
             float width = resolution == 64 ? 2.0F / 64 : 1.0F / 16;
             for (var piece : pieces) {
@@ -91,12 +94,25 @@ class SynapheiaGroutGeometryTest {
         }
     }
 
+    @Test
+    void rotatedUvDoesNotChangeTheMeshOrOptIntoAnUnprovenHeightMask() {
+        List<Vertex> square = List.of(rotatedVertex(0, 0), rotatedVertex(1, 0),
+                rotatedVertex(1, 1), rotatedVertex(0, 1));
+        var partition = SynapheiaGrout.partition(square, 64, Direction.UP, true);
+        assertEquals(-1, partition.orientation());
+        assertEquals(SynapheiaGrout.split(square, 64, Direction.UP), partition.pieces());
+    }
+
     private static Vertex vertex(float u, float v) {
         return new Vertex(u, .75F * u + .25F * v, v, -1, 0x00700080, false, 0, 0, 0, u, v);
     }
 
     private static Vertex northVertex(float x, float y) {
         return new Vertex(x - 2, y + 3, 0, -1, 0, false, 0, 0, 0, 1 - x, 1 - y);
+    }
+
+    private static Vertex rotatedVertex(float x, float z) {
+        return new Vertex(x, 1, z, -1, 0, false, 0, 0, 0, z, 1 - x);
     }
 
     private static double area(List<Vertex> vertices) {

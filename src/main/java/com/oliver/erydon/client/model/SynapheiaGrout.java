@@ -56,8 +56,12 @@ public enum SynapheiaGrout {
 
     /** Partition without overlapping the stone draw or pulling grout off the source plane. */
     static List<Piece> split(List<Vertex> source, int stockWidth, Direction face) {
+        return partition(source, stockWidth, face, false).pieces();
+    }
+
+    static Partition partition(List<Vertex> source, int stockWidth, Direction face, boolean resolveOrientation) {
         source = visiblePolygon(source);
-        if (source.size() < 3) return List.of();
+        if (source.size() < 3) return new Partition(List.of(), -1);
         float width = stockWidth >= 64 ? 2.0F / 64 : 1.0F / 16;
         // Stone UVs may mirror on opposite faces. Own the same side of each physical grid line
         // on treads, risers and adjoining blocks, while interpolating the original stone UVs.
@@ -69,12 +73,18 @@ public enum SynapheiaGrout {
         boolean lowAlong = true;
         float acrossEdge = width;
         float alongEdge = width;
+        int orientation = resolveOrientation ? 0 : -1;
         if (liesInFacePlane(source, normal)) {
             lowAlong = normal == Axis.Y;
             across = normal == Axis.X ? Coordinate.Z : Coordinate.X;
             along = lowAlong ? Coordinate.Z : Coordinate.Y;
-            acrossEdge += cellStart(source, across);
-            alongEdge = cellStart(source, along) + (lowAlong ? width : 1.0F - width);
+            int acrossStart = cellStart(source, across);
+            int alongStart = cellStart(source, along);
+            acrossEdge += acrossStart;
+            alongEdge = alongStart + (lowAlong ? width : 1.0F - width);
+            if (resolveOrientation) {
+                orientation = stockOrientation(source, across, acrossStart, along, alongStart, lowAlong);
+            }
         }
         int region = region(source.get(0), across, acrossEdge, along, alongEdge, lowAlong);
         boolean singleRegion = true;
@@ -84,14 +94,40 @@ public enum SynapheiaGrout {
                 break;
             }
         }
-        if (singleRegion) return List.of(new Piece(source, region != 2));
+        if (singleRegion) return new Partition(List.of(new Piece(source, region != 2)), orientation);
 
         List<Vertex> right = clip(source, acrossEdge, across, true);
         List<Piece> pieces = new ArrayList<>(3);
         addPiece(pieces, clip(source, acrossEdge, across, false), true);
         addPiece(pieces, clip(right, alongEdge, along, !lowAlong), true);
         addPiece(pieces, clip(right, alongEdge, along, lowAlong), false);
-        return pieces;
+        return new Partition(pieces, orientation);
+    }
+
+    private static int stockOrientation(List<Vertex> source, Coordinate across, int acrossStart,
+                                        Coordinate along, int alongStart, boolean lowAlong) {
+        // The POM adapter selects these same strips in stock-tile UV space.
+        // Prove the mapping on the visible polygon before passing it to the shader.
+        boolean lowU = true, highU = true, lowV = true, highV = true;
+        for (Vertex vertex : source) {
+            float u = across.get(vertex) - acrossStart;
+            float v = along.get(vertex) - alongStart;
+            if (!lowAlong) v = 1.0F - v;
+            lowU &= matchesUv(vertex.sourceU(), u);
+            highU &= matchesUv(vertex.sourceU(), 1.0F - u);
+            lowV &= matchesUv(vertex.sourceV(), v);
+            highV &= matchesUv(vertex.sourceV(), 1.0F - v);
+        }
+        if (lowU && lowV) return 0;
+        if (highU && lowV) return 1;
+        if (lowU && highV) return 2;
+        return -1;
+    }
+
+    private static boolean matchesUv(float uv, float expected) {
+        return expected >= -SpiralStairCtmGeometry.RANGE_EPSILON
+                && expected <= 1.0F + SpiralStairCtmGeometry.RANGE_EPSILON
+                && Math.abs(uv - expected) <= SpiralStairCtmGeometry.RANGE_EPSILON;
     }
 
     private static boolean liesInFacePlane(List<Vertex> source, Axis normal) {
@@ -196,4 +232,6 @@ public enum SynapheiaGrout {
     }
 
     record Piece(List<Vertex> vertices, boolean grout) { }
+
+    record Partition(List<Piece> pieces, int orientation) { }
 }

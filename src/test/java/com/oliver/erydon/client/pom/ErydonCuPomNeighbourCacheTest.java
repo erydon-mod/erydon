@@ -184,6 +184,8 @@ class ErydonCuPomNeighbourCacheTest {
                     uniform vec4 vTexCoordAM;
                     uniform ivec2 atlasSize;
                     uniform int erydonPomRecord;
+                    const vec4 erydonPomTiledPartner = vec4(0.0);
+                    const int erydonPomTiledMode = -1;
                     uniform mat4 gbufferModelViewInverse;
                     uniform vec3 tangent, binormal, normal;
                     uniform int testCount;

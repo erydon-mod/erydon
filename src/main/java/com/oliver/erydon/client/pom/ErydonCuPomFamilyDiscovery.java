@@ -51,8 +51,9 @@ final class ErydonCuPomFamilyDiscovery {
 
     static List<Family> discover(Map<Identifier, byte[]> rules) {
         Map<String, Family> uniqueFamilies = new TreeMap<>();
+        Set<Set<Identifier>> tiledBanks = new LinkedHashSet<>();
         for (Map.Entry<Identifier, byte[]> entry : rules.entrySet()) {
-            Family family = parseRule(entry.getKey(), entry.getValue());
+            Family family = parseRule(entry.getKey(), entry.getValue(), tiledBanks);
             if (family == null) {
                 continue;
             }
@@ -68,18 +69,32 @@ final class ErydonCuPomFamilyDiscovery {
         if (uniqueFamilies.isEmpty()) {
             throw new IllegalArgumentException("No active 6x6 repeat CTM families target ERYDON blocks");
         }
-        return List.copyOf(uniqueFamilies.values());
+        // Tiled stores a compact stock phase index in the render type. Reserve
+        // the low indices for its banks without changing any bank's phase order.
+        List<Family> ordered = new ArrayList<>(uniqueFamilies.size());
+        List<Family> other = new ArrayList<>();
+        for (Family family : uniqueFamilies.values()) {
+            if (tiledBanks.contains(Set.copyOf(family.phases()))) ordered.add(family);
+            else other.add(family);
+        }
+        ordered.addAll(other);
+        return List.copyOf(ordered);
     }
 
-    private static Family parseRule(Identifier resourceId, byte[] bytes) {
+    private static Family parseRule(Identifier resourceId, byte[] bytes, Set<Set<Identifier>> tiledBanks) {
         Properties properties = loadProperties(resourceId, bytes);
         if (!"repeat".equalsIgnoreCase(properties.getProperty("method", "").trim())
                 || !targetsErydon(properties.getProperty("matchBlocks"))) {
             return null;
         }
         // Shared grout rules select the same stock sprites in a different order.
-        // The ordinary rules own those atlas records; Tiled flags its own draws.
+        // The ordinary rules own those atlas records; only collect the bank's membership.
         if (properties.containsKey("synapheiaGrout")) {
+            String tiles = properties.getProperty("tiles", "");
+            if (!tiles.isBlank()) {
+                Set<Identifier> bank = Set.copyOf(parseTextureIds(tiles, resourceId));
+                if (bank.size() == ErydonCuPomLookupLayout.PHASES_PER_FAMILY) tiledBanks.add(bank);
+            }
             return null;
         }
 

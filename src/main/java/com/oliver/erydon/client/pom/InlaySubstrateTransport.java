@@ -9,17 +9,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Carries an existing CTM substrate record through Iris's unused block render-type short. */
+/** Carries CTM material pairs through Iris's unused block render-type short. */
 public final class InlaySubstrateTransport {
     public static final int MAX_RECORD = ErydonCuPomLookupLayout.MAX_RECORDS - 1;
     /** Upper half of the signed payload marks UV-rotated perimeter ribbons. */
     public static final int RIBBON_FLAG = 1 << 14;
-    // Pre-box once: synchronous per-quad transport must not allocate a payload.
-    private static final Integer[] PAYLOADS = payloads();
-    private static final Integer NO_PAYLOAD = -1;
-    private static final Integer TILE_LOCAL_PAYLOAD = -2;
     static final short TILE_LOCAL_RENDER_TYPE = Short.MAX_VALUE;
-    private static final ThreadLocal<Integer> CURRENT = new ThreadLocal<>();
+    static final int TILED_FIRST_RENDER_TYPE = 512;
+    static final int TILED_STOCK_CAPACITY = 2048;
+    private static final int TILED_ORIENTATIONS = 3;
+    private static final int TILED_GROUT_TYPES = 4;
+    private static final ThreadLocal<RenderPayload> CURRENT = ThreadLocal.withInitial(RenderPayload::new);
     private static volatile Map<Identifier, Integer> records = Map.of();
     private static volatile boolean sourceSupported;
 
@@ -45,6 +45,17 @@ public final class InlaySubstrateTransport {
     }
 
     public static int recordForSprite(Identifier sprite) { return records.getOrDefault(sprite, -1); }
+
+    public static short tiledRenderType(Identifier stockSprite, int groutOrdinal, int orientation) {
+        int record = recordForSprite(stockSprite);
+        if (record < 0 || record >= TILED_STOCK_CAPACITY
+                || groutOrdinal < 0 || groutOrdinal >= TILED_GROUT_TYPES
+                || orientation < 0 || orientation >= TILED_ORIENTATIONS) {
+            return TILE_LOCAL_RENDER_TYPE;
+        }
+        return (short) (TILED_FIRST_RENDER_TYPE
+                + (record * TILED_GROUT_TYPES + groutOrdinal) * TILED_ORIENTATIONS + orientation);
+    }
 
     public static boolean supportsContext(RenderContext context) {
         return enabled() && isSynchronousTerrain(context);
@@ -89,14 +100,14 @@ public final class InlaySubstrateTransport {
     }
 
     /** Marks a Tiled face without altering its block material, light or vertex colour. */
-    public static void emitTileLocal(QuadEmitter emitter) {
-        Integer previous = CURRENT.get();
-        CURRENT.set(TILE_LOCAL_PAYLOAD);
+    public static void emitTileLocal(QuadEmitter emitter, short renderType) {
+        // Inlay payloads use nonnegative record indices. Tiled carries its
+        // encoded render type negated so the same scope can nest both paths.
+        int previous = pushPayload(-renderType);
         try {
             emitter.emit();
         } finally {
-            if (previous == null) CURRENT.remove();
-            else CURRENT.set(previous);
+            restoreRecord(previous);
         }
     }
 
@@ -105,36 +116,33 @@ public final class InlaySubstrateTransport {
     }
 
     private static int pushPayload(int record) {
-        Integer previous = CURRENT.get();
-        if (record < 0) CURRENT.set(NO_PAYLOAD);
-        else CURRENT.set(PAYLOADS[record]);
-        return previous == null ? -1 : previous;
+        RenderPayload payload = CURRENT.get();
+        int previous = payload.value;
+        payload.value = record;
+        return previous;
     }
 
     static void restoreRecord(int record) {
-        if (record == TILE_LOCAL_PAYLOAD) CURRENT.set(TILE_LOCAL_PAYLOAD);
-        else if (record < 0) CURRENT.set(NO_PAYLOAD);
-        else CURRENT.set(PAYLOADS[record]);
+        CURRENT.get().value = record;
     }
 
     /** Zero leaves the encoder's ordinary render type in place. */
     public static short currentEncodedRenderType() {
-        Integer payload = CURRENT.get();
-        if (payload == null || payload == NO_PAYLOAD) return 0;
-        if (payload == TILE_LOCAL_PAYLOAD) return TILE_LOCAL_RENDER_TYPE;
-        return enabled() ? (short) (-2 - payload) : 0;
+        int payload = CURRENT.get().value;
+        if (payload < -1) return (short) -payload;
+        return payload >= 0 && enabled() ? (short) (-2 - payload) : 0;
     }
 
     /** Called only by the supported Iris encoder after its ordinary 40-byte vertex writes. */
     public static int currentRecord() {
         if (!enabled()) return -1;
-        Integer record = CURRENT.get();
-        return record == null || record < 0 ? -1 : record & (RIBBON_FLAG - 1);
+        int record = CURRENT.get().value;
+        return record < 0 ? -1 : record & (RIBBON_FLAG - 1);
     }
 
     public static boolean currentRibbon() {
-        Integer record = enabled() ? CURRENT.get() : null;
-        return record != null && record >= 0 && (record & RIBBON_FLAG) != 0;
+        int record = CURRENT.get().value;
+        return record >= 0 && (record & RIBBON_FLAG) != 0 && enabled();
     }
 
     public static short encodedRenderType(int record) {
@@ -149,10 +157,8 @@ public final class InlaySubstrateTransport {
         return (short) (-2 - (record | RIBBON_FLAG));
     }
 
-    private static Integer[] payloads() {
-        Integer[] values = new Integer[2 * RIBBON_FLAG - 1];
-        for (int index = 0; index < values.length; index++) values[index] = index;
-        return values;
+    private static final class RenderPayload {
+        private int value = -1;
     }
 
     static boolean supportedVersions(String iris, String sodium, String indium) {

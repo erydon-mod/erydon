@@ -565,20 +565,26 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
     private static int emitGrout(QuadEmitter emitter, CapturedQuad source, Direction cullFace, Direction groutFace,
                                  List<SpiralStairCtmGeometry.Vertex> vertices, Sprite stock, boolean transportTiled) {
         int stockWidth = stock.getContents().getWidth();
+        SynapheiaGrout grout = source.repeatRule().grout();
+        var partition = SynapheiaGrout.partition(vertices, stockWidth, groutFace, transportTiled);
+        short renderType = transportTiled
+                ? InlaySubstrateTransport.tiledRenderType(stock.getContents().getId(), grout.ordinal(),
+                        partition.orientation())
+                : 0;
         Sprite mask = null;
         int emitted = 0;
-        for (var piece : SynapheiaGrout.split(vertices, stockWidth, groutFace)) {
-            if (piece.grout() && mask == null) mask = source.repeatRule().grout().sprite(stockWidth);
+        for (var piece : partition.pieces()) {
+            if (piece.grout() && mask == null) mask = grout.sprite(stockWidth);
             Sprite sprite = piece.grout() ? mask : stock;
             var polygon = piece.vertices();
             if (polygon.size() <= 4) {
-                emitGroutPrimitive(emitter, source, cullFace, polygon, sprite, transportTiled);
+                emitGroutPrimitive(emitter, source, cullFace, polygon, sprite, renderType);
                 emitted++;
                 continue;
             }
             for (int index = 1; index < polygon.size() - 1; index++) {
                 emitGroutPrimitive(emitter, source, cullFace,
-                        List.of(polygon.get(0), polygon.get(index), polygon.get(index + 1)), sprite, transportTiled);
+                        List.of(polygon.get(0), polygon.get(index), polygon.get(index + 1)), sprite, renderType);
                 emitted++;
             }
         }
@@ -587,7 +593,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
 
     private static void emitGroutPrimitive(QuadEmitter emitter, CapturedQuad source, Direction cullFace,
                                             List<SpiralStairCtmGeometry.Vertex> vertices, Sprite sprite,
-                                            boolean transportTiled) {
+                                            short renderType) {
         emitter.material(source.material());
         emitter.colorIndex(source.colorIndex());
         emitter.tag(source.tag());
@@ -604,7 +610,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             }
         }
         emitter.spriteBake(sprite, MutableQuadView.BAKE_NORMALIZED);
-        if (transportTiled) InlaySubstrateTransport.emitTileLocal(emitter);
+        if (renderType != 0) InlaySubstrateTransport.emitTileLocal(emitter, renderType);
         else emitter.emit();
     }
 

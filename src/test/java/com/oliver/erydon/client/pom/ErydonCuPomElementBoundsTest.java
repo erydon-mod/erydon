@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ErydonCuPomElementBoundsTest {
     private static final int ATLAS = 1024;
     private static final List<ErydonCuPomLookupLayout.SpriteBounds> BOUNDS = bounds();
+    private static final int[] TILE_SIZES = {16, 32, 64};
     private static final float[] FULL = {0, 0, 1, 1};
     private static final float[][][] BASES = {
             {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}},
@@ -115,6 +116,88 @@ class ErydonCuPomElementBoundsTest {
         }
     }
 
+    @Test void tiledGroutAndStoneSampleTheSameHeightFieldAcrossBothStrips() {
+        InstalledShaderTestSupport.ensureContext();
+        var families = tiledFamilies();
+        var groutTiles = tiledGrout();
+        var lookup = ErydonCuPomLookupLayout.encode(ATLAS, ATLAS, families,
+                List.of(false, false, false), groutTiles);
+        try (Gpu gpu = new Gpu()) {
+            gpu.upload(lookup.rgba());
+            gpu.basis(BASES[0]);
+            for (int tier = 0; tier < TILE_SIZES.length; tier++) {
+                var stone = families.get(tier).get(14);
+                int stoneRecord = tier * 36 + 14;
+                float width = (stone.width() == 16 ? 1.0f : 2.0f) / stone.width();
+                for (int style = 0; style < 4; style++) {
+                    var grout = groutTiles.get(style * 3 + tier);
+                    for (int orientation = 0; orientation < 3; orientation++) {
+                        int renderType = 512 + stoneRecord * 12 + style * 3 + orientation;
+                        float groutU = oriented(width * .75f, orientation == 1);
+                        float groutV = oriented(width * .75f, orientation == 2);
+                        float stoneU = oriented(width * 1.25f, orientation == 1);
+                        float stoneV = oriented(width * 1.25f, orientation == 2);
+                        assertTiledSample(gpu, stone, grout, renderType, groutU, .5f, grout, groutU, .5f);
+                        assertTiledSample(gpu, stone, grout, renderType, .5f, groutV, grout, .5f, groutV);
+                        assertTiledSample(gpu, stone, grout, renderType, stoneU, stoneV, stone, stoneU, stoneV);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test void tiledRaysCrossTheGroutEdgeWithoutSamplingAnUnrelatedStonePhase() {
+        InstalledShaderTestSupport.ensureContext();
+        var families = tiledFamilies();
+        var groutTiles = tiledGrout();
+        var lookup = ErydonCuPomLookupLayout.encode(ATLAS, ATLAS, families,
+                List.of(false, false, false), groutTiles);
+        try (Gpu gpu = new Gpu()) {
+            gpu.upload(lookup.rgba());
+            gpu.basis(BASES[0]);
+            for (int tier = 0; tier < TILE_SIZES.length; tier++) {
+                var stone = families.get(tier).get(14);
+                var grout = groutTiles.get(tier);
+                int renderType = 512 + (tier * 36 + 14) * 12;
+                float halfTexel = .5f / stone.width();
+                assertTiledSample(gpu, stone, grout, renderType,
+                        1 + halfTexel, .5f, grout, halfTexel, .5f);
+                assertTiledSample(gpu, stone, grout, renderType,
+                        -halfTexel, .5f, stone, halfTexel, .5f);
+
+                // A payload left over from another source sprite must not bind this face to its grout.
+                var unrelated = families.get(tier).get(13);
+                assertAtlas(unrelated, halfTexel, .5f,
+                        gpu.sample(unrelated, renderType, FULL, .5f, .5f, halfTexel - .5f, 0));
+                assertAtlas(unrelated, halfTexel, .5f,
+                        gpu.sample(unrelated, renderType, FULL, .5f, .5f, -.75f, 0));
+            }
+        }
+    }
+
+    private static void assertTiledSample(Gpu gpu, ErydonCuPomLookupLayout.SpriteBounds stone,
+                                          ErydonCuPomLookupLayout.SpriteBounds grout, int renderType,
+                                          float rayU, float rayV, ErydonCuPomLookupLayout.SpriteBounds expected,
+                                          float u, float v) {
+        // Simulate a ray starting on each cropped draw call, ending at the same local UV.
+        float width = (stone.width() == 16 ? 1.0f : 2.0f) / stone.width();
+        int orientation = (renderType - 512) % 3;
+        float groutStartU = oriented(width * .5f, orientation == 1);
+        float[] groutCrop = {orientation == 1 ? 1 - width : 0, .25f, width, .5f};
+        float[] fromStone = gpu.sample(stone, renderType, new float[]{.25f, .25f, .5f, .5f},
+                .5f, .5f, rayU - .5f, rayV - .5f);
+        float[] fromGrout = gpu.sample(grout, renderType, groutCrop,
+                groutStartU, .5f, rayU - groutStartU, rayV - .5f);
+        assertAtlas(expected, u, v, fromStone);
+        assertAtlas(expected, u, v, fromGrout);
+        assertEquals(fromStone[0], fromGrout[0], .000001, "Both draws sample the same atlas U");
+        assertEquals(fromStone[1], fromGrout[1], .000001, "Both draws sample the same atlas V");
+    }
+
+    private static float oriented(float value, boolean flipped) {
+        return flipped ? 1 - value : value;
+    }
+
     private static void assertNativeWrap(Gpu gpu, int phase) {
         var bounds = phase < 0 ? new ErydonCuPomLookupLayout.SpriteBounds(512, 512, 16, 16) : BOUNDS.get(phase);
         float[] actual = gpu.sample(phase, new float[]{.2f, .1f, .4f, .6f}, .3f, .4f, .8f, -.75f);
@@ -126,7 +209,10 @@ class ErydonCuPomElementBoundsTest {
     }
 
     private static void assertAtlas(int phase, float u, float v, float[] actual) {
-        var bounds = BOUNDS.get(phase);
+        assertAtlas(BOUNDS.get(phase), u, v, actual);
+    }
+
+    private static void assertAtlas(ErydonCuPomLookupLayout.SpriteBounds bounds, float u, float v, float[] actual) {
         assertEquals((bounds.x() + u * bounds.width()) / ATLAS, actual[0], .000001, "Transported atlas U");
         assertEquals((bounds.y() + v * bounds.height()) / ATLAS, actual[1], .000001, "Transported atlas V");
     }
@@ -146,6 +232,34 @@ class ErydonCuPomElementBoundsTest {
         return List.copyOf(result);
     }
 
+    private static List<List<ErydonCuPomLookupLayout.SpriteBounds>> tiledFamilies() {
+        List<List<ErydonCuPomLookupLayout.SpriteBounds>> families = new ArrayList<>();
+        int origin = 0;
+        for (int size : TILE_SIZES) {
+            List<ErydonCuPomLookupLayout.SpriteBounds> phases = new ArrayList<>();
+            for (int phase = 0; phase < 36; phase++) {
+                int shuffled = phase * 7 % 36;
+                phases.add(new ErydonCuPomLookupLayout.SpriteBounds(
+                        origin + shuffled % 6 * size, shuffled / 6 * size, size, size));
+            }
+            families.add(List.copyOf(phases));
+            origin += 6 * size;
+        }
+        return List.copyOf(families);
+    }
+
+    private static List<ErydonCuPomLookupLayout.SpriteBounds> tiledGrout() {
+        List<ErydonCuPomLookupLayout.SpriteBounds> tiles = new ArrayList<>();
+        for (int style = 0; style < 4; style++) {
+            for (int tier = 0; tier < TILE_SIZES.length; tier++) {
+                int size = TILE_SIZES[tier];
+                tiles.add(new ErydonCuPomLookupLayout.SpriteBounds(
+                        style * 192 + tier * 64, 512, size, size));
+            }
+        }
+        return List.copyOf(tiles);
+    }
+
     private static final class Gpu implements AutoCloseable {
         private final int program, vertex, fragment, vao, framebuffer, target, lookup;
 
@@ -156,9 +270,12 @@ class ErydonCuPomElementBoundsTest {
                     uniform ivec2 atlasSize;
                     uniform vec4 testCropBounds;
                     uniform vec2 testAtlasUv;
+                    uniform float testRenderType;
                     out vec4 vTexCoordAM;
                     out vec2 testLocalUv;
                     flat out int erydonPomRecord;
+                    flat out vec4 erydonPomTiledPartner;
+                    flat out int erydonPomTiledMode;
                     """ + vertexHelper + """
                     void main() {
                         vec2 positions[3] = vec2[3](vec2(-1,-1), vec2(3,-1), vec2(-1,3));
@@ -168,9 +285,17 @@ class ErydonCuPomElementBoundsTest {
                         vec2 radius = vTexCoordAM.zw * 0.5;
                         vec2 midpoint = vTexCoordAM.xy + radius;
                         erydonPomRecord = erydonCtmPomFindRecord(midpoint, vec2(atlasSize));
+                        erydonPomTiledPartner = vec4(0.0);
+                        erydonPomTiledMode = -1;
                         if (erydonPomRecord >= 0) {
+                            bool tiledDraw = erydonCtmPomTiledTag(testRenderType);
+                            if (tiledDraw && erydonPomRecord < ERYDON_CTM_POM_TILE_LOCAL)
+                                erydonPomRecord += ERYDON_CTM_POM_TILE_LOCAL;
                             erydonCtmPomApplyExactBounds(testAtlasUv, vec2(atlasSize), erydonPomRecord,
                                     vTexCoordAM, signValue, radius, midpoint);
+                            if (tiledDraw)
+                                erydonCtmPomReadTiledPair(testRenderType, erydonPomRecord, vec2(atlasSize),
+                                        erydonPomTiledPartner, erydonPomTiledMode);
                         }
                         testLocalUv = signValue * 0.5 + 0.5;
                     }
@@ -185,6 +310,8 @@ class ErydonCuPomElementBoundsTest {
                     in vec4 vTexCoordAM;
                     in vec2 testLocalUv;
                     flat in int erydonPomRecord;
+                    flat in vec4 erydonPomTiledPartner;
+                    flat in int erydonPomTiledMode;
                     out vec4 result;
                     """ + fragmentHelper + """
                     void main() {
@@ -239,11 +366,17 @@ class ErydonCuPomElementBoundsTest {
 
         float[] sample(int phase, float[] crop, float u, float v, float rayU, float rayV) {
             var bounds = phase < 0 ? new ErydonCuPomLookupLayout.SpriteBounds(512, 512, 16, 16) : BOUNDS.get(phase);
+            return sample(bounds, 0, crop, u, v, rayU, rayV);
+        }
+
+        float[] sample(ErydonCuPomLookupLayout.SpriteBounds bounds, int renderType,
+                       float[] crop, float u, float v, float rayU, float rayV) {
             GL20.glUniform4f(uniform("testCropBounds"), (bounds.x() + crop[0] * bounds.width()) / ATLAS,
                     (bounds.y() + crop[1] * bounds.height()) / ATLAS,
                     crop[2] * bounds.width() / ATLAS, crop[3] * bounds.height() / ATLAS);
             GL20.glUniform2f(uniform("testAtlasUv"), (bounds.x() + u * bounds.width()) / ATLAS,
                     (bounds.y() + v * bounds.height()) / ATLAS);
+            GL20.glUniform1f(uniform("testRenderType"), renderType);
             GL20.glUniform2f(uniform("testRayOffset"), rayU, rayV);
             GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
             FloatBuffer pixel = BufferUtils.createFloatBuffer(4);
