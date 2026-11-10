@@ -160,7 +160,7 @@ final class TiledCtmCoverageTest {
             boolean dark = finish.endsWith("_dark");
             int base = dark ? 0 : 255;
             Set<Integer> palette = new HashSet<>();
-            for (int mix = 0; mix <= (dark ? 15 : 10); mix++) {
+            for (int mix = 0; mix <= (dark ? 30 : 20); mix++) {
                 int red = brownMix(base, 140, mix);
                 int green = brownMix(base, 100, mix);
                 int blue = brownMix(base, 60, mix);

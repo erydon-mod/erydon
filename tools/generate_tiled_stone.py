@@ -12,7 +12,7 @@ from PIL import Image
 NATIVE_ASSETS = Path(__file__).resolve().parents[1] / "src/main/resources/assets"
 GROUT_ROOT = Path("minecraft/textures/optifine/ctm/tiled_grout")
 RESOLUTIONS = (16, 32, 64)
-GROUT_COLORS = {"dark": (0, 15), "light": (255, 10)}
+GROUT_COLORS = {"dark": (0, 30), "light": (255, 20)}
 GROUT_BROWN = (140, 100, 60)
 MAP_SUFFIXES = ("", "_n", "_s")
 # LabPBR: fully rough, zero dielectric F0, no porosity/SSS or emission.
@@ -27,7 +27,7 @@ def grout_albedo(size: tuple[int, int], base: int, maximum_mix: int, aged: bool)
         bytes(round(base + (channel - base) * mix / 100) for channel in GROUT_BROWN)
         for mix in range(maximum_mix + 1)
     ]
-    random = Random(0 if aged else 3)
+    random = Random(0 if aged else 4)
     pixels = bytearray()
     for _ in range(size[0] * size[1]):
         mix = random.randrange(maximum_mix + 1)
