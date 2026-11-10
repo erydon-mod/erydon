@@ -5,12 +5,14 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Direction.Axis;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Shared grout materials and their coplanar coverage in one stock tile's UV space. */
+/** Shared grout materials and their coplanar coverage in one world texture cell. */
 public enum SynapheiaGrout {
     POLISHED_DARK,
     POLISHED_LIGHT,
@@ -53,26 +55,60 @@ public enum SynapheiaGrout {
     }
 
     /** Partition without overlapping the stone draw or pulling grout off the source plane. */
-    static List<Piece> split(List<Vertex> source, int stockWidth) {
+    static List<Piece> split(List<Vertex> source, int stockWidth, Direction face) {
         source = visiblePolygon(source);
         if (source.size() < 3) return List.of();
         float width = stockWidth >= 64 ? 2.0F / 64 : 1.0F / 16;
-        int region = region(source.get(0), width);
+        // Stone UVs may mirror on opposite faces. Own the same side of each physical grid line
+        // on treads, risers and adjoining blocks, while interpolating the original stone UVs.
+        Axis normal = face.getAxis();
+        // Angled slopes can use a different texture plane from their nominal face.
+        // Their authored UVs preserve the intended joint width along the slope.
+        Coordinate across = Coordinate.U;
+        Coordinate along = Coordinate.V;
+        boolean lowAlong = true;
+        float acrossEdge = width;
+        float alongEdge = width;
+        if (liesInFacePlane(source, normal)) {
+            lowAlong = normal == Axis.Y;
+            across = normal == Axis.X ? Coordinate.Z : Coordinate.X;
+            along = lowAlong ? Coordinate.Z : Coordinate.Y;
+            acrossEdge += cellStart(source, across);
+            alongEdge = cellStart(source, along) + (lowAlong ? width : 1.0F - width);
+        }
+        int region = region(source.get(0), across, acrossEdge, along, alongEdge, lowAlong);
         boolean singleRegion = true;
         for (int index = 1; index < source.size(); index++) {
-            if (region(source.get(index), width) != region) {
+            if (region(source.get(index), across, acrossEdge, along, alongEdge, lowAlong) != region) {
                 singleRegion = false;
                 break;
             }
         }
         if (singleRegion) return List.of(new Piece(source, region != 2));
 
-        List<Vertex> right = clip(source, width, true, true);
+        List<Vertex> right = clip(source, acrossEdge, across, true);
         List<Piece> pieces = new ArrayList<>(3);
-        addPiece(pieces, clip(source, width, true, false), true);
-        addPiece(pieces, clip(right, width, false, false), true);
-        addPiece(pieces, clip(right, width, false, true), false);
+        addPiece(pieces, clip(source, acrossEdge, across, false), true);
+        addPiece(pieces, clip(right, alongEdge, along, !lowAlong), true);
+        addPiece(pieces, clip(right, alongEdge, along, lowAlong), false);
         return pieces;
+    }
+
+    private static boolean liesInFacePlane(List<Vertex> source, Axis normal) {
+        Vertex first = source.get(0);
+        double plane = normal.choose(first.x(), first.y(), first.z());
+        for (int index = 1; index < source.size(); index++) {
+            Vertex vertex = source.get(index);
+            double depth = normal.choose(vertex.x(), vertex.y(), vertex.z());
+            if (Math.abs(depth - plane) > SpiralStairCtmGeometry.RANGE_EPSILON) return false;
+        }
+        return true;
+    }
+
+    private static int cellStart(List<Vertex> source, Coordinate axis) {
+        float minimum = Float.POSITIVE_INFINITY;
+        for (Vertex vertex : source) minimum = Math.min(minimum, axis.get(vertex));
+        return SpiralStairCtmGeometry.floorCell(SpiralStairCtmGeometry.snapToCell(minimum));
     }
 
     private static List<Vertex> visiblePolygon(List<Vertex> source) {
@@ -86,28 +122,29 @@ public enum SynapheiaGrout {
         return secondVisible ? source : List.of(first, second, third);
     }
 
-    private static int region(Vertex vertex, float width) {
-        if (vertex.sourceU() < width) return 0;
-        return vertex.sourceV() < width ? 1 : 2;
+    private static int region(Vertex vertex, Coordinate across, float acrossEdge,
+                              Coordinate along, float alongEdge, boolean lowAlong) {
+        if (across.get(vertex) < acrossEdge) return 0;
+        return (along.get(vertex) >= alongEdge) == lowAlong ? 2 : 1;
     }
 
-    private static List<Vertex> clip(List<Vertex> source, float edge, boolean uAxis, boolean keepAfter) {
+    private static List<Vertex> clip(List<Vertex> source, float edge, Coordinate axis, boolean keepAfter) {
         if (source.isEmpty()) return source;
         List<Vertex> result = new ArrayList<>(source.size() + 1);
         Vertex previous = source.get(source.size() - 1);
-        float previousUv = uAxis ? previous.sourceU() : previous.sourceV();
-        boolean previousInside = (previousUv >= edge) == keepAfter;
+        float previousPosition = axis.get(previous);
+        boolean previousInside = (previousPosition >= edge) == keepAfter;
         for (Vertex current : source) {
-            float uv = uAxis ? current.sourceU() : current.sourceV();
-            boolean inside = (uv >= edge) == keepAfter;
+            float position = axis.get(current);
+            boolean inside = (position >= edge) == keepAfter;
             if (inside != previousInside) {
-                float ratio = (edge - previousUv) / (uv - previousUv);
+                float ratio = (edge - previousPosition) / (position - previousPosition);
                 Vertex intersection = Vertex.interpolate(previous, current, ratio);
                 addVertex(result, intersection);
             }
             if (inside) addVertex(result, current);
             previous = current;
-            previousUv = uv;
+            previousPosition = position;
             previousInside = inside;
         }
         if (result.size() > 1 && samePosition(result.get(0), result.get(result.size() - 1))) {
@@ -142,6 +179,20 @@ public enum SynapheiaGrout {
         float bx = third.x() - first.x(), by = third.y() - first.y(), bz = third.z() - first.z();
         float cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
         return cx * cx + cy * cy + cz * cz;
+    }
+
+    private enum Coordinate {
+        X, Y, Z, U, V;
+
+        float get(Vertex vertex) {
+            return switch (this) {
+                case X -> vertex.x();
+                case Y -> vertex.y();
+                case Z -> vertex.z();
+                case U -> vertex.sourceU();
+                case V -> vertex.sourceV();
+            };
+        }
     }
 
     record Piece(List<Vertex> vertices, boolean grout) { }

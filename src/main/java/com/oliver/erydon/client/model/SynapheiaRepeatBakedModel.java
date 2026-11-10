@@ -180,7 +180,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         }
         for (GroutQuad grout : renderCall.groutQuads()) {
             CapturedQuad quad = grout.source();
-            emitted += emitGrout(emitter, quad, quad.cullFace(), quad.vertices(), grout.sprite(), transportTiled);
+            Direction face = quad.nominalFace() == null ? quad.lightFace() : quad.nominalFace();
+            emitted += emitGrout(emitter, quad, quad.cullFace(), face, quad.vertices(), grout.sprite(), transportTiled);
         }
         for (Map.Entry<OverlayKey, SynapheiaManifest.Rule> entry : renderCall.overlayEntries()) {
             emitOverlay(emitter, neighbourCache, selectedOverlays, state, pos,
@@ -535,7 +536,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                             vertex.normalY(), vertex.normalZ(), SpiralStairCtmGeometry.u(quad.lightFace(), cellVertex),
                             SpiralStairCtmGeometry.v(quad.lightFace(), cellVertex)));
                 }
-                emitted += emitGrout(emitter, quad, cullFace, normalized, sprite, transportTiled);
+                emitted += emitGrout(emitter, quad, cullFace, quad.lightFace(), normalized, sprite, transportTiled);
                 continue;
             }
 
@@ -561,12 +562,12 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         return emitted;
     }
 
-    private static int emitGrout(QuadEmitter emitter, CapturedQuad source, Direction cullFace,
+    private static int emitGrout(QuadEmitter emitter, CapturedQuad source, Direction cullFace, Direction groutFace,
                                  List<SpiralStairCtmGeometry.Vertex> vertices, Sprite stock, boolean transportTiled) {
         int stockWidth = stock.getContents().getWidth();
         Sprite mask = null;
         int emitted = 0;
-        for (var piece : SynapheiaGrout.split(vertices, stockWidth)) {
+        for (var piece : SynapheiaGrout.split(vertices, stockWidth, groutFace)) {
             if (piece.grout() && mask == null) mask = source.repeatRule().grout().sprite(stockWidth);
             Sprite sprite = piece.grout() ? mask : stock;
             var polygon = piece.vertices();

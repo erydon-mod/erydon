@@ -54,7 +54,8 @@ final class SynapheiaGroutPreviewModel extends ForwardingBakedModel {
             Sprite stock = wrapped.getParticleSprite();
             Sprite grout = rule.grout().sprite(stock.getContents().getWidth());
             context.pushTransform(quad -> {
-                if (!forEachPiece(vertices(quad, stock), stock, grout,
+                Direction face = quad.nominalFace() == null ? quad.lightFace() : quad.nominalFace();
+                if (!forEachPiece(vertices(quad, stock), face, stock, grout,
                         (vertices, sprite) -> emit(emitter, quad, vertices, sprite))) {
                     emitter.copyFrom(quad);
                     emitter.emit();
@@ -84,15 +85,15 @@ final class SynapheiaGroutPreviewModel extends ForwardingBakedModel {
     }
 
     static void appendGrout(BakedQuad quad, Sprite grout, List<BakedQuad> output) {
-        if (!forEachPiece(vertices(quad), quad.getSprite(), grout,
+        if (!forEachPiece(vertices(quad), quad.getFace(), quad.getSprite(), grout,
                 (vertices, sprite) -> output.add(bake(quad, vertices, sprite)))) {
             output.add(quad);
         }
     }
 
-    private static boolean forEachPiece(List<Vertex> vertices, Sprite stock, Sprite grout,
+    private static boolean forEachPiece(List<Vertex> vertices, Direction face, Sprite stock, Sprite grout,
                                         BiConsumer<List<Vertex>, Sprite> output) {
-        var pieces = SynapheiaGrout.split(vertices, stock.getContents().getWidth());
+        var pieces = SynapheiaGrout.split(vertices, stock.getContents().getWidth(), face);
         for (var piece : pieces) {
             Sprite sprite = piece.grout() ? grout : stock;
             var corners = piece.vertices();

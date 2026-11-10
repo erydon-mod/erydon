@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.client.model.SpiralStairCtmGeometry.Vertex;
+import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -17,7 +18,7 @@ class SynapheiaGroutGeometryTest {
         assertEquals(12, SynapheiaGrout.maskIds().stream().distinct().count());
         List<Vertex> square = List.of(vertex(0, 0), vertex(1, 0), vertex(1, 1), vertex(0, 1));
         for (int resolution : new int[]{16, 32, 64}) {
-            var pieces = SynapheiaGrout.split(square, resolution);
+            var pieces = SynapheiaGrout.split(square, resolution, Direction.UP);
             assertEquals(3, pieces.size());
             assertEquals(2, pieces.stream().filter(SynapheiaGrout.Piece::grout).count());
             assertEquals(1, pieces.stream().mapToDouble(piece -> area(piece.vertices())).sum(), EPSILON);
@@ -35,13 +36,13 @@ class SynapheiaGroutGeometryTest {
     @Test
     void croppedFacesKeepOnlyTheJointTheyTouchAndTriangularSlopesStayCoplanar() {
         List<Vertex> interior = List.of(vertex(.25F, .25F), vertex(.75F, .25F), vertex(.75F, .75F), vertex(.25F, .75F));
-        var untouched = SynapheiaGrout.split(interior, 64);
+        var untouched = SynapheiaGrout.split(interior, 64, Direction.UP);
         assertEquals(1, untouched.size());
         assertFalse(untouched.get(0).grout());
         assertEquals(interior, untouched.get(0).vertices());
 
         List<Vertex> slope = List.of(vertex(0, 0), vertex(1, 1), vertex(0, 1), vertex(0, 0));
-        var pieces = SynapheiaGrout.split(slope, 64);
+        var pieces = SynapheiaGrout.split(slope, 64, Direction.UP);
         assertEquals(.5, pieces.stream().mapToDouble(piece -> area(piece.vertices())).sum(), EPSILON);
         for (var piece : pieces) {
             assertTrue(piece.vertices().size() >= 3);
@@ -61,14 +62,41 @@ class SynapheiaGroutGeometryTest {
         Vertex collinearGhost = new Vertex(.5F, .5F, .5F, -1, 0, false, 0, 0, 0, -1, 2);
         Vertex duplicateGhost = new Vertex(third.x(), third.y(), third.z(), -1, 0, false, 0, 0, 0, 2, -1);
         for (int resolution : new int[]{16, 32, 64}) {
-            var visible = SynapheiaGrout.split(List.of(first, second, third), resolution);
-            assertEquals(visible, SynapheiaGrout.split(List.of(first, collinearGhost, second, third), resolution));
-            assertEquals(visible, SynapheiaGrout.split(List.of(first, second, third, duplicateGhost), resolution));
+            var visible = SynapheiaGrout.split(List.of(first, second, third), resolution, Direction.UP);
+            assertEquals(visible, SynapheiaGrout.split(List.of(first, collinearGhost, second, third), resolution,
+                    Direction.UP));
+            assertEquals(visible, SynapheiaGrout.split(List.of(first, second, third, duplicateGhost), resolution,
+                    Direction.UP));
+        }
+    }
+
+    @Test
+    void projectedFragmentsUseTheirOwnCellAndKeepMirroredStoneUvs() {
+        List<Vertex> fragment = List.of(northVertex(0, 0), northVertex(1, 0),
+                northVertex(1, 1), northVertex(0, 1));
+        for (int resolution : new int[]{16, 32, 64}) {
+            var pieces = SynapheiaGrout.split(fragment, resolution, Direction.NORTH);
+            assertEquals(3, pieces.size());
+            float width = resolution == 64 ? 2.0F / 64 : 1.0F / 16;
+            for (var piece : pieces) {
+                for (Vertex vertex : piece.vertices()) {
+                    float x = vertex.x() + 2, y = vertex.y() - 3;
+                    assertTrue(piece.grout()
+                            ? x <= width + EPSILON || y >= 1 - width - EPSILON
+                            : x >= width - EPSILON && y <= 1 - width + EPSILON);
+                    assertEquals(1 - x, vertex.sourceU(), EPSILON);
+                    assertEquals(1 - y, vertex.sourceV(), EPSILON);
+                }
+            }
         }
     }
 
     private static Vertex vertex(float u, float v) {
         return new Vertex(u, .75F * u + .25F * v, v, -1, 0x00700080, false, 0, 0, 0, u, v);
+    }
+
+    private static Vertex northVertex(float x, float y) {
+        return new Vertex(x - 2, y + 3, 0, -1, 0, false, 0, 0, 0, 1 - x, 1 - y);
     }
 
     private static double area(List<Vertex> vertices) {
