@@ -12,8 +12,8 @@ from PIL import Image
 NATIVE_ASSETS = Path(__file__).resolve().parents[1] / "src/main/resources/assets"
 GROUT_ROOT = Path("minecraft/textures/optifine/ctm/tiled_grout")
 RESOLUTIONS = (16, 32, 64)
-GROUT_COLORS = {"dark": 0, "light": 255}
-AGED_GROUT_VARIANCE = round(255 * 0.05)
+GROUT_COLORS = {"dark": (0, 15), "light": (255, 10)}
+GROUT_BROWN = (140, 100, 60)
 MAP_SUFFIXES = ("", "_n", "_s")
 # LabPBR: fully rough, zero dielectric F0, no porosity/SSS or emission.
 # This is also the existing 64x ashlar and herringbone grout encoding.
@@ -22,21 +22,28 @@ MATTE_SPECULAR = (0, 0, 0, 255)
 GROUT_NORMAL = (128, 128, 255, 245)
 
 
-def aged_grout(grout: int, size: tuple[int, int]) -> Image.Image:
-    random = Random(0)
-    shades = bytes(
-        abs(grout - random.randrange(AGED_GROUT_VARIANCE + 1))
-        for _ in range(size[0] * size[1])
-    )
-    return Image.frombytes("L", size, shades).convert("RGB")
+def grout_albedo(size: tuple[int, int], base: int, maximum_mix: int, aged: bool) -> Image.Image:
+    shades = [
+        bytes(round(base + (channel - base) * mix / 100) for channel in GROUT_BROWN)
+        for mix in range(maximum_mix + 1)
+    ]
+    random = Random(0 if aged else 3)
+    pixels = bytearray()
+    for _ in range(size[0] * size[1]):
+        mix = random.randrange(maximum_mix + 1)
+        if not aged:
+            # Keep polished grout closer to its base colour while using the same palette.
+            mix = min(mix, random.randrange(maximum_mix + 1))
+        pixels.extend(shades[mix])
+    return Image.frombytes("RGB", size, bytes(pixels))
 
 
 def grout_maps(
-    size: tuple[int, int], grout: int, aged: bool
+    size: tuple[int, int], base: int, maximum_mix: int, aged: bool
 ) -> tuple[Image.Image, Image.Image, Image.Image]:
     # Synapheia cuts the visible strips in geometry. Full-bleed sprites keep
     # mipmaps and displaced POM samples opaque at the cut edge.
-    albedo = aged_grout(grout, size) if aged else Image.new("RGB", size, (grout, grout, grout))
+    albedo = grout_albedo(size, base, maximum_mix, aged)
     normal = Image.new("RGBA", size, GROUT_NORMAL)
     specular = Image.new("RGBA", size, MATTE_SPECULAR)
     return albedo, normal, specular
@@ -60,8 +67,8 @@ def update_assets(assets: Path, write: bool) -> int:
         destination = assets / GROUT_ROOT / str(resolution)
         size = (resolution, resolution)
         for finish in ("polished", "aged"):
-            for color, grout in GROUT_COLORS.items():
-                maps = grout_maps(size, grout, aged=finish == "aged")
+            for color, (base, maximum_mix) in GROUT_COLORS.items():
+                maps = grout_maps(size, base, maximum_mix, aged=finish == "aged")
                 for suffix, image in zip(MAP_SUFFIXES, maps, strict=True):
                     path = destination / f"{finish}_{color}{suffix}.png"
                     count += update_image(path, image, write)

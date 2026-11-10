@@ -157,22 +157,29 @@ final class TiledCtmCoverageTest {
             BufferedImage color = readSprite(resources, sprite, "", resolution);
             BufferedImage height = readSprite(resources, sprite, "_n", resolution);
             BufferedImage specular = readSprite(resources, sprite, "_s", resolution);
-            int base = finish.endsWith("_dark") ? 0 : 255;
-            int maximumDelta = finish.startsWith("aged_") ? 13 : 0;
+            boolean dark = finish.endsWith("_dark");
+            int base = dark ? 0 : 255;
+            Set<Integer> palette = new HashSet<>();
+            for (int mix = 0; mix <= (dark ? 15 : 10); mix++) {
+                int red = brownMix(base, 140, mix);
+                int green = brownMix(base, 100, mix);
+                int blue = brownMix(base, 60, mix);
+                palette.add(0xff000000 | (red << 16) | (green << 8) | blue);
+            }
             Set<Integer> shades = new HashSet<>();
             for (int y = 0; y < resolution; y++) {
                 for (int x = 0; x < resolution; x++) {
-                    int albedo = color.getRGB(x, y);
-                    int shade = albedo & 255;
-                    assertEquals(0xff000000 | shade * 0x010101, albedo, sprite::toString);
-                    assertTrue(Math.abs(base - shade) <= maximumDelta, sprite::toString);
+                    shades.add(color.getRGB(x, y));
                     assertEquals(0xf58080ff, height.getRGB(x, y), sprite::toString);
                     assertEquals(0xff000000, specular.getRGB(x, y), sprite::toString);
-                    shades.add(shade);
                 }
             }
-            assertEquals(maximumDelta + 1, shades.size(), sprite::toString);
+            assertEquals(palette, shades, sprite::toString);
         }
+    }
+
+    private static int brownMix(int base, int brown, int percentage) {
+        return Math.round(base + (brown - base) * percentage / 100.0F);
     }
 
     private static BufferedImage readSprite(ResourceManager resources, Identifier sprite,
