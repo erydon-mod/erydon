@@ -9,6 +9,47 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ErydonSwapBlockEntitySupportTest {
     @Test
+    void overlayPlanSwapsSharedMetalCoversBothWaysWithoutChangingCornicesOrCoverSettings() throws Exception {
+        for (String metal : new String[]{"bronze", "silver"}) {
+            String target = metal.equals("bronze") ? "silver" : "bronze";
+            var forward = ErydonSwapCommand.resolveOverlayPlan(metal, target);
+            var reverse = ErydonSwapCommand.resolveOverlayPlan(target, metal);
+            NbtCompound original = new NbtCompound();
+            original.putString("id", "erydon:cornice_assembly");
+            original.putInt("Version", 1);
+            NbtList cornices = new NbtList();
+            NbtCompound cornice = new NbtCompound();
+            cornice.putString("Name", "erydon:aganite_cornice_modern");
+            NbtCompound corniceProperties = new NbtCompound();
+            corniceProperties.putString("facing", "west");
+            corniceProperties.putString("shape", "diagonal_primary");
+            cornice.put("Properties", corniceProperties);
+            cornices.add(cornice);
+            original.put("Cornices", cornices);
+            NbtCompound cover = new NbtCompound();
+            cover.putString("Name", "erydon:cover_" + metal);
+            NbtCompound properties = new NbtCompound();
+            properties.putString("facing", "up");
+            properties.putString("size", "large");
+            properties.putString("finish", "gloss");
+            properties.putString("light", "bright");
+            properties.putString("waterlogged", "true");
+            properties.putString("ext", "5");
+            cover.put("Properties", properties);
+            original.put("Cover", cover);
+
+            NbtCompound swapped = ErydonSwapBlockEntitySupport.swapComponents(original,
+                    id -> forward.targetId().apply(id).orElse(id));
+            assertEquals("erydon:cover_" + target, swapped.getCompound("Cover").getString("Name"));
+            assertEquals(properties, swapped.getCompound("Cover").getCompound("Properties"));
+            assertEquals(cornices, swapped.getList("Cornices", 10));
+            assertEquals("erydon:cover_" + metal, original.getCompound("Cover").getString("Name"));
+            assertEquals(original, ErydonSwapBlockEntitySupport.swapComponents(swapped,
+                    id -> reverse.targetId().apply(id).orElse(id)));
+        }
+    }
+
+    @Test
     void sharedCornicesSwapEveryPaidPartAndKeepCoverSettingsAndUndoSource() {
         NbtCompound original = new NbtCompound();
         original.putString("id", "erydon:cornice_assembly");

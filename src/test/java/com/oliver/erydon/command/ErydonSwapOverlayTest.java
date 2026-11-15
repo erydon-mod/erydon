@@ -24,6 +24,10 @@ class ErydonSwapOverlayTest {
         for (Identifier id : ids) {
             boolean bronze = id.getPath().matches(".+_(trim|guilloche|quatrefoil|rosette)_bronze_.+");
             boolean silver = id.getPath().matches(".+_(trim|guilloche|quatrefoil|rosette)_silver_.+");
+            if (id.getNamespace().equals("erydon")) {
+                bronze |= id.getPath().equals("cover_bronze");
+                silver |= id.getPath().equals("cover_silver");
+            }
             var forward = bronze ? bronzeToSilver : silverToBronze;
             var reverse = bronze ? silverToBronze : bronzeToSilver;
             if (!bronze && !silver) {
@@ -33,13 +37,35 @@ class ErydonSwapOverlayTest {
             }
             overlays++;
             Identifier target = forward.targetId().apply(id).orElseThrow();
-            assertEquals(new Identifier(id.getNamespace(), id.getPath().replace(
-                    bronze ? "_bronze_" : "_silver_", bronze ? "_silver_" : "_bronze_")), target);
+            String expectedPath = id.getPath().startsWith("cover_")
+                    ? "cover_" + (bronze ? "silver" : "bronze")
+                    : id.getPath().replace(bronze ? "_bronze_" : "_silver_", bronze ? "_silver_" : "_bronze_");
+            assertEquals(new Identifier(id.getNamespace(), expectedPath), target);
             assertTrue(ids.contains(target), "Missing counterpart: " + target);
             assertEquals(id, reverse.targetId().apply(target).orElseThrow());
             assertTrue(reverse.targetId().apply(id).isEmpty(), "Wrong source metal: " + id);
         }
-        assertTrue(overlays >= 2688, "Expected all ERYDON and Themelios overlay shapes, found " + overlays);
+        assertTrue(overlays >= 2690, "Expected all ERYDON and Themelios inlays and both metal covers, found " + overlays);
+    }
+
+    @Test
+    void metalCoversSwapBothWaysAndOnlyWhenTheirSourceMetalMatches() throws Exception {
+        for (String source : Set.of("bronze", "silver")) {
+            String target = source.equals("bronze") ? "silver" : "bronze";
+            var plan = ErydonSwapCommand.resolveOverlayPlan(source, target);
+            Identifier sourceId = new Identifier("erydon", "cover_" + source);
+            Identifier targetId = new Identifier("erydon", "cover_" + target);
+            assertEquals(targetId, plan.targetId().apply(sourceId).orElseThrow());
+            assertTrue(plan.targetId().apply(targetId).isEmpty());
+            for (Identifier excluded : Set.of(new Identifier("erydon", "cover_black"),
+                    new Identifier("erydon", "cover_white"),
+                    new Identifier("themelios", "cover_" + source),
+                    new Identifier("daedalon", "cover_" + source),
+                    new Identifier("othermod", "cover_" + source),
+                    new Identifier("erydon", "cover_" + source + "_block"))) {
+                assertTrue(plan.targetId().apply(excluded).isEmpty(), excluded.toString());
+            }
+        }
     }
 
     @Test

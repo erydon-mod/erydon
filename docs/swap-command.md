@@ -78,6 +78,9 @@ This changes Trim, Guilloche, Quatrefoil and Rosette inlays while keeping each
 block's stone material, motif, shape and supported state properties. It covers
 matching inlays in the supported installed mods, using counterparts in the same
 namespace. Metal names are case-insensitive; suggestions offer the opposite metal.
+Bronze and Silver Surface Covers are also included, both as standalone blocks
+and when sharing a block with a cornice. They keep their attachment direction,
+size, matte or gloss finish, light setting and waterlogging.
 Solid-bronze decoration, plain stone, Herringbone and Weave finishes are outside
 this selection. Missing counterparts stay unchanged and are counted in the summary.
 The usual area limits and `/erydon swap undolast` apply to overlay swaps too.
@@ -147,6 +150,7 @@ Daedalon's `fountain_basin_part` and `monopteros_part` are internal assembly cel
 not separate material variants. Their parent structures own them. ERYDON's 43
 non-material blocks (glazing, covers, unframed coffered ceilings and the halo
 pendant) have no corresponding stone-material family and remain unchanged.
+The separate overlay command can still switch the Bronze and Silver covers.
 
 The tests generate these complete maps under `build/reports/erydon-swap/`:
 
