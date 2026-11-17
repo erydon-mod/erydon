@@ -56,3 +56,22 @@ records the current edited source and generated outputs.
 
 Blockbench project format reference:
 https://github.com/JannisX11/blockbench/blob/master/js/formats/bbmodel.js
+
+## Crown texture and POM validation
+
+`AlcoveWorldUvTest` checks the actual Modern, Gothic and Georgian crown models
+at all three widths and all four facings, plus native repeat coverage and child
+models for all 486 registered material/finish variants. It verifies world texture
+phase, atlas-safe UVs, winding, unchanged projected geometry and a bounded normal
+draw count. Skewed crown faces need exact sprite bounds when a shader uses
+recessed grout height maps. The supported shader bridge supplies those bounds
+without adding POM-only geometry. Alcoves do not enter the spiral's geometry-only
+POM fallback, which can be prohibitively expensive for thin decorative faces.
+The authored models and their normal/height maps remain unchanged; unsupported
+POM pipelines and actual shader appearance still need separate verification.
+
+Run `test --tests 'com.oliver.erydon.client.model.AlcoveWorldUvTest'` with the
+Gradle wrapper, then `python -B tools/render_alcove_uv_audit.py` to draw a UV
+diagnostic from the actual Java test reports. Reports and the diagram are
+written under `build/reports/erydon-alcove-uv/`. This diagram is an engineering
+check, not an in-game shader appearance test.
