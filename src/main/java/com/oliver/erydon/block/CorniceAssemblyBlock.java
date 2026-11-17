@@ -197,7 +197,13 @@ public final class CorniceAssemblyBlock extends Block implements BlockEntityProv
         List<BlockState> removed = new ArrayList<>();
         BlockState cover = contents.cover();
         for (BlockState part : contents.cornices()) {
-            if (CorniceAssembly.supported(world, pos, part)) retained.add(part);
+            // A cover does not freeze the automatic shape of a single cornice.
+            // Multiple paid mouldings keep their independent saved attachments;
+            // combining them into inferred inner corners would duplicate arms.
+            BlockState resolved = contents.cornices().size() == 1
+                    ? ((CorniceBlock) part.getBlock()).resolveState(part, world, pos, part.get(CorniceBlock.FACING))
+                    : part;
+            if (CorniceAssembly.supported(world, pos, resolved)) retained.add(resolved);
             else removed.add(part);
         }
         if (cover != null && !CorniceAssembly.supported(world, pos, cover)) {

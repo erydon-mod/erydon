@@ -363,32 +363,57 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
         super.onStateReplaced(state, world, pos, newState, moved);
     }
 
-    private BlockState resolveState(BlockState state, BlockView world, BlockPos pos, Direction preferredWall) {
+    BlockState resolveState(BlockState state, BlockView world, BlockPos pos, Direction preferredWall) {
         if (state.get(SHAPE).isAngled()) return state;
         boolean northWall = isWall(world, pos, Direction.NORTH);
         boolean eastWall = isWall(world, pos, Direction.EAST);
         boolean southWall = isWall(world, pos, Direction.SOUTH);
         boolean westWall = isWall(world, pos, Direction.WEST);
+        // Two support faces describe a room corner, not an actual return of the
+        // moulding. Only inspect continuations where perpendicular walls exist;
+        // ordinary straight runs keep their existing constant-cost update path.
+        int continuedWalls = 0;
+        if ((northWall || southWall) && (eastWall || westWall)) {
+            for (Direction wall : Direction.Type.HORIZONTAL) {
+                if (hasWall(wall, northWall, eastWall, southWall, westWall)
+                        && (hasRealCorniceRun(world, pos.offset(wall.rotateYClockwise()), wall)
+                        || hasRealCorniceRun(world, pos.offset(wall.rotateYCounterclockwise()), wall))) {
+                    continuedWalls |= wallBit(wall);
+                }
+            }
+        }
 
-        if (northWall && westWall) {
+        if (northWall && westWall && continuesOn(continuedWalls, Direction.NORTH, Direction.WEST)) {
             return state.with(FACING, Direction.NORTH).with(SHAPE, CorniceShape.INNER_CORNER);
         }
 
-        if (northWall && eastWall) {
+        if (northWall && eastWall && continuesOn(continuedWalls, Direction.NORTH, Direction.EAST)) {
             return state.with(FACING, Direction.EAST).with(SHAPE, CorniceShape.INNER_CORNER);
         }
 
-        if (eastWall && southWall) {
+        if (eastWall && southWall && continuesOn(continuedWalls, Direction.EAST, Direction.SOUTH)) {
             return state.with(FACING, Direction.SOUTH).with(SHAPE, CorniceShape.INNER_CORNER);
         }
 
-        if (southWall && westWall) {
+        if (southWall && westWall && continuesOn(continuedWalls, Direction.SOUTH, Direction.WEST)) {
             return state.with(FACING, Direction.WEST).with(SHAPE, CorniceShape.INNER_CORNER);
         }
 
         Direction outerFacing = this.resolveOuterFacing(world, pos, northWall, eastWall, southWall, westWall);
         if (outerFacing != null) {
             return state.with(FACING, outerFacing).with(SHAPE, CorniceShape.OUTER_CORNER);
+        }
+
+        if (continuedWalls != 0) {
+            // Demoting an old corner must retain the arm that still exists,
+            // even when it is not the corner state's canonical facing.
+            Direction remaining = resolveStraightFacing(
+                    (continuedWalls & wallBit(Direction.NORTH)) != 0,
+                    (continuedWalls & wallBit(Direction.EAST)) != 0,
+                    (continuedWalls & wallBit(Direction.SOUTH)) != 0,
+                    (continuedWalls & wallBit(Direction.WEST)) != 0,
+                    preferredWall, state.get(FACING));
+            return state.with(FACING, remaining).with(SHAPE, CorniceShape.STRAIGHT);
         }
 
         Direction straightFacing = resolveStraightFacing(
@@ -401,6 +426,24 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
         );
 
         return state.with(FACING, straightFacing).with(SHAPE, CorniceShape.STRAIGHT);
+    }
+
+    private static int wallBit(Direction wall) { return 1 << wall.getHorizontal(); }
+
+    private static boolean continuesOn(int mask, Direction first, Direction second) {
+        int required = wallBit(first) | wallBit(second);
+        return (mask & required) == required;
+    }
+
+    private boolean hasRealCorniceRun(BlockView world, BlockPos pos, Direction wall) {
+        BlockState owner = world.getBlockState(pos);
+        if (owner.isOf(this)) return coversWall(owner, wall);
+        if (owner.getBlock() instanceof CorniceAssemblyBlock) {
+            for (BlockState part : CorniceAssembly.contents(world, pos).cornices()) {
+                if (coversWall(part, wall)) return true;
+            }
+        }
+        return false;
     }
 
     private Direction resolveOuterFacing(BlockView world, BlockPos pos,

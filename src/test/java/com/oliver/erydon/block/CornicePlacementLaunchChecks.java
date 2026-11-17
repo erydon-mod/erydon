@@ -121,6 +121,7 @@ public final class CornicePlacementLaunchChecks {
             }
         }
         nativeCardinal();
+        CorniceInnerCornerLaunchChecks.runNative();
         sameOwnerReturns();
         occlusion();
         redrawDependencies();

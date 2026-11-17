@@ -96,6 +96,7 @@ public final class CorniceAssemblyLaunchChecks {
         localRecalc();
         paidItemPaths();
         ordinaryItemExtension();
+        CorniceInnerCornerLaunchChecks.runShared();
         lightingAndAttachments();
         performance();
         require(carrier.getStateManager().getStates().size() == 48,
