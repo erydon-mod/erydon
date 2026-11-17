@@ -285,18 +285,21 @@ class MetalMaterialPipelineTest {
                 for (int alloy : new int[]{1, 2}) {
                     float[] f0 = alloy == 1 ? new float[]{0.92f, 0.418036f, 0.00975945f} : new float[]{0.95f, 0.93f, 0.88f};
                     for (float roughness : new float[]{0, 3.0f / 255, 0.22f, 0.65f}) {
-                      for (int finishCase : new int[]{0, 1, 2, 3, 4}) {
-                        int finish = finishCase == 4 ? 3 : finishCase;
-                        float sourceSmoothness = finishCase == 4 ? 0.5f : 0.8f;
-                        double baseSmoothness = finishCase == 1 ? square(175.0 / 255.0)
-                                : finishCase == 2 || finishCase == 3 ? 1.0 : square(sourceSmoothness);
+                      for (int finishCase = 0; finishCase <= 12; finishCase++) {
+                        int finish = finishCase == 4 ? 3 : finishCase >= 5 ? (finishCase - 5) % 4 : finishCase;
+                        // Exercise both the authored K/P/L Honed maps and the other
+                        // stones' fully smooth maps through the production GLSL.
+                        float sourceSmoothness = finishCase == 4 ? 0.5f : finishCase >= 9 ? 1.0f
+                                : finishCase >= 5 ? 175.0f / 255.0f : 0.8f;
+                        double baseSmoothness = finish == 1 ? square(175.0 / 255.0)
+                                : finishCase != 4 && (finish == 2 || finish == 3) ? 1.0 : square(sourceSmoothness);
                         int expectedFinish = finishCase == 4 ? 0 : finish;
                         float r = Math.max(2, Math.min(229, Math.round(roughness * 255))) / 255.0f;
                         double broadShare = Math.max(r * r, 0.06);
                         for (float coverage : new float[]{0, 0.25f, 1}) {
                             float c = Math.round(coverage * 63) / 63.0f;
                             String label = (worldSpace ? "WSR" : "SSR") + "/alloy=" + alloy + "/r=" + roughness
-                                    + "/finish=" + finishCase + "/coverage=" + coverage;
+                                    + "/finish=" + finishCase + "/sourceSmoothness=" + sourceSmoothness + "/coverage=" + coverage;
                             gpu.target(g6, 1, 6);
                             GL20.glUseProgram(produce);
                             uniform(produce, "coverage", coverage); uniform(produce, "roughness", roughness);

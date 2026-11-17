@@ -1,6 +1,10 @@
 package com.oliver.erydon.client;
 
 import org.junit.jupiter.api.Test;
+import com.oliver.erydon.HighPolishSettings;
+import com.oliver.erydon.HighPolishSettings.Choice;
+import com.oliver.erydon.HighPolishSettings.Level;
+import com.oliver.erydon.HighPolishSettings.Stone;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,6 +13,65 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PolishedStoneMaterialsTest {
+    @Test
+    void everyAuthoredStoneShapeUsesItsPrimaryMaterialAndIndependentPatternChoice() throws Exception {
+        List<String> paths;
+        try (var files = Files.list(Path.of("src/main/resources/assets/erydon/blockstates"))) {
+            paths = files.map(p -> p.getFileName().toString().replace(".json", ""))
+                    .filter(path -> PolishedStoneMaterials.includes("erydon", path)).toList();
+        }
+        int checks = 0;
+        for (String material : STONES) {
+            var materialPaths = paths.stream().filter(path -> path.startsWith(material + "_")).toList();
+            assertFalse(materialPaths.isEmpty(), material);
+            for (Level base : Level.values()) {
+                for (int variant = 0; variant < Choice.values().length; variant++) {
+                    Choice herringbone = Choice.values()[variant];
+                    Choice weave = Choice.values()[(variant + 1) % Choice.values().length];
+                    Choice inlays = Choice.values()[(variant + 2) % Choice.values().length];
+                    var settings = HighPolishSettings.defaults().withEnabled(true)
+                            .withStone(material, new Stone(base, herringbone, weave, inlays));
+                    for (String path : materialPaths) {
+                        Choice selected = path.contains("_herringbone_") ? herringbone
+                                : path.contains("_weave_") ? weave
+                                : path.matches(".*_(trim|guilloche|quatrefoil|rosette)_.*") ? inlays : Choice.INHERIT;
+                        Level expected = selected == Choice.INHERIT ? base : Level.valueOf(selected.name());
+                        assertEquals(expected, PolishedStoneMaterials.level(settings, path), path);
+                        assertEquals(expected != Level.HONED,
+                                PolishedStoneMaterials.enabled(settings, "erydon", path), path);
+                        checks++;
+                    }
+                }
+            }
+        }
+        assertTrue(paths.size() > 1000);
+        System.out.println("Stone finish routing: " + paths.size() + " authored blocks, " + checks
+                + " material/finish selections; all 27 stones and inherited/explicit pattern choices verified.");
+    }
+
+    @Test
+    void anExplicitWeaveChoiceBelongsToTheFirstStoneEvenWhenTheSecondStoneDisagrees() throws Exception {
+        List<String> weaves;
+        try (var files = Files.list(Path.of("src/main/resources/assets/erydon/blockstates"))) {
+            weaves = files.map(p -> p.getFileName().toString().replace(".json", ""))
+                    .filter(path -> path.contains("_weave_")).toList();
+        }
+        assertFalse(weaves.isEmpty());
+        for (String path : weaves) {
+            String[] materials = path.split("_");
+            for (Level level : Level.values()) {
+                Level opposite = level == Level.HONED ? Level.MIRROR : Level.HONED;
+                var settings = HighPolishSettings.defaults().withEnabled(true)
+                        .withStone(materials[0], new Stone(opposite, Choice.INHERIT,
+                                Choice.valueOf(level.name()), Choice.INHERIT))
+                        .withStone(materials[1], new Stone(opposite, Choice.INHERIT,
+                                Choice.valueOf(opposite.name()), Choice.INHERIT));
+                assertEquals(level, PolishedStoneMaterials.level(settings, path), path);
+                assertEquals(Level.HONED, PolishedStoneMaterials.level(settings.withEnabled(false), path), path);
+            }
+        }
+    }
+
     @Test
     void polishedColumnsShareTheLowCostReflectionProxy() {
         for (String stone : STONES) {
