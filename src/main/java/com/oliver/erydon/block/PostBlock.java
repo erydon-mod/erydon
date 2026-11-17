@@ -80,6 +80,7 @@ public class PostBlock extends Block implements Waterloggable {
 
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext ctx) {
+        if (ctx.getPlayer() != null && ctx.getPlayer().isSneaking()) return false;
         if (ctx.getStack().isOf(this.asItem()) && state.get(LAYERS) < 8) {
             return true;
         }
@@ -91,6 +92,7 @@ public class PostBlock extends Block implements Waterloggable {
         BlockPos pos = ctx.getBlockPos();
         BlockState existing = ctx.getWorld().getBlockState(pos);
         if (existing.isOf(this)) {
+            if (!canReplace(existing, ctx)) return null;
             return existing
                     .with(LAYERS, Math.min(8, existing.get(LAYERS) + 1))
                     .with(WATERLOGGED, existing.get(WATERLOGGED))

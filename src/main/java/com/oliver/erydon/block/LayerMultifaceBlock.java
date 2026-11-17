@@ -284,12 +284,13 @@ public class LayerMultifaceBlock extends Block implements Waterloggable {
 
         PlayerEntity p = ctx.getPlayer();
         boolean sneaking = (p != null && p.isSneaking());
+        if (sneaking) return false;
 
         int layers = state.get(LAYERS);
         boolean locked = layers > 1;
 
-        // Thickening: sneak always thickens; once layers>1, any click thickens
-        if ((sneaking || locked) && layers < 8) return true;
+        // Once layers>1, ordinary clicks thicken; sneaking always places adjacent.
+        if (locked && layers < 8) return true;
 
         // Face-adding phase (layers==1, not sneaking)
         if (layers == 1 && !sneaking) {
@@ -316,6 +317,7 @@ public class LayerMultifaceBlock extends Block implements Waterloggable {
 
         // Modify existing
         if (existing.isOf(this)) {
+            if (!canReplace(existing, ctx)) return null;
             return nextState(existing, ctx);
         }
 
@@ -331,14 +333,11 @@ public class LayerMultifaceBlock extends Block implements Waterloggable {
     }
 
     private BlockState nextState(BlockState state, ItemPlacementContext ctx) {
-        PlayerEntity p = ctx.getPlayer();
-        boolean sneaking = (p != null && p.isSneaking());
-
         int layers = state.get(LAYERS);
         boolean locked = layers > 1;
 
         // Thickening
-        if ((sneaking || locked) && layers < 8) {
+        if (locked && layers < 8) {
             return state.with(LAYERS, layers + 1);
         }
 

@@ -99,6 +99,7 @@ public class LayerBlock extends Block implements Waterloggable {
 
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext context) {
+        if (context.getPlayer() != null && context.getPlayer().isSneaking()) return false;
         int layers = state.get(LAYERS);
         if (layers < 8 && context.getStack().getItem() instanceof BlockItem blockItem && blockItem.getBlock() == this) {
             Direction side = context.getSide();
@@ -115,6 +116,7 @@ public class LayerBlock extends Block implements Waterloggable {
     public BlockState getPlacementState(ItemPlacementContext ctx) {
         BlockState existing = ctx.getWorld().getBlockState(ctx.getBlockPos());
         if (existing.isOf(this)) {
+            if (!canReplace(existing, ctx)) return null;
             int layers = existing.get(LAYERS);
             // Preserve orientation and waterlogged when adding layers in-place
             return existing
@@ -143,6 +145,7 @@ public class LayerBlock extends Block implements Waterloggable {
 
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (player.isSneaking()) return ActionResult.PASS;
         ItemStack stack = player.getStackInHand(hand);
         if (stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() == this) {
             int layers = state.get(LAYERS);

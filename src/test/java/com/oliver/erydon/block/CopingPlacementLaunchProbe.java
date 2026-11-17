@@ -57,6 +57,7 @@ public final class CopingPlacementLaunchProbe implements PreLaunchEntrypoint {
                 block.getStateManager().getStates().forEach(BlockState::initShapeCache);
             }
             ImpermeableDripLaunchChecks.run();
+            LayerPlacementLaunchChecks.run();
             com.oliver.erydon.client.model.SlopeShapeLaunchChecks.run();
             CornicePlacementLaunchChecks.run();
             com.oliver.erydon.client.model.CorniceOuterCornerLaunchChecks.run();

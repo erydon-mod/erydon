@@ -82,6 +82,7 @@ public class LayerVerticalTranslucentBlock extends Block implements Waterloggabl
 
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext ctx) {
+        if (ctx.getPlayer() != null && ctx.getPlayer().isSneaking()) return false;
         ItemStack stack = ctx.getStack();
         if (!stack.isOf(this.asItem())) return false;
         if (state.get(LAYERS) >= 8) return false;
@@ -105,8 +106,9 @@ public class LayerVerticalTranslucentBlock extends Block implements Waterloggabl
 
         // stacking onto same block
         if (existing.getBlock() == this) {
+            if (!canReplace(existing, ctx)) return null;
             int layers = Math.min(8, existing.get(LAYERS) + 1);
-            return existing.with(LAYERS, layers).with(WATERLOGGED, false);
+            return existing.with(LAYERS, layers);
         }
 
         Direction side = ctx.getSide();

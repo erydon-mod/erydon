@@ -83,6 +83,7 @@ public class LayerVerticalBlock extends Block implements Waterloggable {
     // noinspection DuplicatedCode
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext ctx) {
+        if (ctx.getPlayer() != null && ctx.getPlayer().isSneaking()) return false;
         ItemStack stack = ctx.getStack();
         if (!stack.isOf(this.asItem())) return false;
         if (state.get(LAYERS) >= 8) return false;
@@ -107,8 +108,9 @@ public class LayerVerticalBlock extends Block implements Waterloggable {
 
         // Handle stacking onto an existing block of the same type.
         if (existing.getBlock() == this) {
+            if (!canReplace(existing, ctx)) return null;
             int layers = Math.min(8, existing.get(LAYERS) + 1);
-            return existing.with(LAYERS, layers).with(WATERLOGGED, false);
+            return existing.with(LAYERS, layers);
         }
 
         Direction side = ctx.getSide();

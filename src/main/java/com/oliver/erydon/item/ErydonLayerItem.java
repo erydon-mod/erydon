@@ -29,6 +29,9 @@ public class ErydonLayerItem extends ErydonBlockItem {
 
     @Override
     public ActionResult useOnBlock(ItemUsageContext context) {
+        if (context.getPlayer() != null && context.getPlayer().isSneaking()) {
+            return super.useOnBlock(context);
+        }
         World world = context.getWorld();
         BlockPos clickedPos = context.getBlockPos();
         Direction face = context.getSide();
