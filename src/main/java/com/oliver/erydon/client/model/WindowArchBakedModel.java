@@ -189,7 +189,9 @@ public final class WindowArchBakedModel implements BakedModel, FabricBakedModel 
         Direction outside = state.get(WindowArchBlock.FACING);
         Sprite mirror = glass == WindowArchBlock.Glass.TWO_WAY ? mirrorSprite() : null;
         RenderMaterial stone = solidMaterial;
-        RenderMaterial mirrorMaterial = highPolishTwoWay ? translucentMaterial : solidMaterial;
+        RenderMaterial mirrorMaterial = highPolishTwoWay
+                && com.oliver.erydon.client.ErydonHighPolishStatus.supportedGlassShaderInUse()
+                ? translucentMaterial : solidMaterial;
         context.pushTransform(quad -> {
             // The child rotation runs before this transform, including the 180-degree right upper.
             applyGlassFinish(quad, glass, outside, mirror, solidMaterial, translucentMaterial, stone, mirrorMaterial);

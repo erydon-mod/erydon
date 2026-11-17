@@ -26,6 +26,14 @@ abstract class HighPolishShaderPackMixin {
     @Unique private IdMap erydon$earlyIdMap;
 
     @Inject(method = "<init>(Ljava/nio/file/Path;Ljava/util/Map;Lcom/google/common/collect/ImmutableList;)V",
+            at = @At("RETURN"), remap = false, require = 1)
+    private void erydon$captureActiveResourcePackMode(Path root, Map<String, String> changedOptions,
+                                                     ImmutableList<StringPair> environment, CallbackInfo ci) {
+        HighPolishShaderAdapter.captureResourcePackMode(
+                com.oliver.erydon.client.pom.HighPolishShaderOptions.resourcePackMode(shaderPackOptions));
+    }
+
+    @Inject(method = "<init>(Ljava/nio/file/Path;Ljava/util/Map;Lcom/google/common/collect/ImmutableList;)V",
             at = @At(value = "NEW", target = "net/irisshaders/iris/shaderpack/programs/ProgramSet"),
             remap = false, require = 1)
     private void erydon$checkIdsBeforePrograms(Path root, Map<String, String> changedOptions,

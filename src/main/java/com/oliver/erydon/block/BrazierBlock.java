@@ -10,7 +10,7 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 
-public final class BrazierBlock extends Block {
+public final class BrazierBlock extends Block implements ConfigurableLuminance {
 
     private static final VoxelShape BASE_SHAPE = Block.createCuboidShape(0.5, 0.0, 0.5, 15.5, 6.0, 15.5);
     private static final VoxelShape OUTLINE_SHAPE = VoxelShapes.union(
@@ -24,6 +24,11 @@ public final class BrazierBlock extends Block {
 
     public static int luminance(BlockState state) {
         return ErydonConfig.brazierLightLevel();
+    }
+
+    @Override
+    public int configuredLuminance(BlockState state) {
+        return luminance(state);
     }
 
     @Override

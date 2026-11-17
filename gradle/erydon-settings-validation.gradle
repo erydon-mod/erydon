@@ -1,0 +1,87 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+// Explicit local opt-in: consume compiled companion outputs without copying or packaging their source.
+def relatedProbeRoots = providers.gradleProperty('erydon.settingsProbe.relatedRoots').getOrElse('')
+
+// Real Fabric/mixin probes stop in preLaunch: no graphics, world or mod JAR is created.
+def settingsProbe = { String taskName, String probeName, String entrypoint ->
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        description = "Verifies ${probeName} through real Fabric mixins without starting Minecraft."
+        dependsOn tasks.named('testClasses')
+        def fixture = layout.buildDirectory.dir("settings-probes/${probeName}")
+        def probeMod = fixture.map { it.dir('probe-mod') }
+        classpath = sourceSets.test.runtimeClasspath + files(probeMod)
+        mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+        maxHeapSize = '1G'
+        systemProperty 'fabric.development', 'true'
+        systemProperty 'fabric.remapClasspathFile', file('.gradle/loom-cache/remapClasspath.txt').absolutePath
+        systemProperty 'fabric.log.disableAnsi', 'true'
+        doFirst {
+            if (probeName == 'combined_collection_packs' && relatedProbeRoots.isBlank()) {
+                throw new GradleException('Combined Collection validation requires -Perydon.settingsProbe.relatedRoots with the compiled 1.20.1 companion roots.')
+            }
+            def root = fixture.get().asFile
+            root.mkdirs()
+            workingDir root
+            def metadata = probeMod.get().file('fabric.mod.json').asFile
+            metadata.parentFile.mkdirs()
+            metadata.text = JsonOutput.toJson([
+                    schemaVersion: 1, id: "erydon_${probeName}_probe", version: '1.0.0',
+                    environment: 'client', entrypoints: [preLaunch: [entrypoint]]
+            ])
+            if (!relatedProbeRoots.isBlank()) {
+                def groups = [sourceSets.main.output.files.findAll { it.isDirectory() },
+                              sourceSets.test.output.files.findAll { it.isDirectory() } + [probeMod.get().asFile]]
+                def seenMods = new HashSet<String>()
+                relatedProbeRoots.split(java.util.regex.Pattern.quote(File.pathSeparator)).findAll { !it.isBlank() }.each { selected ->
+                    def companionRoot = file(selected).canonicalFile
+                    def propertiesFile = new File(companionRoot, 'gradle.properties')
+                    def resources = new File(companionRoot, 'build/resources/main')
+                    def classes = new File(companionRoot, 'build/classes/java/main')
+                    def companionMetadata = new File(resources, 'fabric.mod.json')
+                    if (!propertiesFile.isFile() || !companionMetadata.isFile() || !classes.isDirectory()) {
+                        throw new GradleException('A selected companion is missing its compiled classes or processed resources. Run compileJava processResources in that project first.')
+                    }
+                    def properties = new Properties()
+                    propertiesFile.withInputStream { properties.load(it) }
+                    def mod = new JsonSlurper().parse(companionMetadata)
+                    if (properties.getProperty('minecraft_version') != '1.20.1'
+                            || !(mod.id in ['themelios', 'daedalon'])
+                            || mod.version != properties.getProperty('mod_version')
+                            || mod.custom?.get('erydon:family_compatibility_generation') != 2
+                            || !seenMods.add(mod.id.toString())) {
+                        throw new GradleException('Companion probe inputs must be distinct current 1.20.1 Themelios/Daedalon outputs with matching version and family generation 2 metadata.')
+                    }
+                    groups.add([classes, resources])
+                    classpath += files(classes, resources)
+                }
+                if (probeName == 'combined_collection_packs' && seenMods != ['themelios', 'daedalon'].toSet()) {
+                    throw new GradleException('Combined Collection validation requires both Themelios and Daedalon 1.20.1 outputs.')
+                }
+                // Fabric uses a double path separator between mods, a single separator within a mod.
+                systemProperty 'fabric.classPathGroups', groups.collect { group ->
+                    group.collect { it.canonicalPath }.join(File.pathSeparator)
+                }.join(File.pathSeparator + File.pathSeparator)
+                // Long Windows launches otherwise become a manifest-only classpath JAR, hiding
+                // the game/mod paths from Fabric's classpath discovery. Java 17 reads this file directly.
+                def classpathArgs = new File(root, 'runtime-classpath.args')
+                def runtimeClasspath = classpath.files.collect { it.canonicalPath.replace('\\', '/') }.join(File.pathSeparator)
+                classpathArgs.setText('-classpath\n"' + runtimeClasspath.replace('"', '\\"') + '"\n', 'UTF-8')
+                classpath = files()
+                jvmArgs('@' + classpathArgs.absolutePath)
+            }
+            args '--gameDir', root.absolutePath, '--version', '1.20.1', '--accessToken', '0'
+        }
+    }
+}
+
+settingsProbe('verifyDynamicLighting', 'dynamic_lighting', 'com.oliver.erydon.block.DynamicLightingLaunchProbe')
+settingsProbe('verifyCollectionPackProfiles', 'collection_packs', 'com.oliver.erydon.client.texturealias.CollectionPackProfileLaunchProbe')
+settingsProbe('verifyCombinedCollectionPackProfiles', 'combined_collection_packs', 'com.oliver.erydon.client.texturealias.CombinedCollectionPackProfileLaunchProbe')
+tasks.named('check') {
+    dependsOn tasks.named('verifyDynamicLighting')
+    dependsOn tasks.named('verifyCollectionPackProfiles')
+}

@@ -67,11 +67,18 @@ public final class HighPolishShaderAdapter {
     private static volatile Profile profile = Profile.UNSUPPORTED;
     private static volatile boolean requested, eligible, terrainReady, deferredReady, waterReady, columnsReady, failed;
     private static volatile boolean glazingRequested;
+    private static volatile boolean labPbrEnabled;
     private static volatile String failureReason = "NONE";
     public static final List<String> REQUIRED_PROGRAMS = List.of("gbuffers_terrain", "deferred1", "gbuffers_water");
 
     public record Result(String text, boolean changed, String status) { }
     public record Preflight(boolean supported, String status) { }
+    public record Diagnostics(Profile profile, boolean materialIdsAccepted, boolean terrainReady,
+                              boolean deferredReady, boolean waterReady, boolean failed, String failureReason) { }
+
+    public static Diagnostics diagnostics() {
+        return new Diagnostics(profile, eligible, terrainReady, deferredReady, waterReady, failed, failureReason);
+    }
 
     /** Check the whole dimension before writing any stage; an empty base set is harmless. */
     public static Preflight preflight(Function<String, String> fragments) {
@@ -117,10 +124,18 @@ public final class HighPolishShaderAdapter {
         glazingRequested = requested && glazing;
         eligible = false;
         terrainReady = deferredReady = waterReady = columnsReady = failed = false;
+        labPbrEnabled = false;
         failureReason = "NONE";
     }
 
     public static boolean requested() { return requested; }
+
+    /** Published from the newly constructed ShaderPack's own parsed options, not Iris's old current pack. */
+    public static void captureResourcePackMode(String mode) {
+        labPbrEnabled = profile == Profile.COMPLEMENTARY && mode != null && "3".equals(mode.trim());
+    }
+
+    public static boolean labPbrEnabled() { return labPbrEnabled; }
 
     /** Called before any ProgramSet, including Iris's eagerly loaded base dimension. */
     public static void acceptMaterialIds(IntPredicate alreadyUsed) {
@@ -205,8 +220,14 @@ public final class HighPolishShaderAdapter {
                         // Negative flag: ordinary dielectric panes only. Opaque frames,
                         // metal coatings and exactly transparent edge pixels stay native.
                         if ((mat == 12057 || mat == 12029 || mat == 12031 || mat == 12037 || mat == 12045)
-                                && specularMap.r >= 0.99 && specularMap.g < 229.1 / 255.0
-                                && color.a > 0.0 && color.a < 1.0) materialMask = -1.0;
+                                && specularMap.g < 229.1 / 255.0 && color.a > 0.0 && color.a < 1.0) {
+                            materialMask = -1.0;
+                            // The old built-in specular pack supplied this baseline to every shader.
+                            // Keep it inside this supported shader path, using the existing sample.
+                            smoothnessG = 1.0;
+                            smoothnessD = 1.0;
+                            highlightMult = 1.75;
+                        }
                     """;
         }
         String tagged = CUSTOM_EMISSION.matcher(source).replaceFirst("$0\n" + flags);

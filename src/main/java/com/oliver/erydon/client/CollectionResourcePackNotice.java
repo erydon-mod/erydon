@@ -28,6 +28,7 @@ public final class CollectionResourcePackNotice {
 
     private static void showIfNeeded(MinecraftClient client) {
         if (!FamilyTextureAliasCoordinator.isLeader()
+                || !FamilyClientPreferences.showResourcePackNotice()
                 || client.player == null) {
             return;
         }

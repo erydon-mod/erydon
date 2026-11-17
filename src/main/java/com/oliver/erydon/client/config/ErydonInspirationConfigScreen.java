@@ -12,8 +12,8 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
 public final class ErydonInspirationConfigScreen extends Screen {
-    private static final String COMMUNITY_SHOWCASE_URL = "https://github.com/erydon-mod/erydon/discussions";
-    private static final String DISCORD_URL = "https://discord.gg/qRF8yZX8hJ";
+    private static final String COMMUNITY_SHOWCASE_URL = ErydonLinks.SHOWCASE;
+    private static final String DISCORD_URL = ErydonLinks.SHARE;
     private static final int BACK_BUTTON_WIDTH = 54;
     private static final int BUTTON_HEIGHT = 18;
     private static final int DESCRIPTION_MAX_LINES = 6;
@@ -87,9 +87,9 @@ public final class ErydonInspirationConfigScreen extends Screen {
         discordLink = addDrawableChild(new ErydonConfigUi.TextLink(
                 discordTextLeft() - 2,
                 rewardLinksTop() - 3,
-                scaledTextWidth(Text.translatable("button.erydon.discord")) + 4,
+                scaledTextWidth(Text.translatable("button.erydon.share_build")) + 4,
                 BUTTON_HEIGHT,
-                Text.translatable("button.erydon.discord"),
+                Text.translatable("button.erydon.share_build"),
                 button -> ConfirmLinkScreen.open(DISCORD_URL, this, false)
         ));
         discordLink.setTooltip(Tooltip.of(Text.literal(DISCORD_URL)));
@@ -296,7 +296,7 @@ public final class ErydonInspirationConfigScreen extends Screen {
         int y = rewardLineTop();
         int linksY = rewardLinksTop();
         int prefixX = listLeft();
-        Text prefix = Text.translatable("screen.erydon.inspiration.reward");
+        Text prefix = Text.translatable("screen.erydon.inspiration.share");
         Text divider = Text.translatable("text.erydon.or");
 
         ErydonConfigUi.drawWrappedScaledText(
@@ -336,26 +336,26 @@ public final class ErydonInspirationConfigScreen extends Screen {
 
     private int rewardPrefixLineCount() {
         return Math.min(2, Math.max(1, ErydonConfigUi.wrap(
-                Text.translatable("screen.erydon.inspiration.reward").getString(),
+                Text.translatable("screen.erydon.inspiration.share").getString(),
                 listWidth(),
                 ErydonConfigUi.BODY_TEXT_SCALE
         ).size()));
     }
 
     private boolean rewardLinksOnSecondLine() {
-        int fullLineWidth = scaledTextWidth(Text.translatable("screen.erydon.inspiration.reward"))
+        int fullLineWidth = scaledTextWidth(Text.translatable("screen.erydon.inspiration.share"))
                 + LINK_TEXT_SPACING
                 + scaledTextWidth(Text.translatable("button.erydon.showcase"))
                 + LINK_TEXT_SPACING
                 + scaledTextWidth(Text.translatable("text.erydon.or"))
                 + LINK_TEXT_SPACING
-                + scaledTextWidth(Text.translatable("button.erydon.discord"));
+                + scaledTextWidth(Text.translatable("button.erydon.share_build"));
         return fullLineWidth > listWidth();
     }
 
     private int showcaseTextLeft() {
         return listLeft()
-                + (rewardLinksOnSecondLine() ? 0 : scaledTextWidth(Text.translatable("screen.erydon.inspiration.reward")) + LINK_TEXT_SPACING);
+                + (rewardLinksOnSecondLine() ? 0 : scaledTextWidth(Text.translatable("screen.erydon.inspiration.share")) + LINK_TEXT_SPACING);
     }
 
     private int dividerLeft() {

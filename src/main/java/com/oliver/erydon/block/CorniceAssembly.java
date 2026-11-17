@@ -221,7 +221,7 @@ public final class CorniceAssembly {
         CorniceAssemblyBlock carrier = ModBlockEntities.corniceAssemblyBlock();
         BlockState state = previous.getBlock() instanceof CorniceAssemblyBlock ? previous : carrier.getDefaultState();
         state = state.with(CorniceAssemblyBlock.WATERLOGGED, water)
-                .with(CorniceAssemblyBlock.LIGHT, CorniceAssemblyBlock.Light.of(desired.cover == null ? 0 : CoverBlock.luminance(desired.cover)));
+                .with(CorniceAssemblyBlock.LIGHT, CorniceAssemblyBlock.Light.ofCover(desired.cover));
         // Listener-only conversion prevents support callbacks observing an empty new entity.
         if (previous != state && !world.setBlockState(pos, state, Block.NOTIFY_LISTENERS)) return false;
         if (!(world.getBlockEntity(pos) instanceof CorniceAssemblyBlockEntity entity)) {

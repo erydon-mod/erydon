@@ -7,6 +7,7 @@ import com.oliver.erydon.network.ErydonConfigNetworking;
 import net.minecraft.block.Block;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
@@ -109,6 +110,8 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
                     lightLevels[index],
                     value -> lightLevels[lightIndex] = value
             );
+            if (index == 5) lightLevelSliders[index].setTooltip(Tooltip.of(
+                    Text.translatable("option.erydon.light_ceiling_covers.description")));
         }
 
         scrollBar = addDrawableChild(new ErydonConfigUi.ScrollBar(

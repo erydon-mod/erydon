@@ -45,7 +45,7 @@ import java.util.TreeSet;
 import java.util.Arrays;
 
 /** A shared cell holds independent paid cornices and a cover without occupying their supports. */
-public final class CorniceAssemblyBlock extends Block implements BlockEntityProvider, Waterloggable, ClusterRebuildableBlock {
+public final class CorniceAssemblyBlock extends Block implements BlockEntityProvider, Waterloggable, ClusterRebuildableBlock, ConfigurableLuminance {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
     public static final BooleanProperty MIRRORED = BooleanProperty.of("mirrored");
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
@@ -59,9 +59,18 @@ public final class CorniceAssemblyBlock extends Block implements BlockEntityProv
             }).build();
 
     public CorniceAssemblyBlock(Settings settings) {
-        super(settings.nonOpaque().dynamicBounds().luminance(state -> state.get(LIGHT).level));
+        super(settings.nonOpaque().dynamicBounds().luminance(CorniceAssemblyBlock::luminance));
         setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.NORTH)
                 .with(MIRRORED, false).with(WATERLOGGED, false).with(LIGHT, Light.OFF));
+    }
+
+    public static int luminance(BlockState state) {
+        return CeilingCoverLighting.luminance(state.get(LIGHT).level);
+    }
+
+    @Override
+    public int configuredLuminance(BlockState state) {
+        return luminance(state);
     }
 
     @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
@@ -278,5 +287,9 @@ public final class CorniceAssemblyBlock extends Block implements BlockEntityProv
         Light(String id, int level) { this.id = id; this.level = level; }
         @Override public String asString() { return id; }
         public static Light of(int level) { return level == 15 ? BRIGHT : level == 13 ? DIM : OFF; }
+        /** Transfer the saved mode, not its currently scaled emission, into the carrier. */
+        public static Light ofCover(BlockState cover) {
+            return of(cover == null ? 0 : cover.get(CoverBlock.LIGHT).level);
+        }
     }
 }

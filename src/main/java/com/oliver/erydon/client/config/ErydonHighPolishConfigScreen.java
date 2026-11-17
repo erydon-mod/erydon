@@ -5,6 +5,8 @@ import com.oliver.erydon.HighPolishSettings;
 import com.oliver.erydon.HighPolishSettings.Choice;
 import com.oliver.erydon.HighPolishSettings.Level;
 import com.oliver.erydon.HighPolishSettings.Stone;
+import com.oliver.erydon.client.ErydonHighPolish;
+import com.oliver.erydon.client.ErydonHighPolishStatus;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.tooltip.Tooltip;
@@ -27,7 +29,7 @@ public final class ErydonHighPolishConfigScreen extends Screen {
 
     private int panelWidth() { return Math.min(540, Math.max(260, width - 24)); }
     private int panelHeight() { return Math.max(238, Math.min(400, height - 16)); }
-    private int stoneGridOffset() { return panelHeight() >= 264 ? 148 : 122; }
+    private int stoneGridOffset() { return ErydonHighPolishLayout.GRID_Y; }
     private int left() { return (width - panelWidth()) / 2; }
     private int top() { return Math.max(0, (height - panelHeight()) / 2); }
 
@@ -38,7 +40,7 @@ public final class ErydonHighPolishConfigScreen extends Screen {
         int w = panelWidth() - 40;
         int half = (w - 8) / 2;
         if (selectedStone != null) {
-            button(x, y + 70, w, Text.translatable("button.erydon.polish.back"), () -> {
+            button(x, y + 70, half, Text.translatable("button.erydon.polish.back"), () -> {
                 selectedStone = null;
                 rebuild();
             });
@@ -46,7 +48,7 @@ public final class ErydonHighPolishConfigScreen extends Screen {
             button(x, y + 96, w, Text.translatable("option.erydon.polish.plain").append(": ")
                     .append(Text.translatable("option.erydon.polish." + stone.base().key())), () -> {
                 setStone(new Stone(stone.base().next(), stone.herringbone(), stone.weave(), stone.inlays()));
-            }).withMuted(!draft.enabled()).setTooltip(Tooltip.of(Text.translatable("option.erydon.polish.level_hint")));
+            }).withMuted(!draft.enabled()).setTooltip(stoneTooltip("option.erydon.polish.level_hint", selectedStone));
             choiceButton(x, y + 124, half, "herringbone", stone.herringbone(), () ->
                     setStone(new Stone(stone.base(), stone.herringbone().next(), stone.weave(), stone.inlays())));
             choiceButton(x + half + 8, y + 124, half, "weave", stone.weave(), () ->
@@ -54,7 +56,7 @@ public final class ErydonHighPolishConfigScreen extends Screen {
             choiceButton(x, y + 150, w, "inlays", stone.inlays(), () ->
                     setStone(new Stone(stone.base(), stone.herringbone(), stone.weave(), stone.inlays().next())));
         } else {
-            button(x, y + 70, w, label("master", draft.enabled()), () -> {
+            button(x, y + 70, half, label("master", draft.enabled()), () -> {
                 draft = draft.withEnabled(!draft.enabled());
                 rebuild();
             }).setTooltip(Tooltip.of(Text.translatable("option.erydon.high_polish.description")));
@@ -79,10 +81,10 @@ public final class ErydonHighPolishConfigScreen extends Screen {
                 }).withMuted(!draft.enabled()).setTooltip(Tooltip.of(Text.translatable("option.erydon.polish.two_way_hint")));
             } else {
                 int presetWidth = (w - 12) / 3;
-                for (Level level : panelHeight() >= 264 ? Level.values() : new Level[0]) {
+                for (Level level : Level.values()) {
                     boolean selected = draft.stones().values().stream().allMatch(stone ->
                             java.util.Arrays.stream(HighPolishSettings.Finish.values()).allMatch(finish -> stone.level(finish) == level));
-                    button(x + level.ordinal() * (presetWidth + 6), y + 122, presetWidth,
+                    button(x + level.ordinal() * (presetWidth + 6), y + ErydonHighPolishLayout.PRESETS_Y, presetWidth,
                             Text.translatable("option.erydon.polish.all", Text.translatable("option.erydon.polish." + level.key())), () -> {
                                 draft = draft.withAllStones(level);
                                 rebuild();
@@ -90,7 +92,7 @@ public final class ErydonHighPolishConfigScreen extends Screen {
                             .setTooltip(Tooltip.of(Text.translatable("option.erydon.polish.all_hint")));
                 }
                 int columns = w >= 440 ? 4 : w >= 330 ? 3 : 2;
-                int rows = Math.max(1, (panelHeight() - stoneGridOffset() - 80) / 22);
+                int rows = ErydonHighPolishLayout.rows(panelHeight());
                 int perPage = rows * columns;
                 int cellWidth = (w - (columns - 1) * 6) / columns;
                 pageCount = (HighPolishSettings.MATERIALS.size() + perPage - 1) / perPage;
@@ -106,14 +108,17 @@ public final class ErydonHighPolishConfigScreen extends Screen {
                             Text.literal(materialName(material) + ": ").append(status), () -> {
                                 selectedStone = material;
                                 rebuild();
-                            }).withStoneTexture(material).withMuted(!draft.enabled()).setTooltip(Tooltip.of(Text.literal(materialName(material) + ": ").append(status)
-                                    .append("\n").append(Text.translatable("option.erydon.polish.stone_hint"))));
+                            }).withStoneTexture(material).withMuted(!draft.enabled())
+                            .setTooltip(stoneTooltip("option.erydon.polish.stone_hint", material));
                 }
-                int pagerY = y + panelHeight() - 76;
+                int pagerY = y + panelHeight() - ErydonHighPolishLayout.PAGER_FROM_BOTTOM;
                 button(x, pagerY, 80, Text.translatable("button.erydon.polish.previous"), () -> changePage(-1)).active = page > 0;
                 button(x + w - 80, pagerY, 80, Text.translatable("button.erydon.polish.next"), () -> changePage(1)).active = page + 1 < pageCount;
             }
         }
+        button(x + half + 8, y + 70, half, Text.translatable("button.erydon.polish.status"), () -> {
+            if (client != null) client.setScreen(new ErydonHighPolishStatusScreen(this, draft));
+        }).setTooltip(Tooltip.of(Text.translatable("option.erydon.polish.status_hint")));
         int bottomY = y + panelHeight() - 34;
         button(x, bottomY, half, Text.translatable("gui.cancel"), this::close);
         button(x + half + 8, bottomY, half, Text.translatable("button.erydon.polish.save"), () -> {
@@ -132,8 +137,21 @@ public final class ErydonHighPolishConfigScreen extends Screen {
         button(x, y, w, Text.translatable("option.erydon.polish." + key).append(": ")
                 .append(Text.translatable("option.erydon.polish." + choice.key())), action)
                 .withMuted(!draft.enabled())
-                .setTooltip(Tooltip.of(Text.translatable("option.erydon.polish.inherit_hint")));
+                .setTooltip(stoneTooltip("option.erydon.polish.inherit_hint", selectedStone));
     }
+
+    private Tooltip stoneTooltip(String hint, String material) {
+        var active = ErydonHighPolish.activeSettings();
+        Text values = Text.translatable("option.erydon.polish.stone_values",
+                finish(active.level(material, HighPolishSettings.Finish.PLAIN).key()),
+                finish(active.level(material, HighPolishSettings.Finish.HERRINGBONE).key()),
+                finish(active.level(material, HighPolishSettings.Finish.WEAVE).key()),
+                finish(active.level(material, HighPolishSettings.Finish.INLAYS).key()));
+        return Tooltip.of(Text.translatable(hint).append("\n")
+                .append(Text.translatable("option.erydon.polish.status.startup", values)));
+    }
+
+    private static Text finish(String key) { return Text.translatable("option.erydon.polish." + key); }
 
     private Text label(String key, boolean on) {
         return Text.translatable("option.erydon.polish." + key).append(": ")
@@ -152,7 +170,8 @@ public final class ErydonHighPolishConfigScreen extends Screen {
     @Override
     public boolean mouseScrolled(double x, double y, double amount) {
         if (selectedStone == null && !glassPage && x >= left() && x <= left() + panelWidth()
-                && y >= top() + stoneGridOffset() && y < top() + panelHeight() - 76 && amount != 0) {
+                && y >= top() + stoneGridOffset()
+                && y < top() + panelHeight() - ErydonHighPolishLayout.PAGER_FROM_BOTTOM && amount != 0) {
             changePage(amount < 0 ? 1 : -1);
             return true;
         }
@@ -168,7 +187,7 @@ public final class ErydonHighPolishConfigScreen extends Screen {
                 x + w / 2, y + ErydonConfigUi.PAGE_TITLE_Y_OFFSET);
         if (selectedStone == null && !glassPage) {
             ErydonConfigUi.drawCenteredScaledText(context, Text.translatable("option.erydon.polish.page", page + 1, pageCount),
-                    x + w / 2, y + h - 71, 0.85F, ErydonConfigUi.TEXT_COLOR);
+                    x + w / 2, y + h - ErydonHighPolishLayout.PAGER_FROM_BOTTOM + 5, 0.85F, ErydonConfigUi.TEXT_COLOR);
         }
         if (selectedStone != null && h >= 280) {
             ErydonConfigUi.drawWrappedScaledText(context, Text.translatable("option.erydon.polish.inherit_hint"),
@@ -177,9 +196,11 @@ public final class ErydonHighPolishConfigScreen extends Screen {
             ErydonConfigUi.drawWrappedScaledText(context, Text.translatable("option.erydon.polish.glass_hint"),
                     x + 20, y + 184, w - 40, 3, 0.85F, ErydonConfigUi.MUTED_TEXT_COLOR);
         }
+        String preferenceKey = ErydonHighPolishStatus.preferences(draft, ErydonConfig.clientSettings().highPolish(),
+                ErydonHighPolish.activeSettings()).name().toLowerCase(java.util.Locale.ROOT);
         ErydonConfigUi.drawWrappedScaledText(context, Text.translatable(saveFailed
-                        ? "message.erydon.config.status.save_failed" : "option.erydon.high_polish.restart"),
-                x + 20, y + h - 52, w - 40, 2, 0.85F,
+                        ? "message.erydon.config.status.save_failed" : "option.erydon.polish.preferences." + preferenceKey),
+                x + 20, y + h - 46, w - 40, 1, 0.8F,
                 saveFailed ? 0xFF8B1111 : ErydonConfigUi.TEXT_COLOR);
         super.render(context, mouseX, mouseY, delta);
     }

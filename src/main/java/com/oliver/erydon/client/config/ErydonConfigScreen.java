@@ -10,7 +10,7 @@ public final class ErydonConfigScreen extends Screen {
     private static final int BUTTON_GAP_X = 10;
     private static final int BUTTON_GAP_Y = 8;
     private static final int SETTINGS_BUTTON_OFFSET_Y = 66;
-    private static final int EXPLORE_BUTTON_OFFSET_Y = 124;
+    private static final int EXPLORE_BUTTON_OFFSET_Y = 152;
     private static final float SECTION_HEADING_SCALE = 0.82F;
 
     private final Screen parent;
@@ -24,7 +24,7 @@ public final class ErydonConfigScreen extends Screen {
     @Override
     protected void init() {
         int panelLeft = ErydonConfigUi.panelLeft(width);
-        int panelTop = ErydonConfigUi.panelTop(height);
+        int panelTop = ErydonConfigUi.panelTop(height, ErydonConfigUi.FORM_PANEL_HEIGHT);
         int buttonWidth = Math.min(142, (ErydonConfigUi.panelWidth(width) - 74) / 2);
         int gridWidth = buttonWidth * 2 + BUTTON_GAP_X;
         int startX = panelLeft + (ErydonConfigUi.panelWidth(width) - gridWidth) / 2;
@@ -36,6 +36,8 @@ public final class ErydonConfigScreen extends Screen {
         addMenuButton(startX, settingsStartY, buttonWidth, 1, 0, Text.translatable("button.erydon.recalc_command"), 16, 42, ErydonRecalcCommandConfigScreen::new);
         addMenuButton(startX, settingsStartY, buttonWidth, 0, 1, Text.translatable("button.erydon.light_blocks"), 226, 36, ErydonLightBlocksConfigScreen::new);
         addMenuButton(startX, settingsStartY, buttonWidth, 1, 1, Text.translatable("button.erydon.high_polish"), 64, 84, ErydonHighPolishConfigScreen::new);
+        addMenuButton(startX, settingsStartY, buttonWidth, 0, 2, Text.translatable("button.erydon.family_preferences"), 104, 216, ErydonFamilyConfigScreen::new);
+        addMenuButton(startX, settingsStartY, buttonWidth, 1, 2, Text.translatable("screen.erydon_family.pack.button"), 226, 36, ErydonCollectionStatusScreen::new);
         addMenuButton(startX, exploreStartY, buttonWidth, 0, 0, Text.translatable("button.erydon.texture_gallery"), 188, 306, ErydonTextureGalleryScreen::new);
         addMenuButton(startX, exploreStartY, buttonWidth, 1, 0, Text.translatable("button.erydon.inspiration"), 274, 122, ErydonInspirationConfigScreen::new);
         addMenuButton(startX, exploreStartY, buttonWidth, 0, 1, Text.translatable("button.erydon.help"), 104, 216, ErydonHelpConfigScreen::new);
@@ -67,9 +69,9 @@ public final class ErydonConfigScreen extends Screen {
 
     private void drawPanel(DrawContext context) {
         int left = ErydonConfigUi.panelLeft(width);
-        int top = ErydonConfigUi.panelTop(height);
+        int top = ErydonConfigUi.panelTop(height, ErydonConfigUi.FORM_PANEL_HEIGHT);
         int panelWidth = ErydonConfigUi.panelWidth(width);
-        ErydonConfigUi.drawPanelBackground(context, left, top, left + panelWidth, top + ErydonConfigUi.PANEL_HEIGHT, 10);
+        ErydonConfigUi.drawPanelBackground(context, left, top, left + panelWidth, top + ErydonConfigUi.FORM_PANEL_HEIGHT, 10);
         int buttonWidth = Math.min(142, (panelWidth - 74) / 2);
         int gridLeft = left + (panelWidth - (buttonWidth * 2 + BUTTON_GAP_X)) / 2;
         int groupHeight = BUTTON_HEIGHT * 2 + BUTTON_GAP_Y;
@@ -77,8 +79,8 @@ public final class ErydonConfigScreen extends Screen {
                 context,
                 Text.translatable("section.erydon.config.settings"),
                 gridLeft - 14,
-                top + SETTINGS_BUTTON_OFFSET_Y + groupHeight / 2,
-                groupHeight,
+                top + SETTINGS_BUTTON_OFFSET_Y + (groupHeight + BUTTON_HEIGHT + BUTTON_GAP_Y) / 2,
+                groupHeight + BUTTON_HEIGHT + BUTTON_GAP_Y,
                 SECTION_HEADING_SCALE
         );
         ErydonConfigUi.drawVerticalSectionTitle(

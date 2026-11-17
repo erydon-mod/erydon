@@ -47,7 +47,6 @@ public final class ErydonConfig {
     private static final String OIL_BURNER_LIGHT_LEVEL_KEY = "erydon.light.oil_burner.level";
     private static final String COFFERED_CEILING_LIGHT_LEVEL_KEY = "erydon.light.coffered_ceiling.level";
     private static final String DEBUG_MODEL_RELOAD_KEY = "erydon.debug.model_reload";
-    private static final String DEBUG_CTM_KEY = "erydon.debug.ctm";
     private static final String DEBUG_LOAD_PROFILE_KEY = "erydon.debug.load_profile";
     private static final String LOADING_MESSAGE_SOCIAL_DISCORD_KEY = "erydon.loading_message.social.discord";
     private static final String LOADING_MESSAGE_SUGGESTIONS_RECALC_KEY = "erydon.loading_message.suggestions.recalc";
@@ -166,18 +165,22 @@ public final class ErydonConfig {
         return DEBUG_SETTINGS.modelReload();
     }
 
-    public static boolean debugCtm() {
-        return DEBUG_SETTINGS.ctm();
-    }
+    /** Retired diagnostic key; kept as an API bridge for older integrations. */
+    @Deprecated
+    public static boolean debugCtm() { return false; }
 
     public static boolean debugLoadProfile() {
         return DEBUG_SETTINGS.loadProfile();
     }
 
+    /** Retired server advert; the current notice is a shared client preference. */
+    @Deprecated
     public static boolean loadingMessageSocialDiscord() {
         return serverSettings().loadingMessageSocialDiscord();
     }
 
+    /** Retained only for config protocol v2 compatibility. */
+    @Deprecated
     public static boolean loadingMessageSuggestionsRecalc() {
         return serverSettings().loadingMessageSuggestionsRecalc();
     }
@@ -383,7 +386,6 @@ public final class ErydonConfig {
     private static DebugSnapshot readDebugSnapshot(Properties properties) {
         return new DebugSnapshot(
                 readDebugBoolean(properties, DEBUG_MODEL_RELOAD_KEY, false),
-                readDebugBoolean(properties, DEBUG_CTM_KEY, false),
                 readDebugBoolean(properties, DEBUG_LOAD_PROFILE_KEY, false)
         );
     }
@@ -391,7 +393,6 @@ public final class ErydonConfig {
     private static DebugSnapshot readPersistedDebugSnapshot(Properties properties) {
         return new DebugSnapshot(
                 readBoolean(properties, DEBUG_MODEL_RELOAD_KEY, false),
-                readBoolean(properties, DEBUG_CTM_KEY, false),
                 readBoolean(properties, DEBUG_LOAD_PROFILE_KEY, false)
         );
     }
@@ -402,7 +403,6 @@ public final class ErydonConfig {
         properties.setProperty(TOOLTIPS_ENABLED_KEY, Boolean.toString(snapshot.tooltipsEnabled()));
         properties.setProperty(TOOLTIP_DELAY_KEY, Integer.toString(snapshot.tooltipDelayMs()));
         properties.setProperty(DEBUG_MODEL_RELOAD_KEY, Boolean.toString(debug.modelReload()));
-        properties.setProperty(DEBUG_CTM_KEY, Boolean.toString(debug.ctm()));
         properties.setProperty(DEBUG_LOAD_PROFILE_KEY, Boolean.toString(debug.loadProfile()));
         return writePropertiesAtomically(configPath(CLIENT_CONFIG_FILE_NAME), properties, "ERYDON client settings");
     }
@@ -415,8 +415,6 @@ public final class ErydonConfig {
         properties.setProperty(BRAZIER_LIGHT_LEVEL_KEY, Integer.toString(snapshot.brazierLightLevel()));
         properties.setProperty(OIL_BURNER_LIGHT_LEVEL_KEY, Integer.toString(snapshot.oilBurnerLightLevel()));
         properties.setProperty(COFFERED_CEILING_LIGHT_LEVEL_KEY, Integer.toString(snapshot.cofferedCeilingLightLevel()));
-        properties.setProperty(LOADING_MESSAGE_SOCIAL_DISCORD_KEY, Boolean.toString(snapshot.loadingMessageSocialDiscord()));
-        properties.setProperty(LOADING_MESSAGE_SUGGESTIONS_RECALC_KEY, Boolean.toString(snapshot.loadingMessageSuggestionsRecalc()));
         properties.setProperty(RECALC_SHORT_COMMAND_ENABLED_KEY, Boolean.toString(snapshot.recalcShortCommandEnabled()));
         properties.setProperty(RECALC_DEFAULT_RADIUS_KEY, Integer.toString(snapshot.recalcDefaultRadius()));
         properties.setProperty(RECALC_MAX_RADIUS_KEY, Integer.toString(snapshot.recalcMaxRadius()));
@@ -626,7 +624,7 @@ public final class ErydonConfig {
         }
     }
 
-    private record DebugSnapshot(boolean modelReload, boolean ctm, boolean loadProfile) {
+    private record DebugSnapshot(boolean modelReload, boolean loadProfile) {
     }
 
     private record LoadedProperties(Properties properties, boolean exists, boolean valid) {

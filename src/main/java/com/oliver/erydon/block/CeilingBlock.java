@@ -1,6 +1,5 @@
 package com.oliver.erydon.block;
 
-import com.oliver.erydon.ErydonConfig;
 import com.oliver.erydon.util.ClusterRecalcSafety;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -33,7 +32,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-public class CeilingBlock extends Block implements Waterloggable, ClusterRebuildableBlock {
+public class CeilingBlock extends Block implements Waterloggable, ClusterRebuildableBlock, ConfigurableLuminance {
 
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final EnumProperty<CeilingLight> LIGHT = EnumProperty.of("light", CeilingLight.class);
@@ -62,7 +61,12 @@ public class CeilingBlock extends Block implements Waterloggable, ClusterRebuild
     }
 
     public static int luminance(BlockState state) {
-        return state.get(LIGHT) == CeilingLight.NONE ? 0 : ErydonConfig.cofferedCeilingLightLevel();
+        return CeilingCoverLighting.luminance(state.get(LIGHT).level);
+    }
+
+    @Override
+    public int configuredLuminance(BlockState state) {
+        return luminance(state);
     }
 
     @Override

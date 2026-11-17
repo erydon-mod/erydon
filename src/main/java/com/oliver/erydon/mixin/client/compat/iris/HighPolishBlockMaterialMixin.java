@@ -4,6 +4,7 @@ import com.oliver.erydon.Erydon;
 import com.oliver.erydon.client.ErydonHighPolish;
 import com.oliver.erydon.client.PolishedStoneMaterials;
 import com.oliver.erydon.client.pom.HighPolishShaderAdapter;
+import com.oliver.erydon.util.ErydonLightUpdateQueue;
 import com.oliver.erydon.block.CoverBlock;
 import com.oliver.erydon.block.WindowArchBlock;
 import com.oliver.erydon.block.WindowFrenchGeorgianBlock;
@@ -72,7 +73,9 @@ abstract class HighPolishBlockMaterialMixin {
             boolean spiral = erydon && id.getPath().endsWith("_stairs_spiral_large");
             for (BlockState state : block.getStateManager().getStates()) {
                 // Preserve specialised light-source shader classifications.
-                if (state.getLuminance() > 0) continue;
+                // Preserve the saved light mode even when its configured maximum is currently zero.
+                // Raising that maximum later must not require rebuilding Iris's material map.
+                if (ErydonLightUpdateQueue.isConfiguredLight(state) || state.getLuminance() > 0) continue;
                 if (column) {
                     ids.put(state, HighPolishShaderAdapter.columnMaterialId(level));
                     count++;

@@ -8,7 +8,9 @@ import java.util.zip.ZipFile
 def expectedModMenuEntrypoint = 'com.oliver.erydon.client.config.ErydonModMenuIntegration'
 def expectedModMenuVersion = '7.2.2'
 def expectedLicenses = ['LicenseRef-Oliver-Restricted-1.0']
-def languageCodes = ['en_us', 'de_de', 'es_es']
+def languageCodes = ['en_us', 'de_de', 'es_es'] + ['fr_fr', 'ja_jp'].findAll { code ->
+    file("src/main/resources/assets/erydon/lang/${code}.json").isFile()
+}
 def expectedContact = [
         homepage: 'https://erydon.co.uk',
         issues  : 'https://github.com/erydon-mod/erydon/issues',
@@ -36,6 +38,10 @@ def requiredConfigClasses = [
         'ErydonConfigScreen',
         'ErydonConfigUi',
         'ErydonHelpConfigScreen',
+        'ErydonHighPolishConfigScreen',
+        'ErydonHighPolishStatusScreen',
+        'ErydonFamilyConfigScreen',
+        'ErydonCollectionStatusScreen',
         'ErydonInspirationConfigScreen',
         'ErydonLightBlocksConfigScreen',
         'ErydonModMenuIntegration',
@@ -201,7 +207,7 @@ def validateLanguages = { Map<String, Map> languages, Map spec, String label ->
     }
 
     def requiredKeys = new TreeSet<String>([
-            'screen.erydon.inspiration.reward',
+            'screen.erydon.inspiration.share',
             'text.erydon.or',
             'text.erydon.coming_soon',
             'text.erydon.scrollbar',
@@ -325,10 +331,8 @@ tasks.register('auditErydonModMenuSources') {
             requireAudit(packNoticeSource.contains(marker),
                     "resource-pack join notice is missing contract marker: ${marker}")
         }
-        requireAudit(!packNoticeSource.contains('SHOWN_THIS_LAUNCH'),
-                'resource-pack join notice must appear on every connection')
-        requireAudit(!packNoticeSource.contains('COLLECTION_MARKER_ID'),
-                'resource-pack join notice must not disappear when a Collection pack is active')
+        requireAudit(packNoticeSource.contains('FamilyClientPreferences.showResourcePackNotice()'),
+                'resource-pack join notice must honour the shared client preference')
 
         File integrationFile = file('src/main/java/com/oliver/erydon/client/config/ErydonModMenuIntegration.java')
         String integrationSource = integrationFile.getText('UTF-8')

@@ -5,13 +5,9 @@ import com.oliver.erydon.ErydonConfig;
 import com.oliver.erydon.HighPolishSettings;
 import com.oliver.erydon.block.AlcoveBlock;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
-import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
-import net.minecraft.text.Text;
 
 /** Restart-bound preference: no settings polling, world scanning or extra render passes. */
 public final class ErydonHighPolish {
@@ -26,17 +22,6 @@ public final class ErydonHighPolish {
     public static HighPolishSettings activeSettings() { return ACTIVE; }
 
     public static boolean twoWayEnabled() { return ACTIVE.twoWayEnabled(); }
-
-    public static void registerGlazingResources() {
-        if (!ACTIVE.glazingEnabled()) return;
-        // Only registered for this launch; the shader adapter adjusts reflections separately.
-        boolean registered = ResourceManagerHelper.registerBuiltinResourcePack(
-                new Identifier(Erydon.MOD_ID, "high_polish_glazing"),
-                FabricLoader.getInstance().getModContainer(Erydon.MOD_ID).orElseThrow(),
-                Text.translatable("resourcepack.erydon.high_polish_glazing"),
-                ResourcePackActivationType.ALWAYS_ENABLED);
-        if (!registered) throw new IllegalStateException("Missing built-in glazing specular resources");
-    }
 
     public static void registerLayers() {
         int matched = 0;

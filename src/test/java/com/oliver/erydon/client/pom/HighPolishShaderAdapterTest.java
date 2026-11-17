@@ -317,6 +317,16 @@ class HighPolishShaderAdapterTest {
                 "CU's volumetric tint must still use the authored pane opacity");
         assertTrue(glazing.text().indexOf("fresnelM = erydonGlazingReflection / color.a;") > glazing.text().indexOf(blend));
         assertTrue(glazing.text().contains("color.a > 0.0 && color.a < 1.0"), "Holes and opaque frames stay native");
+        assertTrue(glazing.text().contains("smoothnessG = 1.0;"));
+        assertTrue(glazing.text().contains("smoothnessD = 1.0;"));
+        assertTrue(glazing.text().contains("highlightMult = 1.75;"),
+                "The supported shader supplies the old full-smoothness resource baseline itself");
+        assertFalse(coatingOnly.contains("highlightMult = 1.75;"), "Glazing off retains native material smoothness");
+        int glassFlag = glazing.text().indexOf("materialMask = -1.0;");
+        assertTrue(glazing.text().substring(glazing.text().lastIndexOf("if ((mat == 12057", glassFlag), glassFlag)
+                .contains("specularMap.g < 229.1 / 255.0"));
+        assertFalse(glazing.text().substring(glazing.text().lastIndexOf("if ((mat == 12057", glassFlag), glassFlag)
+                .contains("specularMap.r >= 0.99"), "Glazing no longer needs a global specular resource override");
         assertTrue(glazing.text().contains("min(0.99,"), "Avoid CU's exact-one WSR rejection after SNORM quantization");
         assertSame(glazing.text(), HighPolishShaderAdapter.adaptFragment("gbuffers_water", glazing.text(), true).text());
         for (String bad : new String[]{source.replace(tint, ""), source.replace(blend, ""), source + tint, source + blend}) {

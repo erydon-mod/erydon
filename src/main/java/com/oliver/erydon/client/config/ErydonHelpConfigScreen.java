@@ -5,98 +5,95 @@ import net.minecraft.client.gui.screen.ConfirmLinkScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.text.Text;
+import net.minecraft.util.math.MathHelper;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public final class ErydonHelpConfigScreen extends Screen {
-    private static final String COMMUNITY_URL = "https://discord.gg/c4n38r7BBM";
-    private static final String ISSUE_DISCORD_URL = "https://discord.gg/qgrK3AGA8T";
-    private static final String ISSUE_TRACKER_URL = "https://github.com/erydon-mod/erydon/issues";
-    private static final String WEBSITE_URL = "https://erydon.co.uk";
-    private static final String RESOURCE_PACKS_URL = "https://modrinth.com/user/ERYDON";
-    private static final String THEMELIOS_URL = "https://modrinth.com/mod/erydon-themelios";
-
+    private static final int ROW_HEIGHT = 27;
+    private static final List<Link> LINKS = List.of(
+            new Link("guides", ErydonLinks.GUIDES), new Link("shader_guide", ErydonLinks.SHADERS),
+            new Link("support", ErydonLinks.SUPPORT), new Link("report_github", ErydonLinks.ISSUES),
+            new Link("join_community", ErydonLinks.COMMUNITY), new Link("axiom_tools", ErydonLinks.AXIOM),
+            new Link("resource_pack_32x", ErydonLinks.PACK_32X), new Link("resource_pack_64x", ErydonLinks.PACK_64X),
+            new Link("themelios", ErydonLinks.THEMELIOS), new Link("daedalon", ErydonLinks.DAEDALON),
+            new Link("ask_glaux", ErydonLinks.ASK), new Link("stone_atlas", ErydonLinks.ATLAS),
+            new Link("mod_menu_guide", ErydonLinks.MOD_MENU), new Link("website", ErydonLinks.WEBSITE));
     private final Screen parent;
+    private final List<ErydonConfigUi.Button> links = new ArrayList<>();
+    private int scroll;
 
     public ErydonHelpConfigScreen(Screen parent) {
         super(Text.translatable("screen.erydon.help.title"));
         this.parent = parent;
     }
 
+    private int panelHeight() { return Math.min(340, Math.max(220, height - 32)); }
+    private int top() { return ErydonConfigUi.panelTop(height, panelHeight()); }
+    private int listTop() { return top() + 70; }
+    private int listBottom() { return top() + panelHeight() - 44; }
+    private int maxScroll() { return Math.max(0, ((LINKS.size() + 1) / 2) * ROW_HEIGHT - (listBottom() - listTop())); }
+
     @Override
     protected void init() {
-        int panelLeft = ErydonConfigUi.panelLeft(width);
-        int panelTop = ErydonConfigUi.panelTop(height);
-        int buttonWidth = Math.min(152, Math.max(96, (ErydonConfigUi.panelWidth(width) - 56) / 2));
-        int buttonHeight = 18;
-        int gapX = 8;
-        int gapY = 5;
-        int gridWidth = buttonWidth * 2 + gapX;
-        int buttonX = panelLeft + (ErydonConfigUi.panelWidth(width) - gridWidth) / 2;
-        int buttonY = panelTop + 66;
+        links.clear();
+        int left = ErydonConfigUi.panelLeft(width);
+        int w = (ErydonConfigUi.panelWidth(width) - 68) / 2;
+        for (int i = 0; i < LINKS.size(); i++) {
+            Link link = LINKS.get(i);
+            var button = new ErydonConfigUi.Button(left + 24 + (i % 2) * (w + 8), listTop(), w, 20,
+                    Text.translatable("button.erydon." + link.key()), 64, 84,
+                    pressed -> ConfirmLinkScreen.open(link.url(), this, false));
+            button.setTooltip(Tooltip.of(Text.literal(link.url())));
+            links.add(addDrawableChild(button));
+        }
+        addDrawableChild(new ErydonConfigUi.ScrollBar(left + ErydonConfigUi.panelWidth(width) - 24,
+                listTop(), listBottom() - listTop(), () -> scroll, this::maxScroll,
+                this::setScroll, ROW_HEIGHT, Math.max(ROW_HEIGHT, listBottom() - listTop())));
+        addDrawableChild(new ErydonConfigUi.Button(left + 24, top() + panelHeight() - 29,
+                ErydonConfigUi.panelWidth(width) - 48, 20, Text.translatable("gui.back"), 34, 262,
+                button -> close()).withStyle(ErydonConfigUi.Button.Style.QUIET));
+        setScroll(scroll);
+    }
 
-        addGridLinkButton(buttonX, buttonY, buttonWidth, buttonHeight, gapX, gapY, 0, 0, Text.translatable("button.erydon.join_community"), COMMUNITY_URL, 64, 84);
-        addGridLinkButton(buttonX, buttonY, buttonWidth, buttonHeight, gapX, gapY, 1, 0, Text.translatable("button.erydon.website"), WEBSITE_URL, 188, 306);
-        addGridLinkButton(buttonX, buttonY, buttonWidth, buttonHeight, gapX, gapY, 0, 1, Text.translatable("button.erydon.report_discord"), ISSUE_DISCORD_URL, 16, 42);
-        addGridLinkButton(buttonX, buttonY, buttonWidth, buttonHeight, gapX, gapY, 1, 1, Text.translatable("button.erydon.report_github"), ISSUE_TRACKER_URL, 146, 172);
-        addGridLinkButton(buttonX, buttonY, buttonWidth, buttonHeight, gapX, gapY, 0, 2, Text.translatable("button.erydon.axiom_tools"), null, 34, 262);
-        addGridLinkButton(buttonX, buttonY, buttonWidth, buttonHeight, gapX, gapY, 1, 2, Text.translatable("button.erydon.resource_pack_64x"), RESOURCE_PACKS_URL, 226, 36);
-        addGridLinkButton(buttonX, buttonY, buttonWidth, buttonHeight, gapX, gapY, 0, 3, Text.translatable("button.erydon.resource_pack_32x"), RESOURCE_PACKS_URL, 274, 122);
-        addGridLinkButton(buttonX, buttonY, buttonWidth, buttonHeight, gapX, gapY, 1, 3, Text.translatable("button.erydon.themelios"), THEMELIOS_URL, 104, 216);
-
-        addDrawableChild(new ErydonConfigUi.Button(
-                panelLeft + (ErydonConfigUi.panelWidth(width) - 92) / 2,
-                panelTop + ErydonConfigUi.PANEL_HEIGHT - 29,
-                92,
-                18,
-                Text.translatable("gui.back"),
-                34,
-                262,
-                button -> close()
-        ).withStyle(ErydonConfigUi.Button.Style.QUIET));
+    private void setScroll(int requested) {
+        scroll = MathHelper.clamp(requested, 0, maxScroll());
+        for (int i = 0; i < links.size(); i++) {
+            var button = links.get(i);
+            button.setY(listTop() + (i / 2) * ROW_HEIGHT - scroll);
+            button.visible = button.getY() >= listTop() && button.getY() + button.getHeight() <= listBottom();
+            button.active = button.visible;
+            if (!button.visible && getFocused() == button) setFocused(null);
+        }
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         ErydonConfigUi.drawBlackBackground(context, width, height);
-        drawPanel(context);
+        int left = ErydonConfigUi.panelLeft(width), w = ErydonConfigUi.panelWidth(width);
+        ErydonConfigUi.drawPanelBackground(context, left, top(), left + w, top() + panelHeight());
+        ErydonConfigUi.drawPageTitle(context, title, left + w / 2, top() + ErydonConfigUi.PAGE_TITLE_Y_OFFSET);
         super.render(context, mouseX, mouseY, delta);
     }
 
-    @Override
-    public void close() {
-        if (client != null) {
-            client.setScreen(parent);
-        }
+    @Override public boolean mouseScrolled(double x, double y, double amount) {
+        setScroll(scroll - (int) Math.round(amount * ROW_HEIGHT));
+        return true;
     }
 
-    private void drawPanel(DrawContext context) {
-        int left = ErydonConfigUi.panelLeft(width);
-        int top = ErydonConfigUi.panelTop(height);
-        ErydonConfigUi.drawPanelBackground(context, left, top, left + ErydonConfigUi.panelWidth(width), top + ErydonConfigUi.PANEL_HEIGHT);
-        ErydonConfigUi.drawPageTitle(context, title, left + ErydonConfigUi.panelWidth(width) / 2, ErydonConfigUi.pageTitleY(height));
+    @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
+        switch (key) {
+            case GLFW.GLFW_KEY_PAGE_UP -> setScroll(scroll - (listBottom() - listTop()));
+            case GLFW.GLFW_KEY_PAGE_DOWN -> setScroll(scroll + listBottom() - listTop());
+            case GLFW.GLFW_KEY_HOME -> setScroll(0);
+            case GLFW.GLFW_KEY_END -> setScroll(maxScroll());
+            default -> { return super.keyPressed(key, scanCode, modifiers); }
+        }
+        return true;
     }
 
-    private void addGridLinkButton(int x, int y, int width, int height, int gapX, int gapY, int column, int row, Text text, String link, int textureX, int textureY) {
-        Text displayText = link == null
-                ? Text.empty().append(text).append(" - ").append(Text.translatable("text.erydon.coming_soon"))
-                : text;
-        ErydonConfigUi.Button button = new ErydonConfigUi.Button(
-                x + column * (width + gapX),
-                y + row * (height + gapY),
-                width,
-                height,
-                displayText,
-                textureX,
-                textureY,
-                pressed -> {
-                    if (link != null) {
-                        ConfirmLinkScreen.open(link, this, false);
-                    }
-                }
-        );
-        button.active = link != null;
-        if (link == null) {
-            button.setTooltip(Tooltip.of(displayText));
-        }
-        addDrawableChild(button);
-    }
+    @Override public void close() { if (client != null) client.setScreen(parent); }
+    private record Link(String key, String url) { }
 }

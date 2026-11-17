@@ -293,7 +293,9 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
         boolean open = state.get(WindowFrenchGeorgianBlock.OPEN);
         boolean leftWing = leftWing(piece, hinge);
         Sprite mirror = glass == WindowArchBlock.Glass.TWO_WAY ? mirrorSprite() : null;
-        RenderMaterial mirrorMaterial = highPolishTwoWay ? translucentMaterial : solidMaterial;
+        RenderMaterial mirrorMaterial = highPolishTwoWay
+                && com.oliver.erydon.client.ErydonHighPolishStatus.supportedGlassShaderInUse()
+                ? translucentMaterial : solidMaterial;
         context.pushTransform(quad -> {
             Direction outside = facing;
             if (glass == WindowArchBlock.Glass.TWO_WAY && open && quad.colorIndex() == 0) {

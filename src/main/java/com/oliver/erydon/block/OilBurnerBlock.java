@@ -19,7 +19,7 @@ import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import org.jetbrains.annotations.Nullable;
 
-public final class OilBurnerBlock extends Block {
+public final class OilBurnerBlock extends Block implements ConfigurableLuminance {
 
     public static final BooleanProperty OFFSET = BooleanProperty.of("offset");
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
@@ -60,6 +60,11 @@ public final class OilBurnerBlock extends Block {
 
     public static int luminance(BlockState state) {
         return ErydonConfig.oilBurnerLightLevel();
+    }
+
+    @Override
+    public int configuredLuminance(BlockState state) {
+        return luminance(state);
     }
 
     @Override

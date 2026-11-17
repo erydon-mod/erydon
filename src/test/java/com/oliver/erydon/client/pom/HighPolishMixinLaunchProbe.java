@@ -81,12 +81,19 @@ public final class HighPolishMixinLaunchProbe implements PreLaunchEntrypoint {
             var constructor = transformed.methods.stream().filter(m -> m.name.equals("<init>")
                     && m.desc.contains("Ljava/util/Map;")).findFirst().orElseThrow();
             int check = -1, program = -1, reuse = -1, rawMapAllocations = 0;
+            int optionsAssigned = -1, modeCapture = -1;
             for (int i = 0; i < constructor.instructions.size(); i++) {
                 var instruction = constructor.instructions.get(i);
                 if (instruction instanceof MethodInsnNode call) {
                     if (call.name.contains("checkIdsBeforePrograms")) check = i;
                     if (call.name.contains("reuseCheckedIds")) reuse = i;
+                    if (call.name.contains("captureActiveResourcePackMode")) modeCapture = i;
                 }
+                if (instruction instanceof FieldInsnNode field && field.getOpcode() == Opcodes.PUTFIELD
+                        && field.name.equals("shaderPackOptions")) optionsAssigned = i;
+                if (instruction.getOpcode() == Opcodes.RETURN)
+                    require(modeCapture > optionsAssigned && optionsAssigned >= 0,
+                            "New ShaderPack must publish its own parsed RP_MODE at every constructor return");
                 if (instruction instanceof TypeInsnNode allocation && allocation.getOpcode() == Opcodes.NEW) {
                     if (allocation.desc.endsWith("/ProgramSet")) program = i;
                     if (allocation.desc.endsWith("/IdMap")) rawMapAllocations++;
@@ -97,6 +104,7 @@ public final class HighPolishMixinLaunchProbe implements PreLaunchEntrypoint {
             require(rawMapAllocations == 0, "Iris must not parse the ID map a second time");
             verifyMetalPreflightOrdering();
             verifyMetalSamplerProfiles(emptyShader);
+            verifyGlassOptionModeCapture(emptyShader);
             verifyInlayVertexTransport();
             System.out.println("ERYDON_HIGH_POLISH_MIXIN_PROBE_OK: cover Matte/Gloss classification and lit vertex transport verified; resources installed; ID preflight precedes base programs; parsed map reused; metal preflight precedes every source read; metal sampler profile gate executed; multiface placement hook applied; ordinary and diagonal-ribbon substrate shorts written by real Iris encoder with all other bytes preserved.");
             System.exit(0);
@@ -206,6 +214,7 @@ public final class HighPolishMixinLaunchProbe implements PreLaunchEntrypoint {
             for (int material : List.of(12059, 12061, 12063, 12065)) {
                 for (int light : List.of(0, 13, 15)) verifyCoverLightTransport(material, light);
             }
+            verifyZeroMaximumLightClassification(handler, baseline, states);
             for (var profile : HighPolishShaderAdapter.Profile.values()) {
                 if (profile == HighPolishShaderAdapter.Profile.COMPLEMENTARY) continue;
                 prepareCoverShader(profile, -1);
@@ -249,6 +258,47 @@ public final class HighPolishMixinLaunchProbe implements PreLaunchEntrypoint {
         Identifier id = new Identifier(namespace, path);
         require(!Registries.BLOCK.containsId(id), "Probe unexpectedly overlaps a pre-existing block: " + id);
         return Registry.register(Registries.BLOCK, id, block);
+    }
+
+    private static void verifyZeroMaximumLightClassification(Method handler,
+            Object2IntMap<BlockState> baseline, List<BlockState> states) throws Exception {
+        var previous = ErydonConfig.serverSettings();
+        boolean mirrored = ErydonConfig.hasServerSettingsMirror();
+        boolean editable = ErydonConfig.canEditServerSettings();
+        try {
+            ErydonConfig.installServerSettingsMirror(previous.withCofferedCeilingLightLevel(0), false);
+            prepareCoverShader(HighPolishShaderAdapter.Profile.COMPLEMENTARY, -1);
+            var classifiedAtZero = new Object2IntOpenHashMap<BlockState>(baseline);
+            invokeMaterialHandler(handler, classifiedAtZero);
+            int checked = 0;
+            for (BlockState state : states) {
+                if (!(state.getBlock() instanceof CeilingBlock)
+                        || !Registries.BLOCK.getId(state.getBlock()).getPath().startsWith("glacium_")) continue;
+                boolean enabled = state.get(CeilingBlock.LIGHT) != CeilingBlock.CeilingLight.NONE;
+                int expected = enabled ? baseline.getInt(state) : HighPolishShaderAdapter.HONED_SHAPE_ID;
+                require(state.getLuminance() == 0, "Zero maximum fixture must emit no light");
+                require(classifiedAtZero.getInt(state) == expected,
+                        "Configured zero discarded the saved light mode from the Iris material map: " + state);
+                checked++;
+            }
+            // Keep the same map: a brightness edit must work without another shader reload.
+            ErydonConfig.installServerSettingsMirror(previous.withCofferedCeilingLightLevel(15), false);
+            for (BlockState state : states) {
+                if (!(state.getBlock() instanceof CeilingBlock)
+                        || !Registries.BLOCK.getId(state.getBlock()).getPath().startsWith("glacium_")) continue;
+                boolean enabled = state.get(CeilingBlock.LIGHT) != CeilingBlock.CeilingLight.NONE;
+                require((state.getLuminance() > 0) == enabled,
+                        "Already-created ceiling state did not follow the brighter preference");
+                require(classifiedAtZero.getInt(state) == (enabled ? baseline.getInt(state)
+                                : HighPolishShaderAdapter.HONED_SHAPE_ID),
+                        "Existing light material map needs a shader reload after a brightness edit");
+            }
+            require(checked > 0, "No shared stone ceiling modes were checked");
+            System.out.println("ERYDON_ZERO_MAXIMUM_SHADER_CLASSIFICATION_OK states=" + checked + " shaderReloads=0");
+        } finally {
+            if (mirrored) ErydonConfig.installServerSettingsMirror(previous, editable);
+            else ErydonConfig.clearServerSettingsMirror();
+        }
     }
 
     private static void invokeMaterialHandler(Method handler, Object2IntMap<BlockState> map) throws Exception {
@@ -394,6 +444,55 @@ public final class HighPolishMixinLaunchProbe implements PreLaunchEntrypoint {
             }
         } finally {
             configField.set(null, previousConfig);
+            HighPolishShaderAdapter.beginShaderLoad(HighPolishShaderAdapter.Profile.UNSUPPORTED, false);
+        }
+    }
+
+    private static void verifyGlassOptionModeCapture(Path emptyShader) throws Exception {
+        var optionRoot = Files.createDirectories(emptyShader.resolve("glass-mode-options"));
+        Files.writeString(optionRoot.resolve("gbuffers_terrain.fsh"),
+                "#define RP_MODE 3 // [0 1 2 3]\nvoid main() { int resourceMode = RP_MODE; }\n");
+        var graph = new IncludeGraph(optionRoot, ImmutableList.of(
+                net.irisshaders.iris.shaderpack.include.AbsolutePackPath.fromAbsolutePath("/gbuffers_terrain.fsh")));
+        var defaults = new ShaderPackOptions(graph, Map.of());
+        require("3".equals(HighPolishShaderOptions.resourcePackMode(defaults)),
+                "Active shader defaults must be read when no RP_MODE override is saved");
+        var unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        unsafeField.setAccessible(true);
+        var unsafe = (sun.misc.Unsafe) unsafeField.get(null);
+        var shaderClass = net.irisshaders.iris.shaderpack.ShaderPack.class;
+        var owner = unsafe.allocateInstance(shaderClass);
+        var oldOwner = unsafe.allocateInstance(shaderClass);
+        var optionsField = shaderClass.getDeclaredField("shaderPackOptions");
+        optionsField.setAccessible(true);
+        optionsField.set(oldOwner, new ShaderPackOptions(graph, Map.of("RP_MODE", "0")));
+        var currentPack = Iris.class.getDeclaredField("currentPack");
+        currentPack.setAccessible(true);
+        Object previousPack = currentPack.get(null);
+        var handler = Arrays.stream(shaderClass.getDeclaredMethods())
+                .filter(method -> method.getName().contains("captureActiveResourcePackMode")).findFirst().orElseThrow();
+        handler.setAccessible(true);
+        try {
+            // Iris.currentPack still points at the old pack during construction of its replacement.
+            currentPack.set(null, oldOwner);
+            for (String mode : List.of("0", "3", "0")) {
+                prepareCoverShader(HighPolishShaderAdapter.Profile.COMPLEMENTARY, -1);
+                require(!HighPolishShaderAdapter.labPbrEnabled(), "New shader load retained stale labPBR mode");
+                optionsField.set(owner, new ShaderPackOptions(graph, Map.of("RP_MODE", mode)));
+                handler.invoke(owner, optionRoot, Map.of("RP_MODE", mode), ImmutableList.of(), new CallbackInfo("<init>", false));
+                require(HighPolishShaderAdapter.labPbrEnabled() == mode.equals("3"),
+                        "Woven constructor hook used the old Iris pack or lost active RP_MODE=" + mode);
+            }
+            HighPolishShaderAdapter.beginShaderLoad(HighPolishShaderAdapter.Profile.UNSUPPORTED, true);
+            optionsField.set(owner, defaults);
+            handler.invoke(owner, optionRoot, Map.of(), ImmutableList.of(), new CallbackInfo("<init>", false));
+            require(!HighPolishShaderAdapter.labPbrEnabled(), "Unsupported shader's RP_MODE enabled glass enhancement");
+            require(HighPolishShaderOptions.resourcePackMode(new ShaderPackOptions(
+                    new IncludeGraph(emptyShader, ImmutableList.of()), Map.of())) == null,
+                    "Missing RP_MODE must remain explicitly unavailable");
+            System.out.println("ERYDON_GLASS_LABPBR_CAPTURE_OK transitions=0-3-0 default=3 unsupported=native currentPack=old");
+        } finally {
+            currentPack.set(null, previousPack);
             HighPolishShaderAdapter.beginShaderLoad(HighPolishShaderAdapter.Profile.UNSUPPORTED, false);
         }
     }

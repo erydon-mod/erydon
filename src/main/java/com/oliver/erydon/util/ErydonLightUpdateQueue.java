@@ -4,6 +4,8 @@ import com.oliver.erydon.Erydon;
 import com.oliver.erydon.ErydonConfig;
 import com.oliver.erydon.block.BrazierBlock;
 import com.oliver.erydon.block.CeilingBlock;
+import com.oliver.erydon.block.CorniceAssemblyBlock;
+import com.oliver.erydon.block.CoverBlock;
 import com.oliver.erydon.block.LightBlock;
 import com.oliver.erydon.block.LightPendantBlock;
 import com.oliver.erydon.block.LightPendantHaloBlock;
@@ -38,10 +40,11 @@ public final class ErydonLightUpdateQueue {
     private static final int PENDANT_LIGHTS = 1 << 2;
     private static final int BRAZIERS = 1 << 3;
     private static final int OIL_BURNERS = 1 << 4;
-    private static final int COFFERED_CEILINGS = 1 << 5;
+    private static final int CEILINGS_AND_COVERS = 1 << 5;
     private static final int ALL_LIGHT_FAMILIES = (1 << 6) - 1;
     private static final int CHUNKS_SCANNED_PER_TICK = 2;
     private static final int LIGHTS_CHECKED_PER_TICK = 512;
+    private static final int MAX_PENDING_LIGHTS_BEFORE_SCAN = 8_192;
     private static final int STALE_CHUNKS_DISCARDED_PER_TICK = 64;
     private static final int STALE_LIGHTS_DISCARDED_PER_TICK = 2_048;
     private static final Map<ServerWorld, WorldWork> WORK_BY_WORLD = new HashMap<>();
@@ -106,6 +109,9 @@ public final class ErydonLightUpdateQueue {
         int chunksScanned = 0;
         int staleChunks = 0;
         while (chunksScanned < CHUNKS_SCANNED_PER_TICK
+                // A dense chunk can contribute more than the per-tick relight budget.
+                // Drain that work before scanning another; queued chunk masks remain intact.
+                && work.pendingLights.size() < MAX_PENDING_LIGHTS_BEFORE_SCAN
                 && staleChunks < STALE_CHUNKS_DISCARDED_PER_TICK
                 && !work.pendingChunks.isEmpty()) {
             long chunkKey = work.pendingChunks.dequeueLong();
@@ -150,7 +156,12 @@ public final class ErydonLightUpdateQueue {
         }
     }
 
-    private static boolean isConfiguredLight(BlockState state, int familyMask) {
+    /** Saved emitting mode, independent of a temporarily configured maximum of zero. */
+    public static boolean isConfiguredLight(BlockState state) {
+        return isConfiguredLight(state, ALL_LIGHT_FAMILIES);
+    }
+
+    static boolean isConfiguredLight(BlockState state, int familyMask) {
         Block block = state.getBlock();
         if (block instanceof WallLightBlock) {
             return (familyMask & WALL_LIGHTS) != 0 && state.get(LightBlock.LIT);
@@ -159,7 +170,9 @@ public final class ErydonLightUpdateQueue {
             return (familyMask & MODERN_LIGHTS) != 0 && state.get(LightBlock.LIT);
         }
         if (block instanceof LightPendantBlock) {
-            return (familyMask & PENDANT_LIGHTS) != 0 && state.get(LightPendantBlock.LIT);
+            var part = state.get(LightPendantBlock.PART);
+            return (familyMask & PENDANT_LIGHTS) != 0 && state.get(LightPendantBlock.LIT)
+                    && (part == LightPendantBlock.Part.SINGLE || part == LightPendantBlock.Part.BOTTOM);
         }
         if (block instanceof LightPendantHaloBlock) {
             return (familyMask & PENDANT_LIGHTS) != 0 && state.get(LightPendantHaloBlock.LIT);
@@ -170,12 +183,20 @@ public final class ErydonLightUpdateQueue {
         if (block instanceof OilBurnerBlock) {
             return (familyMask & OIL_BURNERS) != 0;
         }
-        return block instanceof CeilingBlock
-                && (familyMask & COFFERED_CEILINGS) != 0
-                && state.get(CeilingBlock.LIGHT) != CeilingBlock.CeilingLight.NONE;
+        if ((familyMask & CEILINGS_AND_COVERS) == 0) {
+            return false;
+        }
+        if (block instanceof CeilingBlock) {
+            return state.get(CeilingBlock.LIGHT) != CeilingBlock.CeilingLight.NONE;
+        }
+        if (block instanceof CoverBlock) {
+            return CoverBlock.isLightEnabled(state);
+        }
+        return block instanceof CorniceAssemblyBlock
+                && state.get(CorniceAssemblyBlock.LIGHT) != CorniceAssemblyBlock.Light.OFF;
     }
 
-    private static int changedFamilyMask(
+    static int changedFamilyMask(
             ErydonConfig.ServerSnapshot previous,
             ErydonConfig.ServerSnapshot current
     ) {
@@ -196,7 +217,7 @@ public final class ErydonLightUpdateQueue {
             mask |= OIL_BURNERS;
         }
         if (previous.cofferedCeilingLightLevel() != current.cofferedCeilingLightLevel()) {
-            mask |= COFFERED_CEILINGS;
+            mask |= CEILINGS_AND_COVERS;
         }
         return mask;
     }

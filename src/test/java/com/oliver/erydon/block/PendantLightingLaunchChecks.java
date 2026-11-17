@@ -5,7 +5,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 
-/** Complete saved pendant-state matrix, including cached Minecraft luminance. */
+/** Complete saved pendant-state matrix, including changes to already-created states. */
 public final class PendantLightingLaunchChecks {
     private PendantLightingLaunchChecks() { }
 
@@ -14,20 +14,19 @@ public final class PendantLightingLaunchChecks {
         boolean mirrored = ErydonConfig.hasServerSettingsMirror();
         boolean editable = ErydonConfig.canEditServerSettings();
         int checked = 0;
+        var pendant = new LightPendantBlock(Block.Settings.copy(Blocks.STONE).nonOpaque()
+                .luminance(LightPendantBlock::luminance));
+        var halo = new LightPendantHaloBlock(Block.Settings.copy(Blocks.LIGHT)
+                .luminance(LightPendantHaloBlock::luminance));
         try {
             for (int level : new int[]{0, 1, 7, 15}) {
                 ErydonConfig.installServerSettingsMirror(snapshot.withPendantLightLevel(level), false);
-                // Construct after selecting the level, as Minecraft caches luminance in each state.
-                var pendant = new LightPendantBlock(Block.Settings.copy(Blocks.STONE).nonOpaque()
-                        .luminance(LightPendantBlock::luminance));
-                var halo = new LightPendantHaloBlock(Block.Settings.copy(Blocks.LIGHT)
-                        .luminance(LightPendantHaloBlock::luminance));
                 for (BlockState state : pendant.getStateManager().getStates()) {
                     var part = state.get(LightPendantBlock.PART);
                     boolean body = part == LightPendantBlock.Part.SINGLE || part == LightPendantBlock.Part.BOTTOM;
                     int expected = body && state.get(LightPendantBlock.LIT) ? level : 0;
                     require(LightPendantBlock.luminance(state) == expected, "Wrong pendant callback: " + state);
-                    require(state.getLuminance() == expected, "Wrong cached pendant emission: " + state);
+                    require(state.getLuminance() == expected, "Existing pendant state retained stale emission: " + state);
                     checked++;
                 }
                 for (BlockState state : halo.getStateManager().getStates()) {

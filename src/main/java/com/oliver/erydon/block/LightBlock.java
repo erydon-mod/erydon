@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-public class LightBlock extends Block implements ClusterRebuildableBlock {
+public class LightBlock extends Block implements ClusterRebuildableBlock, ConfigurableLuminance {
 
     /**
      * Direction towards the supporting block (same convention as CoverBlock / LayerVertical...)
@@ -113,6 +113,11 @@ public class LightBlock extends Block implements ClusterRebuildableBlock {
             return 0;
         }
         return state.getBlock() instanceof WallLightBlock ? ErydonConfig.wallLightLevel() : ErydonConfig.modernLightLevel();
+    }
+
+    @Override
+    public int configuredLuminance(BlockState state) {
+        return luminance(state);
     }
 
     private static VoxelShape rotateYByQuarter(VoxelShape shape, int quarterTurnsClockwise) {

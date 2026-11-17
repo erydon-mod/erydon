@@ -32,10 +32,19 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-public class CoverBlock extends Block implements Waterloggable, ClusterRebuildableBlock {
+public class CoverBlock extends Block implements Waterloggable, ClusterRebuildableBlock, ConfigurableLuminance {
 
     public static int luminance(BlockState state) {
-        return state.get(LIGHT).level;
+        return CeilingCoverLighting.luminance(state.get(LIGHT).level);
+    }
+
+    public static boolean isLightEnabled(BlockState state) {
+        return state.get(LIGHT) != CoverLight.OFF;
+    }
+
+    @Override
+    public int configuredLuminance(BlockState state) {
+        return luminance(state);
     }
 
     /**

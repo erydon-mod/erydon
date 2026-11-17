@@ -13,7 +13,7 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 
-public final class LightPendantHaloBlock extends Block {
+public final class LightPendantHaloBlock extends Block implements ConfigurableLuminance {
     public static final BooleanProperty LIT = Properties.LIT;
 
     public LightPendantHaloBlock(Settings settings) {
@@ -23,6 +23,11 @@ public final class LightPendantHaloBlock extends Block {
 
     public static int luminance(BlockState state) {
         return state.get(LIT) ? ErydonConfig.pendantLightLevel() : 0;
+    }
+
+    @Override
+    public int configuredLuminance(BlockState state) {
+        return luminance(state);
     }
 
     @Override

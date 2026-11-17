@@ -37,7 +37,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-public final class LightPendantBlock extends Block implements ClusterRebuildableBlock {
+public final class LightPendantBlock extends Block implements ClusterRebuildableBlock, ConfigurableLuminance {
     public static final EnumProperty<LightBlock.Frame> FRAME = LightBlock.FRAME;
     public static final BooleanProperty LIT = LightBlock.LIT;
     public static final EnumProperty<Body> BODY = EnumProperty.of("body", Body.class);
@@ -63,6 +63,11 @@ public final class LightPendantBlock extends Block implements ClusterRebuildable
         Part part = state.get(PART);
         return state.get(LIT) && (part == Part.SINGLE || part == Part.BOTTOM)
                 ? ErydonConfig.pendantLightLevel() : 0;
+    }
+
+    @Override
+    public int configuredLuminance(BlockState state) {
+        return luminance(state);
     }
 
     @Override

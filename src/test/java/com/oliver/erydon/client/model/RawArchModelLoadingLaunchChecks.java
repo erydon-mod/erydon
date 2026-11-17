@@ -170,9 +170,9 @@ final class RawArchModelLoadingLaunchChecks {
                     packs.add(Files.isDirectory(pack) ? new DirectoryResourcePack(name, pack, false)
                             : new ZipResourcePack(name, pack.toFile(), false));
                 } else if (name.equals("erydon:high_polish_glazing")) {
-                    Path pack = nativeRoot.resolve("resourcepacks/high_polish_glazing");
-                    require(Files.isDirectory(pack), "Missing active built-in glazing test pack");
-                    packs.add(new DirectoryResourcePack(name, pack, true));
+                    // Retired profile may remain in saved options. Production no longer registers it;
+                    // supported shaders now supply glazing smoothness without a global resource pack.
+                    continue;
                 } else throw new AssertionError("Unsupported active pack in the raw arch regression: " + name);
             }
         }
