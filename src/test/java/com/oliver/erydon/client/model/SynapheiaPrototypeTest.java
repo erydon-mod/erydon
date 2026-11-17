@@ -689,8 +689,8 @@ final class SynapheiaPrototypeTest {
         }
         assertEquals(27 * 6, georgianArches.size(), "Every Georgian material and finish needs its own native rule");
         assertEquals(27 * 5, grandCopings.size(), "Every Grand Coping material and finish needs its own native rule");
-        assertEquals(1322 + 27 * 6 + 27 * 5, repeatRules); // Existing families, Georgian arches and Grand Coping.
-        assertEquals(27 * 2, staggeredRepeatRules); // Every Tiled stone and finish.
+        assertEquals(1322 + 27 * 6 + 27 * 5 + 268, repeatRules); // Existing families plus dedicated layer/slice/post contracts.
+        assertEquals(27 * 2 * 2, staggeredRepeatRules); // Tiled materials and their dedicated layer/slice/post contracts.
         assertEquals(192, overlayRules);
         assertEquals(192, sourceOverlayRules);
         assertEquals(192, ruleConnectedOverlays);
