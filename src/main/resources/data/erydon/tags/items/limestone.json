@@ -578,6 +578,10 @@
     "erydon:latmion_aged_tiled_stairs_shallow_bottom",
     "erydon:latmion_aged_tiled_stairs_shallow_top",
     "erydon:latmion_tiled_stairs_shallow_bottom",
-    "erydon:latmion_tiled_stairs_shallow_top"
+    "erydon:latmion_tiled_stairs_shallow_top",
+    "erydon:kelastrion_aged_ektabron",
+    "erydon:kelastrion_ektabron",
+    "erydon:latmion_aged_ektabron",
+    "erydon:latmion_ektabron"
   ]
 }

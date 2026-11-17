@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "stone": "erydon:block/kelastrion_block",
+    "particle": "erydon:block/kelastrion_block"
+  },
+  "elements": []
+}

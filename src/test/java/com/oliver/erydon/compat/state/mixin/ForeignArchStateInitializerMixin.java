@@ -3,6 +3,7 @@ package com.oliver.erydon.compat.state.mixin;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Table;
 import com.oliver.erydon.block.ArchRomanesqueBlock;
+import com.oliver.erydon.block.EktabronBlock;
 import com.oliver.erydon.compat.state.ForeignArchStateTable;
 import com.oliver.erydon.state.ArchStateTransitions;
 import net.minecraft.state.State;
@@ -28,7 +29,7 @@ public abstract class ForeignArchStateInitializerMixin<O, S> {
 
     @Inject(method = "createWithTable", at = @At("HEAD"), cancellable = true)
     private void probe$initialize(Map<Map<Property<?>, Comparable<?>>, S> states, CallbackInfo ci) {
-        if (owner instanceof ArchRomanesqueBlock) {
+        if (owner instanceof ArchRomanesqueBlock || owner instanceof EktabronBlock) {
             probe$lookup = new ForeignArchStateTable<>(ArchStateTransitions.create(states, entries));
             withTable = probe$lookup;
             ci.cancel();
@@ -39,7 +40,7 @@ public abstract class ForeignArchStateInitializerMixin<O, S> {
             target = "Lcom/google/common/collect/Table;get(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
             remap = false))
     private Object probe$transition(Table<?, ?, ?> table, Object property, Object value) {
-        if (!(owner instanceof ArchRomanesqueBlock)) return table.get(property, value);
+        if (!(owner instanceof ArchRomanesqueBlock) && !(owner instanceof EktabronBlock)) return table.get(property, value);
         if (probe$lookup == null) throw new IllegalStateException("Other optimizer initialization was skipped");
         return probe$lookup.get(property, value);
     }

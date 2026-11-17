@@ -230,7 +230,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
 
     static Direction repeatProjectionFace(Identifier id, Direction lightingFace, Direction authoredFace,int tag) {
         if (id != null && Erydon.MOD_ID.equals(id.getNamespace())
-                && id.getPath().endsWith("_column_circular_double")) {
+                && (id.getPath().endsWith("_column_circular_double") || id.getPath().endsWith("_ektabron"))) {
             Direction columnPlane = ColumnMeshNormalTransport.projectionFace(tag);
             if (columnPlane != null) return columnPlane;
         }

@@ -26488,6 +26488,10 @@ private static Block registerBlock(String name, Block block) {
 
     private static Item registerBlockItem(String name, Block block) {
         Item.Settings settings = new Item.Settings();
+        if (block instanceof EktabronBlock) {
+            return Registry.register(Registries.ITEM, new Identifier(Erydon.MOD_ID, name),
+                    new com.oliver.erydon.item.EktabronBlockItem(block, settings));
+        }
         if (block instanceof CoverBlock) {
             return Registry.register(Registries.ITEM, new Identifier(Erydon.MOD_ID, name),
                     new com.oliver.erydon.item.CoverItem(block, settings));
@@ -26523,6 +26527,21 @@ private static Block registerBlock(String name, Block block) {
             Block source = Registries.BLOCK.get(sourceId);
             registerBlock(sourceId.getPath() + "_double",
                     new DoubleCircularColumnBlock(AbstractBlock.Settings.copy(source).nonOpaque()));
+        }
+    }
+
+    private static void registerEktabrons() {
+        java.util.List<Identifier> sources = Registries.BLOCK.getIds().stream()
+                .filter(id -> Erydon.MOD_ID.equals(id.getNamespace())
+                        && id.getPath().endsWith("_column_circular")
+                        && Registries.BLOCK.get(id) instanceof ColumnBlock)
+                .sorted(java.util.Comparator.comparing(Identifier::toString))
+                .toList();
+        for (Identifier sourceId : sources) {
+            String name = sourceId.getPath().substring(0,
+                    sourceId.getPath().length() - "_column_circular".length()) + "_ektabron";
+            registerBlock(name, new EktabronBlock(
+                    AbstractBlock.Settings.copy(Registries.BLOCK.get(sourceId)).nonOpaque()));
         }
     }
 
@@ -26579,6 +26598,7 @@ private static Block registerBlock(String name, Block block) {
         registerGothicColumns();
         registerGeorgianWalls();
         registerDoubleCircularColumns();
+        registerEktabrons();
 
         AGANITE_BRAZIER = registerBlock("aganite_brazier", createBrazier());
         BOREALIS_BRAZIER = registerBlock("borealis_brazier", createBrazier());

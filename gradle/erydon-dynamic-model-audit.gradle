@@ -282,10 +282,23 @@ tasks.register('auditErydonDynamicModels') {
         registeredMatcher.each { match -> registeredPlugins << match[1] }
         def preparableRegisteredMatcher = clientSource =~ /PreparableModelLoadingPlugin\.register\([^,]+,\s*new\s+([A-Za-z0-9_]+)\(\)\)/
         preparableRegisteredMatcher.each { match -> registeredPlugins << match[1] }
+        def preparableLambdaRegisteredMatcher = clientSource =~ /(?s)PreparableModelLoadingPlugin\.register\([^,]+,\s*\([^)]*\)\s*->\s*new\s+([A-Za-z0-9_]+)\([^)]*\)\s*\.onInitializeModelLoader\([^)]*\)\s*\)/
+        preparableLambdaRegisteredMatcher.each { match -> registeredPlugins << match[1] }
         def allPluginSources = filesUnder(javaModelRoot) { it.name.endsWith('ModelLoadingPlugin.java') }.collect { it.name.substring(0, it.name.length() - '.java'.length()) }.sort()
         def unregisteredPluginSources = allPluginSources.findAll { !registeredPlugins.contains(it) }
 
         def familySpecs = [
+                [
+                        key: 'ektabron',
+                        label: 'Ektabrons',
+                        plugin: 'ErydonFamilyModelLoadingPlugin',
+                        bakedSources: ['EktabronBakedModel.java'],
+                        matches: { String blockId -> blockId.endsWith('_ektabron') },
+                        folderMatches: { String path -> path.startsWith('block/internal/wrapped/') && path.endsWith('_ektabron') },
+                        familyParent: { String parent -> false }, // There are no direct/heavy child models in this family.
+                        expectedModels: { String blockId -> [] },
+                        note: 'Placed pieces and inventory icons replay shared, cell-owned carved meshes; no child models or per-frame geometry generation.'
+                ],
                 [
                         key: 'slope',
                         label: 'Slopes',

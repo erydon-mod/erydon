@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "stone": "erydon:block/portorium_block",
+    "particle": "erydon:block/portorium_block"
+  },
+  "elements": []
+}

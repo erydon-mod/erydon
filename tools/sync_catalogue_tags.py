@@ -116,8 +116,16 @@ def synchronise(check=False):
                  "slope_vertical", "slope_vertical_shallow_broad", "slope_vertical_shallow_narrow", "vertical_diagonal",
                  "stairs_shallow_bottom", "stairs_shallow_top", "stairs_spiral_large", "column_square", "column_gothic",
                  "arch_modern", "arch_gothic", "arch_romanesque", "arch_georgian", "alcove_georgian", "alcove_gothic", "alcove_modern",
-                 "chimney_circular", "window_arch", "window_french_georgian", "post"):
+                 "chimney_circular", "window_arch", "window_french_georgian", "post", "ektabron"):
         extend(blocks, form, {path for path in ids if path.endswith("_" + form)})
+    # Ektabron is a circular architectural base, not a full cube or a column.
+    for name in ("plinth", "pedestal", "round", "expandable", "reeded", "fluted"):
+        tag = blocks.setdefault(name, {"replace": False, "values": []})
+        if "#erydon:ektabron" not in tag["values"]:
+            tag["values"].append("#erydon:ektabron")
+    for name in ("circular", "decorative", "structural"):
+        if "#erydon:ektabron" not in blocks[name]["values"]:
+            blocks[name]["values"].append("#erydon:ektabron")
     for orientation in ("horizontal", "vertical"):
         extend(blocks, orientation + "_slice", {path for path in ids if path.endswith("_slice_" + orientation)})
     for colour in ("black", "white", "bronze", "silver", "crystal", "tinted"):

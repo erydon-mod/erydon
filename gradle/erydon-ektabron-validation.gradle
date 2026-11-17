@@ -1,0 +1,61 @@
+// Real Minecraft states and the production placement planner, without a window or test JAR.
+tasks.register('verifyEktabron', JavaExec) {
+    group = 'verification'
+    description = 'Checks Ektabron resizing, fitted layers, ownership, transforms and compact state caches.'
+    dependsOn tasks.named('testClasses'), tasks.named('configureLaunch')
+    def fixture = layout.buildDirectory.dir('ektabron-probe')
+    def foreignInitializer = providers.gradleProperty('erydon.ektabron.foreignInitializer')
+            .map { it.toBoolean() }.getOrElse(false)
+    classpath = sourceSets.test.runtimeClasspath + files(fixture.map { new File(it.asFile, 'probe-mod') })
+    mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+    maxHeapSize = '3G'
+    doFirst {
+        def root = fixture.get().asFile
+        def mod = new File(root, 'probe-mod')
+        mod.mkdirs()
+        workingDir root
+        def metadata = [
+                schemaVersion: 1, id: 'erydon_ektabron_probe', version: '1.0.0', environment: 'client',
+                entrypoints: [preLaunch: ['com.oliver.erydon.block.EktabronLaunchProbe']]
+        ]
+        if (foreignInitializer) {
+            metadata.mixins = ['ektabron-foreign-initializer.mixins.json']
+            new File(mod, 'ektabron-foreign-initializer.mixins.json').text = groovy.json.JsonOutput.toJson([
+                    required: true, minVersion: '0.8', compatibilityLevel: 'JAVA_17',
+                    package: 'com.oliver.erydon.compat.state.mixin',
+                    mixins: ['ForeignArchStateInitializerMixin'], injectors: [defaultRequire: 1]
+            ])
+        }
+        new File(mod, 'fabric.mod.json').text = groovy.json.JsonOutput.toJson(metadata)
+        systemProperty 'erydon.ektabron.foreignInitializer', foreignInitializer
+        systemProperty 'fabric.development', 'true'
+        systemProperty 'java.awt.headless', 'true'
+        def testMods = providers.gradleProperty('erydon.ektabron.testMods')
+        if (testMods.isPresent()) {
+            def mods = testMods.get().split(java.util.regex.Pattern.quote(File.pathSeparator))
+                    .collect { file(it) }
+            if (mods.any { !it.isFile() || !it.name.endsWith('.jar') }) {
+                throw new GradleException('erydon.ektabron.testMods must name existing optimizer JARs')
+            }
+            systemProperty 'fabric.addMods', mods.collect { it.absolutePath }.join(File.pathSeparator)
+            systemProperty 'fabric.remapClasspathFile', file('.gradle/loom-cache/remapClasspath.txt').absolutePath
+        }
+        def gameJar = classpath.files.find { candidate ->
+            if (!candidate.name.startsWith('minecraft-merged-') || !candidate.name.endsWith('.jar')) return false
+            def archive = new java.util.jar.JarFile(candidate)
+            try { return archive.getEntry('net/minecraft/client/main/Main.class') != null }
+            finally { archive.close() }
+        }
+        if (gameJar == null) throw new GradleException('The named Minecraft client archive is missing from the Ektabron probe classpath')
+        systemProperty 'fabric.gameJarPath', gameJar.absolutePath
+        if (System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT).contains('windows')) {
+            def argumentFile = new File(root, 'launch-classpath.args')
+            argumentFile.setText('-classpath\n"' + classpath.asPath.replace('\\', '\\\\').replace('"', '\\"') + '"\n', 'UTF-8')
+            classpath = files()
+            jvmArgs '@' + argumentFile.absolutePath
+        }
+        args '--gameDir', root.absolutePath, '--version', minecraft_version, '--accessToken', '0'
+    }
+}
+tasks.named('check') { dependsOn tasks.named('verifyEktabron') }

@@ -87,6 +87,10 @@ public final class ErydonBlockCategories {
         return path.contains("_column_");
     }
 
+    public static boolean isEktabron(String path) {
+        return matchesSuffix(path, "_ektabron");
+    }
+
     public static boolean isArch(String path) {
         return path.contains("_arch_") && !isWindow(path);
     }
@@ -150,6 +154,7 @@ public final class ErydonBlockCategories {
     public static boolean isArchitecture(String path) {
         return isArch(path)
                 || isColumn(path)
+                || isEktabron(path)
                 || isChimney(path)
                 || isCornice(path)
                 || isSurround(path)
@@ -215,6 +220,12 @@ public final class ErydonBlockCategories {
         if (isColumn(path)) {
             addAll(terms, "pillar", "support", "capital", "column capital",
                     "guilloche", "guilloche capital", "byzantine", "byzantine capital");
+        }
+        if (isEktabron(path)) {
+            addAll(terms, "ektabron", "expandable plinth", "expanding plinth", "circular plinth",
+                    "round plinth", "plinth", "pedestal", "round base", "circular base",
+                    "reeded", "fluted", "carved", "stackable", "resizable", "architecture");
+            terms.add(Text.translatable("search.erydon.ektabron").getString());
         }
         if (isArch(path)) {
             addAll(terms, "archway", "doorway");

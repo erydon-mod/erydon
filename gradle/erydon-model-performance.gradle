@@ -92,6 +92,9 @@ tasks.register('auditErydonModelPerformance') {
         }
         def familyForBlock = { String blockId ->
             def base = stripAged(blockId)
+            if (base.endsWith('_ektabron')) {
+                return 'ektabrons'
+            }
             if (base.contains('column_circular') || base.contains('column_gothic') || base.contains('column_square')) {
                 return 'columns'
             }
@@ -134,6 +137,7 @@ tasks.register('auditErydonModelPerformance') {
             'other'
         }
         def familyOrder = [
+                'ektabrons',
                 'columns',
                 'cornices',
                 'coffered_ceilings',
@@ -181,6 +185,7 @@ tasks.register('auditErydonModelPerformance') {
             registered
         }
         def pluginByFamily = [
+                ektabrons: 'ErydonFamilyModelLoadingPlugin',
                 columns: 'ErydonFamilyModelLoadingPlugin',
                 cornices: 'ErydonFamilyModelLoadingPlugin',
                 coffered_ceilings: 'ErydonFamilyModelLoadingPlugin',

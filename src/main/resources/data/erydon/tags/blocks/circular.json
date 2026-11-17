@@ -189,6 +189,7 @@
     "erydon:striatus_column_circular",
     "erydon:striatus_column_circular_double",
     "erydon:striatus_aged_column_circular",
-    "erydon:striatus_aged_column_circular_double"
+    "erydon:striatus_aged_column_circular_double",
+    "#erydon:ektabron"
   ]
 }

@@ -54,6 +54,7 @@ public final class ErydonTooltipRegistry {
             family("alcove_gothic", "_alcove_gothic"),
             family("alcove_modern", "_alcove_modern"),
             family("column_circular", "_column_circular_double"),
+            family("ektabron", "_ektabron"),
             family("column_circular", "_column_circular"),
             family("column_gothic", "_column_gothic"),
             family("column_square", "_column_square"),

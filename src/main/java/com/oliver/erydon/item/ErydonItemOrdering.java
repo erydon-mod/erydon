@@ -63,6 +63,7 @@ public final class ErydonItemOrdering {
             Map.entry("column_circular", 91),
             Map.entry("column_circular_double", 92),
             Map.entry("column_gothic", 93),
+            Map.entry("ektabron", 94),
             Map.entry("chimney_circular", 100),
             Map.entry("cornice_modern", 110),
             Map.entry("cornice_georgian", 111),

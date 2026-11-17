@@ -18,7 +18,7 @@ class FullBlockSearchTest {
     @Test
     void standardFinishTermsCoverPlainFormsAndExcludeAlternateFinishes() {
         for (String path : List.of("glacium_block", "glacium_slab", "glacium_arch_gothic", "glacium_arch_georgian",
-                "glacium_slope_steep_upper", "glacium_coping_georgian", "glacium_coping_georgian_grand", "glacium_column_circular_double",
+                "glacium_slope_steep_upper", "glacium_coping_georgian", "glacium_coping_georgian_grand", "glacium_column_circular_double", "glacium_ektabron",
                 "glacium_cornice_byzantine", "glacium_cornice_guilloche", "latmion_block",
                 "psamatheon_window_arch", "kelastrion_light_wall")) {
             assertTrue(ErydonBlockCategories.isStandardFinish(path), path);
@@ -54,7 +54,7 @@ class FullBlockSearchTest {
                 "Every Georgian material has exactly one standard-finish arch");
         assertEquals(27,expected.stream().filter(path -> path.endsWith("_coping_georgian_grand")).count(),
                 "Every Grand material has exactly one standard-finish coping");
-        assertEquals(1440 + 27 + 27, expected.size());
+        assertEquals(1440 + 27 + 27 + 27, expected.size()); // Includes all standard-finish Ektabrons.
         for (String kind : List.of("blocks", "items")) {
             for (String finish : List.of("polished", "honed", "mirror")) {
                 assertEquals(expected, tagMembers(kind, finish), kind + ": " + finish);
@@ -78,7 +78,7 @@ class FullBlockSearchTest {
         for (String path : List.of("glacium_slab", "glacium_stairs", "glacium_slope",
                 "glacium_aged_slope_shallow_upper", "glacium_layer", "glacium_slice_vertical",
                 "glacium_post", "glacium_arch_gothic", "glacium_column_square",
-                "glacium_chimney_circular", "glacium_guilloche_silver_stairs",
+                "glacium_chimney_circular", "glacium_ektabron", "glacium_aged_ektabron", "glacium_guilloche_silver_stairs",
                 "glacium_rusticated_alcove_georgian", "glazing_clear")) {
             assertFalse(ErydonBlockCategories.isFullBlock(path), path);
         }

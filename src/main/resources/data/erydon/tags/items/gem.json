@@ -1508,6 +1508,10 @@
     "erydon:borealis_aged_tiled_stairs_shallow_bottom",
     "erydon:borealis_aged_tiled_stairs_shallow_top",
     "erydon:borealis_tiled_stairs_shallow_bottom",
-    "erydon:borealis_tiled_stairs_shallow_top"
+    "erydon:borealis_tiled_stairs_shallow_top",
+    "erydon:aganite_aged_ektabron",
+    "erydon:aganite_ektabron",
+    "erydon:borealis_aged_ektabron",
+    "erydon:borealis_ektabron"
   ]
 }

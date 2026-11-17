@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.block.ArchRomanesqueBlock;
+import com.oliver.erydon.block.EktabronBlock;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -33,7 +34,7 @@ public final class ArchContinuityLaunchChecks {
         Map<?, ?> ids = (Map<?, ?>) field.get(handler);
         int arches = 0, foreignStates = 0;
         for (Block block : Registries.BLOCK) {
-            if (block instanceof ArchRomanesqueBlock) {
+            if (block instanceof ArchRomanesqueBlock || block instanceof EktabronBlock) {
                 require(ids.get(BlockModels.getModelId(block.getDefaultState())) == block.getDefaultState(),
                         "Continuity lost the shared arch model: " + Registries.BLOCK.getId(block));
                 arches++;

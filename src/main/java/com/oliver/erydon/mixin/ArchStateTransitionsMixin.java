@@ -3,6 +3,7 @@ package com.oliver.erydon.mixin;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Table;
 import com.oliver.erydon.block.ArchRomanesqueBlock;
+import com.oliver.erydon.block.EktabronBlock;
 import com.oliver.erydon.state.ArchStateTransitions;
 import net.minecraft.state.State;
 import net.minecraft.state.property.Property;
@@ -29,8 +30,8 @@ public abstract class ArchStateTransitionsMixin<O, S> {
             target = "Lcom/google/common/collect/HashBasedTable;create()Lcom/google/common/collect/HashBasedTable;",
             remap = false), cancellable = true, require = 0)
     private void erydon$compactArchTransitions(Map<Map<Property<?>, Comparable<?>>, S> states, CallbackInfo ci) {
-        if (owner instanceof ArchRomanesqueBlock) {
-            if (withTable != null) throw new IllegalStateException("Arch transitions already initialized");
+        if (owner instanceof ArchRomanesqueBlock || owner instanceof EktabronBlock) {
+            if (withTable != null) throw new IllegalStateException("Shared family transitions already initialized");
             withTable = ArchStateTransitions.create(states, entries);
             ci.cancel();
         }

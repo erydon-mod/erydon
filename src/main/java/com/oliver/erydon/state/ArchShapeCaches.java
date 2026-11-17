@@ -4,6 +4,7 @@ import com.oliver.erydon.block.ArchRomanesqueBlock;
 import com.oliver.erydon.block.ArchModernBlock;
 import com.oliver.erydon.block.ArchGothicBlock;
 import com.oliver.erydon.block.ArchGeorgianBlock;
+import com.oliver.erydon.block.EktabronBlock;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -18,7 +19,7 @@ import java.lang.invoke.MethodType;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Minecraft's immutable collision/light metadata can be shared by identical arch geometry. */
+/** Shares immutable collision/light metadata for explicitly supported state-only family geometry. */
 public final class ArchShapeCaches {
     private static final Map<Key, Object> CACHE = new ConcurrentHashMap<>();
     private static final MethodHandle CONSTRUCTOR = constructor();
@@ -34,7 +35,8 @@ public final class ArchShapeCaches {
         Block block = state.getBlock();
         Class<?> family = block.getClass();
         if (family != ArchRomanesqueBlock.class && family != ArchModernBlock.class
-                && family != ArchGothicBlock.class && family != ArchGeorgianBlock.class)
+                && family != ArchGothicBlock.class && family != ArchGeorgianBlock.class
+                && family != EktabronBlock.class)
             return construct(state);
         var view = EmptyBlockView.INSTANCE;
         var pos = BlockPos.ORIGIN;

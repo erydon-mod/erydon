@@ -35,6 +35,7 @@ public final class ErydonFamilyModelLoadingPlugin implements ModelLoadingPlugin 
         DynamicBakedModelCache cache = new DynamicBakedModelCache();
         CorniceFittedCache fittedQuads = new CorniceFittedCache();
         var corniceProfiles = new ConcurrentHashMap<String, List<BakedQuad>>();
+        EktabronMeshGeometry ektabronGeometry = new EktabronMeshGeometry();
         pluginContext.addModels(extraModels());
 
         pluginContext.modifyModelAfterBake().register((model, context) -> {
@@ -65,6 +66,10 @@ public final class ErydonFamilyModelLoadingPlugin implements ModelLoadingPlugin 
 
             String path = mid.getPath();
             boolean itemModel = "inventory".equals(mid.getVariant());
+            if (path.endsWith("_ektabron")) {
+                return wrap(cache, mid, model, wrapped -> new EktabronBakedModel(wrapped, ektabronGeometry),
+                        "ektabrons", itemModel);
+            }
             if ("cornice_assembly".equals(path)) {
                 return wrap(cache, mid, model, CorniceAssemblyBakedModel::new, "cornice_assemblies", itemModel);
             }
