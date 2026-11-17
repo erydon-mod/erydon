@@ -35,6 +35,11 @@ def is_standard_finish(path, materials):
     return len(tokens) > 1 and tokens[0] in materials and not NON_STANDARD_FINISH_TOKENS.intersection(tokens[1:])
 
 
+def impermeable_blocks(placed_ids):
+    """Only the Rock finish permits ambient fluid drips through ERYDON blocks."""
+    return {path for path in placed_ids if "rock" not in path.split("_")}
+
+
 def synchronise(check=False):
     ids = catalogue()
     placed_ids = {path.stem for path in (RES / "assets/erydon/blockstates").glob("*.json")}
@@ -44,6 +49,18 @@ def synchronise(check=False):
     blocks = {path.stem: read(path) for path in (TAGS / "blocks").glob("*.json")}
     items = {path.stem: read(path) for path in (TAGS / "items").glob("*.json")}
     extra_tags = {}
+
+    # Functional block tags stay outside the player catalogue/item-tag mirror.
+    # Include internal carriers and non-item blocks as well as player blocks.
+    extra_tags[TAGS / "blocks/internal/impermeable.json"] = {
+        "replace": False,
+        "values": ["erydon:" + path for path in sorted(impermeable_blocks(placed_ids))],
+    }
+    impermeable_path = RES / "data/minecraft/tags/blocks/impermeable.json"
+    impermeable = read(impermeable_path) if impermeable_path.exists() else {"replace": False, "values": []}
+    if "#erydon:internal/impermeable" not in impermeable["values"]:
+        impermeable["values"].append("#erydon:internal/impermeable")
+    extra_tags[impermeable_path] = impermeable
 
     def resolved(tags, key, ancestors=()):
         if key in ancestors:

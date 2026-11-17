@@ -22,6 +22,7 @@
   ],
   "client": [
     "client.BlockBreakParticlesMixin",
+    "client.ImpermeableDripMixin",
     "client.ArchModelIdentifierMixin",
     "client.WindowArchBreakParticlesMixin",
     "client.CorniceRedrawMixin",
