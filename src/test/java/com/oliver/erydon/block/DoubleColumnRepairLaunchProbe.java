@@ -2,6 +2,7 @@ package com.oliver.erydon.block;
 
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 import com.oliver.erydon.util.ClusterRecalcSafety;
+import com.oliver.erydon.util.ClusterRecalcSupport;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
 import net.minecraft.block.AbstractBlock;
@@ -15,6 +16,9 @@ import net.minecraft.util.BlockRotation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.event.GameEvent;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.chunk.WorldChunk;
 import sun.misc.Unsafe;
 
 import java.lang.reflect.Field;
@@ -24,6 +28,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 
 import static com.oliver.erydon.block.DoubleCircularColumnBlock.*;
 
@@ -110,6 +116,7 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
             require(block.recalcCluster(oversized,BlockPos.ORIGIN).status()==RecalcStatus.TOO_LARGE,
                     "Oversized recalc was not bounded");
             require(oversized.states.equals(before),"Oversized recalc partially changed the column"); cases++;
+            commandScans();
             transforms();
             if (Boolean.getBoolean("erydon.large_column_test.axiom"))
                 cases+=DoubleColumnAxiomLaunchChecks.run(block);
@@ -117,6 +124,42 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
             System.out.println("ERYDON_LARGE_COLUMNS_OK: "+cases+" callback/repair/recalc/transform cases");
             System.exit(0);
         } catch (Throwable failure) { failure.printStackTrace(); System.exit(1); }
+    }
+
+    /** Exercise the same dispatcher and incremental chunk scan used by /recalc. */
+    private void commandScans() throws Exception {
+        for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
+            TestWorld world = world();
+            column(world, BlockPos.ORIGIN, 6, true);
+            Set<BlockPos> processed = new HashSet<>();
+            var outcome = ClusterRecalcSupport.recalcAt(world, new BlockPos(x, 3, z), processed);
+            require(outcome.rebuiltClusters() == 1 && outcome.touchedBlocks() == 24,
+                    "Command dispatch omitted a large column when starting from a non-anchor cell");
+            assertLayout(world, 6);
+            require(ClusterRecalcSupport.recalcAt(world, BlockPos.ORIGIN, processed).seenClusters() == 0,
+                    "Command counted the same large column twice");
+            cases++;
+        }
+        BlockPos origin = new BlockPos(15, 0, 15);
+        TestWorld world = world();
+        column(world, origin, 6, true);
+        var scan = ClusterRecalcSupport.stagedBox(world,
+                new ClusterRecalcSupport.Box(15, 0, 15, 16, 5, 16));
+        int ticks = 0;
+        while (!scan.isComplete()) {
+            require(++ticks < 100, "Queued large-column scan failed to complete");
+            scan.advance(1, 1);
+        }
+        require(scan.totalChunks() == 4 && scan.scannedChunks() == 4,
+                "Command fixture did not scan all four chunk quadrants");
+        require(scan.outcome().rebuiltClusters() == 1 && scan.outcome().touchedBlocks() == 24
+                        && scan.outcome().skippedClusters() == 0,
+                "Queued /recalc omitted or duplicated a large column crossing chunk boundaries");
+        assertLayout(world, origin, 6);
+        require(world.states.values().stream().allMatch(state -> state.get(BASE) == ColumnBlock.BaseStyle.NARROW
+                        && state.get(CAPITAL) == ColumnBlock.CapitalStyle.NONE),
+                "Queued /recalc reset the selected large-column styles");
+        cases++;
     }
 
     private void transforms() throws Exception {
@@ -138,10 +181,13 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
     }
 
     private void assertLayout(TestWorld world,int height) {
+        assertLayout(world, BlockPos.ORIGIN, height);
+    }
+    private void assertLayout(TestWorld world,BlockPos origin,int height) {
         for (int y=0;y<height;y++) for(int x=0;x<2;x++) for(int z=0;z<2;z++) {
             Section expected=y==0 ? Section.BASE_LOWER : y==1 ? Section.BASE_UPPER
                     : y==height-2 ? Section.CAPITAL_LOWER : y==height-1 ? Section.CAPITAL_UPPER : Section.SHAFT;
-            require(world.getBlockState(new BlockPos(x,y,z)).get(SECTION)==expected,"Incorrect settled section");
+            require(world.getBlockState(origin.add(x,y,z)).get(SECTION)==expected,"Incorrect settled section");
         }
     }
     private void column(TestWorld world,BlockPos origin,int height,boolean stale) {
@@ -189,6 +235,16 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
         @Override public int getBottomY() { return -64; }
         @Override public int getHeight() { return 512; }
         @Override public boolean isChunkLoaded(BlockPos pos) { return (pos.getX()>>4)!=unloadedChunkX; }
+        @Override public Chunk getChunk(int chunkX, int chunkZ, ChunkStatus status, boolean create) {
+            if (chunkX == unloadedChunkX) return null;
+            try {
+                TestChunk chunk = allocate(TestChunk.class);
+                chunk.testWorld = this;
+                chunk.chunkX = chunkX;
+                chunk.chunkZ = chunkZ;
+                return chunk;
+            } catch (Exception exception) { throw new AssertionError(exception); }
+        }
         @Override public void scheduleBlockTick(BlockPos pos,Block block,int delay) { scheduled.add(pos.toImmutable()); }
         @Override public boolean setBlockState(BlockPos pos,BlockState state,int flags) {
             BlockState old=getBlockState(pos);
@@ -201,5 +257,19 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
         @Override public boolean removeBlock(BlockPos pos,boolean moved) { return setBlockState(pos,Blocks.AIR.getDefaultState(),Block.NOTIFY_ALL); }
         @Override public void syncWorldEvent(PlayerEntity player,int id,BlockPos pos,int data) {}
         @Override public void emitGameEvent(GameEvent event,BlockPos pos,GameEvent.Emitter emitter) {}
+    }
+
+    /** Palette enumeration fixture; production scan and block repair remain unchanged. */
+    static final class TestChunk extends WorldChunk {
+        TestWorld testWorld;
+        int chunkX, chunkZ;
+        private TestChunk() { super(null, new net.minecraft.util.math.ChunkPos(0, 0)); }
+        @Override public void forEachBlockMatchingPredicate(Predicate<BlockState> predicate,
+                BiConsumer<BlockPos, BlockState> action) {
+            Map.copyOf(testWorld.states).forEach((pos, state) -> {
+                if ((pos.getX() >> 4) == chunkX && (pos.getZ() >> 4) == chunkZ && predicate.test(state))
+                    action.accept(pos, state);
+            });
+        }
     }
 }
