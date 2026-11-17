@@ -46,6 +46,7 @@ public final class GlazingSlopeReviewLaunchProbe implements PreLaunchEntrypoint 
         }
         com.oliver.erydon.migration.GlazingVerticalDiagonalMigrationLaunchChecks.run();
         GlazingSlopeMeshLaunchChecks.run();
+        com.oliver.erydon.block.GlazingVerticalDiagonalPlacementLaunchChecks.run();
     }
 
     private static void fixture(String path, Class<? extends Block> expectedType, BlockHalf expectedHalf,

@@ -26504,6 +26504,10 @@ private static Block registerBlock(String name, Block block) {
             return Registry.register(Registries.ITEM, new Identifier(Erydon.MOD_ID, name),
                     new com.oliver.erydon.item.ErydonLayerItem(block, settings));
         }
+        if (block instanceof GlazingVerticalSlopeBlock) {
+            return Registry.register(Registries.ITEM, new Identifier(Erydon.MOD_ID, name),
+                    new com.oliver.erydon.item.GlazingVerticalDiagonalItem(block, settings));
+        }
         return Registry.register(Registries.ITEM, new Identifier(Erydon.MOD_ID, name),
                 new com.oliver.erydon.item.ErydonBlockItem(block, settings));
     }

@@ -2,7 +2,7 @@ package com.oliver.erydon.migration;
 
 import com.oliver.erydon.block.GlazingVerticalSlopeBlock;
 import com.oliver.erydon.client.migration.IdAliasSearchVocabulary;
-import com.oliver.erydon.item.ErydonBlockItem;
+import com.oliver.erydon.item.GlazingVerticalDiagonalItem;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
@@ -34,7 +34,7 @@ public final class GlazingVerticalDiagonalMigrationLaunchChecks {
                 require(block instanceof GlazingVerticalSlopeBlock, "Vertical diagonal changed its block geometry");
             } else {
                 block = Registry.register(Registries.BLOCK, id, new GlazingVerticalSlopeBlock(AbstractBlock.Settings.copy(Blocks.GLASS)));
-                Registry.register(Registries.ITEM, id, new ErydonBlockItem(block, new Item.Settings()));
+                Registry.register(Registries.ITEM, id, new GlazingVerticalDiagonalItem(block, new Item.Settings()));
             }
             // Invoke exactly the registration used by the complete production startup loop.
             ErydonIdMigration.registerAlias(entry);

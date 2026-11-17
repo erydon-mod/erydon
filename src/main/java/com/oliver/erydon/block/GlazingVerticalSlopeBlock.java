@@ -59,7 +59,9 @@ public class GlazingVerticalSlopeBlock extends Block implements Waterloggable {
         Direction side = ctx.getSide();
         Direction facing;
 
-        if (side == Direction.UP || side == Direction.DOWN) {
+        if (ctx instanceof com.oliver.erydon.item.GlazingVerticalDiagonalItem.Placement continuation) {
+            facing = continuation.facing;
+        } else if (side == Direction.UP || side == Direction.DOWN) {
             Vec3d hit = ctx.getHitPos();
             double fracX = hit.x - Math.floor(hit.x);
             double fracZ = hit.z - Math.floor(hit.z);
