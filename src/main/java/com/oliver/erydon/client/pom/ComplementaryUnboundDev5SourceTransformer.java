@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Exact, fail-closed CTM-POM adapter for audited Complementary release profiles. */
+/** Atomic CTM-POM source adaptation for recognised Complementary-family profiles. */
 public final class ComplementaryUnboundDev5SourceTransformer {
     public static final String EXPECTED_PROPERTIES_SHA256 =
             "a4c4e2156ad5aeb66c0ad495a2721ea092952f2cdebfaaf89a20dfa3409ef2e8";
@@ -95,24 +95,24 @@ public final class ComplementaryUnboundDev5SourceTransformer {
         return adaptProperties(contents, mode, sha256(contents).equals(expectedHash));
     }
 
-    private static Result adaptProperties(String contents, Mode mode, boolean exact) {
-        boolean eligible = mode == Mode.FORCE || (mode == Mode.AUTO && exact);
+    private static Result adaptProperties(String contents, Mode mode, boolean recognised) {
+        boolean eligible = mode == Mode.FORCE || (mode == Mode.AUTO && recognised);
         if (mode == Mode.OFF) {
             return new Result(contents, false, false, "OFF", Map.of());
         }
         if (!eligible) {
             return new Result(contents, false, false, "UNSUPPORTED_SHADER_PROPERTIES",
-                    Map.of("properties_sha_match", exact ? 1 : 0));
+                    Map.of("properties_profile_match", recognised ? 1 : 0));
         }
         if (contents.contains(TEXTURE_DIRECTIVE)) {
             return new Result(contents, false, true, "DIRECTIVE_ALREADY_PRESENT",
-                    Map.of("properties_sha_match", exact ? 1 : 0));
+                    Map.of("properties_profile_match", recognised ? 1 : 0));
         }
         String suffix = contents.endsWith("\n") ? "" : "\n";
         String adapted = contents + suffix + "\n# ERYDON CTM-POM bridge (in-memory only)\n"
                 + TEXTURE_DIRECTIVE + "\n";
         return new Result(adapted, true, true, "ELIGIBLE",
-                Map.of("properties_sha_match", exact ? 1 : 0, "directives_added", 1));
+                Map.of("properties_profile_match", recognised ? 1 : 0, "directives_added", 1));
     }
 
     public static ProgramResult transformProgram(

@@ -22,23 +22,30 @@ class ComplementaryCompatibilityMatrixTest {
                     Map.of("WORLD_SPACE_REFLECTIONS", "1", "COLORED_LIGHTING", "512", "REFLECTION_RES", "1.0")),
             new Preset("installed-wsr", new InstalledShaderTestSupport.Options(true, 0, 120),
                     Map.of("WORLD_SPACE_REFLECTIONS", "1", "COLORED_LIGHTING", "256", "REFLECTION_RES", "1.0")),
+            new Preset("filtered-wsr", new InstalledShaderTestSupport.Options(true, 8, 180),
+                    Map.of("WORLD_SPACE_REFLECTIONS", "1", "COLORED_LIGHTING", "512", "REFLECTION_RES", "1.0")),
             new Preset("capture-screen-space", new InstalledShaderTestSupport.Options(true, 0, 120),
                     Map.of("WORLD_SPACE_REFLECTIONS", "-1", "COLORED_LIGHTING", "256", "REFLECTION_RES", "1.0")));
 
     static boolean configured() { return InstalledShaderTestSupport.configured(); }
     @AfterAll static void closeCompiler() { InstalledShaderTestSupport.close(); }
 
-    @Test void auditedReleaseContractsCompileAndOlderContractsFailClosed() throws Exception {
+    @Test void unfamiliarReleaseMetadataCompilesWhenSourcesMatchAndIncompatibleSourcesStayNative() throws Exception {
         int compiled = 0;
         for (Path path : InstalledShaderTestSupport.shaderPaths()) {
             try (var zip = new ZipFile(path.toFile())) {
                 String properties = HighPolishShaderPackTest.read(zip, "shaders/shaders.properties");
                 boolean supported = !path.getFileName().toString().contains("r5.5.1");
-                assertEquals(supported, ComplementaryShaderProfiles.supported(properties), path.toString());
-                assertFalse(ComplementaryShaderProfiles.supported(properties + "\n# unaudited edit"));
-                assertEquals(supported, ComplementaryUnboundDev5SourceTransformer.adaptProperties(properties,
-                        ComplementaryUnboundDev5SourceTransformer.Mode.AUTO).eligible());
-                System.out.println(path.getFileName() + ": " + ComplementaryShaderProfiles.diagnostic(properties));
+                assertTrue(ComplementaryShaderProfiles.supported(properties), path.toString());
+                String candidateProperties = supported ? properties + "\n# future compatible revision\n" : properties;
+                var profile = HighPolishShaderAdapter.profileForProperties(candidateProperties);
+                assertEquals(HighPolishShaderAdapter.Profile.COMPLEMENTARY, profile, path.toString());
+                var admission = ComplementaryUnboundDev5SourceTransformer.adaptProperties(candidateProperties,
+                        ComplementaryUnboundDev5SourceTransformer.Mode.AUTO);
+                assertTrue(admission.eligible());
+                if (supported) assertTrue(ComplementaryShaderProfiles.diagnostic(candidateProperties)
+                        .startsWith("CANDIDATE_COMPLEMENTARY"), "Run real shader sources through an unknown fingerprint");
+                System.out.println(path.getFileName() + ": " + ComplementaryShaderProfiles.diagnostic(candidateProperties));
                 String ids = HighPolishShaderPackTest.read(zip, "shaders/block.properties");
                 for (int id : HighPolishShaderAdapter.RESERVED_IDS) {
                     assertFalse(Pattern.compile("(?m)^\\s*(?:block|tag)\\." + id + "\\s*=").matcher(ids).find());
@@ -46,7 +53,7 @@ class ComplementaryCompatibilityMatrixTest {
                 for (String dimension : List.of("world0", "world-1", "world1")) {
                     for (var preset : PRESETS) {
                         var options = preset.options();
-                        HighPolishShaderAdapter.beginShaderLoad(HighPolishShaderAdapter.Profile.COMPLEMENTARY, true, true);
+                        HighPolishShaderAdapter.beginShaderLoad(profile, true, true);
                         var vertices = new HashMap<String, String>();
                         var fragments = new HashMap<String, String>();
                         for (String program : MetallicShaderAdapter.PROGRAMS) {
@@ -57,7 +64,7 @@ class ComplementaryCompatibilityMatrixTest {
                         assertEquals(supported, preflight.supported(), path + "/" + dimension + ": " + preflight.status());
                         if (!supported) {
                             assertTrue(ComplementaryShaderProfiles.diagnostic(properties).contains("r5.5.1"));
-                            HighPolishShaderAdapter.beginShaderLoad(HighPolishShaderAdapter.profileForProperties(properties), true, true);
+                            HighPolishShaderAdapter.beginShaderLoad(profile, true, true);
                             HighPolishShaderAdapter.acceptMaterialIds(id -> false);
                             for (var entry : fragments.entrySet()) {
                                 assertSame(entry.getValue(), HighPolishShaderAdapter.adaptProgramFragment(
@@ -70,7 +77,7 @@ class ComplementaryCompatibilityMatrixTest {
                         for (String program : MetallicShaderAdapter.PROGRAMS) {
                             var pom = ComplementaryUnboundDev5SourceTransformer.transformProgram(program,
                                     vertices.get(program), fragments.get(program), ErydonCuPomShaderBridge.vertexSource(),
-                                    ErydonCuPomShaderBridge.fragmentSource(), true);
+                                    ErydonCuPomShaderBridge.fragmentSource(), admission.eligible());
                             var finish = HighPolishShaderAdapter.adaptFragment(program, pom.fragmentText(), true);
                             var metal = MetallicShaderAdapter.adapt(program, pom.vertexText(), finish.text(), true);
                             metalSupported &= metal.changed();
@@ -85,7 +92,7 @@ class ComplementaryCompatibilityMatrixTest {
                             if (vertex == null || fragment == null) continue; // Iris leaves absent optional programs native.
                             String label = path.getFileName() + "/" + dimension + "/" + preset.label() + "/" + options + "/" + program;
                             var pom = ComplementaryUnboundDev5SourceTransformer.transformProgram(program, vertex, fragment,
-                                    ErydonCuPomShaderBridge.vertexSource(), ErydonCuPomShaderBridge.fragmentSource(), true);
+                                    ErydonCuPomShaderBridge.vertexSource(), ErydonCuPomShaderBridge.fragmentSource(), admission.eligible());
                             if ("gbuffers_terrain".equals(program)) {
                                 assertEquals(options.pom() ? "TRANSFORMED" : "POM_NOT_COMPILED", pom.status(), label);
                             }

@@ -1,10 +1,11 @@
 # High polish and glazing shader compatibility
 
-ERYDON checks the shader's unmodified `shaders.properties` fingerprint, not its
-ZIP filename or a claimed version string. Each recognized dimension must also
-pass a complete terrain/deferred/glass source preflight before its reflection
-programs are changed. The CTM-POM and metal adapters retain their separate source
-checks. Reserved block/tag material IDs are checked before Iris reads programs.
+ERYDON identifies the Complementary shader family from its properties and checks
+the actual shader code. An unfamiliar release fingerprint does not disable the
+adapters. Each dimension must pass a complete terrain/deferred/glass source
+preflight before its reflection programs are changed. The CTM-POM and metal
+adapters retain their separate source checks. Reserved block/tag material IDs
+are checked before Iris reads programs.
 
 ## Audited profiles
 
@@ -19,14 +20,15 @@ checks. Reserved block/tag material IDs are checked before Iris reads programs.
 | r5.9.4_dev1 | Supported; shares r5.9.3 properties | No reference ZIP inspected | Supported |
 | r5.10_dev2 | Supported source profile | No reference ZIP inspected | Supported |
 | r5.10_dev3 | No reference ZIP inspected | Supported source profile | Supported |
+| r5.10_dev6 | Supported source profile | No reference ZIP inspected | Supported |
 
-This is an exact release list, not a promise that every intervening or future
-version works. The audited stable Unbound/Reimagined pairs share properties
-fingerprints. Their style defaults are kept intact. Unrecognized fingerprints,
-including modified properties and third-party shader edits, retain native
-rendering. r5.5.1 has incompatible deferred/glass and metal contracts and is
-deliberately excluded. The log identifies recognized profiles, unsupported
-properties fingerprints, material collisions and failed program preflights.
+This table records inspected reference releases. Newer Complementary releases
+and modified properties are attempted automatically when the shader-family and
+program-source checks pass. Audited fingerprints remain diagnostic information;
+they are not a release whitelist. Style defaults are kept intact. Incompatible
+or incomplete shader code and material-ID collisions retain native rendering.
+r5.5.1 has incompatible deferred/glass and metal contracts. The log distinguishes
+audited releases, structurally recognised profiles and failed source preflights.
 The enhanced metal pipeline separately requires all eight of its programs;
 r5.6.1, r5.8.1 and r5.9_dev2 retain native metals because their later reflection
 stages differ. Their supported polish/glazing/POM programs are still enabled.
@@ -50,6 +52,10 @@ textures are unchanged. Circular-column reflections still depend on the pack
 providing its optional world-space voxelizer; older profiles may only provide
 screen-space reflections.
 
+Source preflight is separate from driver compilation. If adapted source passes
+the structural checks but later fails to compile or link, normal Iris shader
+error handling applies; ERYDON does not retry the native program automatically.
+
 ## Reproduce source validation
 
 Set `ERYDON_CU_TEST_SHADER` to one reference ZIP, `ERYDON_CU_TEST_SHADER_DIR` to
@@ -70,6 +76,15 @@ with world-space reflections disabled, alongside the original POM/filter variant
 Unit tests also cover missing/ambiguous programs, material-ID collisions and
 shader reloads. The Fabric pre-launch probe verifies the actual woven Iris
 constructor order without starting Minecraft or producing a JAR.
+
+On 2026-11-17 the installed Unbound r5.10_dev6 archive passed 120 combined
+program pairs through Iris parsing and NVIDIA driver compilation/linking across
+all three dimensions and five settings combinations. The matrix deliberately
+used an unfamiliar properties fingerprint and derived admission through the
+same family and source checks as runtime. The focused run completed 212 tests
+with no failures and one optional Bliss-archive check skipped. These are source
+and compiler checks; the updated client has not received in-world visual
+acceptance.
 
 On 2026-10-09 the twelve reference ZIPs passed 480 vertex/fragment program pairs
 through Iris preprocessing, AST parsing, Iris's renderer transformation and

@@ -137,10 +137,12 @@ floor added to make metal glow.
 
 ## Compatibility and cost
 
-Only recognized Complementary properties fingerprints and matching labPBR source
-are eligible. All eight affected programs are preflighted together for each Iris
-ProgramSet before source modification. Unknown or incomplete source remains
-native. The adapter does not edit installed shader archives or global resource
+New Complementary releases are eligible when their properties identify the
+shader family and their labPBR program code passes the compatibility checks.
+An unknown release fingerprint alone does not disable metal rendering. All eight
+affected programs are preflighted together for each Iris ProgramSet before source
+modification. Incompatible or incomplete source remains native. The adapter does
+not edit installed shader archives or global resource
 pack format declarations. Existing CTM, shape and light-material IDs remain.
 
 The nearest RGBA8 lookup is rebuilt once after atlas upload, deduplicates coverage

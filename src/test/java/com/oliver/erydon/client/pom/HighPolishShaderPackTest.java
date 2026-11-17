@@ -30,15 +30,17 @@ class HighPolishShaderPackTest {
         for (Path path : InstalledShaderTestSupport.shaderPaths()) {
             try (var zip = new ZipFile(path.toFile())) {
                 String properties = read(zip, "shaders/shaders.properties");
+                String newRevision = properties + "\n# future revision metadata\n";
                 assertEquals(HighPolishShaderAdapter.Profile.COMPLEMENTARY,
-                        HighPolishShaderAdapter.profileForProperties(properties));
-                assertTrue(ComplementaryUnboundDev5SourceTransformer.adaptProperties(properties,
+                        HighPolishShaderAdapter.profileForProperties(newRevision));
+                assertTrue(ComplementaryUnboundDev5SourceTransformer.adaptProperties(newRevision,
                         ComplementaryUnboundDev5SourceTransformer.Mode.AUTO).eligible(), "CTM-POM must also recognise this release");
-                assertFalse(ComplementaryUnboundDev5SourceTransformer.matchesSupportedProperties(properties + "\n# unknown edit"));
+                assertTrue(ComplementaryUnboundDev5SourceTransformer.matchesSupportedProperties(properties + "\n# unknown edit"),
+                        "Comments must not disable compatible shader sources");
                 String ids = read(zip, "shaders/block.properties");
                 for (int id : HighPolishShaderAdapter.RESERVED_IDS) assertFalse(ids.matches("(?s).*block\\." + id + "\\s*=.*"));
                 for (String dimension : List.of("world0", "world-1", "world1")) {
-                    HighPolishShaderAdapter.beginShaderLoad(true, true);
+                    HighPolishShaderAdapter.beginShaderLoad(HighPolishShaderAdapter.profileForProperties(newRevision), true);
                     HighPolishShaderAdapter.acceptMaterialIds(id -> false);
                     String vertex = source(zip, dimension, "gbuffers_terrain.vsh");
                     String fragment = source(zip, dimension, "gbuffers_terrain.fsh");

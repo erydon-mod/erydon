@@ -59,7 +59,7 @@ class HighPolishShaderAdapterTest {
         assertFalse(HighPolishShaderAdapter.status().contains("deferred1:"), "Shader reload resets the rejection");
     }
 
-    @Test void unknownPropertiesNeverEnableEitherAdapterAndExplainTheFallback() {
+    @Test void unrelatedPropertiesNeverEnableEitherAdapterAndExplainTheFallback() {
         for (String properties : new String[]{"other pack", "# ComplementaryUnbound_r5.10_dev2\n", ""}) {
             assertFalse(ComplementaryShaderProfiles.supported(properties));
             assertEquals(HighPolishShaderAdapter.Profile.UNSUPPORTED, HighPolishShaderAdapter.profileForProperties(properties));
@@ -69,6 +69,31 @@ class HighPolishShaderAdapterTest {
         }
         assertFalse(ComplementaryShaderProfiles.supported(null));
         assertTrue(ComplementaryShaderProfiles.diagnostic(null).contains("missing"));
+    }
+
+    @Test void unknownRevisionUsesActualProgramContractsAndRetainsNativeSourceOnFailure() {
+        var profile = HighPolishShaderAdapter.profileForProperties(ComplementaryShaderProfilesTest.NEW_REVISION);
+        assertEquals(HighPolishShaderAdapter.Profile.COMPLEMENTARY, profile);
+        var compatible = java.util.Map.of("gbuffers_terrain", TERRAIN, "deferred1", DEFERRED, "gbuffers_water", WATER);
+        HighPolishShaderAdapter.beginShaderLoad(profile, true);
+        HighPolishShaderAdapter.acceptMaterialIds(id -> false);
+        assertTrue(HighPolishShaderAdapter.preflight(compatible::get).supported());
+        compatible.forEach((program, source) -> assertTrue(
+                HighPolishShaderAdapter.adaptProgramFragment(program, source, true).changed()));
+        assertTrue(HighPolishShaderAdapter.ready());
+
+        for (String invalid : new String[]{"changed reflection implementation", DEFERRED + DEFERRED}) {
+            HighPolishShaderAdapter.beginShaderLoad(profile, true);
+            HighPolishShaderAdapter.acceptMaterialIds(id -> false);
+            var incompatible = new java.util.HashMap<>(compatible);
+            incompatible.put("deferred1", invalid);
+            var preflight = HighPolishShaderAdapter.preflight(incompatible::get);
+            assertFalse(preflight.supported());
+            HighPolishShaderAdapter.rejectPrograms(preflight.status());
+            compatible.forEach((program, source) -> assertSame(source,
+                    HighPolishShaderAdapter.adaptProgramFragment(program, source, true).text()));
+            assertFalse(HighPolishShaderAdapter.ready());
+        }
     }
 
     @Test void circularColumnApproximationChangesOnlyReflectionEligibility() {
