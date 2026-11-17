@@ -34,6 +34,7 @@ public final class ShallowStairShapeLaunchProbe implements PreLaunchEntrypoint {
             GlazingShallowSlopeLaunchChecks.run();
             verifySpiralCollisionShapes();
             SpiralStairCollisionLaunchChecks.run();
+            SpiralStairMovementLaunchChecks.run();
             Method original = ShallowStairsBlockBase.class.getDeclaredMethod("calculateShape", BlockState.class);
             Method shared = ShallowStairsBlockBase.class.getDeclaredMethod("sharedShape", BlockState.class);
             original.setAccessible(true);

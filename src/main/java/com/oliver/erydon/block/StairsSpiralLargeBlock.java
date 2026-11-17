@@ -71,9 +71,9 @@ public class StairsSpiralLargeBlock extends HorizontalFacingBlock implements Clu
             0, 0.5, 0.1656249999999999, 0.12262499999999998, 0.75, 0.2906249999999999,
             0, 0.5, 0.04062499999999991, 0.25, 0.75, 0.1656249999999999
     );
-    private static final VoxelShape COLLISION_B_NORTH = shape(
+    private static final VoxelShape SHAFT = makeShaftShape();
+    private static final VoxelShape COLLISION_B_NORTH = VoxelShapes.union(SHAFT, shape(
             0.201404375, 0, 0.4375, 0.798595, 0.25, 1,
-            0.25, 0, 0.25, 0.75, 1, 0.75,
             0.10625, 0.25, 0.665625, 0.7, 0.5, 0.790625,
             0.05625, 0.25, 0.790625, 0.65, 0.5, 0.915625,
             0, 0.25, 0.915625, 0.59375, 0.5, 0.999875,
@@ -87,7 +87,7 @@ public class StairsSpiralLargeBlock extends HorizontalFacingBlock implements Clu
             0.2109375, 0.75, 0.29375, 0.3359375, 1, 0.8875,
             0.0859375, 0.75, 0.346875, 0.2109375, 1, 0.940625,
             0, 0.75, 0.4, 0.086, 1, 1
-    );
+    ));
     private static final VoxelShape COLLISION_C_NORTH = shape(
             0.6751249859333038, 0.25, 0.6656249999999999, 0.9999999859333039, 0.5, 0.7906249999999999,
             0.7421249897480011, 0.25, 0.5406249999999999, 0.9999999897480011, 0.5, 0.6656249999999999,
@@ -473,6 +473,25 @@ public class StairsSpiralLargeBlock extends HorizontalFacingBlock implements Clu
         shape = VoxelShapes.union(shape, COLLISION_C_NORTH.offset(-1.0D, 0.0D, 1.0D));
         shape = VoxelShapes.union(shape, COLLISION_D_NORTH.offset(-1.0D, 0.0D, 0.0D));
         return shape;
+    }
+
+    /**
+     * Conservative 1/64-block profile of the eight rotated shaft bars in stairs_spiral_large.json.
+     * The old half-block square reached into the clear diagonal walking lane. These nested
+     * rectangles retain the rounded shaft, including its wider cardinal edges, without those
+     * invisible square corners. Built once and shared by every material and facing.
+     */
+    private static VoxelShape makeShaftShape() {
+        int[] halfWidths = {20, 20, 20, 20, 19, 19, 19, 18, 18, 17, 17, 16, 15, 14, 13, 12, 11, 9, 7, 4};
+        VoxelShape shaft = VoxelShapes.empty();
+        for (int row = 0; row < halfWidths.length; row++) {
+            if (row + 1 < halfWidths.length && halfWidths[row] == halfWidths[row + 1]) continue;
+            double halfWidth = halfWidths[row] / 64.0D;
+            double halfDepth = (row + 1) / 64.0D;
+            shaft = VoxelShapes.union(shaft, VoxelShapes.cuboid(
+                    .5D - halfWidth, 0, .5D - halfDepth, .5D + halfWidth, 1, .5D + halfDepth));
+        }
+        return shaft;
     }
 
     private static VoxelShape shape(double... boxes) {
