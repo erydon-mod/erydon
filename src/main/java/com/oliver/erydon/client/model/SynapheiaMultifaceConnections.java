@@ -1,7 +1,12 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.block.LayerMultifaceBlock;
+import com.oliver.erydon.block.ShallowStairsBottomBlock;
+import com.oliver.erydon.block.ShallowStairsTopBlock;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.StairsBlock;
+import net.minecraft.block.enums.BlockHalf;
+import net.minecraft.block.enums.StairShape;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.math.Direction;
 
@@ -18,15 +23,26 @@ import static com.oliver.erydon.client.model.SynapheiaSlopeConnections.Edge;
 import static com.oliver.erydon.client.model.SynapheiaSlopeConnections.Point;
 import static com.oliver.erydon.client.model.SynapheiaSlopeConnections.Surface;
 
-/** Physical veneer geometry; selection data never includes the raycast-only targeting post. */
+/** Physical partial-face geometry; veneers never include the raycast-only targeting post. */
 final class SynapheiaMultifaceConnections {
     private static final float EPS = 0.0001F;
     private static final AtomicReferenceArray<Geometry> GEOMETRY = new AtomicReferenceArray<>(8 * 64);
+    // Material and water state do not change these three authored stair profiles.
+    private static final AtomicReferenceArray<Geometry> STAIR_GEOMETRY = new AtomicReferenceArray<>(40 + 20 + 20);
 
     private SynapheiaMultifaceConnections() { }
 
     static boolean supports(BlockState state) {
-        return state.getBlock() instanceof LayerMultifaceBlock;
+        return state.getBlock() instanceof LayerMultifaceBlock || supportsTrimStair(state);
+    }
+
+    private static boolean supportsTrimStair(BlockState state) {
+        if (!(state.getBlock() instanceof StairsBlock)) return false;
+        var id = Registries.BLOCK.getId(state.getBlock());
+        String path = id.getPath();
+        return "erydon".equals(id.getNamespace()) && path.contains("_trim_")
+                && (path.endsWith("_stairs") || path.endsWith("_stairs_shallow_bottom")
+                || path.endsWith("_stairs_shallow_top"));
     }
 
     static List<Surface> surfaces(BlockState state) {
@@ -40,8 +56,7 @@ final class SynapheiaMultifaceConnections {
         Point a = edge.a().shifted(-dx, -dy, -dz), b = edge.b().shifted(-dx, -dy, -dz);
         for (Surface target : targets) {
             if (!allowedFaces.contains(target.face)) continue;
-            if (!SynapheiaSlopeConnections.surfacesJoin(projection, source, target, edge, dx, dy, dz)) continue;
-            boundaryIntervals(target, a, b, coverage);
+            connectionIntervals(projection, source, target, edge, dx, dy, dz, a, b, coverage);
         }
         return complete(coverage);
     }
@@ -53,9 +68,9 @@ final class SynapheiaMultifaceConnections {
     }
 
     /**
-     * Null retains the existing renderer path. Only a matching veneer interaction creates
+     * Null retains the existing renderer path. Only a supported partial-block interaction creates
      * fragments, and cuts retain the original world-cell coordinates and vertex attributes.
-     * Axis rectangles are the authored multiface/cube surfaces; sloped/triangular sources
+     * Axis rectangles are the authored partial-block/cube surfaces; sloped/triangular sources
      * retain their established path.
      */
     static List<List<Vertex>> fragments(SynapheiaNeighbourCache cache, BlockState state,
@@ -118,11 +133,9 @@ final class SynapheiaMultifaceConnections {
                 Point a = edge.a().shifted(-offset.x(), -offset.y(), -offset.z());
                 Point b = edge.b().shifted(-offset.x(), -offset.y(), -offset.z());
                 for (Surface target : surfaces(neighbour)) {
-                    if (!rule.faces().contains(target.face)
-                            || !SynapheiaSlopeConnections.surfacesJoin(face, surface, target, edge,
-                            offset.x(), offset.y(), offset.z())) continue;
+                    if (!rule.faces().contains(target.face)) continue;
                     List<Interval> intervals = new ArrayList<>();
-                    boundaryIntervals(target, a, b, intervals);
+                    connectionIntervals(face, surface, target, edge, offset.x(), offset.y(), offset.z(), a, b, intervals);
                     addIntervalCuts(intervals, edge, face, cutsS, cutsT, minS, maxS, minT, maxT);
                 }
             }
@@ -146,6 +159,8 @@ final class SynapheiaMultifaceConnections {
     }
 
     private static Geometry geometry(BlockState state) {
+        // Callers already checked supports(); avoid another registry lookup per fragment.
+        if (!(state.getBlock() instanceof LayerMultifaceBlock)) return stairGeometry(state);
         int layers = state.get(LayerMultifaceBlock.LAYERS), mask = 0;
         if (state.get(LayerMultifaceBlock.NORTH)) mask |= 1;
         if (state.get(LayerMultifaceBlock.SOUTH)) mask |= 2;
@@ -161,6 +176,93 @@ final class SynapheiaMultifaceConnections {
         return GEOMETRY.get(index);
     }
 
+    private static Geometry stairGeometry(BlockState state) {
+        int orientation = state.get(StairsBlock.FACING).getHorizontal() * 5
+                + state.get(StairsBlock.SHAPE).ordinal();
+        int index = state.getBlock() instanceof ShallowStairsBottomBlock ? 40 + orientation
+                : state.getBlock() instanceof ShallowStairsTopBlock ? 60 + orientation
+                : 2 * orientation + (state.get(StairsBlock.HALF) == BlockHalf.TOP ? 1 : 0);
+        Geometry cached = STAIR_GEOMETRY.get(index);
+        if (cached != null) return cached;
+        List<Box> boxes = new ArrayList<>();
+        if (state.getBlock() instanceof ShallowStairsBottomBlock || state.getBlock() instanceof ShallowStairsTopBlock) {
+            boolean upper = state.getBlock() instanceof ShallowStairsTopBlock;
+            StairShape shape = state.get(StairsBlock.SHAPE);
+            int turns = state.get(StairsBlock.FACING).getHorizontal();
+            if (shape == StairShape.INNER_LEFT || shape == StairShape.OUTER_LEFT) turns += 3;
+            else if (upper && (shape == StairShape.INNER_RIGHT || shape == StairShape.OUTER_RIGHT)) turns++;
+            for (Box box : shallowBoxes(upper, shape)) boxes.add(rotateY(box, turns & 3));
+        } else {
+            boolean upper = state.get(StairsBlock.HALF) == BlockHalf.TOP;
+            StairShape shape = state.get(StairsBlock.SHAPE);
+            int turns = state.get(StairsBlock.FACING).getHorizontal() + 1;
+            if (!upper && (shape == StairShape.INNER_LEFT || shape == StairShape.OUTER_LEFT)) turns--;
+            else if (upper && (shape == StairShape.INNER_RIGHT || shape == StairShape.OUTER_RIGHT)) turns++;
+            // The authored east/top/inner-right variant has y=270, unlike the
+            // vanilla collision profile. Connections follow its actual mesh.
+            if (upper && shape == StairShape.INNER_RIGHT && state.get(StairsBlock.FACING) == Direction.EAST) turns = 3;
+            for (Box box : regularBoxes(shape)) boxes.add(rotateY(upper ? rotateXHalfTurn(box) : box, turns & 3));
+        }
+        Geometry created = build(boxes);
+        STAIR_GEOMETRY.compareAndSet(index, null, created);
+        return STAIR_GEOMETRY.get(index);
+    }
+
+    /** Cuboids from Minecraft's stairs, inner_stairs and outer_stairs templates. */
+    private static List<Box> regularBoxes(StairShape shape) {
+        Box base = pixels(0,0,0,16,8,16);
+        return switch (shape) {
+            case STRAIGHT -> List.of(base, pixels(8,8,0,16,16,16));
+            case INNER_LEFT, INNER_RIGHT -> List.of(base, pixels(8,8,0,16,16,16), pixels(0,8,8,8,16,16));
+            case OUTER_LEFT, OUTER_RIGHT -> List.of(base, pixels(8,8,8,16,16,16));
+        };
+    }
+
+    /**
+     * Exact cuboids from block/stairs/shallow/shallow_stairs_*.json. Left/right
+     * variants have distinct meshes and blockstate rotations; collision outlines
+     * do not describe their visible inner/outer faces. Resource tests pin these
+     * pixel coordinates and rotations to all authored state variants.
+     */
+    private static List<Box> shallowBoxes(boolean upper, StairShape shape) {
+        if (!upper) return switch (shape) {
+            case STRAIGHT -> List.of(pixels(0,-4,0,16,4,8), pixels(0,0,8,16,8,16));
+            case INNER_LEFT -> List.of(pixels(0,-4,0,16,4,8), pixels(0,0,8,16,8,16),
+                    pixels(0,4,0,8,8,8));
+            case INNER_RIGHT -> List.of(pixels(0,-4,0,16,4,8), pixels(0,0,8,16,8,16),
+                    pixels(8,4,0,16,8,8));
+            case OUTER_LEFT -> List.of(pixels(0,0,0,16,4,16), pixels(0,4,8,8,8,16),
+                    pixels(8,-4,8,16,0,16), pixels(0,-4,0,16,0,8));
+            case OUTER_RIGHT -> List.of(pixels(0,0,0,16,4,16), pixels(0,4,8,8,8,16),
+                    pixels(0,-4,0,8,0,8), pixels(8,-4,0,16,0,16));
+        };
+        return switch (shape) {
+            case STRAIGHT -> List.of(pixels(0,4,0,16,12,8), pixels(0,8,8,16,16,16));
+            case INNER_LEFT -> List.of(pixels(0,4,0,16,12,8), pixels(0,8,8,16,16,16),
+                    pixels(0,12,0,8,16,8));
+            case INNER_RIGHT -> List.of(pixels(0,4,0,16,12,8), pixels(0,8,8,16,16,16),
+                    pixels(8,12,0,16,16,8));
+            case OUTER_LEFT -> List.of(pixels(0,4,0,16,12,8), pixels(0,8,8,8,16,16),
+                    pixels(8,8,8,16,12,16), pixels(8,4,8,16,8,16));
+            case OUTER_RIGHT -> List.of(pixels(0,4,0,16,12,8), pixels(8,8,8,16,16,16),
+                    pixels(.001F,4,8.001F,7.999F,11.999F,15.999F), pixels(0,8,8,8,12,16));
+        };
+    }
+
+    private static Box pixels(float x0, float y0, float z0, float x1, float y1, float z1) {
+        return new Box(x0 / 16, y0 / 16, z0 / 16, x1 / 16, y1 / 16, z1 / 16);
+    }
+
+    private static Box rotateY(Box box, int turns) {
+        for (int i = 0; i < turns; i++)
+            box = new Box(1 - box.z1, box.y0, box.x0, 1 - box.z0, box.y1, box.x1);
+        return box;
+    }
+
+    private static Box rotateXHalfTurn(Box box) {
+        return new Box(box.x0, 1 - box.y1, 1 - box.z1, box.x1, 1 - box.y0, 1 - box.z0);
+    }
+
     private static Geometry build(int layers, int mask) {
         float depth = layers / 8.0F;
         List<Box> boxes = new ArrayList<>(6);
@@ -170,40 +272,59 @@ final class SynapheiaMultifaceConnections {
         if ((mask & 8) != 0) boxes.add(new Box(0, 0, 0, depth, 1, 1));
         if ((mask & 16) != 0) boxes.add(new Box(0, 1 - depth, 0, 1, 1, 1));
         if ((mask & 32) != 0) boxes.add(new Box(0, 0, 0, 1, depth, 1));
-        float[] grid = uniqueSorted(new float[]{0, depth, 1 - depth, 1});
-        int cells = grid.length - 1;
-        boolean[][][] filled = new boolean[cells][cells][cells];
-        for (int x = 0; x < cells; x++) for (int y = 0; y < cells; y++) for (int z = 0; z < cells; z++) {
-            Point center = new Point((grid[x] + grid[x + 1]) / 2, (grid[y] + grid[y + 1]) / 2,
-                    (grid[z] + grid[z + 1]) / 2);
+        return build(boxes);
+    }
+
+    private static Geometry build(List<Box> boxes) {
+        float[] xs = grid(boxes, Direction.Axis.X), ys = grid(boxes, Direction.Axis.Y);
+        float[] zs = grid(boxes, Direction.Axis.Z);
+        int xCells = xs.length - 1, yCells = ys.length - 1, zCells = zs.length - 1;
+        boolean[][][] filled = new boolean[xCells][yCells][zCells];
+        for (int x = 0; x < xCells; x++) for (int y = 0; y < yCells; y++) for (int z = 0; z < zCells; z++) {
+            Point center = new Point((xs[x] + xs[x + 1]) / 2, (ys[y] + ys[y + 1]) / 2,
+                    (zs[z] + zs[z + 1]) / 2);
             for (Box box : boxes) if (box.contains(center)) { filled[x][y][z] = true; break; }
         }
         List<Surface> surfaces = new ArrayList<>();
-        for (Direction face : Direction.values()) for (int plane = 0; plane <= cells; plane++) {
-            boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
-            int inside = positive ? plane - 1 : plane, outside = positive ? plane : plane - 1;
-            boolean[][] tiles = new boolean[cells][cells];
-            for (int a = 0; a < cells; a++) for (int b = 0; b < cells; b++) {
-                int[] p = indices(face.getAxis(), inside, a, b), q = indices(face.getAxis(), outside, a, b);
-                tiles[a][b] = occupied(filled, p) && !occupied(filled, q);
-            }
-            for (int a = 0; a < cells; a++) for (int b = 0; b < cells; b++) {
-                if (!tiles[a][b]) continue;
-                int endA = a + 1;
-                while (endA < cells && tiles[endA][b]) endA++;
-                int endB = b + 1;
-                outer: while (endB < cells) {
-                    for (int u = a; u < endA; u++) if (!tiles[u][endB]) break outer;
-                    endB++;
+        for (Direction face : Direction.values()) {
+            float[] planes = face.getAxis() == Direction.Axis.X ? xs : face.getAxis() == Direction.Axis.Y ? ys : zs;
+            float[] as = face.getAxis() == Direction.Axis.X ? ys : xs;
+            float[] bs = face.getAxis() == Direction.Axis.Z ? ys : zs;
+            int aCells = as.length - 1, bCells = bs.length - 1;
+            for (int plane = 0; plane < planes.length; plane++) {
+                boolean positive = face.getDirection() == Direction.AxisDirection.POSITIVE;
+                int inside = positive ? plane - 1 : plane, outside = positive ? plane : plane - 1;
+                boolean[][] tiles = new boolean[aCells][bCells];
+                for (int a = 0; a < aCells; a++) for (int b = 0; b < bCells; b++) {
+                    int[] p = indices(face.getAxis(), inside, a, b), q = indices(face.getAxis(), outside, a, b);
+                    tiles[a][b] = occupied(filled, p) && !occupied(filled, q);
                 }
-                for (int u = a; u < endA; u++) for (int v = b; v < endB; v++) tiles[u][v] = false;
-                surfaces.add(new Surface(face, point(face.getAxis(), grid[plane], grid[a], grid[b]),
-                        point(face.getAxis(), grid[plane], grid[endA], grid[b]),
-                        point(face.getAxis(), grid[plane], grid[endA], grid[endB]),
-                        point(face.getAxis(), grid[plane], grid[a], grid[endB])));
+                for (int a = 0; a < aCells; a++) for (int b = 0; b < bCells; b++) {
+                    if (!tiles[a][b]) continue;
+                    int endA = a + 1;
+                    while (endA < aCells && tiles[endA][b]) endA++;
+                    int endB = b + 1;
+                    outer: while (endB < bCells) {
+                        for (int u = a; u < endA; u++) if (!tiles[u][endB]) break outer;
+                        endB++;
+                    }
+                    for (int u = a; u < endA; u++) for (int v = b; v < endB; v++) tiles[u][v] = false;
+                    surfaces.add(new Surface(face, point(face.getAxis(), planes[plane], as[a], bs[b]),
+                            point(face.getAxis(), planes[plane], as[endA], bs[b]),
+                            point(face.getAxis(), planes[plane], as[endA], bs[endB]),
+                            point(face.getAxis(), planes[plane], as[a], bs[endB])));
+                }
             }
         }
         return new Geometry(List.copyOf(boxes), List.copyOf(surfaces));
+    }
+
+    private static float[] grid(List<Box> boxes, Direction.Axis axis) {
+        float[] values = new float[2 + boxes.size() * 2];
+        values[0] = 0; values[1] = 1;
+        int index = 2;
+        for (Box box : boxes) { values[index++] = box.min(axis); values[index++] = box.max(axis); }
+        return uniqueSorted(values);
     }
 
     private static void boundaryIntervals(Surface target, Point a, Point b, List<Interval> out) {
@@ -217,6 +338,37 @@ final class SynapheiaMultifaceConnections {
             float u = p.minus(a).dot(d) / length, v = q.minus(a).dot(d) / length;
             float lo = Math.max(0, Math.min(u, v)), hi = Math.min(1, Math.max(u, v));
             if (hi - lo > EPS) out.add(new Interval(lo, hi));
+        }
+    }
+
+    private static void connectionIntervals(Direction projection, Surface source, Surface target,
+                                            Edge edge, int dx, int dy, int dz, Point a, Point b,
+                                            List<Interval> out) {
+        Direction.Axis axis = projection.getAxis();
+        float plane = coordinate(target.points[0], axis);
+        if (!source.sloped() && target.face == projection
+                && close(coordinate(a, axis), plane) && close(coordinate(b, axis), plane)) {
+            // A shallow mesh extends below its owning cell. A neighbour's edge
+            // can meet the interior of that coplanar face, not only its outline.
+            Point delta = b.minus(a);
+            float lo = 0, hi = 1;
+            for (Direction.Axis tangent : Direction.Axis.values()) {
+                if (tangent == axis) continue;
+                float min = Float.POSITIVE_INFINITY, max = Float.NEGATIVE_INFINITY;
+                for (Point p : target.points) {
+                    min = Math.min(min, coordinate(p, tangent)); max = Math.max(max, coordinate(p, tangent));
+                }
+                float origin = coordinate(a, tangent), step = coordinate(delta, tangent);
+                if (Math.abs(step) <= EPS) {
+                    if (origin < min - EPS || origin > max + EPS) return;
+                } else {
+                    float p = (min - origin) / step, q = (max - origin) / step;
+                    lo = Math.max(lo, Math.min(p, q)); hi = Math.min(hi, Math.max(p, q));
+                }
+            }
+            if (hi >= lo) out.add(new Interval(lo, hi));
+        } else if (SynapheiaSlopeConnections.surfacesJoin(projection, source, target, edge, dx, dy, dz)) {
+            boundaryIntervals(target, a, b, out);
         }
     }
 
@@ -258,12 +410,15 @@ final class SynapheiaMultifaceConnections {
 
     private static boolean exposed(BlockState state, Direction face, float plane, float s, float t) {
         for (Surface surface : surfaces(state)) {
-            if (surface.face != face || !close(coordinate(surface.points[0], face.getAxis()), plane)) continue;
+            // A shallow model's 0.001-pixel safety cap is a distinct plane. The
+            // broader edge-welding tolerance must not expose a buried cap by
+            // borrowing the visible face immediately above it.
+            if (surface.face != face || Math.abs(coordinate(surface.points[0], face.getAxis()) - plane) > .000001F) continue;
             float minS = Float.POSITIVE_INFINITY, minT = Float.POSITIVE_INFINITY;
             float maxS = Float.NEGATIVE_INFINITY, maxT = Float.NEGATIVE_INFINITY;
             for (Point p : surface.points) { minS = Math.min(minS, s(face, p)); maxS = Math.max(maxS, s(face, p));
                 minT = Math.min(minT, t(face, p)); maxT = Math.max(maxT, t(face, p)); }
-            if (s >= minS - EPS && s <= maxS + EPS && t >= minT - EPS && t <= maxT + EPS) return true;
+            if (s >= minS - .000001F && s <= maxS + .000001F && t >= minT - .000001F && t <= maxT + .000001F) return true;
         }
         return false;
     }
@@ -299,8 +454,8 @@ final class SynapheiaMultifaceConnections {
 
     private static TreeSet<Float> cuts(float min, float max) { TreeSet<Float> result = new TreeSet<>(); result.add(min); result.add(max); return result; }
     private static void addCut(TreeSet<Float> cuts, float value, float min, float max) { if (value > min + EPS && value < max - EPS) cuts.add(value); }
-    private static float[] uniqueSorted(float[] values) { Arrays.sort(values); int n = 0; for (float v : values) if (n == 0 || !close(values[n - 1], v)) values[n++] = v; return Arrays.copyOf(values, n); }
-    private static boolean occupied(boolean[][][] cells, int[] p) { int n = cells.length; return p[0] >= 0 && p[1] >= 0 && p[2] >= 0 && p[0] < n && p[1] < n && p[2] < n && cells[p[0]][p[1]][p[2]]; }
+    private static float[] uniqueSorted(float[] values) { Arrays.sort(values); int n = 0; for (float v : values) if (n == 0 || values[n - 1] != v) values[n++] = v; return Arrays.copyOf(values, n); }
+    private static boolean occupied(boolean[][][] cells, int[] p) { return p[0] >= 0 && p[1] >= 0 && p[2] >= 0 && p[0] < cells.length && p[1] < cells[0].length && p[2] < cells[0][0].length && cells[p[0]][p[1]][p[2]]; }
     private static int[] indices(Direction.Axis axis, int plane, int a, int b) { return switch (axis) { case X -> new int[]{plane, a, b}; case Y -> new int[]{a, plane, b}; case Z -> new int[]{a, b, plane}; }; }
     private static Point point(Direction.Axis axis, float plane, float a, float b) { return switch (axis) { case X -> new Point(plane, a, b); case Y -> new Point(a, plane, b); case Z -> new Point(a, b, plane); }; }
     private static float coordinate(Vertex p, Direction.Axis axis) { return switch (axis) { case X -> p.x(); case Y -> p.y(); case Z -> p.z(); }; }
