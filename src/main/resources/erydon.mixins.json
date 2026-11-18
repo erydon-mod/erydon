@@ -37,6 +37,7 @@
     "client.MultipartUnbakedModelMixin",
     "client.FluidRendererMixin",
     "client.SpriteAtlasTextureMixin",
+    "client.ActiveResourceManagerAccessor",
     "client.compat.axiom.BlockListEntryMixin",
     "client.compat.axiom.BlockRenderCacheMixin",
     "client.compat.axiom.DoubleColumnSelectionMixin",

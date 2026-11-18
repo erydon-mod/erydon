@@ -2,6 +2,7 @@ package com.oliver.erydon.client.pom;
 
 import com.oliver.erydon.Erydon;
 import com.oliver.erydon.client.model.SynapheiaRepeatSelection;
+import com.oliver.erydon.mixin.client.ActiveResourceManagerAccessor;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
@@ -9,6 +10,7 @@ import net.minecraft.util.Identifier;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -16,9 +18,14 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.WeakHashMap;
 
 /** Finds the distinct 6x6 repeat tile sets used by active ERYDON CTM rules. */
-final class ErydonCuPomFamilyDiscovery {
+public final class ErydonCuPomFamilyDiscovery {
+    // A reload creates a fresh inner manager, including when the same pack is reloaded.
+    // Keep its compact result only as long as Minecraft owns that manager.
+    private static final Map<ResourceManager, Prepared> BY_RELOAD =
+            Collections.synchronizedMap(new WeakHashMap<>());
     private static final List<String> ROOTS = List.of("optifine/ctm", "mcpatcher/ctm");
 
     record Family(String name, List<Identifier> phases, boolean tileLocal) {
@@ -31,7 +38,15 @@ final class ErydonCuPomFamilyDiscovery {
         }
     }
 
-    static List<Family> discover(ResourceManager manager) {
+    public static List<Family> discover(ResourceManager manager) {
+        ResourceManager generation = manager instanceof ActiveResourceManagerAccessor wrapper
+                ? wrapper.erydon$activeManager() : manager;
+        Prepared prepared = BY_RELOAD.get(generation);
+        if (prepared != null) return prepared.families();
+        return readActiveResources(manager);
+    }
+
+    static List<Family> readActiveResources(ResourceManager manager) {
         Map<Identifier, Resource> resources = new TreeMap<>((left, right) ->
                 left.toString().compareTo(right.toString()));
         for (String root : ROOTS) {
@@ -50,39 +65,63 @@ final class ErydonCuPomFamilyDiscovery {
     }
 
     static List<Family> discover(Map<Identifier, byte[]> rules) {
-        Map<String, Family> uniqueFamilies = new TreeMap<>();
-        Set<Set<Identifier>> tiledBanks = new LinkedHashSet<>();
-        for (Map.Entry<Identifier, byte[]> entry : rules.entrySet()) {
-            Family family = parseRule(entry.getKey(), entry.getValue(), tiledBanks);
-            if (family == null) {
-                continue;
-            }
-            String key = family.phases().stream()
-                    .map(Identifier::toString)
-                    .reduce((left, right) -> left + "\n" + right)
-                    .orElseThrow();
-            Family previous = uniqueFamilies.putIfAbsent(key, family);
-            if (previous != null && previous.tileLocal() != family.tileLocal()) {
-                throw invalid(entry.getKey(), "the same sprites cannot use both grid and staggered POM");
-            }
-        }
-        if (uniqueFamilies.isEmpty()) {
-            throw new IllegalArgumentException("No active 6x6 repeat CTM families target ERYDON blocks");
-        }
-        // Tiled stores a compact stock phase index in the render type. Reserve
-        // the low indices for its banks without changing any bank's phase order.
-        List<Family> ordered = new ArrayList<>(uniqueFamilies.size());
-        List<Family> other = new ArrayList<>();
-        for (Family family : uniqueFamilies.values()) {
-            if (tiledBanks.contains(Set.copyOf(family.phases()))) ordered.add(family);
-            else other.add(family);
-        }
-        ordered.addAll(other);
-        return List.copyOf(ordered);
+        Accumulator accumulator = new Accumulator();
+        rules.forEach((id, bytes) -> accumulator.accept(id, loadProperties(id, bytes)));
+        return accumulator.finish().families();
     }
 
-    private static Family parseRule(Identifier resourceId, byte[] bytes, Set<Set<Identifier>> tiledBanks) {
-        Properties properties = loadProperties(resourceId, bytes);
+    private record Prepared(List<Family> ordered, String error) {
+        List<Family> families() {
+            if (error != null) throw new IllegalArgumentException(error);
+            return ordered;
+        }
+    }
+
+    /** Consumes the winning properties in resource-ID order on the prepare worker. */
+    public static final class Accumulator {
+        private final Map<String, Family> uniqueFamilies = new TreeMap<>();
+        private final Set<Set<Identifier>> tiledBanks = new LinkedHashSet<>();
+        private String error;
+
+        public void accept(Identifier id, Properties properties) {
+            if (error != null) return;
+            try {
+                Family family = parseRule(id, properties, tiledBanks);
+                if (family == null) return;
+                String key = family.phases().stream().map(Identifier::toString)
+                        .collect(java.util.stream.Collectors.joining("\n"));
+                Family previous = uniqueFamilies.putIfAbsent(key, family);
+                if (previous != null && previous.tileLocal() != family.tileLocal()) {
+                    throw invalid(id, "the same sprites cannot use both grid and staggered POM");
+                }
+            } catch (RuntimeException e) {
+                // A shader-only error disables its lookup; terrain CTM can still load.
+                error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            }
+        }
+
+        public void publish(ResourceManager manager) {
+            BY_RELOAD.put(manager, finish());
+        }
+
+        private Prepared finish() {
+            if (error != null) return new Prepared(List.of(), error);
+            if (uniqueFamilies.isEmpty()) {
+                return new Prepared(List.of(), "No active 6x6 repeat CTM families target ERYDON blocks");
+            }
+            // Reserve the low records for shared-grout stock banks without reordering their phases.
+            List<Family> ordered = new ArrayList<>(uniqueFamilies.size());
+            List<Family> other = new ArrayList<>();
+            for (Family family : uniqueFamilies.values()) {
+                if (tiledBanks.contains(Set.copyOf(family.phases()))) ordered.add(family);
+                else other.add(family);
+            }
+            ordered.addAll(other);
+            return new Prepared(List.copyOf(ordered), null);
+        }
+    }
+
+    private static Family parseRule(Identifier resourceId, Properties properties, Set<Set<Identifier>> tiledBanks) {
         if (!"repeat".equalsIgnoreCase(properties.getProperty("method", "").trim())
                 || !targetsErydon(properties.getProperty("matchBlocks"))) {
             return null;

@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.Erydon;
+import com.oliver.erydon.client.pom.ErydonCuPomFamilyDiscovery;
 import com.oliver.erydon.migration.ErydonIdMigration;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
@@ -33,6 +34,11 @@ final class SynapheiaManifest {
     }
 
     static Prepared load(ResourceManager manager) {
+        return load(manager, Boolean.parseBoolean(System.getProperty("erydon.perf.shared_ctm_prepare", "true")));
+    }
+
+    static Prepared load(ResourceManager manager, boolean shareWithPom) {
+        var pom = shareWithPom ? new ErydonCuPomFamilyDiscovery.Accumulator() : null;
         Map<Identifier, Resource> resources = new TreeMap<>(Comparator.comparing(Identifier::toString));
         for (String root : ROOTS) {
             resources.putAll(manager.findResources(root, id -> id.getPath().endsWith(".properties")));
@@ -50,6 +56,7 @@ final class SynapheiaManifest {
             byte[] bytes = read(resourceId, resource);
             bytesRead += bytes.length;
             Properties properties = loadProperties(resourceId, bytes);
+            if (pom != null) pom.accept(resourceId, properties);
             Set<Identifier> blocks = parseBlocks(properties.getProperty("matchBlocks"));
             if (blocks.isEmpty()) {
                 continue;
@@ -83,6 +90,7 @@ final class SynapheiaManifest {
             Erydon.LOGGER.info("[{}] Synapheia mapped {} legacy layer=translucent overlay rules to cutout_mipped.",
                     Erydon.MOD_ID, legacyTranslucentOverlayRules);
         }
+        if (pom != null) pom.publish(manager);
         return new Prepared(List.copyOf(rules), String.join(", ", sourcePacks), bytesRead,
                 Math.toIntExact(repeatCount), Math.toIntExact(overlayCount), 0L);
     }
