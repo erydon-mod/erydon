@@ -5,16 +5,18 @@ import com.oliver.erydon.client.ErydonConfigNetworkingClient;
 import com.oliver.erydon.network.ErydonConfigNetworking;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.text.Text;
 
 import java.util.function.IntConsumer;
 
 public final class ErydonRecalcCommandConfigScreen extends ErydonServerConfigScreen {
     private static final int DESCRIPTION_TOP_OFFSET = 16;
-    private static final int DESCRIPTION_MAX_LINES = 2;
-    private static final int TOGGLE_HEIGHT = 22;
+    private static final int TOGGLE_HEIGHT = 24;
     private static final int SLIDER_HEIGHT = 20;
-    private static final int ROW_GAP = 3;
+    private static final int ROW_GAP = 2;
+    private FormLayout formLayout;
+    private boolean descriptionTruncated;
 
     private boolean shortCommandEnabled;
     private int defaultRadius;
@@ -45,6 +47,13 @@ public final class ErydonRecalcCommandConfigScreen extends ErydonServerConfigScr
         int contentWidth = ErydonConfigUi.panelWidth(width) - 48;
         int buttonY = panelTop + ErydonConfigUi.FORM_PANEL_HEIGHT - 29;
         int buttonWidth = (contentWidth - 16) / 3;
+        int wrappedLines = ErydonConfigUi.wrap(description().getString(), contentWidth,
+                ErydonConfigUi.DESCRIPTION_TEXT_SCALE).size();
+        formLayout = FormLayout.measure(ErydonConfigUi.FORM_PANEL_HEIGHT,
+                ErydonConfigUi.PAGE_TITLE_Y_OFFSET + DESCRIPTION_TOP_OFFSET, wrappedLines,
+                ErydonConfigUi.lineHeight(ErydonConfigUi.DESCRIPTION_TEXT_SCALE), textRenderer.fontHeight,
+                ErydonConfigUi.STATUS_STRIP_HEIGHT);
+        descriptionTruncated = wrappedLines > formLayout.descriptionLines();
 
         shortcutToggle = addDrawableChild(new ErydonConfigUi.Toggle(
                 contentLeft,
@@ -56,6 +65,8 @@ public final class ErydonRecalcCommandConfigScreen extends ErydonServerConfigScr
                 () -> shortCommandEnabled,
                 value -> shortCommandEnabled = value
         ));
+        shortcutToggle.setTooltip(Tooltip.of(Text.translatable("option.erydon.recalc.short_command.description")
+                .append("\n\n").append(description())));
 
         defaultRadiusSlider = addDrawableChild(new RadiusSlider(
                 contentLeft,
@@ -75,6 +86,8 @@ public final class ErydonRecalcCommandConfigScreen extends ErydonServerConfigScr
                 maxRadius,
                 this::onMaxRadiusChanged
         ));
+        defaultRadiusSlider.setTooltip(Tooltip.of(description()));
+        maxRadiusSlider.setTooltip(Tooltip.of(description()));
 
         resetButton = addDrawableChild(new ErydonConfigUi.Button(contentLeft, buttonY, buttonWidth, 20, Text.translatable("button.erydon.reset"), 16, 42, button -> {
             shortCommandEnabled = true;
@@ -117,6 +130,16 @@ public final class ErydonRecalcCommandConfigScreen extends ErydonServerConfigScr
         ErydonConfigUi.drawBlackBackground(context, width, height);
         drawPanel(context);
         super.render(context, mouseX, mouseY, delta);
+        int left = ErydonConfigUi.panelLeft(width) + 24;
+        int contentWidth = ErydonConfigUi.panelWidth(width) - 48;
+        if (mouseX >= left && mouseX < left + contentWidth) {
+            if (descriptionTruncated && mouseY >= descriptionTop()
+                    && mouseY < descriptionTop() + descriptionHeight()) {
+                context.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(description(), contentWidth), mouseX, mouseY);
+            } else if (mouseY >= statusTop() && mouseY < statusTop() + ErydonConfigUi.STATUS_STRIP_HEIGHT) {
+                context.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(super.getNarratedTitle(), contentWidth), mouseX, mouseY);
+            }
+        }
     }
 
     private void drawPanel(DrawContext context) {
@@ -131,15 +154,15 @@ public final class ErydonRecalcCommandConfigScreen extends ErydonServerConfigScr
         ErydonConfigUi.drawPageTitle(context, title, left + ErydonConfigUi.panelWidth(width) / 2, top + ErydonConfigUi.PAGE_TITLE_Y_OFFSET);
         ErydonConfigUi.drawWrappedScaledText(
                 context,
-                Text.translatable("option.erydon.recalc.description"),
+                description(),
                 contentLeft,
                 descriptionTop(),
                 contentWidth,
-                DESCRIPTION_MAX_LINES,
+                formLayout.descriptionLines(),
                 ErydonConfigUi.DESCRIPTION_TEXT_SCALE,
                 ErydonConfigUi.MUTED_TEXT_COLOR
         );
-        drawServerStatus(context, contentLeft, bottom - 50, contentWidth);
+        drawServerStatus(context, contentLeft, statusTop(), contentWidth);
     }
 
     private int currentDefaultRadius() {
@@ -157,30 +180,45 @@ public final class ErydonRecalcCommandConfigScreen extends ErydonServerConfigScr
     }
 
     private int descriptionHeight() {
-        int lineCount = Math.min(
-                DESCRIPTION_MAX_LINES,
-                Math.max(
-                        1,
-                        ErydonConfigUi.wrap(
-                                Text.translatable("option.erydon.recalc.description").getString(),
-                                ErydonConfigUi.panelWidth(width) - 48,
-                                ErydonConfigUi.DESCRIPTION_TEXT_SCALE
-                        ).size()
-                )
-        );
-        return lineCount * ErydonConfigUi.lineHeight(ErydonConfigUi.DESCRIPTION_TEXT_SCALE);
+        return formLayout.descriptionHeight();
     }
 
     private int shortcutToggleTop() {
-        return descriptionTop() + descriptionHeight() + 4;
+        return formTop() + formLayout.toggleTop();
     }
 
     private int defaultRadiusSliderTop() {
-        return shortcutToggleTop() + TOGGLE_HEIGHT + ROW_GAP;
+        return formTop() + formLayout.defaultSliderTop();
     }
 
     private int maxRadiusSliderTop() {
-        return defaultRadiusSliderTop() + SLIDER_HEIGHT + ROW_GAP;
+        return formTop() + formLayout.maxSliderTop();
+    }
+
+    private int formTop() { return ErydonConfigUi.panelTop(height, ErydonConfigUi.FORM_PANEL_HEIGHT); }
+    private int statusTop() { return formTop() + formLayout.statusTop(); }
+    private Text description() { return Text.translatable("option.erydon.recalc.description"); }
+
+    @Override public Text getNarratedTitle() {
+        return super.getNarratedTitle().copy().append(". ").append(description());
+    }
+
+    /** Measured body text and the actual controls share one height budget. */
+    static record FormLayout(int descriptionLines, int descriptionHeight, int toggleTop,
+                             int defaultSliderTop, int maxSliderTop, int statusTop) {
+        static FormLayout measure(int panelHeight, int descriptionTop, int wrappedLines,
+                                  int lineHeight, int fontHeight, int statusHeight) {
+            int statusTop = panelHeight - 29 - statusHeight - 4;
+            int controlsHeight = TOGGLE_HEIGHT + SLIDER_HEIGHT * 2 + ROW_GAP * 2;
+            int available = statusTop - 4 - controlsHeight - 4 - descriptionTop;
+            int capacity = Math.max(1, 1 + (available - fontHeight) / lineHeight);
+            int lines = Math.min(Math.max(1, wrappedLines), capacity);
+            int textHeight = fontHeight + (lines - 1) * lineHeight;
+            int toggleTop = descriptionTop + textHeight + 4;
+            int defaultTop = toggleTop + TOGGLE_HEIGHT + ROW_GAP;
+            return new FormLayout(lines, textHeight, toggleTop, defaultTop,
+                    defaultTop + SLIDER_HEIGHT + ROW_GAP, statusTop);
+        }
     }
 
     private void onDefaultRadiusChanged(int value) {

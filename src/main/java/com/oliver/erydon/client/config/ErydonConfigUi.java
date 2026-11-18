@@ -11,6 +11,8 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.text.Text;
+import net.minecraft.text.OrderedText;
+import net.minecraft.text.Style;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
@@ -39,9 +41,11 @@ final class ErydonConfigUi {
     static final int MUTED_TEXT_COLOR = 0xFF1F1F1F;
     static final int PAGE_TITLE_Y_OFFSET = 48;
     static final float TITLE_TEXT_SCALE = 1.2F;
-    static final float BODY_TEXT_SCALE = 0.95F;
-    static final float DESCRIPTION_TEXT_SCALE = 0.85F;
-    static final float STATUS_TEXT_SCALE = 0.82F;
+    static final float BODY_TEXT_SCALE = 1.0F;
+    static final float DESCRIPTION_TEXT_SCALE = 1.0F;
+    static final float STATUS_TEXT_SCALE = 1.0F;
+    static final int BODY_LINE_GAP = 3;
+    static final int STATUS_STRIP_HEIGHT = 26;
 
     private static final int PANEL_TEXTURE_WIDTH = 720;
     private static final int PANEL_TEXTURE_HEIGHT = 376;
@@ -63,6 +67,7 @@ final class ErydonConfigUi {
             "textures/gui/nerium_control_background.png"
     );
     private static final Identifier CINZEL_FONT = new Identifier("erydon", "cinzel");
+    private static final Identifier BODY_FONT = new Identifier("minecraft", "default");
     private static final Identifier PORTORIUM_TEXTURE = new Identifier("erydon", "textures/gui/portorium_control_background.png");
     private static final Identifier PORTORIUM_FRAME = new Identifier("erydon", "textures/gui/portorium_control_frame.png");
     private static final int PORTORIUM_SOURCE_SCALE = 4;
@@ -391,7 +396,7 @@ final class ErydonConfigUi {
     }
 
     static void drawCenteredReadableText(DrawContext context, Text text, int centerX, int y, float scale, int color) {
-        Text message = cinzel(text);
+        Text message = readable(text);
         context.getMatrices().push();
         context.getMatrices().translate(centerX, y, 0.0F);
         context.getMatrices().scale(scale, scale, 1.0F);
@@ -404,7 +409,7 @@ final class ErydonConfigUi {
     }
 
     static void drawReadableScaledText(DrawContext context, Text text, int x, int y, float scale, int color) {
-        Text message = cinzel(text);
+        Text message = readable(text);
         context.getMatrices().push();
         context.getMatrices().translate(x, y, 0.0F);
         context.getMatrices().scale(scale, scale, 1.0F);
@@ -417,16 +422,44 @@ final class ErydonConfigUi {
     }
 
     static void drawWrappedReadableText(DrawContext context, Text text, int x, int y, int width, int maxLines, float scale, int color) {
-        List<String> lines = wrap(text.getString(), width, scale);
+        List<OrderedText> lines = wrapReadable(text, width, scale);
         int renderedLines = Math.min(lines.size(), maxLines);
         int lineHeight = lineHeight(scale);
         for (int index = 0; index < renderedLines; index++) {
-            String line = lines.get(index);
+            OrderedText line = lines.get(index);
             if (index == renderedLines - 1 && lines.size() > maxLines) {
-                line = ellipsizeDisplay(line, width, scale);
+                line = ellipsizeReadable(line, width, scale);
             }
-            drawReadableScaledText(context, Text.literal(line), x, y + index * lineHeight, scale, color);
+            context.getMatrices().push();
+            context.getMatrices().translate(x, y + index * lineHeight, 0.0F);
+            context.getMatrices().scale(scale, scale, 1.0F);
+            context.drawText(textRenderer(), line, 0, 0, color, false);
+            context.getMatrices().pop();
         }
+    }
+
+    static List<OrderedText> wrapReadable(Text text, int width, float scale) {
+        // Native wrapping handles Japanese, explicit newlines and long URLs, retaining styles.
+        return textRenderer().wrapLines(readable(text), Math.max(1, (int) Math.floor(width / scale)));
+    }
+
+    private static OrderedText ellipsizeReadable(OrderedText line, int width, float scale) {
+        OrderedText suffix = OrderedText.styledForwardsVisitedString("...", Style.EMPTY.withFont(BODY_FONT));
+        int available = Math.max(0, (int) Math.floor(width / scale) - textRenderer().getWidth(suffix));
+        List<OrderedText> parts = new ArrayList<>();
+        int[] used = {0};
+        line.accept((index, style, codePoint) -> {
+            OrderedText character = OrderedText.styled(codePoint, style);
+            int characterWidth = textRenderer().getWidth(character);
+            if (used[0] + characterWidth > available) {
+                return false;
+            }
+            used[0] += characterWidth;
+            parts.add(character);
+            return true;
+        });
+        parts.add(suffix);
+        return OrderedText.concat(parts);
     }
 
     static FittedText fitText(Text text, int width, float scale) {
@@ -439,7 +472,15 @@ final class ErydonConfigUi {
     }
 
     static FittedText fitReadableText(Text text, int width, float scale) {
-        return fitText(text, width, scale);
+        int scaledWidth = Math.max(1, (int) Math.floor(width / scale));
+        Text styled = readable(text);
+        if (textWidth(styled) <= scaledWidth) {
+            return new FittedText(styled, false);
+        }
+        String suffix = "...";
+        String fitted = textRenderer().trimToWidth(styled.getString(),
+                Math.max(0, scaledWidth - textRenderer().getWidth(suffix)));
+        return new FittedText(readable(Text.literal(fitted + suffix)), true);
     }
 
     private static String ellipsizeDisplay(String text, int width, float scale) {
@@ -453,26 +494,24 @@ final class ErydonConfigUi {
     }
 
     static List<String> wrap(String text, int width, float scale) {
-        int scaledWidth = Math.max(1, Math.round(width / scale));
         List<String> lines = new ArrayList<>();
-        StringBuilder currentLine = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String candidate = currentLine.isEmpty() ? word : currentLine + " " + word;
-            if (!currentLine.isEmpty() && textWidth(cinzel(Text.literal(candidate))) > scaledWidth) {
-                lines.add(currentLine.toString());
-                currentLine = new StringBuilder(word);
-            } else {
-                currentLine = new StringBuilder(candidate);
-            }
-        }
-        if (!currentLine.isEmpty()) {
-            lines.add(currentLine.toString());
+        for (OrderedText line : wrapReadable(Text.literal(text), width, scale)) {
+            StringBuilder value = new StringBuilder();
+            line.accept((index, style, codePoint) -> {
+                value.appendCodePoint(codePoint);
+                return true;
+            });
+            lines.add(value.toString());
         }
         return lines;
     }
 
     static int lineHeight(float scale) {
-        return Math.max(7, Math.round(10.0F * scale));
+        return Math.max(1, Math.round((textRenderer().fontHeight + BODY_LINE_GAP) * scale));
+    }
+
+    static Text readable(Text text) {
+        return text.copy().styled(style -> style.withFont(BODY_FONT));
     }
 
     static Text cinzel(Text text) {
@@ -539,7 +578,7 @@ final class ErydonConfigUi {
             case WARNING -> 0xFF9A6817;
             case ERROR -> 0xFF9B3F3F;
         };
-        int height = 20;
+        int height = STATUS_STRIP_HEIGHT;
         context.fill(x, y, x + width, y + height, withAlpha(accent, 0x18));
         context.fill(x, y, x + 2, y + height, accent);
         context.fill(x + 2, y, x + width, y + 1, withAlpha(accent, 0x60));
@@ -712,9 +751,9 @@ final class ErydonConfigUi {
     }
 
     static final class Toggle extends ButtonWidget {
-        private static final float TOGGLE_LABEL_SCALE = 0.9F;
-        private static final float TOGGLE_DESCRIPTION_SCALE = 0.8F;
-        private static final float TOGGLE_STATE_SCALE = 0.8F;
+        private static final float TOGGLE_LABEL_SCALE = 1.0F;
+        private static final float TOGGLE_DESCRIPTION_SCALE = 1.0F;
+        private static final float TOGGLE_STATE_SCALE = 1.0F;
         private static final int CHECKBOX_SIZE = 13;
 
         private final Text label;
@@ -762,8 +801,8 @@ final class ErydonConfigUi {
             }
             FittedText fittedLabel = fitReadableText(label, availableTextWidth, TOGGLE_LABEL_SCALE);
             FittedText fittedDescription = fitReadableText(description, availableTextWidth, TOGGLE_DESCRIPTION_SCALE);
-            drawReadableScaledText(context, fittedLabel.text(), left + 4, top + 3, TOGGLE_LABEL_SCALE, active ? TEXT_COLOR : DISABLED_BODY_TEXT_COLOR);
-            drawReadableScaledText(context, fittedDescription.text(), left + 4, top + 12, TOGGLE_DESCRIPTION_SCALE, active ? MUTED_TEXT_COLOR : DISABLED_BODY_TEXT_COLOR);
+            drawReadableScaledText(context, fittedLabel.text(), left + 4, top + 1, TOGGLE_LABEL_SCALE, active ? TEXT_COLOR : DISABLED_BODY_TEXT_COLOR);
+            drawReadableScaledText(context, fittedDescription.text(), left + 4, top + 13, TOGGLE_DESCRIPTION_SCALE, active ? MUTED_TEXT_COLOR : DISABLED_BODY_TEXT_COLOR);
             if (showState) {
                 drawReadableScaledText(
                         context,
@@ -1003,13 +1042,14 @@ final class ErydonConfigUi {
         @Override
         protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
             int color = isSelected() ? 0xFF173B63 : 0xFF244F78;
-            int textWidth = Math.min(width - 4, Math.round(ErydonConfigUi.textWidth(cinzel(getMessage())) * BODY_TEXT_SCALE));
+            FittedText fitted = fitReadableText(getMessage(), width - 4, BODY_TEXT_SCALE);
+            int textWidth = Math.min(width - 4, Math.round(ErydonConfigUi.textWidth(readable(fitted.text())) * BODY_TEXT_SCALE));
             int textX = getX() + 2;
             int textY = getY() + Math.max(1, (height - lineHeight(BODY_TEXT_SCALE)) / 2);
             if (isSelected()) {
                 context.fill(getX(), getY(), getX() + width, getY() + height, 0x10000000);
             }
-            drawReadableScaledText(context, getMessage(), textX, textY, BODY_TEXT_SCALE, color);
+            drawReadableScaledText(context, fitted.text(), textX, textY, BODY_TEXT_SCALE, color);
             int underlineY = textY + lineHeight(BODY_TEXT_SCALE) - 1;
             context.fill(textX, underlineY, textX + textWidth, underlineY + 1, color);
             if (isFocused()) {

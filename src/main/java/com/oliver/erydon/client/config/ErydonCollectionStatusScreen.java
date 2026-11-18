@@ -14,25 +14,26 @@ import java.util.List;
 /** Read-only diagnostics; each profile caches one raw-marker read. */
 public final class ErydonCollectionStatusScreen extends Screen {
     private final Screen parent;
-    private final List<OrderedText> lines = new ArrayList<>();
+    private final List<BodyLine> lines = new ArrayList<>();
     private final List<Text> paragraphs = new ArrayList<>();
+    private ErydonTextPanelLayout layout;
+    private boolean scrollbarVisible;
     private int scroll;
 
     public ErydonCollectionStatusScreen(Screen parent) {
         super(Text.translatable("screen.erydon_family.pack.title"));
         this.parent = parent;
     }
-    private int panelWidth() { return Math.min(520, Math.max(260, width - 24)); }
-    private int panelHeight() { return Math.min(360, Math.max(220, height - 24)); }
-    private int left() { return (width - panelWidth()) / 2; }
-    private int top() { return Math.max(0, (height - panelHeight()) / 2); }
-    private int listTop() { return top() + 72; }
-    private int listBottom() { return top() + panelHeight() - 43; }
-    private int lineHeight() { return textRenderer.fontHeight + 3; }
-    private int maxScroll() { return Math.max(0, lines.size() * lineHeight() - (listBottom() - listTop())); }
+    private int panelWidth() { return ErydonConfigUi.panelWidth(width); }
+    private int panelHeight() { return layout == null ? ErydonConfigUi.FORM_PANEL_HEIGHT : layout.panelHeight(); }
+    private int left() { return ErydonConfigUi.panelLeft(width); }
+    private int top() { return ErydonConfigUi.panelTop(height, panelHeight()); }
+    private int listTop() { return top() + ErydonTextPanelLayout.CONTENT_TOP; }
+    private int listBottom() { return listTop() + layout.viewportHeight(); }
+    private int lineHeight() { return ErydonConfigUi.lineHeight(1.0F); }
+    private int maxScroll() { return layout == null ? 0 : layout.maxScroll(); }
 
     @Override protected void init() {
-        lines.clear();
         paragraphs.clear();
         paragraph(Text.translatable("screen.erydon_family.pack.help"));
         boolean found = false;
@@ -47,9 +48,16 @@ public final class ErydonCollectionStatusScreen extends Screen {
                     value(report.resolution()), value(report.assetGeneration()), value(report.familyGeneration())));
         }
         if (!found) paragraph(Text.translatable("screen.erydon_family.pack.empty"));
-        addDrawableChild(new ErydonConfigUi.ScrollBar(left() + panelWidth() - 23,
-                listTop(), listBottom() - listTop(), () -> scroll, this::maxScroll,
-                value -> scroll = value, lineHeight(), listBottom() - listTop()));
+        scrollbarVisible = false;
+        measureContent();
+        if (maxScroll() > 0) {
+            // Reserve a gutter only when the actual text needs to scroll.
+            scrollbarVisible = true;
+            measureContent();
+            addDrawableChild(new ErydonConfigUi.ScrollBar(left() + panelWidth() - 23,
+                    listTop(), listBottom() - listTop(), () -> scroll, this::maxScroll,
+                    value -> scroll = value, lineHeight(), listBottom() - listTop()));
+        }
         addDrawableChild(new ErydonConfigUi.Button(left() + 24, top() + panelHeight() - 29,
                 panelWidth() - 48, 20, Text.translatable("gui.back"), 34, 262,
                 button -> close()).withStyle(ErydonConfigUi.Button.Style.QUIET));
@@ -61,8 +69,22 @@ public final class ErydonCollectionStatusScreen extends Screen {
     }
     private void paragraph(Text text) {
         paragraphs.add(text);
-        lines.addAll(textRenderer.wrapLines(text, panelWidth() - 60));
-        lines.add(OrderedText.EMPTY);
+    }
+    private void measureContent() {
+        lines.clear();
+        int nextY = 0;
+        int textWidth = panelWidth() - 48 - (scrollbarVisible ? 12 : 0);
+        for (Text paragraph : paragraphs) {
+            if (!lines.isEmpty()) nextY += ErydonTextPanelLayout.PARAGRAPH_GAP;
+            List<OrderedText> wrapped = ErydonConfigUi.wrapReadable(paragraph, textWidth, 1.0F);
+            for (int i = 0; i < wrapped.size(); i++) {
+                if (i > 0) nextY += lineHeight() - textRenderer.fontHeight;
+                lines.add(new BodyLine(wrapped.get(i), nextY));
+                nextY += textRenderer.fontHeight;
+            }
+        }
+        layout = ErydonTextPanelLayout.measure(nextY, ErydonConfigUi.FORM_PANEL_HEIGHT,
+                ErydonConfigUi.responsivePanelHeight(height));
     }
     @Override public Text getNarratedTitle() {
         var narration = Text.empty().append(title);
@@ -73,11 +95,11 @@ public final class ErydonCollectionStatusScreen extends Screen {
         ErydonConfigUi.drawBlackBackground(context, width, height);
         ErydonConfigUi.drawPanelBackground(context, left(), top(), left() + panelWidth(), top() + panelHeight());
         ErydonConfigUi.drawPageTitle(context, title, left() + panelWidth() / 2, top() + ErydonConfigUi.PAGE_TITLE_Y_OFFSET);
-        context.enableScissor(left() + 24, listTop(), left() + panelWidth() - 30, listBottom());
-        for (int i = 0; i < lines.size(); i++) {
-            int y = listTop() + i * lineHeight() - scroll;
-            if (y + lineHeight() >= listTop() && y < listBottom())
-                context.drawText(textRenderer, lines.get(i), left() + 24, y, ErydonConfigUi.TEXT_COLOR, false);
+        context.enableScissor(left() + 24, listTop(), left() + panelWidth() - (scrollbarVisible ? 30 : 24), listBottom());
+        for (BodyLine line : lines) {
+            int y = listTop() + line.offsetY() - scroll;
+            if (y + textRenderer.fontHeight >= listTop() && y < listBottom())
+                context.drawText(textRenderer, line.text(), left() + 24, y, ErydonConfigUi.TEXT_COLOR, false);
         }
         context.disableScissor();
         super.render(context, mouseX, mouseY, delta);
@@ -87,6 +109,7 @@ public final class ErydonCollectionStatusScreen extends Screen {
         return true;
     }
     @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (maxScroll() == 0) return super.keyPressed(key, scanCode, modifiers);
         switch (key) {
             case GLFW.GLFW_KEY_PAGE_UP -> scroll -= listBottom() - listTop();
             case GLFW.GLFW_KEY_PAGE_DOWN -> scroll += listBottom() - listTop();
@@ -98,4 +121,5 @@ public final class ErydonCollectionStatusScreen extends Screen {
         return true;
     }
     @Override public void close() { if (client != null) client.setScreen(parent); }
+    private record BodyLine(OrderedText text, int offsetY) { }
 }

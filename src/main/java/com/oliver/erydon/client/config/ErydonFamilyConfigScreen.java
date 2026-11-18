@@ -43,13 +43,40 @@ public final class ErydonFamilyConfigScreen extends Screen {
         int w = ErydonConfigUi.panelWidth(width);
         ErydonConfigUi.drawPanelBackground(context, left, top, left + w, top + ErydonConfigUi.FORM_PANEL_HEIGHT);
         ErydonConfigUi.drawPageTitle(context, title, left + w / 2, top + ErydonConfigUi.PAGE_TITLE_Y_OFFSET);
+        Text description = Text.translatable("option.erydon.family.pack_notice.description");
+        int descriptionTop = top + 113;
+        int descriptionBottom = saveFailed ? statusTop(top) - 4
+                : top + ErydonConfigUi.FORM_PANEL_HEIGHT - 35;
+        int maxLines = Math.max(1, 1 + (descriptionBottom - descriptionTop - textRenderer.fontHeight)
+                / ErydonConfigUi.lineHeight(ErydonConfigUi.DESCRIPTION_TEXT_SCALE));
         ErydonConfigUi.drawWrappedScaledText(context,
-                Text.translatable("option.erydon.family.pack_notice.description"), left + 24, top + 113,
-                w - 48, 5, ErydonConfigUi.DESCRIPTION_TEXT_SCALE, ErydonConfigUi.MUTED_TEXT_COLOR);
+                description, left + 24, descriptionTop, w - 48, maxLines,
+                ErydonConfigUi.DESCRIPTION_TEXT_SCALE, ErydonConfigUi.MUTED_TEXT_COLOR);
         if (saveFailed) ErydonConfigUi.drawStatusStrip(context,
                 Text.translatable("message.erydon.config.status.save_failed"), left + 24,
-                top + ErydonConfigUi.FORM_PANEL_HEIGHT - 52, w - 48, ErydonConfigUi.StatusTone.ERROR);
+                statusTop(top), w - 48, ErydonConfigUi.StatusTone.ERROR);
         super.render(context, mouseX, mouseY, delta);
+        if (mouseX >= left + 24 && mouseX < left + w - 24) {
+            if (mouseY >= descriptionTop && mouseY < descriptionBottom
+                    && ErydonConfigUi.wrap(description.getString(), w - 48, ErydonConfigUi.DESCRIPTION_TEXT_SCALE).size() > maxLines) {
+                context.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(description, w - 48), mouseX, mouseY);
+            } else if (saveFailed && mouseY >= statusTop(top)
+                    && mouseY < statusTop(top) + ErydonConfigUi.STATUS_STRIP_HEIGHT) {
+                context.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(
+                        Text.translatable("message.erydon.config.status.save_failed"), w - 48), mouseX, mouseY);
+            }
+        }
+    }
+
+    private static int statusTop(int panelTop) {
+        return panelTop + ErydonConfigUi.FORM_PANEL_HEIGHT - 29 - ErydonConfigUi.STATUS_STRIP_HEIGHT - 4;
+    }
+
+    @Override public Text getNarratedTitle() {
+        var narration = super.getNarratedTitle().copy().append(". ")
+                .append(Text.translatable("option.erydon.family.pack_notice.description"));
+        if (saveFailed) narration.append(". ").append(Text.translatable("message.erydon.config.status.save_failed"));
+        return narration;
     }
 
     @Override

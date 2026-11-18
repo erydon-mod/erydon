@@ -3,6 +3,7 @@ package com.oliver.erydon.client.config;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
@@ -116,6 +117,7 @@ public final class ErydonTextureGalleryScreen extends Screen {
                     36,
                     button -> toggleDropdown(entryIndex)
             ).withStyle(ErydonConfigUi.Button.Style.QUIET);
+            selector.setTooltip(Tooltip.of(selectorNarration(index)));
             selectorButtons.add(addDrawableChild(selector));
         }
 
@@ -262,10 +264,7 @@ public final class ErydonTextureGalleryScreen extends Screen {
             int descriptionX = x + 4;
             int descriptionY = previewY + previewSize + 8;
             int descriptionWidth = Math.max(1, cardRight - descriptionX - 4);
-            int descriptionLines = Math.max(
-                    1,
-                    (dropdownTop(index) - descriptionY - 4) / ErydonConfigUi.lineHeight(ErydonConfigUi.DESCRIPTION_TEXT_SCALE)
-            );
+            int descriptionLines = descriptionLineCount(dropdownTop(index) - descriptionY - 4);
             ErydonConfigUi.FittedText title = ErydonConfigUi.fitReadableText(
                     entry.title(),
                     titleWidth,
@@ -297,7 +296,7 @@ public final class ErydonTextureGalleryScreen extends Screen {
             int textWidth = dropdownLeft - textX - 8;
             int descriptionLines = Math.min(
                     6,
-                    Math.max(1, (entryHeight - 28) / ErydonConfigUi.lineHeight(ErydonConfigUi.DESCRIPTION_TEXT_SCALE))
+                    descriptionLineCount(entryHeight - 28)
             );
             ErydonConfigUi.FittedText title = ErydonConfigUi.fitReadableText(
                     entry.title(),
@@ -309,6 +308,13 @@ public final class ErydonTextureGalleryScreen extends Screen {
             ErydonConfigUi.drawCenteredScaledText(context, title.text(), textX + textWidth / 2, y + 8, ErydonConfigUi.BODY_TEXT_SCALE, ErydonConfigUi.TEXT_COLOR);
             ErydonConfigUi.drawWrappedScaledText(context, entry.description(), textX, y + 24, textWidth, descriptionLines, ErydonConfigUi.DESCRIPTION_TEXT_SCALE, ErydonConfigUi.MUTED_TEXT_COLOR);
         }
+    }
+
+    private int descriptionLineCount(int availableHeight) {
+        int glyphHeight = Math.max(1, Math.round(textRenderer.fontHeight * ErydonConfigUi.DESCRIPTION_TEXT_SCALE));
+        if (availableHeight < glyphHeight) return 0;
+        // The final line needs its glyph height, not another trailing line gap.
+        return 1 + (availableHeight - glyphHeight) / ErydonConfigUi.lineHeight(ErydonConfigUi.DESCRIPTION_TEXT_SCALE);
     }
 
     private void drawPreview(DrawContext context, Variation variation, int x, int y) {
@@ -453,7 +459,9 @@ public final class ErydonTextureGalleryScreen extends Screen {
             return;
         }
         Variation selected = selectedVariation(entryIndex);
-        selectorButtons.get(entryIndex).setDisplayMessage(selected.label(), selectorNarration(entryIndex));
+        ErydonConfigUi.Button selector = selectorButtons.get(entryIndex);
+        selector.setDisplayMessage(selected.label(), selectorNarration(entryIndex));
+        selector.setTooltip(Tooltip.of(selectorNarration(entryIndex)));
     }
 
     private Variation selectedVariation(int entryIndex) {
@@ -466,7 +474,9 @@ public final class ErydonTextureGalleryScreen extends Screen {
         return Text.empty()
                 .append(ENTRIES.get(entryIndex).title())
                 .append(": ")
-                .append(selectedVariation(entryIndex).label());
+                .append(selectedVariation(entryIndex).label())
+                .append("\n")
+                .append(ENTRIES.get(entryIndex).description());
     }
 
     private void focusFirstVisibleOption() {

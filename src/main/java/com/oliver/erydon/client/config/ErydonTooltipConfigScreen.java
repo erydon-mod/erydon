@@ -3,6 +3,7 @@ package com.oliver.erydon.client.config;
 import com.oliver.erydon.ErydonConfig;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 
@@ -35,7 +36,7 @@ public final class ErydonTooltipConfigScreen extends Screen {
         int buttonY = panelTop + ErydonConfigUi.FORM_PANEL_HEIGHT - 29;
         int buttonWidth = (contentWidth - 16) / 3;
 
-        addDrawableChild(new ErydonConfigUi.Button(
+        var toggleButton = addDrawableChild(new ErydonConfigUi.Button(
                 contentLeft,
                 panelTop + 78,
                 112,
@@ -49,6 +50,7 @@ public final class ErydonTooltipConfigScreen extends Screen {
                     }
                 }
         ));
+        if (!tooltipsEnabled) toggleButton.setTooltip(Tooltip.of(description()));
 
         if (tooltipsEnabled) {
             tooltipDelaySlider = addDrawableChild(new TooltipDelaySlider(
@@ -59,6 +61,7 @@ public final class ErydonTooltipConfigScreen extends Screen {
                     tooltipDelayMs,
                     value -> this.tooltipDelayMs = value
             ));
+            tooltipDelaySlider.setTooltip(Tooltip.of(description()));
         }
 
         addDrawableChild(new ErydonConfigUi.Button(contentLeft, buttonY, buttonWidth, 20, Text.translatable("button.erydon.reset"), 16, 42, button -> {
@@ -95,6 +98,21 @@ public final class ErydonTooltipConfigScreen extends Screen {
         ErydonConfigUi.drawBlackBackground(context, width, height);
         drawPanel(context);
         super.render(context, mouseX, mouseY, delta);
+        int left = ErydonConfigUi.panelLeft(width) + 24;
+        int top = ErydonConfigUi.panelTop(height, ErydonConfigUi.FORM_PANEL_HEIGHT);
+        int contentWidth = ErydonConfigUi.panelWidth(width) - 48;
+        if (mouseX >= left && mouseX < left + contentWidth) {
+            int descriptionTop = top + (tooltipsEnabled ? 140 : 112);
+            if (mouseY >= descriptionTop && mouseY < descriptionBottom(top)
+                    && ErydonConfigUi.wrap(description().getString(), contentWidth,
+                    ErydonConfigUi.DESCRIPTION_TEXT_SCALE).size() > descriptionLines(top)) {
+                context.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(description(), contentWidth), mouseX, mouseY);
+            } else if (saveFailed && mouseY >= statusTop(top)
+                    && mouseY < statusTop(top) + ErydonConfigUi.STATUS_STRIP_HEIGHT) {
+                context.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(
+                        Text.translatable("message.erydon.config.status.save_failed"), contentWidth), mouseX, mouseY);
+            }
+        }
     }
 
     @Override
@@ -119,7 +137,7 @@ public final class ErydonTooltipConfigScreen extends Screen {
                     context,
                     Text.translatable("message.erydon.config.status.save_failed"),
                     contentLeft,
-                    bottom - 50,
+                    statusTop(top),
                     right - contentLeft - 24,
                     ErydonConfigUi.StatusTone.ERROR
             );
@@ -148,7 +166,7 @@ public final class ErydonTooltipConfigScreen extends Screen {
                     contentLeft,
                     top + 140,
                     right - contentLeft - 24,
-                    2,
+                    descriptionLines(top),
                     ErydonConfigUi.DESCRIPTION_TEXT_SCALE,
                     ErydonConfigUi.MUTED_TEXT_COLOR
             );
@@ -159,11 +177,36 @@ public final class ErydonTooltipConfigScreen extends Screen {
                     contentLeft,
                     top + 112,
                     right - contentLeft - 24,
-                    2,
+                    descriptionLines(top),
                     ErydonConfigUi.DESCRIPTION_TEXT_SCALE,
                     ErydonConfigUi.MUTED_TEXT_COLOR
             );
         }
+    }
+
+    private Text description() {
+        return Text.translatable(tooltipsEnabled ? "option.erydon.tooltip_delay.description"
+                : "option.erydon.tooltips_disabled.description");
+    }
+
+    private static int statusTop(int panelTop) {
+        return panelTop + ErydonConfigUi.FORM_PANEL_HEIGHT - 29 - ErydonConfigUi.STATUS_STRIP_HEIGHT - 4;
+    }
+
+    private int descriptionBottom(int panelTop) {
+        return saveFailed ? statusTop(panelTop) - 4 : panelTop + ErydonConfigUi.FORM_PANEL_HEIGHT - 35;
+    }
+
+    private int descriptionLines(int panelTop) {
+        int available = descriptionBottom(panelTop) - panelTop - (tooltipsEnabled ? 140 : 112);
+        return Math.max(1, 1 + (available - textRenderer.fontHeight)
+                / ErydonConfigUi.lineHeight(ErydonConfigUi.DESCRIPTION_TEXT_SCALE));
+    }
+
+    @Override public Text getNarratedTitle() {
+        var narration = super.getNarratedTitle().copy().append(". ").append(description());
+        if (saveFailed) narration.append(". ").append(Text.translatable("message.erydon.config.status.save_failed"));
+        return narration;
     }
 
     private int currentDelayMs() {

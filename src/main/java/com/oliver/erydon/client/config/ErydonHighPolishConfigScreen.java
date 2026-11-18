@@ -21,6 +21,8 @@ public final class ErydonHighPolishConfigScreen extends Screen {
     private int page;
     private int pageCount;
     private boolean saveFailed;
+    private ErydonConfigUi.Button statusButton;
+    private String statusTooltipKey;
 
     public ErydonHighPolishConfigScreen(Screen parent) {
         super(Text.translatable("screen.erydon.high_polish.title"));
@@ -74,11 +76,13 @@ public final class ErydonHighPolishConfigScreen extends Screen {
                 button(x, y + 122, w, label("glazing", draft.glazing()), () -> {
                     draft = draft.withGlass(!draft.glazing(), draft.twoWay());
                     rebuild();
-                }).withMuted(!draft.enabled()).setTooltip(Tooltip.of(Text.translatable("option.erydon.polish.glazing_hint")));
+                }).withMuted(!draft.enabled()).setTooltip(Tooltip.of(Text.translatable("option.erydon.polish.glazing_hint")
+                        .append("\n\n").append(Text.translatable("option.erydon.polish.glass_hint"))));
                 button(x, y + 148, w, label("two_way", draft.twoWay()), () -> {
                     draft = draft.withGlass(draft.glazing(), !draft.twoWay());
                     rebuild();
-                }).withMuted(!draft.enabled()).setTooltip(Tooltip.of(Text.translatable("option.erydon.polish.two_way_hint")));
+                }).withMuted(!draft.enabled()).setTooltip(Tooltip.of(Text.translatable("option.erydon.polish.two_way_hint")
+                        .append("\n\n").append(Text.translatable("option.erydon.polish.glass_hint"))));
             } else {
                 int presetWidth = (w - 12) / 3;
                 for (Level level : Level.values()) {
@@ -116,9 +120,10 @@ public final class ErydonHighPolishConfigScreen extends Screen {
                 button(x + w - 80, pagerY, 80, Text.translatable("button.erydon.polish.next"), () -> changePage(1)).active = page + 1 < pageCount;
             }
         }
-        button(x + half + 8, y + 70, half, Text.translatable("button.erydon.polish.status"), () -> {
+        statusButton = button(x + half + 8, y + 70, half, Text.translatable("button.erydon.polish.status"), () -> {
             if (client != null) client.setScreen(new ErydonHighPolishStatusScreen(this, draft));
-        }).setTooltip(Tooltip.of(Text.translatable("option.erydon.polish.status_hint")));
+        });
+        statusTooltipKey = null;
         int bottomY = y + panelHeight() - 34;
         button(x, bottomY, half, Text.translatable("gui.cancel"), this::close);
         button(x + half + 8, bottomY, half, Text.translatable("button.erydon.polish.save"), () -> {
@@ -189,20 +194,47 @@ public final class ErydonHighPolishConfigScreen extends Screen {
             ErydonConfigUi.drawCenteredScaledText(context, Text.translatable("option.erydon.polish.page", page + 1, pageCount),
                     x + w / 2, y + h - ErydonHighPolishLayout.PAGER_FROM_BOTTOM + 5, 0.85F, ErydonConfigUi.TEXT_COLOR);
         }
-        if (selectedStone != null && h >= 280) {
-            ErydonConfigUi.drawWrappedScaledText(context, Text.translatable("option.erydon.polish.inherit_hint"),
-                    x + 20, y + 181, w - 40, 3, 0.85F, ErydonConfigUi.MUTED_TEXT_COLOR);
-        } else if (glassPage && h >= 280) {
-            ErydonConfigUi.drawWrappedScaledText(context, Text.translatable("option.erydon.polish.glass_hint"),
-                    x + 20, y + 184, w - 40, 3, 0.85F, ErydonConfigUi.MUTED_TEXT_COLOR);
+        int footerTop = y + h - 46;
+        Text hint = selectedStone != null ? Text.translatable("option.erydon.polish.inherit_hint")
+                : glassPage ? Text.translatable("option.erydon.polish.glass_hint") : null;
+        int hintTop = y + (selectedStone != null ? 181 : 184);
+        int hintHeight = footerTop - 6 - hintTop;
+        int hintLines = hintHeight < textRenderer.fontHeight ? 0
+                : 1 + (hintHeight - textRenderer.fontHeight) / ErydonConfigUi.lineHeight(ErydonConfigUi.DESCRIPTION_TEXT_SCALE);
+        if (hint != null && hintLines > 0) {
+            ErydonConfigUi.drawWrappedScaledText(context, hint, x + 20, hintTop, w - 40, hintLines,
+                    ErydonConfigUi.DESCRIPTION_TEXT_SCALE, ErydonConfigUi.MUTED_TEXT_COLOR);
         }
-        String preferenceKey = ErydonHighPolishStatus.preferences(draft, ErydonConfig.clientSettings().highPolish(),
-                ErydonHighPolish.activeSettings()).name().toLowerCase(java.util.Locale.ROOT);
-        ErydonConfigUi.drawWrappedScaledText(context, Text.translatable(saveFailed
-                        ? "message.erydon.config.status.save_failed" : "option.erydon.polish.preferences." + preferenceKey),
-                x + 20, y + h - 46, w - 40, 1, 0.8F,
+        String preferenceKey = preferenceMessageKey();
+        Text preference = Text.translatable(preferenceKey);
+        if (!preferenceKey.equals(statusTooltipKey)) {
+            statusButton.setTooltip(Tooltip.of(preference.copy().append("\n\n")
+                    .append(Text.translatable("option.erydon.polish.status_hint"))));
+            statusTooltipKey = preferenceKey;
+        }
+        ErydonConfigUi.drawWrappedScaledText(context, preference,
+                x + 20, footerTop, w - 40, 1, ErydonConfigUi.DESCRIPTION_TEXT_SCALE,
                 saveFailed ? 0xFF8B1111 : ErydonConfigUi.TEXT_COLOR);
         super.render(context, mouseX, mouseY, delta);
+        if (mouseX >= x + 20 && mouseX < x + w - 20) {
+            if (mouseY >= footerTop && mouseY < footerTop + ErydonConfigUi.lineHeight(ErydonConfigUi.DESCRIPTION_TEXT_SCALE)) {
+                context.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(preference, w - 40), mouseX, mouseY);
+            } else if (hint != null && hintLines > 0 && mouseY >= hintTop && mouseY < footerTop - 6
+                    && ErydonConfigUi.wrap(hint.getString(), w - 40, ErydonConfigUi.DESCRIPTION_TEXT_SCALE).size() > hintLines) {
+                context.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(hint, w - 40), mouseX, mouseY);
+            }
+        }
+    }
+
+    private String preferenceMessageKey() {
+        if (saveFailed) return "message.erydon.config.status.save_failed";
+        return "option.erydon.polish.preferences." + ErydonHighPolishStatus.preferences(draft,
+                ErydonConfig.clientSettings().highPolish(), ErydonHighPolish.activeSettings())
+                .name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    @Override public Text getNarratedTitle() {
+        return super.getNarratedTitle().copy().append(". ").append(Text.translatable(preferenceMessageKey()));
     }
 
     @Override

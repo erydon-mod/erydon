@@ -6468,7 +6468,7 @@
     "screen.erydon.texture_gallery.title": "Texturgalerie",
     "screen.erydon.light_blocks.title": "Lichtbloecke",
     "screen.erydon.inspiration.title": "Inspiration",
-    "screen.erydon.inspiration.subtitle": "Materialvorschau. Community-Bauwerke online ansehen.",
+    "screen.erydon.inspiration.subtitle": "Baufotos von der ERYDON-Website.",
     "text.erydon.or": "oder",
     "text.erydon.coming_soon": "Demnaechst verfuegbar",
     "text.erydon.scrollbar": "Bildlaufleiste",
@@ -6493,9 +6493,9 @@
     "option.erydon.light_coffered_ceiling": "Decken & Abdeckungen",
     "option.erydon.light_blocks.description": "Lichtstärken einstellen und mit Fertig als Server-Einstellungen speichern. Geladene Blöcke werden schrittweise aktualisiert.",
     "option.erydon.light_level.value": "Stufe %s",
-    "option.erydon.inspiration.4300.description": "ERYDON-Materialvorschau: Chalstrom, Solistra und Glacium.",
-    "option.erydon.inspiration.2806.description": "ERYDON-Materialvorschau: Striatus.",
-    "option.erydon.inspiration.1440.description": "ERYDON-Materialvorschau: Glacium und Chalstrom.",
+    "option.erydon.inspiration.4300.description": "Klassische Fassade und formale Gärten.",
+    "option.erydon.inspiration.2806.description": "Eine Säulenhalle mit gemustertem Stein und Silbereinlagen.",
+    "option.erydon.inspiration.1440.description": "Klassische Skulptur am Wasserbecken.",
     "option.erydon.gallery.aganite.description": "Von Achat + -it: eine lebhafte, polierte Edelsteintextur. Basiert auf Achat.",
     "option.erydon.gallery.aterzon.description": "Von Lat. ater = schwarz + Zone = Band: ein schwarz gestreifter Stein. Basiert auf Panda Marble.",
     "option.erydon.gallery.borealis.description": "Von Lat. borealis = noerdlich: ein kalter Stein mit Polarlicht. Basiert auf Labradorit.",
@@ -11461,5 +11461,9 @@
     "message.erydon.ektabron.diameter": "Durchmesser: %s Blöcke",
     "message.erydon.ektabron.items": "Für diese Ebene werden %s Ektabron-Teile benötigt.",
     "message.erydon.ektabron.unloaded": "Lade den gesamten Ektabron, bevor du seine Größe änderst.",
-    "search.erydon.ektabron": "erweiterbarer Sockel vergrößerbarer Sockel Rundsockel runde Basis Podest geschnitzt gerillt kanneliert stapelbar größenverstellbar"
+    "search.erydon.ektabron": "erweiterbarer Sockel vergrößerbarer Sockel Rundsockel runde Basis Podest geschnitzt gerillt kanneliert stapelbar größenverstellbar",
+    "screen.erydon.inspiration.credits": "Bauten und Fotos von Oliver. Laubwerk und Laternen: Conquest. Dächer: Mythrais.",
+    "button.erydon.metrakron": "Metrakron",
+    "button.erydon.lithotheca_soon": "Lithotheca · Bald verfügbar",
+    "screen.erydon.help.lithotheca_soon": "Eine Blockbibliothek und erweiterte Schnellzugriffsleiste im Kreativmodus für die ERYDON Collection. Geplant für Dezember zusammen mit dem ERYDON-Update."
 }

@@ -6468,7 +6468,7 @@
     "screen.erydon.texture_gallery.title": "Galeria de texturas",
     "screen.erydon.light_blocks.title": "Bloques de luz",
     "screen.erydon.inspiration.title": "Inspiracion",
-    "screen.erydon.inspiration.subtitle": "Vistas previas de materiales. Explora construcciones de la comunidad en línea.",
+    "screen.erydon.inspiration.subtitle": "Fotografías de construcciones de la web de ERYDON.",
     "text.erydon.or": "o",
     "text.erydon.coming_soon": "Proximamente",
     "text.erydon.scrollbar": "Barra de desplazamiento",
@@ -6493,9 +6493,9 @@
     "option.erydon.light_coffered_ceiling": "Techos y cubiertas",
     "option.erydon.light_blocks.description": "Ajusta la luz y pulsa Hecho para guardar los ajustes del servidor. Los bloques cargados se actualizan gradualmente.",
     "option.erydon.light_level.value": "Nivel %s",
-    "option.erydon.inspiration.4300.description": "Vista previa de materiales ERYDON: Chalstrom, Solistra y Glacium.",
-    "option.erydon.inspiration.2806.description": "Vista previa de materiales ERYDON: Striatus.",
-    "option.erydon.inspiration.1440.description": "Vista previa de materiales ERYDON: Glacium y Chalstrom.",
+    "option.erydon.inspiration.4300.description": "Fachada clásica y jardines formales.",
+    "option.erydon.inspiration.2806.description": "Un salón con columnas, piedra con patrones e incrustaciones de plata.",
+    "option.erydon.inspiration.1440.description": "Escultura clásica junto al estanque.",
     "option.erydon.gallery.aganite.description": "De agata + -ite: textura viva y pulida de gema. Basado en agata.",
     "option.erydon.gallery.aterzon.description": "Del lat. ater = negro + zona = banda: piedra negra rayada. Basado en Panda Marble.",
     "option.erydon.gallery.borealis.description": "Del lat. borealis = del norte: piedra fria con luz polar. Basado en labradorita.",
@@ -11461,5 +11461,9 @@
     "message.erydon.ektabron.diameter": "Diámetro: %s bloques",
     "message.erydon.ektabron.items": "Necesitas %s piezas de Ektabron para esta capa.",
     "message.erydon.ektabron.unloaded": "Carga todo el Ektabron antes de cambiar su tamaño.",
-    "search.erydon.ektabron": "plinto ampliable plinto expandible plinto circular base redonda pedestal tallado estriado acanalado apilable tamaño ajustable"
+    "search.erydon.ektabron": "plinto ampliable plinto expandible plinto circular base redonda pedestal tallado estriado acanalado apilable tamaño ajustable",
+    "screen.erydon.inspiration.credits": "Construcciones y fotografías de Oliver. Vegetación y faroles: Conquest. Tejados: Mythrais.",
+    "button.erydon.metrakron": "Metrakron",
+    "button.erydon.lithotheca_soon": "Lithotheca · Próximamente",
+    "screen.erydon.help.lithotheca_soon": "Una biblioteca de bloques y una barra de acceso rápido ampliada para el modo Creativo de ERYDON Collection. Prevista para diciembre junto con la actualización de ERYDON."
 }

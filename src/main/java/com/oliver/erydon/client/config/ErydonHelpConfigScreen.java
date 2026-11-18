@@ -13,12 +13,14 @@ import java.util.List;
 
 public final class ErydonHelpConfigScreen extends Screen {
     private static final int ROW_HEIGHT = 27;
+    private static final int BUTTON_HEIGHT = 20;
     private static final List<Link> LINKS = List.of(
             new Link("guides", ErydonLinks.GUIDES), new Link("shader_guide", ErydonLinks.SHADERS),
             new Link("support", ErydonLinks.SUPPORT), new Link("report_github", ErydonLinks.ISSUES),
             new Link("join_community", ErydonLinks.COMMUNITY), new Link("axiom_tools", ErydonLinks.AXIOM),
             new Link("resource_pack_32x", ErydonLinks.PACK_32X), new Link("resource_pack_64x", ErydonLinks.PACK_64X),
             new Link("themelios", ErydonLinks.THEMELIOS), new Link("daedalon", ErydonLinks.DAEDALON),
+            new Link("metrakron", ErydonLinks.METRAKRON), new Link("lithotheca_soon", null),
             new Link("ask_glaux", ErydonLinks.ASK), new Link("stone_atlas", ErydonLinks.ATLAS),
             new Link("mod_menu_guide", ErydonLinks.MOD_MENU), new Link("website", ErydonLinks.WEBSITE));
     private final Screen parent;
@@ -30,7 +32,7 @@ public final class ErydonHelpConfigScreen extends Screen {
         this.parent = parent;
     }
 
-    private int panelHeight() { return Math.min(340, Math.max(220, height - 32)); }
+    private int panelHeight() { return Math.min(340, Math.max(188, height - 32)); }
     private int top() { return ErydonConfigUi.panelTop(height, panelHeight()); }
     private int listTop() { return top() + 70; }
     private int listBottom() { return top() + panelHeight() - 44; }
@@ -43,10 +45,14 @@ public final class ErydonHelpConfigScreen extends Screen {
         int w = (ErydonConfigUi.panelWidth(width) - 68) / 2;
         for (int i = 0; i < LINKS.size(); i++) {
             Link link = LINKS.get(i);
-            var button = new ErydonConfigUi.Button(left + 24 + (i % 2) * (w + 8), listTop(), w, 20,
+            var button = new ErydonConfigUi.Button(left + 24 + (i % 2) * (w + 8), listTop(), w, BUTTON_HEIGHT,
                     Text.translatable("button.erydon." + link.key()), 64, 84,
-                    pressed -> ConfirmLinkScreen.open(link.url(), this, false));
-            button.setTooltip(Tooltip.of(Text.literal(link.url())));
+                    pressed -> {
+                        if (link.url() != null) ConfirmLinkScreen.open(link.url(), this, false);
+                    });
+            button.setTooltip(Tooltip.of(link.url() == null
+                    ? Text.translatable("screen.erydon.help.lithotheca_soon")
+                    : Text.literal(link.url())));
             links.add(addDrawableChild(button));
         }
         addDrawableChild(new ErydonConfigUi.ScrollBar(left + ErydonConfigUi.panelWidth(width) - 24,
@@ -64,7 +70,7 @@ public final class ErydonHelpConfigScreen extends Screen {
             var button = links.get(i);
             button.setY(listTop() + (i / 2) * ROW_HEIGHT - scroll);
             button.visible = button.getY() >= listTop() && button.getY() + button.getHeight() <= listBottom();
-            button.active = button.visible;
+            button.active = button.visible && LINKS.get(i).url() != null;
             if (!button.visible && getFocused() == button) setFocused(null);
         }
     }
@@ -85,8 +91,9 @@ public final class ErydonHelpConfigScreen extends Screen {
 
     @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
         switch (key) {
-            case GLFW.GLFW_KEY_PAGE_UP -> setScroll(scroll - (listBottom() - listTop()));
-            case GLFW.GLFW_KEY_PAGE_DOWN -> setScroll(scroll + listBottom() - listTop());
+            // Overlap one button height so a button crossing the viewport boundary remains reachable.
+            case GLFW.GLFW_KEY_PAGE_UP -> setScroll(scroll - Math.max(1, listBottom() - listTop() - BUTTON_HEIGHT));
+            case GLFW.GLFW_KEY_PAGE_DOWN -> setScroll(scroll + Math.max(1, listBottom() - listTop() - BUTTON_HEIGHT));
             case GLFW.GLFW_KEY_HOME -> setScroll(0);
             case GLFW.GLFW_KEY_END -> setScroll(maxScroll());
             default -> { return super.keyPressed(key, scanCode, modifiers); }

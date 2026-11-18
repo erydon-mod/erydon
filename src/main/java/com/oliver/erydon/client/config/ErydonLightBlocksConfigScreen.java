@@ -24,8 +24,9 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
     private static final int LIGHT_ROW_COUNT = 6;
     private static final int SLIDER_RIGHT_GUTTER = 20;
     private static final int DESCRIPTION_TOP_OFFSET = 16;
-    private static final int DESCRIPTION_MAX_LINES = 2;
     private static final int LIST_DESCRIPTION_GAP = 8;
+    private int descriptionLineCount = 1;
+    private boolean descriptionTruncated;
     private static final int PREVIEW_TYPE_DEFAULT = 0;
     private static final int PREVIEW_TYPE_WALL = 1;
     private static final int PREVIEW_TYPE_PENDANT = 2;
@@ -100,6 +101,13 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
         int contentWidth = ErydonConfigUi.panelWidth(width) - 48;
         int buttonY = panelTop + panelHeight() - 29;
         int buttonWidth = (contentWidth - 16) / 3;
+        int wrappedLines = ErydonConfigUi.wrap(description().getString(), contentWidth,
+                ErydonConfigUi.BODY_TEXT_SCALE).size();
+        int available = listBottom() - descriptionTop() - LIST_DESCRIPTION_GAP - ROW_HEIGHT;
+        int capacity = Math.max(1, 1 + (available - textRenderer.fontHeight)
+                / ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE));
+        descriptionLineCount = Math.min(Math.max(1, wrappedLines), capacity);
+        descriptionTruncated = wrappedLines > descriptionLineCount;
 
         for (int index = 0; index < LIGHT_ROW_COUNT; index++) {
             final int lightIndex = index;
@@ -110,8 +118,9 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
                     lightLevels[index],
                     value -> lightLevels[lightIndex] = value
             );
-            if (index == 5) lightLevelSliders[index].setTooltip(Tooltip.of(
-                    Text.translatable("option.erydon.light_ceiling_covers.description")));
+            Text details = index == 5 ? Text.translatable("option.erydon.light_ceiling_covers.description")
+                    .append("\n\n").append(description()) : description();
+            lightLevelSliders[index].setDetails(details);
         }
 
         scrollBar = addDrawableChild(new ErydonConfigUi.ScrollBar(
@@ -122,7 +131,7 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
                 this::maxScroll,
                 this::setScrollY,
                 ROW_HEIGHT,
-                Math.max(ROW_HEIGHT, listBottom() - listTop())
+                Paging.step(listBottom() - listTop())
         ));
 
         resetButton = addDrawableChild(new ErydonConfigUi.Button(contentLeft, buttonY, buttonWidth, 20, Text.translatable("button.erydon.reset"), 16, 42, button -> {
@@ -164,6 +173,14 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
         ErydonConfigUi.drawBlackBackground(context, width, height);
         drawPanel(context, mouseX, mouseY, delta);
         super.render(context, mouseX, mouseY, delta);
+        if (mouseX >= listLeft() && mouseX < listRight()) {
+            if (descriptionTruncated && mouseY >= descriptionTop()
+                    && mouseY < descriptionTop() + descriptionHeight()) {
+                context.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(description(), listRight() - listLeft()), mouseX, mouseY);
+            } else if (mouseY >= statusTop() && mouseY < statusTop() + ErydonConfigUi.STATUS_STRIP_HEIGHT) {
+                context.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(super.getNarratedTitle(), listRight() - listLeft()), mouseX, mouseY);
+            }
+        }
     }
 
     @Override
@@ -178,8 +195,8 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         switch (keyCode) {
-            case GLFW.GLFW_KEY_PAGE_UP -> setScrollY(scrollY - Math.max(ROW_HEIGHT, listBottom() - listTop()));
-            case GLFW.GLFW_KEY_PAGE_DOWN -> setScrollY(scrollY + Math.max(ROW_HEIGHT, listBottom() - listTop()));
+            case GLFW.GLFW_KEY_PAGE_UP -> setScrollY(Paging.target(scrollY, listBottom() - listTop(), false));
+            case GLFW.GLFW_KEY_PAGE_DOWN -> setScrollY(Paging.target(scrollY, listBottom() - listTop(), true));
             case GLFW.GLFW_KEY_HOME -> setScrollY(0);
             case GLFW.GLFW_KEY_END -> setScrollY(maxScroll());
             default -> {
@@ -201,11 +218,11 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
         ErydonConfigUi.drawPageTitle(context, title, left + ErydonConfigUi.panelWidth(width) / 2, pageTitleY());
         ErydonConfigUi.drawWrappedScaledText(
                 context,
-                Text.translatable("option.erydon.light_blocks.description"),
+                description(),
                 contentLeft,
                 descriptionTop(),
                 contentWidth,
-                DESCRIPTION_MAX_LINES,
+                descriptionLineCount,
                 ErydonConfigUi.BODY_TEXT_SCALE,
                 ErydonConfigUi.MUTED_TEXT_COLOR
         );
@@ -231,7 +248,7 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
             }
         }
         context.disableScissor();
-        drawServerStatus(context, contentLeft, bottom - 50, contentWidth);
+        drawServerStatus(context, contentLeft, statusTop(), contentWidth);
     }
 
     private void drawLightRow(DrawContext context, Block block, ItemStack iconStack, Text label, int lightLevel, int contentLeft, int rowTop) {
@@ -463,7 +480,7 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
     }
 
     private int listBottom() {
-        return panelTop() + panelHeight() - 53;
+        return statusTop() - 4;
     }
 
     private boolean isInsideList(double mouseX, double mouseY) {
@@ -476,6 +493,21 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
 
     private int maxScroll() {
         return Math.max(0, contentHeight() - (listBottom() - listTop()));
+    }
+
+    /** A whole-row page keeps every slider reachable, including after a partial mouse scroll. */
+    static final class Paging {
+        private Paging() { }
+
+        static int step(int viewportHeight) {
+            return Math.max(ROW_HEIGHT, Math.max(0, viewportHeight) / ROW_HEIGHT * ROW_HEIGHT);
+        }
+
+        static int target(int scrollY, int viewportHeight, boolean forward) {
+            int aligned = forward ? scrollY / ROW_HEIGHT * ROW_HEIGHT
+                    : (scrollY + ROW_HEIGHT - 1) / ROW_HEIGHT * ROW_HEIGHT;
+            return aligned + (forward ? step(viewportHeight) : -step(viewportHeight));
+        }
     }
 
     private void setScrollY(int value) {
@@ -505,18 +537,14 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
     }
 
     private int descriptionHeight() {
-        int lineCount = Math.min(
-                DESCRIPTION_MAX_LINES,
-                Math.max(
-                        1,
-                        ErydonConfigUi.wrap(
-                                Text.translatable("option.erydon.light_blocks.description").getString(),
-                                ErydonConfigUi.panelWidth(width) - 48,
-                                ErydonConfigUi.BODY_TEXT_SCALE
-                        ).size()
-                )
-        );
-        return lineCount * ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE);
+        return textRenderer.fontHeight + (descriptionLineCount - 1) * ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE);
+    }
+
+    private int statusTop() { return panelTop() + panelHeight() - 29 - ErydonConfigUi.STATUS_STRIP_HEIGHT - 4; }
+    private Text description() { return Text.translatable("option.erydon.light_blocks.description"); }
+
+    @Override public Text getNarratedTitle() {
+        return super.getNarratedTitle().copy().append(". ").append(description());
     }
 
     private void saveAndClose() {
@@ -565,6 +593,7 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
     private static final class LightLevelSlider extends ErydonConfigUi.Slider {
         private int lightLevel;
         private final IntConsumer changeListener;
+        private Text details;
 
         private LightLevelSlider(int x, int y, int width, int height, int lightLevel, IntConsumer changeListener) {
             super(x, y, width, height, Text.empty(), normalizedValue(lightLevel));
@@ -577,6 +606,11 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
             return lightLevel;
         }
 
+        private void setDetails(Text details) {
+            this.details = details;
+            updateMessage();
+        }
+
         private void setLightLevel(int lightLevel) {
             this.lightLevel = ErydonConfig.clampLightLevel(lightLevel);
             value = normalizedValue(this.lightLevel);
@@ -586,6 +620,7 @@ public final class ErydonLightBlocksConfigScreen extends ErydonServerConfigScree
         @Override
         protected void updateMessage() {
             setMessage(Text.translatable("option.erydon.light_level.value", lightLevel));
+            if (details != null) setTooltip(Tooltip.of(getMessage().copy().append("\n\n").append(details)));
         }
 
         @Override

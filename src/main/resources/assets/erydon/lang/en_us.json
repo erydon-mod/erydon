@@ -6468,7 +6468,7 @@
     "screen.erydon.texture_gallery.title": "Texture Gallery",
     "screen.erydon.light_blocks.title": "Light Blocks",
     "screen.erydon.inspiration.title": "Inspiration",
-    "screen.erydon.inspiration.subtitle": "Material previews. Browse community builds online.",
+    "screen.erydon.inspiration.subtitle": "Build photographs from the ERYDON website.",
     "text.erydon.or": "or",
     "text.erydon.coming_soon": "Coming soon",
     "text.erydon.scrollbar": "Scrollbar",
@@ -6493,9 +6493,9 @@
     "option.erydon.light_coffered_ceiling": "Ceilings & covers",
     "option.erydon.light_blocks.description": "Set light levels, then Done to save server settings. Loaded blocks update gradually.",
     "option.erydon.light_level.value": "Level %s",
-    "option.erydon.inspiration.4300.description": "ERYDON material preview: Chalstrom, Solistra and Glacium.",
-    "option.erydon.inspiration.2806.description": "ERYDON material preview: Striatus.",
-    "option.erydon.inspiration.1440.description": "ERYDON material preview: Glacium and Chalstrom.",
+    "option.erydon.inspiration.4300.description": "Classical façade and formal gardens.",
+    "option.erydon.inspiration.2806.description": "A columned hall with patterned stone and silver inlay.",
+    "option.erydon.inspiration.1440.description": "Classical sculpture beside the pool.",
     "option.erydon.gallery.aganite.description": "From agate + -ite: a vivid, polished gemstone texture. Based on agate gemstones.",
     "option.erydon.gallery.aterzon.description": "From Lat. ater = black + zone = band: a black striped stone. Based on Panda Marble.",
     "option.erydon.gallery.borealis.description": "From Lat. borealis = northern: a cold stone with polar light. Based on labradorite.",
@@ -11461,5 +11461,9 @@
     "message.erydon.ektabron.diameter": "Diameter: %s blocks",
     "message.erydon.ektabron.items": "Need %s Ektabron pieces for this layer.",
     "message.erydon.ektabron.unloaded": "Load the whole Ektabron before resizing.",
-    "search.erydon.ektabron": "expandable plinth expanding plinth circular plinth round base pedestal carved reeded fluted stackable resizable"
+    "search.erydon.ektabron": "expandable plinth expanding plinth circular plinth round base pedestal carved reeded fluted stackable resizable",
+    "screen.erydon.inspiration.credits": "Builds and photographs by Oliver. Foliage and lanterns: Conquest. Roofs: Mythrais.",
+    "button.erydon.metrakron": "Metrakron",
+    "button.erydon.lithotheca_soon": "Lithotheca · Available soon",
+    "screen.erydon.help.lithotheca_soon": "A Creative block library and extended hotbar for the ERYDON Collection. Planned for December alongside the ERYDON update."
 }
