@@ -14,6 +14,10 @@ tasks.register('verifyWideArches', JavaExec) {
     maxHeapSize = '3G'
     systemProperty 'erydon.arch.sharePropertyMaps', providers.gradleProperty('erydon.arch.sharePropertyMaps').getOrElse('true')
     systemProperty 'erydon.arch.metadataSample', providers.gradleProperty('erydon.arch.metadataSample').getOrElse('0')
+    systemProperty 'erydon.perf.share_arch_shape_transforms',
+            providers.gradleProperty('erydon.perf.share_arch_shape_transforms').getOrElse('true')
+    systemProperty 'erydon.perf.verify_arch_shape_transforms',
+            providers.gradleProperty('erydon.perf.verify_arch_shape_transforms').getOrElse('false')
     if (providers.gradleProperty('erydon.arch.fullStartup').map { it.toBoolean() }.getOrElse(false)) {
         maxHeapSize = '8G'
         systemProperty 'erydon.arch.fullStartup', 'true'

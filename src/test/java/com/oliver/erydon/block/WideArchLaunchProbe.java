@@ -45,6 +45,10 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
     @Override public void onPreLaunch() {
         try {
             SharedConstants.createGameVersion(); Bootstrap.initialize();
+            if (Boolean.getBoolean("erydon.perf.verify_arch_shape_transforms")) {
+                verifyArchShapeTransforms();
+                System.exit(0);
+            }
             int sampleOwners = Integer.getInteger("erydon.arch.metadataSample", 0);
             if (sampleOwners != 0) {
                 sampleArchMetadata(sampleOwners);
@@ -129,6 +133,40 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
             System.out.println("ERYDON_WIDE_ARCHES_OK cases=" + cases);
             System.exit(0);
         } catch (Throwable failure) { failure.printStackTrace(); System.exit(1); }
+    }
+
+    private static void verifyArchShapeTransforms() {
+        require(ArchShapeTransformSharing.ENABLED, "Enable shared arch transforms to verify them");
+        ArchRomanesqueBlock[] blocks = {
+                new ArchRomanesqueBlock(AbstractBlock.Settings.create().nonOpaque()),
+                new ArchModernBlock(AbstractBlock.Settings.create().nonOpaque()),
+                new ArchGothicBlock(AbstractBlock.Settings.create().nonOpaque())
+        };
+        int checked = 0;
+        for (ArchRomanesqueBlock block : blocks) {
+            for (Arrangement arrangement : Arrangement.values()) {
+                // Wide and void states bypass the changed transforms.
+                if (arrangement.isWide() || arrangement.isVoid()) continue;
+                BlockState state = block.getDefaultState().with(ARRANGEMENT, arrangement);
+                for (Direction facing : Direction.Type.HORIZONTAL) {
+                    for (boolean reflected : new boolean[]{false, true}) {
+                        BlockState key = state.with(FACING, facing).with(REFLECTED, reflected);
+                        var collision = block.getCollisionShape(key, EmptyBlockView.INSTANCE, BlockPos.ORIGIN,
+                                net.minecraft.block.ShapeContext.absent());
+                        var outline = block.getOutlineShape(key, EmptyBlockView.INSTANCE, BlockPos.ORIGIN,
+                                net.minecraft.block.ShapeContext.absent());
+                        require(collision == outline, "Outline and collision no longer reuse the same transformed shape");
+                        if (block.getClass() == ArchRomanesqueBlock.class && reflected) {
+                            var unreflected = block.getCollisionShape(key.with(REFLECTED, false),
+                                    EmptyBlockView.INSTANCE, BlockPos.ORIGIN, net.minecraft.block.ShapeContext.absent());
+                            require(unreflected == collision, "Authored Romanesque reflection changed its collision");
+                        }
+                        checked++;
+                    }
+                }
+            }
+        }
+        System.out.println("ERYDON_SHARED_ARCH_TRANSFORMS_OK keys=" + checked);
     }
 
     private void compareApprovedShape(BlockState state) {

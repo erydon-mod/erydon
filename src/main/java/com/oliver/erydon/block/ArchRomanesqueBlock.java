@@ -1519,6 +1519,9 @@ public class ArchRomanesqueBlock extends HorizontalFacingBlock implements Waterl
         Arrangement arrangement = state.get(ARRANGEMENT);
 
         boolean authoredRomanesque = getClass() == ArchRomanesqueBlock.class;
+        if (authoredRomanesque && ArchShapeTransformSharing.ENABLED) {
+            return SharedAuthoredTransforms.shape(arrangement, facing);
+        }
         boolean reflected = state.get(REFLECTED) && !authoredRomanesque;
         int idx = shapeCacheIndex(arrangement, facing, reflected);
         VoxelShape cached = SHAPE_CACHE[idx];
@@ -1575,6 +1578,40 @@ public class ArchRomanesqueBlock extends HorizontalFacingBlock implements Waterl
         rotated = rotated.simplify();
         SHAPE_CACHE[idx] = rotated;
         return rotated;
+    }
+
+    private static final class SharedAuthoredTransforms {
+        private static final VoxelShape[] SHAPES = new VoxelShape[Arrangement.values().length * 4];
+
+        static VoxelShape shape(Arrangement arrangement, Direction facing) {
+            int northIndex = arrangement.ordinal() * 4;
+            int index = northIndex + facingIndex(facing);
+            VoxelShape cached = ArchShapeTransformSharing.shapeAt(SHAPES, index);
+            if (cached != null) return cached;
+            synchronized (SHAPES) {
+                cached = ArchShapeTransformSharing.shapeAt(SHAPES, index);
+                if (cached != null) return cached;
+
+                VoxelShape north = ArchShapeTransformSharing.shapeAt(SHAPES, northIndex);
+                if (north == null) {
+                    north = RomanesqueArchInteractionShapes.north(arrangement);
+                    if (ArchShapeTransformSharing.VERIFY) {
+                        ArchShapeTransformSharing.verifyEquivalent(north,
+                                RomanesqueArchInteractionShapes.north(arrangement), "romanesque " + arrangement + " north");
+                    }
+                    ArchShapeTransformSharing.publish(SHAPES, northIndex, north);
+                }
+                if (index == northIndex) return north;
+                // Use the exact old per-box turn sequence; the last facing's voxel grid is not an input.
+                VoxelShape result = rotateAuthoredShape(north, facing);
+                if (ArchShapeTransformSharing.VERIFY) {
+                    VoxelShape reference = rotateAuthoredShape(RomanesqueArchInteractionShapes.north(arrangement), facing);
+                    ArchShapeTransformSharing.verifyEquivalent(result, reference, "romanesque " + arrangement + " " + facing);
+                }
+                ArchShapeTransformSharing.publish(SHAPES, index, result);
+                return result;
+            }
+        }
     }
 
     private static VoxelShape getCornerShape(Corner corner, boolean flip) {

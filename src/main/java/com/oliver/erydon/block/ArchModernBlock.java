@@ -68,11 +68,24 @@ public class ArchModernBlock extends ArchRomanesqueBlock {
         Arrangement arrangement = state.get(ARRANGEMENT);
         boolean reflected = state.get(REFLECTED);
         int index = shapeCacheIndex(arrangement, facing, reflected);
+        if (ArchShapeTransformSharing.ENABLED) {
+            return SharedTransforms.GEOMETRY.shape(arrangement, facing, facingTurns(facing), reflected, index);
+        }
         VoxelShape cached = MODERN_SHAPE_CACHE[index];
         if (cached != null) {
             return cached;
         }
 
+        VoxelShape rotated = rotateShapeY(northShape(arrangement), facingTurns(facing));
+        if (reflected) {
+            rotated = reflectWorldShape(rotated, facing, arrangement.hasTopLarge());
+        }
+        rotated = rotated.simplify();
+        MODERN_SHAPE_CACHE[index] = rotated;
+        return rotated;
+    }
+
+    private static VoxelShape northShape(Arrangement arrangement) {
         VoxelShape shape = SHAPE_EMPTY;
         shape = VoxelShapes.union(shape, modernCornerShape(arrangement.corner(), arrangement.cornerFlip()));
         shape = VoxelShapes.union(shape, modernSideShape(arrangement.sideL(), false));
@@ -82,14 +95,12 @@ public class ArchModernBlock extends ArchRomanesqueBlock {
         if (arrangement.hasTopLarge()) {
             shape = VoxelShapes.union(shape, SHAPE_TOP_LARGE);
         }
+        return shape;
+    }
 
-        VoxelShape rotated = rotateShapeY(shape, facingTurns(facing));
-        if (reflected) {
-            rotated = reflectWorldShape(rotated, facing, arrangement.hasTopLarge());
-        }
-        rotated = rotated.simplify();
-        MODERN_SHAPE_CACHE[index] = rotated;
-        return rotated;
+    private static final class SharedTransforms {
+        static final ArchShapeTransformSharing.Legacy GEOMETRY = new ArchShapeTransformSharing.Legacy(
+                "modern", MODERN_SHAPE_CACHE, ArchModernBlock::northShape, ArchModernBlock::rotateShape90Y);
     }
 
     private static VoxelShape modernCornerShape(Corner corner, boolean flip) {
