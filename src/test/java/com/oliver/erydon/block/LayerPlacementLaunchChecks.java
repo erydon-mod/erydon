@@ -20,10 +20,13 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShapes;
+import net.minecraft.world.EmptyBlockView;
 import net.minecraft.world.World;
 
 import java.lang.reflect.Field;
@@ -32,6 +35,22 @@ import java.util.List;
 /** Real paid block/item placement, including the fallback used while sneaking. */
 public final class LayerPlacementLaunchChecks {
     private LayerPlacementLaunchChecks() { }
+
+    private static void verifyMultifaceTargetShapes(Block block) {
+        var targetPost = Block.createCuboidShape(6, 0, 6, 10, 16, 10);
+        var view = EmptyBlockView.INSTANCE;
+        var pos = BlockPos.ORIGIN;
+        for (BlockState state : block.getStateManager().getStates()) {
+            var expected = VoxelShapes.union(state.getCollisionShape(view, pos), targetPost);
+            var outline = state.getOutlineShape(view, pos);
+            require(!VoxelShapes.matchesAnywhere(expected, outline, BooleanBiFunction.NOT_SAME),
+                    "A multiface targeting outline changed: " + state);
+            require(outline == state.getRaycastShape(view, pos)
+                            && outline == state.cycle(Properties.WATERLOGGED).getOutlineShape(view, pos),
+                    "A multiface targeting shape was rebuilt per query");
+        }
+        System.out.println("ERYDON_MULTIFACE_TARGET_SHAPES_OK states=" + block.getStateManager().getStates().size());
+    }
 
     public static void run() throws Exception {
         List<Block> blocks = List.of(new HorizontalSliceBlock(Block.Settings.copy(Blocks.STONE)),
@@ -49,6 +68,9 @@ public final class LayerPlacementLaunchChecks {
                     ? new ErydonLayerItem(block, new Item.Settings())
                     : new ErydonBlockItem(block, new Item.Settings()));
             block.getStateManager().getStates().forEach(BlockState::initShapeCache);
+            if (block instanceof LayerMultifaceBlock && Boolean.parseBoolean(System.getProperty("erydon.perf.share_light_layer_shapes", "true"))) {
+                verifyMultifaceTargetShapes(block);
+            }
         }
         var world = CorniceAssemblyLaunchChecks.world();
         TestPlayer player = DoubleColumnRepairLaunchProbe.allocate(TestPlayer.class);

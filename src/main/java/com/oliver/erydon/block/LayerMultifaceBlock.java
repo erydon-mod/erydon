@@ -45,6 +45,7 @@ public class LayerMultifaceBlock extends Block implements Waterloggable {
 
     // Combined shapes for a 6-bit mask (0..63) at each layer thickness
     private static final VoxelShape[][] SHAPES = new VoxelShape[64][8];
+    private static final boolean SHARE_TARGET_SHAPES = Boolean.parseBoolean(System.getProperty("erydon.perf.share_light_layer_shapes", "true"));
 
     /**
      * Raycast helper shape:
@@ -143,17 +144,36 @@ public class LayerMultifaceBlock extends Block implements Waterloggable {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return VoxelShapes.union(shapeFor(state), TARGET_POST);
+        return targetingShape(state);
     }
 
     @Override
     public VoxelShape getRaycastShape(BlockState state, BlockView world, BlockPos pos) {
-        return VoxelShapes.union(shapeFor(state), TARGET_POST);
+        return targetingShape(state);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         return shapeFor(state);
+    }
+
+    private static VoxelShape targetingShape(BlockState state) {
+        return SHARE_TARGET_SHAPES ? TargetShapes.SHAPES[faceMask(state)][state.get(LAYERS) - 1]
+                : VoxelShapes.union(shapeFor(state), TARGET_POST);
+    }
+
+    private static final class TargetShapes {
+        private static final VoxelShape[][] SHAPES = makeShapes();
+
+        private static VoxelShape[][] makeShapes() {
+            VoxelShape[][] targets = new VoxelShape[64][8];
+            for (int mask = 0; mask < targets.length; mask++) {
+                for (int layers = 0; layers < targets[mask].length; layers++) {
+                    targets[mask][layers] = VoxelShapes.union(LayerMultifaceBlock.SHAPES[mask][layers], TARGET_POST);
+                }
+            }
+            return targets;
+        }
     }
 
     private static VoxelShape shapeFor(BlockState state) {

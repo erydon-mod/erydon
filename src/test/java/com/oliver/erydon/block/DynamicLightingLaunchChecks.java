@@ -9,6 +9,12 @@ import net.minecraft.block.Blocks;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.function.BooleanBiFunction;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
+import net.minecraft.world.EmptyBlockView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,11 +25,12 @@ public final class DynamicLightingLaunchChecks {
 
     private DynamicLightingLaunchChecks() { }
 
-    public static void run() {
+    public static void run() throws ReflectiveOperationException {
         var snapshot = ErydonConfig.serverSettings();
         boolean mirrored = ErydonConfig.hasServerSettingsMirror();
         boolean editable = ErydonConfig.canEditServerSettings();
         var modern = register("modern", new LightBlock(settings().luminance(LightBlock::luminance)));
+        if (Boolean.parseBoolean(System.getProperty("erydon.perf.share_light_layer_shapes", "true"))) verifyModernShapes(modern);
         var wall = register("wall", new WallLightBlock(settings().luminance(LightBlock::luminance)));
         var pendant = register("pendant", new LightPendantBlock(settings().luminance(LightPendantBlock::luminance)));
         var halo = register("halo", new LightPendantHaloBlock(settings().luminance(LightPendantHaloBlock::luminance)));
@@ -81,6 +88,25 @@ public final class DynamicLightingLaunchChecks {
                 "Published Low state names changed");
         System.out.println("ERYDON_DYNAMIC_LIGHTING_OK sameRegisteredStates=" + checked
                 + " families=6 coverCarrier=true lowBright=13/15 vanillaUnchanged=true queueSelection=true");
+    }
+
+    private static void verifyModernShapes(LightBlock modern) throws ReflectiveOperationException {
+        var authored = LightBlock.class.getDeclaredMethod("makeModernShape",
+                Direction.class, LightBlock.Part.class, LightBlock.Bracket.class);
+        authored.setAccessible(true);
+        for (BlockState state : modern.getStateManager().getStates()) {
+            var expected = (VoxelShape) authored.invoke(null, state.get(LightBlock.FACING),
+                    state.get(LightBlock.PART), state.get(LightBlock.BRACKET));
+            VoxelShape actual = state.getOutlineShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN);
+            require(!VoxelShapes.matchesAnywhere(expected, actual, BooleanBiFunction.NOT_SAME),
+                    "A Modern light outline changed: " + state);
+            var other = state.cycle(LightBlock.STYLE).cycle(LightBlock.LIT).cycle(LightBlock.FRAME);
+            require(actual == other.getOutlineShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN),
+                    "A Modern light rebuilt identical geometry");
+            require(actual == state.getCollisionShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN),
+                    "A Modern light's registered collision and outline differ");
+        }
+        System.out.println("ERYDON_MODERN_LIGHT_SHAPES_OK states=" + modern.getStateManager().getStates().size());
     }
 
     private static int authored(BlockState state) {

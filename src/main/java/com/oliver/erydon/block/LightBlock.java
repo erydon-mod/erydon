@@ -48,6 +48,7 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
     public static final EnumProperty<Style> STYLE = EnumProperty.of("style", Style.class);
     public static final BooleanProperty LIT = Properties.LIT;
 
+    private static final boolean SHARE_MODERN_SHAPES = Boolean.parseBoolean(System.getProperty("erydon.perf.share_light_layer_shapes", "true"));
     private static final ThreadLocal<Boolean> REFLOWING = ThreadLocal.withInitial(() -> false);
     private final Layout layout;
 
@@ -413,13 +414,40 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
         }
 
         Direction facing = state.get(FACING);
-        VoxelShape body = switch (state.get(PART)) {
+        Part part = state.get(PART);
+        Bracket bracket = state.get(BRACKET);
+        return SHARE_MODERN_SHAPES ? ModernShapes.SHAPES[facing.getHorizontal()][part.ordinal()][bracket.ordinal()]
+                : makeModernShape(facing, part, bracket);
+    }
+
+    /** Wall mounting keeps its separate support-sensitive shape path. */
+    private static final class ModernShapes {
+        private static final VoxelShape[][][] SHAPES = makeShapes();
+
+        private static VoxelShape[][][] makeShapes() {
+            Part[] parts = Part.values();
+            Bracket[] brackets = Bracket.values();
+            VoxelShape[][][] shapes = new VoxelShape[4][parts.length][brackets.length];
+            for (Direction facing : Direction.Type.HORIZONTAL) {
+                for (Part part : parts) {
+                    for (Bracket bracket : brackets) {
+                        shapes[facing.getHorizontal()][part.ordinal()][bracket.ordinal()] =
+                                makeModernShape(facing, part, bracket);
+                    }
+                }
+            }
+            return shapes;
+        }
+    }
+
+    private static VoxelShape makeModernShape(Direction facing, Part part, Bracket bracketType) {
+        VoxelShape body = switch (part) {
             case SINGLE -> shapeForFacing(facing, SMALL_BODY_SHAPE_NORTH, SMALL_BODY_SHAPE_EAST, SMALL_BODY_SHAPE_SOUTH, SMALL_BODY_SHAPE_WEST);
             case TOP -> shapeForFacing(facing, LARGE_END_TOP_SHAPE_NORTH, LARGE_END_TOP_SHAPE_EAST, LARGE_END_TOP_SHAPE_SOUTH, LARGE_END_TOP_SHAPE_WEST);
             case MIDDLE -> shapeForFacing(facing, LARGE_MID_SHAPE_NORTH, LARGE_MID_SHAPE_EAST, LARGE_MID_SHAPE_SOUTH, LARGE_MID_SHAPE_WEST);
             case BOTTOM -> shapeForFacing(facing, LARGE_END_BOTTOM_SHAPE_NORTH, LARGE_END_BOTTOM_SHAPE_EAST, LARGE_END_BOTTOM_SHAPE_SOUTH, LARGE_END_BOTTOM_SHAPE_WEST);
         };
-        VoxelShape bracket = switch (state.get(BRACKET)) {
+        VoxelShape bracket = switch (bracketType) {
             case NONE -> VoxelShapes.empty();
             case FULL -> shapeForFacing(facing, BRACKET_FULL_SHAPE_NORTH, BRACKET_FULL_SHAPE_EAST, BRACKET_FULL_SHAPE_SOUTH, BRACKET_FULL_SHAPE_WEST);
             case HALF_TOP -> shapeForFacing(facing, BRACKET_HALF_TOP_SHAPE_NORTH, BRACKET_HALF_TOP_SHAPE_EAST, BRACKET_HALF_TOP_SHAPE_SOUTH, BRACKET_HALF_TOP_SHAPE_WEST);
