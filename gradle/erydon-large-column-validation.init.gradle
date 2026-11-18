@@ -1,16 +1,29 @@
 // Standalone validation keeps its outputs separate from other active development tasks.
+// Output isolation alone still shares incremental cleanup history with ordinary builds.
+if (gradle.startParameter.projectCacheDir == null) {
+    throw new GradleException('Large-column validation requires --project-cache-dir .gradle/large-column-validation/project-cache')
+}
 gradle.beforeProject { project ->
     project.layout.buildDirectory.set(new File(project.projectDir, '.gradle/large-column-validation/build'))
     project.afterEvaluate {
+        // Loom may have fixed Java output locations before the build directory changed.
+        project.sourceSets.each { sourceSet ->
+            def compile = project.tasks.named(sourceSet.compileJavaTaskName, org.gradle.api.tasks.compile.JavaCompile)
+            compile.configure {
+                destinationDirectory.set(project.layout.buildDirectory.dir("classes/java/${sourceSet.name}"))
+            }
+            sourceSet.output.classesDirs.setFrom(compile.flatMap { it.destinationDirectory })
+        }
         project.tasks.register('verifyLargeColumnRepair', JavaExec) {
             group = 'verification'
             description = 'Checks large-column breaking, deferred repair, recalc and section transforms under Fabric.'
-            dependsOn project.tasks.named('testClasses')
-            classpath = project.sourceSets.test.runtimeClasspath
+            dependsOn project.tasks.named('testClasses'), project.tasks.named('configureLaunch')
+            def fixture = project.layout.buildDirectory.dir('large-column-probe')
+            classpath = project.sourceSets.test.runtimeClasspath + project.files(fixture.map { it.dir('probe-mod') })
             mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
             javaLauncher = project.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
-            maxHeapSize = '2G'
-            def fixture = project.layout.buildDirectory.dir('large-column-probe')
+            maxHeapSize = project.providers.gradleProperty('erydon.largeColumnProbeHeap').getOrElse('2G')
+            jvmArgs '-Djava.awt.headless=true'
             // Optional named/remapped Axiom + client API classes. No external mod is initialised.
             def axiomClasses = project.providers.gradleProperty('erydon.largeColumnTestMods')
             if (axiomClasses.isPresent()) classpath += project.files(fixture.map { it.dir('axiom-classes') })
@@ -41,6 +54,20 @@ gradle.beforeProject { project ->
                 systemProperty 'fabric.development', 'true'
                 systemProperty 'fabric.addMods', extraMods.join(File.pathSeparator)
                 systemProperty 'erydon.large_column_test.axiom', axiomClasses.isPresent()
+                def gameJar = classpath.files.find { candidate ->
+                    if (!candidate.name.startsWith('minecraft-merged-') || !candidate.name.endsWith('.jar')) return false
+                    def archive = new java.util.jar.JarFile(candidate)
+                    try { return archive.getEntry('net/minecraft/client/main/Main.class') != null }
+                    finally { archive.close() }
+                }
+                if (gameJar == null) throw new GradleException('The named Minecraft client archive is missing from the column probe classpath')
+                systemProperty 'fabric.gameJarPath', gameJar.absolutePath
+                if (System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT).contains('windows')) {
+                    def argumentFile = new File(root, 'launch-classpath.args')
+                    argumentFile.setText('-classpath\n"' + classpath.asPath.replace('\\', '\\\\').replace('"', '\\"') + '"\n', 'UTF-8')
+                    classpath = project.files()
+                    jvmArgs '@' + argumentFile.absolutePath
+                }
                 args '--gameDir', root.absolutePath, '--version', '1.20.1', '--accessToken', '0'
             }
         }

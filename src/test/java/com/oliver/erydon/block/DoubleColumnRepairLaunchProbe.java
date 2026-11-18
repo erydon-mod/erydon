@@ -9,6 +9,7 @@ import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.command.argument.BlockStateArgument;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.BlockMirror;
@@ -87,8 +88,10 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
             partial.setBlockState(BlockPos.ORIGIN,Blocks.STONE.getDefaultState(),Block.NOTIFY_ALL);
             settle(partial);
             require(partial.getBlockState(BlockPos.ORIGIN).isOf(Blocks.STONE),"Repair overwrote an occupied corner");
-            require(partial.getBlockState(new BlockPos(1,0,1)).get(SECTION)==Section.BASE_LOWER,
-                    "A missing anchor prevented repair"); cases++;
+            require(partial.getBlockState(new BlockPos(1,0,1)).get(SECTION)==Section.SHAFT,
+                    "An incomplete base retained a decorative section");
+            require(partial.getBlockState(BlockPos.ORIGIN.up()).get(SECTION)==Section.BASE_LOWER,
+                    "A missing anchor prevented repair of the intact run above it"); cases++;
             TestWorld adjacent=world(); column(adjacent,BlockPos.ORIGIN,6,false);
             column(adjacent,new BlockPos(2,0,0),6,false);
             // An overlapping cell belongs to a different anchor and must be left alone.
@@ -105,6 +108,10 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
                     "Recalc treated an unloaded edge as air");
             settle(unloaded);
             require(unloaded.states.equals(before),"Unloaded edge mutated the column"); cases++;
+            var unloadedScan = scan(unloaded, new BlockPos(15, 0, 0), 6);
+            require(unloadedScan.rebuiltClusters() == 0 && unloadedScan.unloadedEdgeClusters() == 1
+                            && unloadedScan.touchedBlocks() == 12 && unloaded.states.equals(before),
+                    "Command silently omitted or repeatedly counted the loaded part of an unloaded column"); cases++;
             TestWorld halo=world(); column(halo,new BlockPos(13,0,0),6,true);
             halo.unloadedChunkX=1;
             before=Map.copyOf(halo.states);
@@ -117,6 +124,7 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
                     "Oversized recalc was not bounded");
             require(oversized.states.equals(before),"Oversized recalc partially changed the column"); cases++;
             commandScans();
+            commandEdits();
             transforms();
             if (Boolean.getBoolean("erydon.large_column_test.axiom"))
                 cases+=DoubleColumnAxiomLaunchChecks.run(block);
@@ -160,6 +168,91 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
                         && state.get(CAPITAL) == ColumnBlock.CapitalStyle.NONE),
                 "Queued /recalc reset the selected large-column styles");
         cases++;
+    }
+
+    /** Commands replace individual cells; they do not call the player's whole-section onBreak. */
+    private void commandEdits() throws Exception {
+        for (BlockPos origin : List.of(BlockPos.ORIGIN, new BlockPos(15, 0, 15))) {
+            for (int cut : new int[]{0, 1, 4, 8, 9}) for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
+                for (boolean explicitRecalc : new boolean[]{false, true}) {
+                    TestWorld world = world();
+                    column(world, origin, 10, false);
+                    settle(world);
+                    BlockPos hole = origin.add(x, cut, z);
+                    // Actual shared command writer, before the command's later neighbour notifications.
+                    commandAir(world, hole);
+                    if (explicitRecalc) {
+                        world.scheduled.clear(); // Prove recalc works without waiting for automatic repair.
+                        var scan = scan(world, origin, 10);
+                        require(scan.rebuiltClusters() == 1 && scan.touchedBlocks() == 39
+                                        && scan.skippedClusters() == 0,
+                                "Single-cell command repair omitted or double-counted surviving pieces");
+                    } else settle(world);
+                    require(world.states.size() == 39 && world.getBlockState(hole).isAir(),
+                            "Single-cell command repair filled the hole or removed other cells");
+                    assertCutLayout(world, origin, 10, cut);
+                    Map<BlockPos, BlockState> repaired = Map.copyOf(world.states);
+                    var repeated = scan(world, origin, 10);
+                    require(repeated.rebuiltClusters() == 1 && repeated.touchedBlocks() == 39
+                                    && world.states.equals(repaired),
+                            "Recalc of a damaged column was not idempotent");
+                    cases++;
+                }
+            }
+            TestWorld world = world(); column(world, origin, 10, false); settle(world);
+            for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++)
+                commandAir(world, origin.add(x, 4, z));
+            settle(world); // The complete 2x2 /fill deletion must repair without /recalc.
+            require(world.states.size() == 36, "Whole-plane command removal changed other cells");
+            assertCutLayout(world, origin, 10, 4);
+            Map<BlockPos, BlockState> repaired = Map.copyOf(world.states);
+            var scan = scan(world, origin, 10);
+            require(scan.rebuiltClusters() == 2 && scan.touchedBlocks() == 36
+                            && scan.skippedClusters() == 0 && world.states.equals(repaired),
+                    "A whole-plane gap did not report the two already-settled components");
+            cases++;
+        }
+    }
+
+    private void commandAir(TestWorld world, BlockPos pos) {
+        require(new BlockStateArgument(Blocks.AIR.getDefaultState(), Set.of(), null)
+                        .setBlockState(world, pos, Block.NOTIFY_LISTENERS),
+                "Vanilla command writer failed to remove the selected cell");
+    }
+
+    private ClusterRecalcSupport.ScanOutcome scan(TestWorld world, BlockPos origin, int height) {
+        var scan = ClusterRecalcSupport.stagedBox(world, new ClusterRecalcSupport.Box(
+                origin.getX(), origin.getY(), origin.getZ(), origin.getX() + 1,
+                origin.getY() + height - 1, origin.getZ() + 1));
+        int ticks = 0;
+        while (!scan.isComplete()) {
+            require(++ticks < 100, "Damaged-column command scan did not finish");
+            scan.advance(1, 1);
+        }
+        return scan.outcome();
+    }
+
+    private void assertCutLayout(TestWorld world, BlockPos origin, int height, int cut) {
+        for (int y = 0; y < height; y++) for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
+            BlockState state = world.getBlockState(origin.add(x, y, z));
+            if (!state.isOf(block)) continue;
+            Section expected = Section.SHAFT;
+            if (y != cut) {
+                int first = y < cut ? 0 : cut + 1, last = y < cut ? cut - 1 : height - 1;
+                if (last - first + 1 >= 4) {
+                    expected = y == first ? Section.BASE_LOWER : y == first + 1 ? Section.BASE_UPPER
+                            : y == last ? Section.CAPITAL_UPPER : y == last - 1 ? Section.CAPITAL_LOWER : Section.SHAFT;
+                } else if (first == 0 && last >= 1 && y <= 1) {
+                    expected = y == 0 ? Section.BASE_LOWER : Section.BASE_UPPER;
+                } else if (last == height - 1 && first <= height - 2 && y >= height - 2) {
+                    expected = y == height - 2 ? Section.CAPITAL_LOWER : Section.CAPITAL_UPPER;
+                }
+            }
+            require(state.get(SECTION) == expected, "Command left a damaged layer or neighbouring end misclassified at "
+                    + origin.add(x, y, z) + ": expected " + expected + ", got " + state.get(SECTION));
+            require(state.get(BASE) == ColumnBlock.BaseStyle.NARROW && state.get(CAPITAL) == ColumnBlock.CapitalStyle.NONE,
+                    "Command repair reset the selected styles");
+        }
     }
 
     private void transforms() throws Exception {

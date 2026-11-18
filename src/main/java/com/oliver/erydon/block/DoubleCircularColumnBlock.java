@@ -195,30 +195,43 @@ public final class DoubleCircularColumnBlock extends Block implements ClusterReb
 
     /** A missing corner must not cause an adjacent column to become this column's anchor. */
     BlockState layerState(BlockView view, BlockPos origin) {
+        return layerState(view, origin, false);
+    }
+
+    private BlockState layerState(BlockView view, BlockPos origin, boolean requireComplete) {
         BlockState member = Blocks.AIR.getDefaultState();
+        boolean complete = true;
         for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
             BlockState state = loadedState(view, origin.add(x, 0, z));
             if (state == null) return null;
-            if (!member.isOf(this) && belongsToLayer(state, x, z)) member = state;
+            if (belongsToLayer(state, x, z)) {
+                if (!member.isOf(this)) member = state;
+            } else complete = false;
         }
-        return member;
+        return requireComplete && !complete ? Blocks.AIR.getDefaultState() : member;
     }
 
     /** Three layers each way suffice to identify both two-high ends; no full-height scan. */
     Section resolvedSection(BlockView view, BlockPos origin) {
-        BlockState current = layerState(view, origin);
-        if (current == null || !current.isOf(this)) return null;
+        BlockState current = layerState(view, origin, true);
+        if (current == null) return null;
+        if (!current.isOf(this)) {
+            // Keep deliberately removed cells empty. Surviving quarters are an
+            // incomplete shaft layer, not a complete decorative section or bridge.
+            BlockState partial = layerState(view, origin);
+            return partial != null && partial.isOf(this) ? Section.SHAFT : null;
+        }
         int below = 0, above = 0;
         BlockState belowState = null, aboveState = null;
         for (int distance = 1; distance <= 3; distance++) {
-            BlockState next = layerState(view, origin.down(distance));
+            BlockState next = layerState(view, origin.down(distance), true);
             if (next == null) return null;
             if (!next.isOf(this)) break;
             if (distance == 1) belowState = next;
             below++;
         }
         for (int distance = 1; distance <= 3; distance++) {
-            BlockState next = layerState(view, origin.up(distance));
+            BlockState next = layerState(view, origin.up(distance), true);
             if (next == null) return null;
             if (!next.isOf(this)) break;
             if (distance == 1) aboveState = next;
@@ -309,7 +322,7 @@ public final class DoubleCircularColumnBlock extends Block implements ClusterReb
             BlockPos layer = direction == Direction.DOWN ? origin : origin.up();
             while (true) {
                 BlockState row = layerState(world, layer);
-                if (row == null) return new ClusterRecalcResult(members, RecalcStatus.UNLOADED_EDGE);
+                if (row == null) return unloadedResult(world, origin);
                 if (!row.isOf(this)) break;
                 layers.add(layer);
                 for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
@@ -333,6 +346,30 @@ public final class DoubleCircularColumnBlock extends Block implements ClusterReb
         }
         applyUpdates(world, updates);
         return new ClusterRecalcResult(members, true);
+    }
+
+    private ClusterRecalcResult unloadedResult(World world, BlockPos origin) {
+        // A completely preflighted row is unavailable, but the command must still
+        // report the loaded pieces once rather than discard an empty result.
+        Set<BlockPos> loadedMembers = new LinkedHashSet<>();
+        for (Direction direction : new Direction[]{Direction.DOWN, Direction.UP}) {
+            BlockPos layer = direction == Direction.DOWN ? origin : origin.up();
+            while (true) {
+                boolean found = false;
+                for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
+                    BlockPos cell = layer.add(x, 0, z);
+                    if (belongsToLayer(loadedState(world, cell), x, z)) {
+                        found = true;
+                        if (loadedMembers.size() >= ClusterRecalcSafety.MAX_CLUSTER_BLOCKS)
+                            return new ClusterRecalcResult(loadedMembers, RecalcStatus.UNLOADED_EDGE);
+                        loadedMembers.add(cell);
+                    }
+                }
+                if (!found) break;
+                layer = layer.offset(direction);
+            }
+        }
+        return new ClusterRecalcResult(loadedMembers, RecalcStatus.UNLOADED_EDGE);
     }
 
     @Override public void onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
