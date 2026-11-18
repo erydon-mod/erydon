@@ -3,10 +3,13 @@ package com.oliver.erydon.state;
 import com.google.common.collect.ForwardingTable;
 import com.google.common.collect.ImmutableTable;
 import com.google.common.collect.Table;
+import com.oliver.erydon.block.ArchRomanesqueBlock;
+import com.oliver.erydon.block.ArchRomanesqueBlock.Arrangement;
 import net.minecraft.state.property.Property;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -35,7 +38,7 @@ public final class ArchStateTransitions<S> extends ForwardingTable<Property<?>, 
     @Override public S get(Object row, Object column) {
         for (int i = 0; i < index.properties.size(); i++) {
             if (!index.properties.get(i).equals(row)) continue;
-            int next = index.values.get(i).indexOf(column);
+            int next = index.valueIndex(i, column);
             if (next < 0) return null;
             int current = state / index.strides[i] % index.values.get(i).size();
             return next == current ? null : index.destination(state + (next-current) * index.strides[i]);
@@ -58,30 +61,59 @@ public final class ArchStateTransitions<S> extends ForwardingTable<Property<?>, 
 
     private record Factory<S>(WeakReference<Map<Map<Property<?>, Comparable<?>>, S>> source, Index<S> index) { }
 
+    private static final class ArrangementLookup {
+        private static final int[] INDEXES = create();
+
+        private static int[] create() {
+            // EnumProperty may enumerate values in a different order from Enum.ordinal().
+            int[] indexes = new int[Arrangement.values().length];
+            Arrays.fill(indexes, -1);
+            int index = 0;
+            for (Arrangement value : ArchRomanesqueBlock.ARRANGEMENT.getValues()) {
+                indexes[value.ordinal()] = index++;
+            }
+            return indexes;
+        }
+    }
+
     private static final class Index<S> {
         final List<Property<?>> properties;
         final List<List<? extends Comparable<?>>> values = new ArrayList<>();
         final int[] strides;
         final Object[] states;
+        final int arrangementProperty;
 
         Index(Map<Map<Property<?>, Comparable<?>>, S> source, Map<Property<?>, Comparable<?>> sample) {
             properties = List.copyOf(sample.keySet());
             strides = new int[properties.size()];
+            int arrangement = -1;
             int size = 1;
             for (int i = 0; i < properties.size(); i++) {
                 strides[i] = size;
-                List<? extends Comparable<?>> choices = List.copyOf(properties.get(i).getValues());
+                Property<?> property = properties.get(i);
+                List<? extends Comparable<?>> choices = List.copyOf(property.getValues());
+                if (choices.get(0) instanceof Arrangement && property == ArchRomanesqueBlock.ARRANGEMENT) {
+                    arrangement = i;
+                }
                 values.add(choices);
                 size = Math.multiplyExact(size, choices.size());
             }
+            arrangementProperty = arrangement;
             states = new Object[size];
             source.forEach((entries, target) -> states[encode(entries)] = target);
+        }
+
+        int valueIndex(int propertyIndex, Object value) {
+            if (propertyIndex == arrangementProperty && value instanceof Arrangement arrangement) {
+                return ArrangementLookup.INDEXES[arrangement.ordinal()];
+            }
+            return values.get(propertyIndex).indexOf(value);
         }
 
         int encode(Map<Property<?>, Comparable<?>> entries) {
             int result = 0;
             for (int i = 0; i < properties.size(); i++) {
-                int value = values.get(i).indexOf(entries.get(properties.get(i)));
+                int value = valueIndex(i, entries.get(properties.get(i)));
                 if (value < 0) throw new IllegalArgumentException("Invalid arch state");
                 result += value * strides[i];
             }
