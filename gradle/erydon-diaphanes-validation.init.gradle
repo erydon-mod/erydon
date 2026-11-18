@@ -1,0 +1,62 @@
+// Dedicated task names and outputs preserve the ordinary build's task history.
+// Compile only this fixture; never package a JAR or open a client/window/world.
+gradle.beforeProject { project ->
+    project.afterEvaluate {
+        def fixture = project.layout.projectDirectory.dir('.gradle/diaphanes-validation/build/diaphanes-join-probe')
+        def mainClasses = fixture.dir('classes/main')
+        def probeClasses = fixture.dir('classes/probe')
+        def compiler = project.javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) }
+        // File-only dependency paths avoid inheriting compileJava/testClasses task dependencies.
+        def externalClasspath = { source -> project.files(project.providers.provider {
+            def ownOutputs = project.sourceSets.main.output.files + project.sourceSets.test.output.files
+            source.files.findAll { !ownOutputs.contains(it) }
+        }) }
+        def compileFixture = project.tasks.register('compileDiaphanesJoinFixture', org.gradle.api.tasks.compile.JavaCompile) {
+            source project.files(
+                    'src/main/java/com/oliver/erydon/block/DiaphanesBlock.java',
+                    'src/main/java/com/oliver/erydon/block/LayerBlock.java',
+                    'src/main/java/com/oliver/erydon/block/LayerVerticalTranslucentBlock.java')
+            classpath = externalClasspath(project.sourceSets.main.compileClasspath)
+            destinationDirectory.set(mainClasses)
+            javaCompiler.set(compiler)
+            options.encoding = 'UTF-8'
+            options.release.set(17)
+            options.compilerArgs.add('-proc:none')
+        }
+        def compileProbe = project.tasks.register('compileDiaphanesJoinProbe', org.gradle.api.tasks.compile.JavaCompile) {
+            dependsOn compileFixture
+            source project.files('src/test/java/com/oliver/erydon/block/DiaphanesJoinLaunchProbe.java')
+            classpath = externalClasspath(project.sourceSets.test.compileClasspath) + project.files(mainClasses)
+            destinationDirectory.set(probeClasses)
+            javaCompiler.set(compiler)
+            options.encoding = 'UTF-8'
+            options.release.set(17)
+            options.compilerArgs.add('-proc:none')
+        }
+        project.tasks.register('verifyDiaphanesJoins', JavaExec) {
+            group = 'verification'
+            description = 'Checks actual same-material Diaphanes face culling and thin-form controls.'
+            dependsOn compileProbe, project.tasks.named('configureLaunch')
+            classpath = externalClasspath(project.sourceSets.test.runtimeClasspath) +
+                    project.files(mainClasses, probeClasses, fixture.dir('probe-mod'))
+            mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
+            javaLauncher = project.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+            maxHeapSize = '2G'
+            doFirst {
+                def root = fixture.asFile
+                root.mkdirs()
+                workingDir root
+                def mod = new File(root, 'probe-mod')
+                mod.mkdirs()
+                new File(mod, 'fabric.mod.json').text = groovy.json.JsonOutput.toJson([
+                    schemaVersion: 1, id: 'erydon_diaphanes_join_probe', version: '1.0.0',
+                    environment: 'client', entrypoints: [preLaunch: ['com.oliver.erydon.block.DiaphanesJoinLaunchProbe']]
+                ])
+                systemProperty 'fabric.development', 'true'
+                systemProperty 'fabric.remapClasspathFile', project.file('.gradle/loom-cache/remapClasspath.txt').absolutePath
+                systemProperty 'erydon.diaphanes.sourceRoot', project.projectDir.absolutePath
+                args '--gameDir', root.absolutePath, '--version', '1.20.1', '--accessToken', '0'
+            }
+        }
+    }
+}

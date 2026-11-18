@@ -11362,7 +11362,7 @@ public final class ModBlocks {
             new PaneBlock(AbstractBlock.Settings.copy(Blocks.GLASS_PANE).mapColor(MapColor.CLEAR).strength(0.3f).nonOpaque().allowsSpawning(Blocks::never).solidBlock(Blocks::never).suffocates(Blocks::never).blockVision(Blocks::never)));
 
         BOREALIS_DIAPHANES_BLOCK = registerBlock("borealis_diaphanes_block",
-            new Block(AbstractBlock.Settings.copy(BOREALIS_DIAPHANES)));
+            new DiaphanesBlock(AbstractBlock.Settings.copy(BOREALIS_DIAPHANES)));
 
         BOREALIS_DIAPHANES_LAYER_VERTICAL = registerBlock("borealis_diaphanes_layer_vertical",
             new LayerVerticalTranslucentBlock(AbstractBlock.Settings.copy(BOREALIS_DIAPHANES)));
@@ -15075,7 +15075,7 @@ public final class ModBlocks {
             new PaneBlock(AbstractBlock.Settings.copy(Blocks.GLASS_PANE).mapColor(MapColor.CLEAR).strength(0.3f).nonOpaque().allowsSpawning(Blocks::never).solidBlock(Blocks::never).suffocates(Blocks::never).blockVision(Blocks::never)));
 
         GELASTRUM_DIAPHANES_BLOCK = registerBlock("gelastrum_diaphanes_block",
-            new Block(AbstractBlock.Settings.copy(GELASTRUM_DIAPHANES)));
+            new DiaphanesBlock(AbstractBlock.Settings.copy(GELASTRUM_DIAPHANES)));
 
         GELASTRUM_DIAPHANES_LAYER_VERTICAL = registerBlock("gelastrum_diaphanes_layer_vertical",
             new LayerVerticalTranslucentBlock(AbstractBlock.Settings.copy(GELASTRUM_DIAPHANES)));
@@ -19773,7 +19773,7 @@ public final class ModBlocks {
             new PaneBlock(AbstractBlock.Settings.copy(Blocks.GLASS_PANE).mapColor(MapColor.CLEAR).strength(0.3f).nonOpaque().allowsSpawning(Blocks::never).solidBlock(Blocks::never).suffocates(Blocks::never).blockVision(Blocks::never)));
 
         MIELONYX_DIAPHANES_BLOCK = registerBlock("mielonyx_diaphanes_block",
-            new Block(AbstractBlock.Settings.copy(MIELONYX_DIAPHANES)));
+            new DiaphanesBlock(AbstractBlock.Settings.copy(MIELONYX_DIAPHANES)));
 
         MIELONYX_DIAPHANES_LAYER_VERTICAL = registerBlock("mielonyx_diaphanes_layer_vertical",
             new LayerVerticalTranslucentBlock(AbstractBlock.Settings.copy(MIELONYX_DIAPHANES)));
@@ -22965,7 +22965,7 @@ public final class ModBlocks {
             new PaneBlock(AbstractBlock.Settings.copy(Blocks.GLASS_PANE).mapColor(MapColor.CLEAR).strength(0.3f).nonOpaque().allowsSpawning(Blocks::never).solidBlock(Blocks::never).suffocates(Blocks::never).blockVision(Blocks::never)));
 
         SELENEPHOS_DIAPHANES_BLOCK = registerBlock("selenephos_diaphanes_block",
-            new Block(AbstractBlock.Settings.copy(SELENEPHOS_DIAPHANES)));
+            new DiaphanesBlock(AbstractBlock.Settings.copy(SELENEPHOS_DIAPHANES)));
 
         SELENEPHOS_DIAPHANES_LAYER_VERTICAL = registerBlock("selenephos_diaphanes_layer_vertical",
             new LayerVerticalTranslucentBlock(AbstractBlock.Settings.copy(SELENEPHOS_DIAPHANES)));
