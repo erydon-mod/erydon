@@ -8,6 +8,7 @@
     "ConfiguredLuminanceMixin",
     "ArchShapeCacheMixin",
     "ArchStateTransitionsMixin",
+    "ArchPropertyMapMixin",
     "PalettedContainerSaveMixin",
     "CopingRaycastMixin",
     "CorniceCollisionIteratorMixin",

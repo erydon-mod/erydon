@@ -23,6 +23,10 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.equals("com.oliver.erydon.mixin.ArchPropertyMapMixin")) {
+            return Boolean.parseBoolean(System.getProperty("erydon.arch.sharePropertyMaps", "true"))
+                    && !FabricLoader.getInstance().isModLoaded("ferritecore");
+        }
         if (mixinClassName.equals("com.oliver.erydon.mixin.client.compat.sodium.SodiumChunkBufferAllocationMixin")) {
             return !Boolean.getBoolean(SodiumChunkBufferDiagnostics.DISABLE_PROPERTY) && SodiumChunkBufferHooks.SUPPORTED;
         }

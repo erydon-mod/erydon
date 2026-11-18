@@ -45,6 +45,11 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
     @Override public void onPreLaunch() {
         try {
             SharedConstants.createGameVersion(); Bootstrap.initialize();
+            int sampleOwners = Integer.getInteger("erydon.arch.metadataSample", 0);
+            if (sampleOwners != 0) {
+                sampleArchMetadata(sampleOwners);
+                System.exit(0);
+            }
             if (Boolean.getBoolean("erydon.arch.fullStartup")) {
                 fullStartup();
                 System.exit(0);
@@ -227,6 +232,69 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                         "Facing transition lost canonical state");
             }
         }
+    }
+
+    /** Isolated registration benchmark. Keep owners live while measuring the post-GC heap. */
+    private static void sampleArchMetadata(int count) {
+        require(count >= 2 && count <= 64, "Choose 2 to 64 sample owners");
+        var blocks = new java.util.ArrayList<ArchRomanesqueBlock>(count);
+        var loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+        boolean vanilla = !loader.isModLoaded("ferritecore");
+        boolean shared = vanilla && Boolean.parseBoolean(System.getProperty("erydon.arch.sharePropertyMaps", "true"));
+        System.gc();
+        Runtime runtime = Runtime.getRuntime();
+        long before = runtime.totalMemory() - runtime.freeMemory();
+        long started = System.nanoTime();
+        for (int i = 0; i < count; i++) {
+            var settings = AbstractBlock.Settings.create();
+            ArchRomanesqueBlock block = switch (i % 4) {
+                case 0 -> new ArchRomanesqueBlock(settings);
+                case 1 -> new ArchModernBlock(settings);
+                case 2 -> new ArchGothicBlock(settings);
+                default -> new ArchGeorgianBlock(settings);
+            };
+            Registry.register(Registries.BLOCK, new Identifier("erydon", "metadata_sample_" + i), block);
+            blocks.add(block);
+        }
+        long registrationMs = (System.nanoTime() - started) / 1_000_000L;
+        System.gc();
+        long retained = runtime.totalMemory() - runtime.freeMemory() - before;
+        var reference = blocks.get(0).getStateManager().getStates();
+        int matches = 0;
+        long ordering = 1;
+        for (int i = 0; i < blocks.size(); i++) {
+            var block = blocks.get(i);
+            var states = block.getStateManager().getStates();
+            require(states.size() == reference.size(), "The number of states changed");
+            for (int j = 0; j < states.size(); j++) {
+                var state = states.get(j);
+                var original = reference.get(j);
+                require((i == 0 || state != original) && state.isOf(block), "Arch state has the wrong owner");
+                require(state.getEntries().equals(original.getEntries()), "Property values or enumeration order changed");
+                if (vanilla && i != 0) {
+                    boolean same = state.getEntries() == original.getEntries();
+                    require(same == shared, "Unexpected sharing of arch property metadata");
+                    if (same) matches++;
+                }
+                // Values must remain canonical through a transition and through Minecraft's save codec.
+                int width = state.get(WIDTH);
+                require(state.with(WIDTH, width % 6 + 1).with(WIDTH, width) == state, "Owner transition changed");
+                if (Block.STATE_IDS.getRawId(state) < 0) Block.STATE_IDS.add(state);
+                int rawId = Block.getRawIdFromState(state);
+                require(Block.getStateFromRawId(rawId) == state, "A palette ID changed state ownership");
+                int tuple = ((state.get(ARRANGEMENT).ordinal() * 4 + state.get(FACING).getHorizontal())
+                        * 6 + width - 1) * 4 + (state.get(WATERLOGGED) ? 2 : 0) + (state.get(REFLECTED) ? 1 : 0);
+                ordering = 31 * (31 * ordering + rawId) + tuple;
+                if (j % 97 == 0) {
+                    var nbt = net.minecraft.nbt.NbtHelper.fromBlockState(state);
+                    require(net.minecraft.nbt.NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), nbt) == state,
+                            "Saved property tuple did not restore the same owned state");
+                }
+            }
+        }
+        System.out.println("ERYDON_ARCH_METADATA_OK owners=" + count + " states=" + reference.size() * count
+                + " sharedReferences=" + matches + " registrationMs=" + registrationMs
+                + " retainedDeltaBytes=" + retained + " rawIdTupleFingerprint=" + ordering);
     }
 
     private static void fullStartup() throws Exception {

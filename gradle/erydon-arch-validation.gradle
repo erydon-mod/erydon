@@ -12,6 +12,8 @@ tasks.register('verifyWideArches', JavaExec) {
     mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
     maxHeapSize = '3G'
+    systemProperty 'erydon.arch.sharePropertyMaps', providers.gradleProperty('erydon.arch.sharePropertyMaps').getOrElse('true')
+    systemProperty 'erydon.arch.metadataSample', providers.gradleProperty('erydon.arch.metadataSample').getOrElse('0')
     if (providers.gradleProperty('erydon.arch.fullStartup').map { it.toBoolean() }.getOrElse(false)) {
         maxHeapSize = '8G'
         systemProperty 'erydon.arch.fullStartup', 'true'
