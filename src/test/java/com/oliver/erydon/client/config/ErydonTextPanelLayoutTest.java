@@ -41,4 +41,19 @@ class ErydonTextPanelLayoutTest {
             }
         }
     }
+
+    @Test void cinzelInkFitsAtBothEndsOfANormalOrShortStatusWindow() {
+        int top = ErydonTextPanelLayout.CONTENT_TOP;
+        int firstDrawY = top + ErydonTextPanelLayout.INK_ABOVE_DRAW_Y;
+        int lastDrawY = firstDrawY + 22 * 12;
+        int lineHeight = 9;
+        for (int cap : new int[]{208, 320}) {
+            var layout = ErydonTextPanelLayout.measure(lastDrawY + lineHeight - top, 220, cap);
+            int bottom = top + layout.viewportHeight();
+
+            assertTrue(ErydonTextPanelLayout.showsWholeLine(firstDrawY, top, bottom, lineHeight));
+            assertFalse(ErydonTextPanelLayout.showsWholeLine(top, top, bottom, lineHeight));
+            assertTrue(ErydonTextPanelLayout.showsWholeLine(lastDrawY - layout.maxScroll(), top, bottom, lineHeight));
+        }
+    }
 }

@@ -32,6 +32,9 @@ public final class ErydonCollectionStatusScreen extends Screen {
     private int listBottom() { return listTop() + layout.viewportHeight(); }
     private int lineHeight() { return ErydonConfigUi.lineHeight(1.0F); }
     private int maxScroll() { return layout == null ? 0 : layout.maxScroll(); }
+    private int pageStep() {
+        return Math.max(1, layout.viewportHeight() - ErydonTextPanelLayout.INK_ABOVE_DRAW_Y - textRenderer.fontHeight);
+    }
 
     @Override protected void init() {
         paragraphs.clear();
@@ -56,7 +59,7 @@ public final class ErydonCollectionStatusScreen extends Screen {
             measureContent();
             addDrawableChild(new ErydonConfigUi.ScrollBar(left() + panelWidth() - 23,
                     listTop(), listBottom() - listTop(), () -> scroll, this::maxScroll,
-                    value -> scroll = value, lineHeight(), listBottom() - listTop()));
+                    value -> scroll = value, lineHeight(), pageStep()));
         }
         addDrawableChild(new ErydonConfigUi.Button(left() + 24, top() + panelHeight() - 29,
                 panelWidth() - 48, 20, Text.translatable("gui.back"), 34, 262,
@@ -72,7 +75,7 @@ public final class ErydonCollectionStatusScreen extends Screen {
     }
     private void measureContent() {
         lines.clear();
-        int nextY = 0;
+        int nextY = ErydonTextPanelLayout.INK_ABOVE_DRAW_Y;
         int textWidth = panelWidth() - 48 - (scrollbarVisible ? 12 : 0);
         for (Text paragraph : paragraphs) {
             if (!lines.isEmpty()) nextY += ErydonTextPanelLayout.PARAGRAPH_GAP;
@@ -95,11 +98,14 @@ public final class ErydonCollectionStatusScreen extends Screen {
         ErydonConfigUi.drawBlackBackground(context, width, height);
         ErydonConfigUi.drawPanelBackground(context, left(), top(), left() + panelWidth(), top() + panelHeight());
         ErydonConfigUi.drawPageTitle(context, title, left() + panelWidth() / 2, top() + ErydonConfigUi.PAGE_TITLE_Y_OFFSET);
-        context.enableScissor(left() + 24, listTop(), left() + panelWidth() - (scrollbarVisible ? 30 : 24), listBottom());
+        int viewportTop = listTop();
+        int viewportBottom = listBottom();
+        context.enableScissor(left() + 22, viewportTop, left() + panelWidth() - (scrollbarVisible ? 30 : 22), viewportBottom);
         for (BodyLine line : lines) {
-            int y = listTop() + line.offsetY() - scroll;
-            if (y + textRenderer.fontHeight >= listTop() && y < listBottom())
+            int y = viewportTop + line.offsetY() - scroll;
+            if (ErydonTextPanelLayout.showsWholeLine(y, viewportTop, viewportBottom, textRenderer.fontHeight)) {
                 context.drawText(textRenderer, line.text(), left() + 24, y, ErydonConfigUi.TEXT_COLOR, false);
+            }
         }
         context.disableScissor();
         super.render(context, mouseX, mouseY, delta);
@@ -111,8 +117,8 @@ public final class ErydonCollectionStatusScreen extends Screen {
     @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (maxScroll() == 0) return super.keyPressed(key, scanCode, modifiers);
         switch (key) {
-            case GLFW.GLFW_KEY_PAGE_UP -> scroll -= listBottom() - listTop();
-            case GLFW.GLFW_KEY_PAGE_DOWN -> scroll += listBottom() - listTop();
+            case GLFW.GLFW_KEY_PAGE_UP -> scroll -= pageStep();
+            case GLFW.GLFW_KEY_PAGE_DOWN -> scroll += pageStep();
             case GLFW.GLFW_KEY_HOME -> scroll = 0;
             case GLFW.GLFW_KEY_END -> scroll = maxScroll();
             default -> { return super.keyPressed(key, scanCode, modifiers); }

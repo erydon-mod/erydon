@@ -39,8 +39,8 @@ final class ErydonHighPolishStatusScreen extends Screen {
         statusParagraphs = paragraphs();
         lines.clear();
         for (Text paragraph : statusParagraphs) {
+            if (!lines.isEmpty()) lines.add(OrderedText.EMPTY);
             lines.addAll(ErydonConfigUi.wrapReadable(paragraph, panelWidth() - 54, ErydonConfigUi.BODY_TEXT_SCALE));
-            lines.add(OrderedText.EMPTY);
         }
         addDrawableChild(new ErydonConfigUi.ScrollBar(left() + panelWidth() - 23, top() + 70,
                 panelHeight() - 120, () -> scroll, () -> maxScroll, value -> scroll = value,
@@ -101,13 +101,16 @@ final class ErydonHighPolishStatusScreen extends Screen {
         ErydonConfigUi.drawPageTitle(context, title, x + w / 2, y + ErydonConfigUi.PAGE_TITLE_Y_OFFSET);
         int contentTop = y + 70, contentBottom = y + h - 50;
         int lineHeight = ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE);
-        maxScroll = Math.max(0, lines.size() * lineHeight - (contentBottom - contentTop));
+        int firstLineY = contentTop + ErydonTextPanelLayout.INK_ABOVE_DRAW_Y;
+        int inkBottom = firstLineY + Math.max(0, lines.size() - 1) * lineHeight + textRenderer.fontHeight;
+        maxScroll = Math.max(0, inkBottom - contentBottom);
         scroll = Math.min(scroll, maxScroll);
         context.enableScissor(x + 20, contentTop, x + w - 20, contentBottom);
         for (int i = 0; i < lines.size(); i++) {
-            int lineY = contentTop + i * lineHeight - scroll;
-            if (lineY + lineHeight >= contentTop && lineY < contentBottom)
+            int lineY = firstLineY + i * lineHeight - scroll;
+            if (ErydonTextPanelLayout.showsWholeLine(lineY, contentTop, contentBottom, textRenderer.fontHeight)) {
                 context.drawText(textRenderer, lines.get(i), x + 24, lineY, ErydonConfigUi.TEXT_COLOR, false);
+            }
         }
         context.disableScissor();
         super.render(context, mouseX, mouseY, delta);

@@ -34,6 +34,8 @@ def requiredStaticResources = [
         'assets/erydon/textures/gui/portorium_control_frame.png',
         'assets/erydon/textures/gui/portorium_control_frame.png.mcmeta',
         'assets/erydon/textures/gui/slider_handle_slim.png',
+        'assets/erydon/textures/gui/status_check.png',
+        'assets/erydon/textures/gui/status_check.png.mcmeta',
         'assets/erydon/textures/gui/inspiration/estate-approach.png',
         'assets/erydon/textures/gui/inspiration/columned-hall.png',
         'assets/erydon/textures/gui/inspiration/pool-sculpture.png',

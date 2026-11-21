@@ -67,6 +67,8 @@ final class ErydonConfigUi {
             "textures/gui/nerium_control_background.png"
     );
     private static final Identifier CINZEL_FONT = new Identifier("erydon", "cinzel");
+    private static final Identifier CHECK_MARK = new Identifier("erydon", "textures/gui/status_check.png");
+    private static final int CHECK_MARK_TEXTURE_SIZE = 32;
     private static final Identifier PORTORIUM_TEXTURE = new Identifier("erydon", "textures/gui/portorium_control_background.png");
     private static final Identifier PORTORIUM_FRAME = new Identifier("erydon", "textures/gui/portorium_control_frame.png");
     private static final int PORTORIUM_SOURCE_SCALE = 4;
@@ -592,7 +594,7 @@ final class ErydonConfigUi {
                 context,
                 text,
                 x + 18,
-                y + 2,
+                y + ErydonTextPanelLayout.INK_ABOVE_DRAW_Y,
                 Math.max(1, width - 22),
                 2,
                 STATUS_TEXT_SCALE,
@@ -607,12 +609,7 @@ final class ErydonConfigUi {
                 context.fill(x + 1, y + 2, x + 5, y + 4, color);
                 context.fill(x + 2, y + 4, x + 4, y + 6, color);
             }
-            case SUCCESS -> {
-                context.fill(x, y + 3, x + 2, y + 5, color);
-                context.fill(x + 1, y + 4, x + 3, y + 6, color);
-                context.fill(x + 3, y + 2, x + 5, y + 5, color);
-                context.fill(x + 4, y + 1, x + 6, y + 3, color);
-            }
+            case SUCCESS -> drawCheckMark(context, x - 1, y - 2, 9, color);
             case WARNING -> {
                 context.fill(x + 2, y, x + 4, y + 4, color);
                 context.fill(x + 2, y + 5, x + 4, y + 7, color);
@@ -624,6 +621,21 @@ final class ErydonConfigUi {
                 context.fill(x, y + 4, x + 2, y + 6, color);
                 context.fill(x + 4, y + 4, x + 6, y + 6, color);
             }
+        }
+    }
+
+    private static void drawCheckMark(DrawContext context, int x, int y, int size, int color) {
+        context.setShaderColor((color >>> 16 & 255) / 255.0F, (color >>> 8 & 255) / 255.0F,
+                (color & 255) / 255.0F, (color >>> 24) / 255.0F);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        try {
+            context.drawTexture(CHECK_MARK, x, y, size, size, 0.0F, 0.0F,
+                    CHECK_MARK_TEXTURE_SIZE, CHECK_MARK_TEXTURE_SIZE,
+                    CHECK_MARK_TEXTURE_SIZE, CHECK_MARK_TEXTURE_SIZE);
+        } finally {
+            context.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.disableBlend();
         }
     }
 
@@ -821,7 +833,7 @@ final class ErydonConfigUi {
             drawSolidBronzeOutline(context, checkboxLeft, checkboxTop, checkboxLeft + CHECKBOX_SIZE, checkboxTop + CHECKBOX_SIZE);
             if (enabled) {
                 context.fill(checkboxLeft + 2, checkboxTop + 2, checkboxLeft + CHECKBOX_SIZE - 2, checkboxTop + CHECKBOX_SIZE - 2, BRONZE);
-                drawTick(context, checkboxLeft, checkboxTop);
+                drawCheckMark(context, checkboxLeft + 2, checkboxTop + 2, CHECKBOX_SIZE - 4, 0xFF1A1209);
             }
             if (!active) {
                 context.fill(left, top, right, bottom, 0x52000000);
@@ -838,15 +850,6 @@ final class ErydonConfigUi {
                     .append(Text.translatable(value ? "options.on" : "options.off"));
         }
 
-        private static void drawTick(DrawContext context, int left, int top) {
-            int ink = 0xFF1A1209;
-            context.fill(left + 3, top + 6, left + 5, top + 8, ink);
-            context.fill(left + 4, top + 7, left + 6, top + 9, ink);
-            context.fill(left + 5, top + 8, left + 7, top + 10, ink);
-            context.fill(left + 6, top + 6, left + 8, top + 9, ink);
-            context.fill(left + 7, top + 4, left + 9, top + 8, ink);
-            context.fill(left + 8, top + 3, left + 10, top + 6, ink);
-        }
     }
 
     abstract static class Slider extends SliderWidget {
