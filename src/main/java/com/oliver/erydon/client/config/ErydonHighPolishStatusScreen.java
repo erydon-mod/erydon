@@ -39,12 +39,12 @@ final class ErydonHighPolishStatusScreen extends Screen {
         statusParagraphs = paragraphs();
         lines.clear();
         for (Text paragraph : statusParagraphs) {
-            lines.addAll(textRenderer.wrapLines(paragraph, panelWidth() - 48));
+            lines.addAll(ErydonConfigUi.wrapReadable(paragraph, panelWidth() - 54, ErydonConfigUi.BODY_TEXT_SCALE));
             lines.add(OrderedText.EMPTY);
         }
         addDrawableChild(new ErydonConfigUi.ScrollBar(left() + panelWidth() - 23, top() + 70,
                 panelHeight() - 120, () -> scroll, () -> maxScroll, value -> scroll = value,
-                textRenderer.fontHeight + 2, panelHeight() - 120));
+                ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE), panelHeight() - 120));
         addDrawableChild(new ErydonConfigUi.Button(left() + 20, top() + panelHeight() - 34,
                 panelWidth() - 40, 20, Text.translatable("gui.back"), 64, 84, button -> close()));
     }
@@ -100,7 +100,7 @@ final class ErydonHighPolishStatusScreen extends Screen {
         ErydonConfigUi.drawPanelBackground(context, x, y, x + w, y + h);
         ErydonConfigUi.drawPageTitle(context, title, x + w / 2, y + ErydonConfigUi.PAGE_TITLE_Y_OFFSET);
         int contentTop = y + 70, contentBottom = y + h - 50;
-        int lineHeight = textRenderer.fontHeight + 2;
+        int lineHeight = ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE);
         maxScroll = Math.max(0, lines.size() * lineHeight - (contentBottom - contentTop));
         scroll = Math.min(scroll, maxScroll);
         context.enableScissor(x + 20, contentTop, x + w - 20, contentBottom);

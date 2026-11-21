@@ -11464,6 +11464,12 @@
     "search.erydon.ektabron": "expandable plinth expanding plinth circular plinth round base pedestal carved reeded fluted stackable resizable",
     "screen.erydon.inspiration.credits": "Builds and photographs by Oliver. Foliage and lanterns: Conquest. Roofs: Mythrais.",
     "button.erydon.metrakron": "Metrakron",
-    "button.erydon.lithotheca_soon": "Lithotheca · Available soon",
-    "screen.erydon.help.lithotheca_soon": "A Creative block library and extended hotbar for the ERYDON Collection. Planned for December alongside the ERYDON update."
+    "button.erydon.lithotheca": "Lithotheca",
+    "option.erydon.inspiration.spiral-stair-tower.description": "Two spiral staircases inside an octagonal stone tower.",
+    "option.erydon.inspiration.garden-pavilion.description": "Fluted columns and carved capitals above the garden steps.",
+    "option.erydon.inspiration.bridge-at-sunset.description": "Stone arches, balustrades and finials beside the water at sunset.",
+    "option.erydon.inspiration.courtyard-from-above.description": "A tiered fountain within a courtyard of columns and balconies.",
+    "option.erydon.inspiration.blue-gallery.description": "Blue-patterned walls and tall windows around a reflective hall.",
+    "option.erydon.inspiration.library-table.description": "A table and high-backed chairs between columns and book-lined walls.",
+    "option.erydon.inspiration.tiled-atrium.description": "An upper-level view across columns and a patterned atrium floor."
 }

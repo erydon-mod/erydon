@@ -16,6 +16,10 @@ def expectedContact = [
         issues  : 'https://github.com/erydon-mod/erydon/issues',
         sources : 'https://github.com/erydon-mod/erydon'
 ]
+def additionalInspirationPhotos = [
+        'spiral-stair-tower', 'garden-pavilion', 'bridge-at-sunset', 'courtyard-from-above',
+        'blue-gallery', 'library-table', 'tiled-atrium'
+]
 def requiredStaticResources = [
         'assets/erydon/icon.png',
         'assets/erydon/models/item/emblem.json',
@@ -35,7 +39,7 @@ def requiredStaticResources = [
         'assets/erydon/textures/gui/inspiration/pool-sculpture.png',
         'assets/erydon/font/cinzel.json',
         'assets/erydon/font/cinzel.ttf'
-]
+] + additionalInspirationPhotos.collect { "assets/erydon/textures/gui/inspiration/${it}.png".toString() }
 def requiredConfigClasses = [
         'PortoriumLogo',
         'ErydonConfigScreen',
@@ -213,8 +217,7 @@ def validateLanguages = { Map<String, Map> languages, Map spec, String label ->
             'screen.erydon.inspiration.share',
             'screen.erydon.inspiration.credits',
             'button.erydon.metrakron',
-            'button.erydon.lithotheca_soon',
-            'screen.erydon.help.lithotheca_soon',
+            'button.erydon.lithotheca',
             'text.erydon.or',
             'text.erydon.coming_soon',
             'text.erydon.scrollbar',
@@ -262,6 +265,9 @@ def validateLanguages = { Map<String, Map> languages, Map spec, String label ->
     ])
     spec.materials.each { material ->
         requiredKeys.add("option.erydon.gallery.${material}.description".toString())
+    }
+    additionalInspirationPhotos.each { photo ->
+        requiredKeys.add("option.erydon.inspiration.${photo}.description".toString())
     }
 
     def translationMatcher = Pattern.compile('Text\\.translatable\\(\\s*"([^"]+)"(?!\\s*\\+)')

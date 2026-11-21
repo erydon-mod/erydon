@@ -11464,6 +11464,12 @@
     "search.erydon.ektabron": "plinto ampliable plinto expandible plinto circular base redonda pedestal tallado estriado acanalado apilable tamaño ajustable",
     "screen.erydon.inspiration.credits": "Construcciones y fotografías de Oliver. Vegetación y faroles: Conquest. Tejados: Mythrais.",
     "button.erydon.metrakron": "Metrakron",
-    "button.erydon.lithotheca_soon": "Lithotheca · Próximamente",
-    "screen.erydon.help.lithotheca_soon": "Una biblioteca de bloques y una barra de acceso rápido ampliada para el modo Creativo de ERYDON Collection. Prevista para diciembre junto con la actualización de ERYDON."
+    "button.erydon.lithotheca": "Lithotheca",
+    "option.erydon.inspiration.spiral-stair-tower.description": "Dos escaleras de caracol dentro de una torre octogonal de piedra.",
+    "option.erydon.inspiration.garden-pavilion.description": "Columnas estriadas y capiteles tallados sobre la escalinata del jardín.",
+    "option.erydon.inspiration.bridge-at-sunset.description": "Arcos de piedra, balaustradas y remates junto al agua al atardecer.",
+    "option.erydon.inspiration.courtyard-from-above.description": "Una fuente de varios niveles en un patio con columnas y balcones.",
+    "option.erydon.inspiration.blue-gallery.description": "Paredes con motivos azules y ventanas altas en un salón de suelo reflectante.",
+    "option.erydon.inspiration.library-table.description": "Una mesa y sillas de respaldo alto entre columnas y paredes llenas de libros.",
+    "option.erydon.inspiration.tiled-atrium.description": "Vista desde la planta superior de las columnas y el suelo decorado del atrio."
 }

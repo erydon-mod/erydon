@@ -19,5 +19,6 @@ public final class ErydonLinks {
     public static final String THEMELIOS = "https://modrinth.com/mod/themelios";
     public static final String DAEDALON = "https://www.erydon.co.uk/collection/daedalon";
     public static final String METRAKRON = "https://www.erydon.co.uk/collection/metrakron";
+    public static final String LITHOTHECA = "https://www.erydon.co.uk/collection/lithotheca";
     private ErydonLinks() { }
 }

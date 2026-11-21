@@ -11464,6 +11464,12 @@
     "search.erydon.ektabron": "erweiterbarer Sockel vergrößerbarer Sockel Rundsockel runde Basis Podest geschnitzt gerillt kanneliert stapelbar größenverstellbar",
     "screen.erydon.inspiration.credits": "Bauten und Fotos von Oliver. Laubwerk und Laternen: Conquest. Dächer: Mythrais.",
     "button.erydon.metrakron": "Metrakron",
-    "button.erydon.lithotheca_soon": "Lithotheca · Bald verfügbar",
-    "screen.erydon.help.lithotheca_soon": "Eine Blockbibliothek und erweiterte Schnellzugriffsleiste im Kreativmodus für die ERYDON Collection. Geplant für Dezember zusammen mit dem ERYDON-Update."
+    "button.erydon.lithotheca": "Lithotheca",
+    "option.erydon.inspiration.spiral-stair-tower.description": "Zwei Wendeltreppen in einem achteckigen Steinturm.",
+    "option.erydon.inspiration.garden-pavilion.description": "Kannelierte Säulen und geschnitzte Kapitelle über der Gartentreppe.",
+    "option.erydon.inspiration.bridge-at-sunset.description": "Steinbögen, Balustraden und Zierspitzen am Wasser im Abendlicht.",
+    "option.erydon.inspiration.courtyard-from-above.description": "Ein mehrstufiger Brunnen in einem Innenhof mit Säulen und Balkonen.",
+    "option.erydon.inspiration.blue-gallery.description": "Blau gemusterte Wände und hohe Fenster in einer Halle mit spiegelndem Boden.",
+    "option.erydon.inspiration.library-table.description": "Ein Tisch und hochlehnige Stühle zwischen Säulen und Bücherregalen.",
+    "option.erydon.inspiration.tiled-atrium.description": "Blick vom Obergeschoss über Säulen und den gemusterten Boden des Atriums."
 }

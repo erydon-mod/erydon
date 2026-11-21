@@ -67,7 +67,6 @@ final class ErydonConfigUi {
             "textures/gui/nerium_control_background.png"
     );
     private static final Identifier CINZEL_FONT = new Identifier("erydon", "cinzel");
-    private static final Identifier BODY_FONT = new Identifier("minecraft", "default");
     private static final Identifier PORTORIUM_TEXTURE = new Identifier("erydon", "textures/gui/portorium_control_background.png");
     private static final Identifier PORTORIUM_FRAME = new Identifier("erydon", "textures/gui/portorium_control_frame.png");
     private static final int PORTORIUM_SOURCE_SCALE = 4;
@@ -444,7 +443,7 @@ final class ErydonConfigUi {
     }
 
     private static OrderedText ellipsizeReadable(OrderedText line, int width, float scale) {
-        OrderedText suffix = OrderedText.styledForwardsVisitedString("...", Style.EMPTY.withFont(BODY_FONT));
+        OrderedText suffix = OrderedText.styledForwardsVisitedString("...", Style.EMPTY.withFont(CINZEL_FONT));
         int available = Math.max(0, (int) Math.floor(width / scale) - textRenderer().getWidth(suffix));
         List<OrderedText> parts = new ArrayList<>();
         int[] used = {0};
@@ -477,10 +476,14 @@ final class ErydonConfigUi {
         if (textWidth(styled) <= scaledWidth) {
             return new FittedText(styled, false);
         }
-        String suffix = "...";
-        String fitted = textRenderer().trimToWidth(styled.getString(),
-                Math.max(0, scaledWidth - textRenderer().getWidth(suffix)));
-        return new FittedText(readable(Text.literal(fitted + suffix)), true);
+        Text suffix = readable(Text.literal("..."));
+        var trimmed = textRenderer().trimToWidth(styled, Math.max(0, scaledWidth - textWidth(suffix)));
+        var fitted = Text.empty();
+        trimmed.visit((style, segment) -> {
+            fitted.append(Text.literal(segment).setStyle(style));
+            return java.util.Optional.empty();
+        }, Style.EMPTY);
+        return new FittedText(fitted.append(suffix), true);
     }
 
     private static String ellipsizeDisplay(String text, int width, float scale) {
@@ -511,7 +514,8 @@ final class ErydonConfigUi {
     }
 
     static Text readable(Text text) {
-        return text.copy().styled(style -> style.withFont(BODY_FONT));
+        // The Cinzel font providers fall back to Minecraft's default and Unicode glyphs.
+        return cinzel(text);
     }
 
     static Text cinzel(Text text) {
@@ -787,7 +791,7 @@ final class ErydonConfigUi {
             int checkboxLeft = right - CHECKBOX_SIZE - 5;
             int checkboxTop = top + (height - CHECKBOX_SIZE) / 2;
             Text stateText = Text.translatable(enabled ? "options.on" : "options.off");
-            int stateWidth = Math.round(textWidth(stateText) * TOGGLE_STATE_SCALE);
+            int stateWidth = Math.round(textWidth(readable(stateText)) * TOGGLE_STATE_SCALE);
             boolean showState = width >= 176;
             int stateLeft = checkboxLeft - stateWidth - 5;
             int textRight = showState ? stateLeft - 4 : checkboxLeft - 5;

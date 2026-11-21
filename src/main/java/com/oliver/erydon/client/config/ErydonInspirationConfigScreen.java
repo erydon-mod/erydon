@@ -43,10 +43,21 @@ public final class ErydonInspirationConfigScreen extends Screen {
                     480,
                     134,
                     Text.translatable("option.erydon.inspiration.1440.description")
-            )
+            ),
+            photograph("spiral-stair-tower"),
+            photograph("garden-pavilion"),
+            photograph("bridge-at-sunset"),
+            photograph("courtyard-from-above"),
+            photograph("blue-gallery"),
+            photograph("library-table"),
+            photograph("tiled-atrium")
     );
 
     private final Screen parent;
+    private int[] entryOffsets;
+    private int creditsHeight;
+    private int subtitleLineCount;
+    private int rewardPrefixLineCount;
     private int scrollY;
     private ErydonConfigUi.TextLink showcaseLink;
     private ErydonConfigUi.TextLink shareBuildLink;
@@ -62,6 +73,16 @@ public final class ErydonInspirationConfigScreen extends Screen {
         int panelLeft = panelLeft();
         int panelTop = panelTop();
         int contentLeft = panelLeft + 24;
+
+        subtitleLineCount = wrappedLineCount("screen.erydon.inspiration.subtitle");
+        rewardPrefixLineCount = wrappedLineCount("screen.erydon.inspiration.share");
+        entryOffsets = new int[ENTRIES.size() + 1];
+        for (int i = 0; i < ENTRIES.size(); i++) {
+            entryOffsets[i + 1] = entryOffsets[i] + entryHeight(ENTRIES.get(i));
+        }
+        creditsHeight = ErydonConfigUi.wrapReadable(Text.translatable("screen.erydon.inspiration.credits"),
+                listWidth() - LIST_SCROLL_GUTTER - 8, ErydonConfigUi.BODY_TEXT_SCALE).size()
+                * ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE);
 
         addDrawableChild(new ErydonConfigUi.Button(
                 contentLeft,
@@ -158,7 +179,7 @@ public final class ErydonInspirationConfigScreen extends Screen {
                 listLeft(),
                 subtitleTop(),
                 listWidth(),
-                subtitleLineCount(),
+                subtitleLineCount,
                 ErydonConfigUi.BODY_TEXT_SCALE,
                 ErydonConfigUi.MUTED_TEXT_COLOR
         );
@@ -172,22 +193,22 @@ public final class ErydonInspirationConfigScreen extends Screen {
 
     private void drawEntries(DrawContext context) {
         for (int index = 0; index < ENTRIES.size(); index++) {
-            Entry entry = ENTRIES.get(index);
-            int top = entryTop(index);
-            int height = entryHeight(entry);
+            int top = listTop() - scrollY + entryOffsets[index];
+            int height = entryOffsets[index + 1] - entryOffsets[index];
             if (top + height >= listTop() && top <= listBottom()) {
-                drawEntry(context, entry, top);
+                drawEntry(context, ENTRIES.get(index), top, height);
             }
         }
-        ErydonConfigUi.drawWrappedReadableText(context,
-                Text.translatable("screen.erydon.inspiration.credits"), listLeft() + 4,
-                entriesHeight() + listTop() - scrollY + 6,
-                listWidth() - LIST_SCROLL_GUTTER - 8, Integer.MAX_VALUE,
-                ErydonConfigUi.BODY_TEXT_SCALE, ErydonConfigUi.MUTED_TEXT_COLOR);
+        int creditsTop = entriesHeight() + listTop() - scrollY + 6;
+        if (creditsTop < listBottom()) {
+            ErydonConfigUi.drawWrappedReadableText(context,
+                    Text.translatable("screen.erydon.inspiration.credits"), listLeft() + 4, creditsTop,
+                    listWidth() - LIST_SCROLL_GUTTER - 8, Integer.MAX_VALUE,
+                    ErydonConfigUi.BODY_TEXT_SCALE, ErydonConfigUi.MUTED_TEXT_COLOR);
+        }
     }
 
-    private void drawEntry(DrawContext context, Entry entry, int top) {
-        int entryHeight = entryHeight(entry);
+    private void drawEntry(DrawContext context, Entry entry, int top, int entryHeight) {
         int cardRight = listRight() - LIST_SCROLL_GUTTER;
         context.fill(
                 listLeft(),
@@ -243,14 +264,6 @@ public final class ErydonInspirationConfigScreen extends Screen {
                 ErydonConfigUi.DESCRIPTION_TEXT_SCALE,
                 ErydonConfigUi.MUTED_TEXT_COLOR
         );
-    }
-
-    private int entryTop(int targetIndex) {
-        int top = listTop() - scrollY;
-        for (int index = 0; index < targetIndex; index++) {
-            top += entryHeight(ENTRIES.get(index));
-        }
-        return top;
     }
 
     private int entryHeight(Entry entry) {
@@ -310,7 +323,7 @@ public final class ErydonInspirationConfigScreen extends Screen {
                 prefixX,
                 y,
                 listWidth(),
-                rewardPrefixLineCount(),
+                rewardPrefixLineCount,
                 ErydonConfigUi.BODY_TEXT_SCALE,
                 ErydonConfigUi.MUTED_TEXT_COLOR
         );
@@ -322,25 +335,16 @@ public final class ErydonInspirationConfigScreen extends Screen {
     }
 
     private int rewardLineTop() {
-        return subtitleTop() + subtitleLineCount() * ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE);
+        return subtitleTop() + subtitleLineCount * ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE);
     }
 
     private int rewardLinksTop() {
-        return rewardLineTop() + rewardPrefixLineCount() * ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE);
+        return rewardLineTop() + rewardPrefixLineCount * ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE);
     }
 
-    private int subtitleLineCount() {
-        return Math.max(1, ErydonConfigUi.wrap(
-                Text.translatable("screen.erydon.inspiration.subtitle").getString(),
-                listWidth(),
-                ErydonConfigUi.BODY_TEXT_SCALE
-        ).size());
-    }
-
-    private int rewardPrefixLineCount() {
-        return Math.max(1, ErydonConfigUi.wrap(
-                Text.translatable("screen.erydon.inspiration.share").getString(),
-                listWidth(),
+    private int wrappedLineCount(String key) {
+        return Math.max(1, ErydonConfigUi.wrapReadable(
+                Text.translatable(key), listWidth(),
                 ErydonConfigUi.BODY_TEXT_SCALE
         ).size());
     }
@@ -396,18 +400,11 @@ public final class ErydonInspirationConfigScreen extends Screen {
     }
 
     private int contentHeight() {
-        int credits = ErydonConfigUi.wrapReadable(Text.translatable("screen.erydon.inspiration.credits"),
-                listWidth() - LIST_SCROLL_GUTTER - 8, ErydonConfigUi.BODY_TEXT_SCALE).size()
-                * ErydonConfigUi.lineHeight(ErydonConfigUi.BODY_TEXT_SCALE);
-        return entriesHeight() + 14 + credits;
+        return entriesHeight() + 14 + creditsHeight;
     }
 
     private int entriesHeight() {
-        int height = 0;
-        for (Entry entry : ENTRIES) {
-            height += entryHeight(entry);
-        }
-        return height;
+        return entryOffsets[ENTRIES.size()];
     }
 
     private int maxScroll() {
@@ -446,6 +443,11 @@ public final class ErydonInspirationConfigScreen extends Screen {
             return 94;
         }
         return ENTRY_IMAGE_MAX_HEIGHT;
+    }
+
+    private static Entry photograph(String name) {
+        var texture = new Identifier("erydon", "textures/gui/inspiration/" + name + ".png");
+        return new Entry(texture, 480, 134, Text.translatable("option.erydon.inspiration." + name + ".description"));
     }
 
     private record Entry(Identifier texture, int textureWidth, int textureHeight, Text description) {

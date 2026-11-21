@@ -20,7 +20,7 @@ public final class ErydonHelpConfigScreen extends Screen {
             new Link("join_community", ErydonLinks.COMMUNITY), new Link("axiom_tools", ErydonLinks.AXIOM),
             new Link("resource_pack_32x", ErydonLinks.PACK_32X), new Link("resource_pack_64x", ErydonLinks.PACK_64X),
             new Link("themelios", ErydonLinks.THEMELIOS), new Link("daedalon", ErydonLinks.DAEDALON),
-            new Link("metrakron", ErydonLinks.METRAKRON), new Link("lithotheca_soon", null),
+            new Link("metrakron", ErydonLinks.METRAKRON), new Link("lithotheca", ErydonLinks.LITHOTHECA),
             new Link("ask_glaux", ErydonLinks.ASK), new Link("stone_atlas", ErydonLinks.ATLAS),
             new Link("mod_menu_guide", ErydonLinks.MOD_MENU), new Link("website", ErydonLinks.WEBSITE));
     private final Screen parent;
@@ -47,12 +47,8 @@ public final class ErydonHelpConfigScreen extends Screen {
             Link link = LINKS.get(i);
             var button = new ErydonConfigUi.Button(left + 24 + (i % 2) * (w + 8), listTop(), w, BUTTON_HEIGHT,
                     Text.translatable("button.erydon." + link.key()), 64, 84,
-                    pressed -> {
-                        if (link.url() != null) ConfirmLinkScreen.open(link.url(), this, false);
-                    });
-            button.setTooltip(Tooltip.of(link.url() == null
-                    ? Text.translatable("screen.erydon.help.lithotheca_soon")
-                    : Text.literal(link.url())));
+                    pressed -> ConfirmLinkScreen.open(link.url(), this, false));
+            button.setTooltip(Tooltip.of(Text.literal(link.url())));
             links.add(addDrawableChild(button));
         }
         addDrawableChild(new ErydonConfigUi.ScrollBar(left + ErydonConfigUi.panelWidth(width) - 24,
@@ -70,7 +66,7 @@ public final class ErydonHelpConfigScreen extends Screen {
             var button = links.get(i);
             button.setY(listTop() + (i / 2) * ROW_HEIGHT - scroll);
             button.visible = button.getY() >= listTop() && button.getY() + button.getHeight() <= listBottom();
-            button.active = button.visible && LINKS.get(i).url() != null;
+            button.active = button.visible;
             if (!button.visible && getFocused() == button) setFocused(null);
         }
     }
