@@ -199,18 +199,33 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
                     cases++;
                 }
             }
-            TestWorld world = world(); column(world, origin, 10, false); settle(world);
-            for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++)
-                commandAir(world, origin.add(x, 4, z));
-            settle(world); // The complete 2x2 /fill deletion must repair without /recalc.
-            require(world.states.size() == 36, "Whole-plane command removal changed other cells");
-            assertCutLayout(world, origin, 10, 4);
-            Map<BlockPos, BlockState> repaired = Map.copyOf(world.states);
-            var scan = scan(world, origin, 10);
-            require(scan.rebuiltClusters() == 2 && scan.touchedBlocks() == 36
-                            && scan.skippedClusters() == 0 && world.states.equals(repaired),
-                    "A whole-plane gap did not report the two already-settled components");
-            cases++;
+            for (boolean explicitRecalc : new boolean[]{false, true}) {
+                TestWorld world = world();
+                column(world, origin, 10, false);
+                settle(world);
+                for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++)
+                    commandAir(world, origin.add(x, 4, z));
+                if (explicitRecalc) {
+                    world.scheduled.clear();
+                    require(world.getBlockState(origin.up(3)).get(SECTION) == Section.SHAFT
+                                    && world.getBlockState(origin.up(5)).get(SECTION) == Section.SHAFT,
+                            "Whole-plane fixture must start with stale surviving sections");
+                    var scan = scan(world, origin, 10);
+                    require(scan.rebuiltClusters() == 2 && scan.touchedBlocks() == 36
+                                    && scan.skippedClusters() == 0,
+                            "Recalc missed a stale component after a whole-plane removal");
+                } else settle(world);
+                require(world.states.size() == 36, "Whole-plane command removal changed other cells");
+                for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++)
+                    require(world.getBlockState(origin.add(x, 4, z)).isAir(), "Repair refilled a whole-plane gap");
+                assertCutLayout(world, origin, 10, 4);
+                Map<BlockPos, BlockState> repaired = Map.copyOf(world.states);
+                var repeated = scan(world, origin, 10);
+                require(repeated.rebuiltClusters() == 2 && repeated.touchedBlocks() == 36
+                                && repeated.skippedClusters() == 0 && world.states.equals(repaired),
+                        "A whole-plane gap did not report the two already-settled components");
+                cases++;
+            }
         }
     }
 
