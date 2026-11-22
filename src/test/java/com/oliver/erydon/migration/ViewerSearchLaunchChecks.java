@@ -34,7 +34,7 @@ public final class ViewerSearchLaunchChecks {
                 "Viewer fixture must include both sets of 27 standard copings, 9 plain shapes and 4 cornices");
         Language original = Language.getInstance();
         try {
-            for (String locale : List.of("en_us", "de_de", "es_es")) {
+            for (String locale : List.of("en_us", "de_de", "es_es", "fr_fr", "ja_jp")) {
                 JsonObject language = resource("/assets/erydon/lang/" + locale + ".json");
                 Language.setInstance(language(language));
                 com.oliver.erydon.compat.rei.ReiRegistrationLaunchChecks.run();
@@ -46,7 +46,7 @@ public final class ViewerSearchLaunchChecks {
         } finally {
             Language.setInstance(original);
         }
-        System.out.println("ERYDON_VIEWER_ALIASES_OK: JEI alias manager and EMI alias queries; 283 placed-item fixtures, 67 standard, 3 languages; Grand/large coping aliases covered");
+        System.out.println("ERYDON_VIEWER_ALIASES_OK: JEI alias manager and EMI alias queries; 283 placed-item fixtures, 67 standard, 5 languages; Grand/large coping aliases covered");
     }
 
     private static void checkJei(List<ItemStack> stacks, List<String> terms, List<String> localized) throws Exception {

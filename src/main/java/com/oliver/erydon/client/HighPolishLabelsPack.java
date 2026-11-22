@@ -9,6 +9,12 @@ import java.util.*;
 
 /** Reload-only stone and command labels. Never inspects textures, registries or worlds. */
 public final class HighPolishLabelsPack implements ResourcePack {
+    private static final Map<String, List<String>> FINISH_LABELS = Map.of(
+            "en_us", List.of("Honed", "Polished", "Ganosis"),
+            "de_de", List.of("Geschliffen", "Poliert", "Ganosis"),
+            "es_es", List.of("Apomazado", "Pulido", "Ganosis"),
+            "fr_fr", List.of("Finition adoucie", "Finition polie", "Ganosis"),
+            "ja_jp", List.of("つや消し研磨", "研磨", "ガノーシス"));
     private final Map<Identifier, InputSupplier<InputStream>> resources;
 
     private HighPolishLabelsPack(Map<Identifier, InputSupplier<InputStream>> resources) {
@@ -19,9 +25,7 @@ public final class HighPolishLabelsPack implements ResourcePack {
                                              HighPolishSettings settings) {
         if (type != ResourceType.CLIENT_RESOURCES) return packs;
         Map<Identifier, InputSupplier<InputStream>> overrides = new HashMap<>();
-        for (var language : Map.of("en_us", List.of("Honed", "Polished", "Ganosis"),
-                "de_de", List.of("Geschliffen", "Poliert", "Ganosis"),
-                "es_es", List.of("Apomazado", "Pulido", "Ganosis")).entrySet()) {
+        for (var language : FINISH_LABELS.entrySet()) {
             var labels = new com.google.gson.JsonObject();
             Bundled.LANGUAGES.get(language.getKey()).forEach((key, name) -> {
                 if (!key.startsWith("block.erydon.") && !key.startsWith("item.erydon.")) return;
@@ -64,7 +68,7 @@ public final class HighPolishLabelsPack implements ResourcePack {
         private static final Map<String, Map<String, String>> LANGUAGES = read();
         private static Map<String, Map<String, String>> read() {
             Map<String, Map<String, String>> result = new HashMap<>();
-            for (String language : List.of("en_us", "de_de", "es_es")) {
+            for (String language : FINISH_LABELS.keySet()) {
                 String path = "/assets/erydon/lang/" + language + ".json";
                 try (InputStream input = HighPolishLabelsPack.class.getResourceAsStream(path)) {
                     if (input == null) throw new IOException("Missing bundled language " + path);

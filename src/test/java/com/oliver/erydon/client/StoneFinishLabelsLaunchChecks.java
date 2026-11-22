@@ -36,7 +36,9 @@ public final class StoneFinishLabelsLaunchChecks {
         var covered = EnumSet.noneOf(HighPolishSettings.Finish.class);
         var words = Map.of("en_us", List.of("Honed", "Polished", "Ganosis"),
                 "de_de", List.of("Geschliffen", "Poliert", "Ganosis"),
-                "es_es", List.of("Apomazado", "Pulido", "Ganosis"));
+                "es_es", List.of("Apomazado", "Pulido", "Ganosis"),
+                "fr_fr", List.of("Finition adoucie", "Finition polie", "Ganosis"),
+                "ja_jp", List.of("つや消し研磨", "研磨", "ガノーシス"));
         for (var settings : snapshots) {
             var pack = HighPolishLabelsPack.append(ResourceType.CLIENT_RESOURCES, List.of(), settings).get(0);
             for (var language : words.entrySet()) {
@@ -68,7 +70,7 @@ public final class StoneFinishLabelsLaunchChecks {
             }
         }
         require(checked > 10000 && excluded > 1000 && covered.size() == 4, "Incomplete actual finish catalogue coverage");
-        System.out.println("ERYDON_STONE_FINISH_LABELS_OK snapshots=" + snapshots.size() + " locales=3 registeredChecks="
+        System.out.println("ERYDON_STONE_FINISH_LABELS_OK snapshots=" + snapshots.size() + " locales=" + words.size() + " registeredChecks="
                 + checked + " fixedFinishChecks=" + excluded + " categories=" + covered + " ganosis=true savedMirrorKeysUnchanged=true");
     }
 

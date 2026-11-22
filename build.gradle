@@ -10,6 +10,13 @@ tasks.register('verifyCatalogueTags', Exec) {
 }
 tasks.named('check') { dependsOn tasks.named('verifyCatalogueTags') }
 
+tasks.register('verifyTranslations', Exec) {
+    group = 'verification'
+    description = 'Checks all five locales and deterministic French/Japanese catalogue names.'
+    commandLine 'python', '-B', 'tools/sync_extra_languages.py', '--check'
+}
+tasks.named('check') { dependsOn tasks.named('verifyTranslations') }
+
 group = maven_group
 version = mod_version
 // The measurement module is absent from ordinary development and release builds.

@@ -41,7 +41,7 @@ def add_lang_entry(path: Path, source: str, target: str, locale: str) -> None:
     if locale == "en_us":
         label = source_label.replace("Circular Column", "Large Circular Column")
     elif locale == "de_de":
-        label = source_label.replace("Rund S?ule", "Große Rundsäule")
+        label = source_label.replace("Rund Säule", "Große Rundsäule")
     else:
         label = source_label.replace("Circular Columna", "Columna Circular Grande")
     if label == source_label:

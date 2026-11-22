@@ -10,9 +10,25 @@ Gothic and Gothic Ornate have separate tags; Byzantine and Guilloche share
 search vocabulary. Geology follows each material's plain block classification,
 including its contribution to mixed weaves.
 
+`verifyTranslations`, included in `check`, validates English, German, Spanish,
+French and Japanese key coverage, format arguments, formatting codes and line
+breaks. After running an older block-family generator, run
+`python -B tools/sync_extra_languages.py` to synchronise French and Japanese block
+names. New UI text must be translated in both locale files; the tool stops if a
+new prose key or unknown block-name pattern needs attention. Use `--check` for a
+read-only audit. Material names and product names keep their original spelling.
+
+Japanese checks also reject invisible controls and non-normalized kana. The
+decorative Cinzel font retains Minecraft's Unifont fallback for Japanese glyphs.
+These source checks do not verify rendered glyphs, line wrapping, clipping or
+readability at a particular GUI scale; Japanese still needs a separate in-game
+capture. Capture the settings and help pages, the longest Gallery/finish choices,
+and a mixed-material item tooltip at normal and compact GUI sizes, checking for
+missing-glyph squares, truncated controls and overflowing paragraphs.
+
 `verifyReiCatalogue` is an opt-in headless check of the complete registered
 catalogue, including all 20 framed-glazing entries and setting-dependent finish
-names in all three languages. It uses a 24 GB heap by default, overridable with
+names in all five languages. It uses a 24 GB heap by default, overridable with
 `-Perydon.catalogueHeap=24G`, and is separate from the standard `check` and CI
 graphs because full block-state registration needs substantially more memory
 than the small fixtures.

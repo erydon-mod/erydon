@@ -48,7 +48,9 @@ class HighPolishLabelsPackTest {
                 .withStone("latmion", new Stone(Level.MIRROR, Choice.INHERIT, Choice.INHERIT, Choice.INHERIT));
         var translations = Map.of("en_us", List.of("Honed", "Polished", "Ganosis"),
                 "de_de", List.of("Geschliffen", "Poliert", "Ganosis"),
-                "es_es", List.of("Apomazado", "Pulido", "Ganosis"));
+                "es_es", List.of("Apomazado", "Pulido", "Ganosis"),
+                "fr_fr", List.of("Finition adoucie", "Finition polie", "Ganosis"),
+                "ja_jp", List.of("つや消し研磨", "研磨", "ガノーシス"));
         for (boolean enabled : new boolean[]{false, true}) {
             var pack = HighPolishLabelsPack.append(ResourceType.CLIENT_RESOURCES, List.of(), settings.withEnabled(enabled)).get(0);
             for (var language : translations.entrySet()) {
@@ -85,5 +87,27 @@ class HighPolishLabelsPackTest {
         for (String old : List.of("Honed", "Polished", "Mirror", "Ganosis", "Geschliffen", "Poliert", "Spiegelglanz", "Apomazado", "Pulido", "Espejo"))
             assertEquals("Aganite Georgian Coping (Ganosis)", HighPolishLabelsPack.finishedName(
                     "Aganite " + old + " Georgian Coping", "aganite_coping_georgian", "Ganosis"));
+    }
+
+    @Test void frenchAndJapaneseNamesKeepTheirGrammarAndUseOnlyTheSelectedFinish() throws Exception {
+        for (Level level : Level.values()) {
+            var pack = HighPolishLabelsPack.append(ResourceType.CLIENT_RESOURCES, List.of(),
+                    defaults().withEnabled(true).withAllStones(level)).get(0);
+            for (String locale : List.of("fr_fr", "ja_jp")) {
+                try (var stream = pack.open(ResourceType.CLIENT_RESOURCES,
+                        new Identifier("erydon", "lang/" + locale + ".json")).get()) {
+                    var labels = JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+                    String finish = (locale.equals("fr_fr")
+                            ? List.of("Finition adoucie", "Finition polie", "Ganosis")
+                            : List.of("つや消し研磨", "研磨", "ガノーシス")).get(level.ordinal());
+                    assertEquals((locale.equals("fr_fr") ? "Bloc en Aganite" : "Aganiteのブロック")
+                            + " (" + finish + ")", labels.get("block.erydon.aganite_block").getAsString());
+                    assertEquals((locale.equals("fr_fr") ? "Couvertine géorgienne en Aganite"
+                            : "Aganiteのジョージアン様式の笠石") + " (" + finish + ")",
+                            labels.get("block.erydon.aganite_coping_georgian").getAsString());
+                    assertFalse(labels.has("block.erydon.aganite_aged_block"));
+                }
+            }
+        }
     }
 }
