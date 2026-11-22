@@ -73,7 +73,7 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
             com.oliver.erydon.client.model.EktabronMeshLaunchChecks.run();
             com.oliver.erydon.client.model.ArchContinuityLaunchChecks.run();
             System.out.println("ERYDON_EKTABRON_OK cases=" + cases
-                    + " parts=" + block.getStateManager().getStates().size() / EktabronBlock.Section.values().length
+                    + " parts=" + EktabronLayout.PART_COUNT
                     + " states=" + block.getStateManager().getStates().size()
                     + " sharedShapeCaches=" + ArchShapeCaches.size());
             System.exit(0);
@@ -126,7 +126,7 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
             require(independentCount == expected[diameter] && EktabronLayout.parts(diameter).size() == expected[diameter],
                     "Wrong occupied circle count for diameter " + diameter);
         }
-        require(all.size() == 224 && block.getStateManager().getStates().size() == 896,
+        require(all.size() == 224 && block.getStateManager().getStates().size() == 1792,
                 "Ektabron state domain includes impossible layouts or extra dimensions");
     }
 
@@ -166,7 +166,8 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
             Object shared = cacheField.get(state);
             require(shared != null && shared == ArchShapeCaches.create(state), "Ektabron shape cache was not shared");
             BlockState material = otherMaterial.getDefaultState().with(EktabronBlock.PART, state.get(EktabronBlock.PART))
-                    .with(EktabronBlock.SECTION, state.get(EktabronBlock.SECTION));
+                    .with(EktabronBlock.SECTION, state.get(EktabronBlock.SECTION))
+                    .with(EktabronBlock.WATERLOGGED, state.get(EktabronBlock.WATERLOGGED));
             material.initShapeCache();
             require(cacheField.get(material) == shared, "Identical Ektabron geometry duplicated a cache for another stone");
             VoxelShape collision = state.getCollisionShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN);

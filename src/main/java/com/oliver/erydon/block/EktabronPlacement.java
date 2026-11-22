@@ -5,6 +5,8 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.fluid.Fluids;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
@@ -50,7 +52,9 @@ public final class EktabronPlacement {
                 if (!access.loaded(change.pos())) return new Outcome(Status.UNLOADED, 0, 0, 0);
                 if (!access.writable(change.pos())) return new Outcome(Status.NOT_ALLOWED, 0, 0, 0);
                 if (access.state(change.pos()) != change.before()) return new Outcome(Status.CONFLICT, 0, 0, 0);
-                if (!change.after().isAir() && !access.clear(change.pos(), change.after())) return new Outcome(Status.CONFLICT, 0, 0, 0);
+                if (change.after().getBlock() instanceof EktabronBlock && !access.clear(change.pos(), change.after())) {
+                    return new Outcome(Status.CONFLICT, 0, 0, 0);
+                }
             }
             boolean previous = APPLYING.get();
             APPLYING.set(true);
@@ -98,8 +102,48 @@ public final class EktabronPlacement {
             @Override public void changed(BlockPos pos, BlockState before, BlockState after) {
                 world.updateNeighbors(pos, before.getBlock());
                 if (after.getBlock() != before.getBlock()) world.updateNeighbors(pos, after.getBlock());
+                if (after.getFluidState().isOf(Fluids.WATER)) {
+                    world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
+                }
             }
         };
+    }
+
+    public static void registerLayerBreaking() {
+        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, entity) -> {
+            if (!(state.getBlock() instanceof EktabronBlock)) return true;
+            return planBreakLayer(access(world, player), pos, state).status() == Status.APPLIED;
+        });
+        PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, entity) -> {
+            if (!(state.getBlock() instanceof EktabronBlock block)) return;
+            Access access = access(world, player);
+            Plan plan = planBreakLayer(access, pos, state);
+            if (!plan.apply(access).success()) return;
+            var tool = player.getMainHandStack();
+            boolean harvest = !player.isCreative() && player.canHarvest(state);
+            for (Change change : plan.changes()) {
+                BlockPos cell = change.pos();
+                block.refresh(world, cell.up());
+                block.refresh(world, cell.down());
+                if (harvest) Block.dropStacks(change.before(), world, cell, null, player, tool);
+            }
+        });
+    }
+
+    static Plan planBreakLayer(Access access, BlockPos hit, BlockState selected) {
+        EktabronBlock block = (EktabronBlock) selected.getBlock();
+        EktabronLayout.Part selectedPart = EktabronLayout.part(selected.get(EktabronBlock.PART));
+        BlockPos centre = hit.add(-selectedPart.x(), 0, -selectedPart.z());
+        List<Change> changes = new ArrayList<>();
+        for (EktabronLayout.Part part : EktabronLayout.parts(selectedPart.diameter())) {
+            BlockPos cell = centre.add(part.x(), 0, part.z());
+            if (!access.loaded(cell)) return empty(Status.UNLOADED);
+            BlockState current = access.state(cell);
+            if (!owned(current, cell, block, centre, selectedPart.diameter())) continue;
+            if (!access.writable(cell)) return empty(Status.NOT_ALLOWED);
+            changes.add(new Change(cell, current, current.getFluidState().getBlockState()));
+        }
+        return new Plan(changes.isEmpty() ? Status.NO_CHANGE : Status.APPLIED, changes, 0, changes.size());
     }
 
     public static Outcome resize(Access access, BlockPos hit, int diameter) {
@@ -190,9 +234,10 @@ public final class EktabronPlacement {
                 BlockState current = access.state(pos);
                 boolean ours = owned(current, pos, block, origin, oldDiameter);
                 int nextPart = EktabronLayout.partIndex(diameter, pos.getX() - origin.getX(), pos.getZ() - origin.getZ());
-                if (nextPart >= 0 && (ours || current.isAir())) {
+                if (nextPart >= 0 && (ours || current.isAir() || current.isOf(Blocks.WATER))) {
                     if (!access.writable(pos)) return empty(Status.NOT_ALLOWED);
-                    BlockState next = block.getDefaultState().with(EktabronBlock.PART, nextPart);
+                    BlockState next = block.getDefaultState().with(EktabronBlock.PART, nextPart)
+                            .with(EktabronBlock.WATERLOGGED, current.getFluidState().isOf(Fluids.WATER));
                     if (!access.clear(pos, next)) {
                         if (ours) return empty(Status.NOT_ALLOWED);
                         continue;
@@ -201,7 +246,7 @@ public final class EktabronPlacement {
                     affected.add(pos.toImmutable());
                 } else if (removeOld && ours && nextPart < 0) {
                     if (!access.writable(pos)) return empty(Status.NOT_ALLOWED);
-                    updates.put(pos.toImmutable(), Blocks.AIR.getDefaultState());
+                    updates.put(pos.toImmutable(), current.getFluidState().getBlockState());
                     affected.add(pos.toImmutable());
                 }
             }
@@ -226,8 +271,8 @@ public final class EktabronPlacement {
         for (var entry : updates.entrySet()) {
             BlockState before = access.state(entry.getKey()), after = entry.getValue();
             if (before == after) continue;
-            if (before.isAir() && after.isOf(block)) created++;
-            if (before.isOf(block) && after.isAir()) removed++;
+            if (!before.isOf(block) && after.isOf(block)) created++;
+            if (before.isOf(block) && !after.isOf(block)) removed++;
             changes.add(new Change(entry.getKey(), before, after));
         }
         return new Plan(changes.isEmpty() ? Status.NO_CHANGE : Status.APPLIED, changes, created, removed);

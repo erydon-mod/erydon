@@ -3,10 +3,15 @@ package com.oliver.erydon.block;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
+import net.minecraft.block.Waterloggable;
+import net.minecraft.fluid.FluidState;
+import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.IntProperty;
+import net.minecraft.state.property.Properties;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
 import net.minecraft.util.StringIdentifiable;
@@ -23,14 +28,16 @@ import com.oliver.erydon.util.ClusterRecalcSafety;
 import java.util.Set;
 
 /** One saved material block, with shared state-only shapes and no controller entity. */
-public final class EktabronBlock extends Block implements ClusterRebuildableBlock {
+public final class EktabronBlock extends Block implements ClusterRebuildableBlock, Waterloggable {
     public static final IntProperty PART = IntProperty.of("part", 0, EktabronLayout.PART_COUNT - 1);
     public static final EnumProperty<Section> SECTION = EnumProperty.of("section", Section.class);
+    public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     private static final VoxelShape[][] SHAPES = shapes();
 
     public EktabronBlock(Settings settings) {
         super(settings.nonOpaque().pistonBehavior(PistonBehavior.BLOCK));
-        setDefaultState(getStateManager().getDefaultState().with(PART, 0).with(SECTION, Section.SINGLE));
+        setDefaultState(getStateManager().getDefaultState().with(PART, 0).with(SECTION, Section.SINGLE)
+                .with(WATERLOGGED, false));
     }
 
     public enum Section implements StringIdentifiable {
@@ -47,9 +54,18 @@ public final class EktabronBlock extends Block implements ClusterRebuildableBloc
         }
     }
 
-    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) { builder.add(PART, SECTION); }
+    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        builder.add(PART, SECTION, WATERLOGGED);
+    }
 
-    @Override public BlockState getPlacementState(ItemPlacementContext context) { return getDefaultState(); }
+    @Override public BlockState getPlacementState(ItemPlacementContext context) {
+        FluidState fluid = context.getWorld().getFluidState(context.getBlockPos());
+        return getDefaultState().with(WATERLOGGED, fluid.isOf(Fluids.WATER));
+    }
+
+    @Override public FluidState getFluidState(BlockState state) {
+        return state.get(WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+    }
 
     public static boolean matchesNeighbour(BlockState state, BlockState other, Direction direction) {
         if (!(state.getBlock() instanceof EktabronBlock) || !other.isOf(state.getBlock())) return false;
@@ -68,6 +84,7 @@ public final class EktabronBlock extends Block implements ClusterRebuildableBloc
 
     @Override public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighbour,
                                                           WorldAccess world, BlockPos pos, BlockPos neighbourPos) {
+        if (state.get(WATERLOGGED)) world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
         return direction.getAxis() == Direction.Axis.Y ? settle(state, world, pos) : state;
     }
 
@@ -86,7 +103,7 @@ public final class EktabronBlock extends Block implements ClusterRebuildableBloc
         }
     }
 
-    private void refresh(World world, BlockPos pos) {
+    void refresh(World world, BlockPos pos) {
         if (world.isOutOfHeightLimit(pos) || !world.isChunkLoaded(pos)) return;
         BlockState current = world.getBlockState(pos);
         if (!current.isOf(this)) return;

@@ -4,6 +4,7 @@ import com.oliver.erydon.compat.FamilyReleaseCompatibility;
 import com.oliver.erydon.compat.daedalon.CapitalDebugControls;
 import com.oliver.erydon.compat.worldedit.WorldEditCompat;
 import com.oliver.erydon.command.ErydonRecalcCommand;
+import com.oliver.erydon.block.EktabronPlacement;
 import com.oliver.erydon.block.entity.ModBlockEntities;
 import com.oliver.erydon.item.ModItemGroups;
 import com.oliver.erydon.migration.ErydonIdMigration;
@@ -39,6 +40,7 @@ public final class Erydon implements ModInitializer {
         CapitalDebugControls.register();
         ErydonLightUpdateQueue.register();
         ErydonRecalcCommand.register();
+        EktabronPlacement.registerLayerBreaking();
         WorldEditCompat.init();
 
     }

@@ -44,7 +44,7 @@ public final class EktabronBlockItem extends ErydonBlockItem {
         }
         var outcome = plan.apply(access);
         if (!outcome.success()) return ActionResult.FAIL;
-        BlockPos placed = plan.changes().stream().filter(c -> c.before().isAir() && c.after().isOf(getBlock()))
+        BlockPos placed = plan.changes().stream().filter(c -> !c.before().isOf(getBlock()) && c.after().isOf(getBlock()))
                 .findFirst().orElseThrow().pos();
         if (player instanceof ServerPlayerEntity serverPlayer) Criteria.PLACED_BLOCK.trigger(serverPlayer, placed, held);
         if (!creative) consume(player, held, plan.created());

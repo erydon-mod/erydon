@@ -19,7 +19,7 @@ the held stack and inventory can contribute together. Existing pieces are not
 charged again. Drops remain one item per block cell.
 
 Resizing keeps the centre fixed and changes the contiguous stack together. It
-adds pieces only in empty cells, preserving existing walls, slabs, decorations,
+adds pieces in air or water cells, preserving existing walls, slabs, decorations,
 other stones and independently centred Ektabrons. Shrinking removes only pieces
 owned by that circle. A slab or other partial block still occupies its whole
 cell, so the fitted pedestal may have a larger cutout than that block's visible
@@ -31,10 +31,12 @@ occupied cells per complete layer for diameters 1–8 are **1, 9, 9, 21, 25, 45,
 45 and 69**. Every outer cell intersects visible geometry; empty square corners
 are never placed.
 
-Breaking a piece leaves a hole without changing the centre. Pieces above/below
-resolve their exposed ends locally. Incomplete upper layers retain lip sections
-on the lower pieces that remain uncovered. A whole missing layer separates
-stacks. Resizing or explicitly recalculating a stack can refill its empty cells.
+Mining any piece removes all pieces owned by the same circle at that height.
+Pieces above and below stay in place, and their exposed rims update locally.
+Each cell can hold water, including pieces placed or expanded into source water.
+Removing a wet piece leaves its water behind. Existing saved pieces without a
+waterlogged property load dry. Tool edits can still create incomplete layers.
+Resizing or recalculating a stack can refill empty cells within its geometry.
 
 Edits preflight loaded chunks, world bounds and modification permissions. They
 never force chunk loading, and occupied cells do not cause an all-or-nothing
@@ -42,8 +44,8 @@ clear-space rejection. Piston movement is disabled for this assembled family.
 
 ## Rendering and saved layouts
 
-There are 224 append-only horizontal layouts and four vertical sections, giving
-896 states per material. Each state stores enough information to recover its
+There are 224 append-only horizontal layouts, four vertical sections and dry
+and waterlogged states, giving 1,792 states per material. Each stores enough information to recover its
 centre without a controller or block entity. Rotation and mirroring transform
 the signed offsets. Existing compact transition, model-ID and shape-cache
 integration explicitly includes this family.
