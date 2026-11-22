@@ -65,13 +65,13 @@ secondary stone or metal. It does not create nonexistent aged overlays.
 
 ### Changing only the overlay metal
 
-Use `/erydon swap overlay` to change Bronze to Silver, or Silver to Bronze,
-across mixed stone materials in one area:
+Choose the area first, then `metal`, to change Bronze to Silver or Silver to
+Bronze across mixed stone materials:
 
 ```text
-/erydon swap overlay chunk bronze silver
-/erydon swap overlay radius silver bronze 8
-/erydon swap overlay box bronze silver ~ ~ ~ ~15 ~15 ~15
+/erydon swap chunk metal bronze silver
+/erydon swap radius metal silver bronze 8
+/erydon swap box metal bronze silver ~ ~ ~ ~15 ~15 ~15
 ```
 
 This changes Trim, Guilloche, Quatrefoil and Rosette inlays while keeping each
@@ -84,6 +84,7 @@ size, matte or gloss finish, light setting and waterlogging.
 Solid-bronze decoration, plain stone, Herringbone and Weave finishes are outside
 this selection. Missing counterparts stay unchanged and are counted in the summary.
 The usual area limits and `/erydon swap undolast` apply to overlay swaps too.
+Existing `/erydon swap overlay chunk|radius|box ...` commands still work.
 Use `/erydon swap overlay help` for the in-game instructions.
 
 ## Examples

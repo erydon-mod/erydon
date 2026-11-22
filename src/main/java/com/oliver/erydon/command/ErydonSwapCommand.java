@@ -78,49 +78,49 @@ public final class ErydonSwapCommand {
     }
 
     public static LiteralArgumentBuilder<ServerCommandSource> createCommand() {
-        return addScopes(literal("swap")
+        var root = literal("swap")
                 .executes(ctx -> sendHelp(ctx.getSource()))
                 .then(literal("help").executes(ctx -> sendHelp(ctx.getSource())))
-                .then(literal("undolast")
-                        .executes(ctx -> executeUndoLast(ctx.getSource())))
-                .then(addScopes(literal("overlay")
-                        .executes(ctx -> sendOverlayHelp(ctx.getSource()))
-                        .then(literal("help").executes(ctx -> sendOverlayHelp(ctx.getSource()))), true)), false);
+                .then(literal("undolast").executes(ctx -> executeUndoLast(ctx.getSource())));
+        for (String scope : List.of("chunk", "radius", "box")) {
+            root.then(addSwapArguments(literal(scope), scope, false)
+                    .then(addSwapArguments(literal("metal")
+                            .executes(ctx -> sendOverlayHelp(ctx.getSource())), scope, true)));
+        }
+
+        // Keep published syntax available for existing commands and scripts.
+        return root.then(addScopes(literal("overlay")
+                .executes(ctx -> sendOverlayHelp(ctx.getSource()))
+                .then(literal("help").executes(ctx -> sendOverlayHelp(ctx.getSource()))), true));
     }
 
     private static LiteralArgumentBuilder<ServerCommandSource> addScopes(
             LiteralArgumentBuilder<ServerCommandSource> root, boolean overlay) {
-        return root
-                .then(literal("chunk")
-                        .then(argument(SOURCE_ARGUMENT, StringArgumentType.string())
-                                .suggests((context, builder) -> suggestSources(builder, overlay))
-                                .then(argument(TARGET_ARGUMENT, StringArgumentType.string())
-                                        .suggests((context, builder) -> suggestTargets(context, builder, overlay))
-                                        .executes(ctx -> executeChunk(
-                                                ctx.getSource(),
-                                                resolvePlan(ctx, overlay))))))
-                .then(literal("radius")
-                        .then(argument(SOURCE_ARGUMENT, StringArgumentType.string())
-                                .suggests((context, builder) -> suggestSources(builder, overlay))
-                                .then(argument(TARGET_ARGUMENT, StringArgumentType.string())
-                                        .suggests((context, builder) -> suggestTargets(context, builder, overlay))
-                                        .then(argument("radius", IntegerArgumentType.integer(1, MAX_RADIUS))
-                                                .executes(ctx -> executeRadius(
-                                                        ctx.getSource(),
-                                                        resolvePlan(ctx, overlay),
-                                                        IntegerArgumentType.getInteger(ctx, "radius")))))))
-                .then(literal("box")
-                        .then(argument(SOURCE_ARGUMENT, StringArgumentType.string())
-                                .suggests((context, builder) -> suggestSources(builder, overlay))
-                                .then(argument(TARGET_ARGUMENT, StringArgumentType.string())
-                                        .suggests((context, builder) -> suggestTargets(context, builder, overlay))
-                                        .then(argument("from", BlockPosArgumentType.blockPos())
-                                                .then(argument("to", BlockPosArgumentType.blockPos())
-                                                        .executes(ctx -> executeBox(
-                                                                ctx.getSource(),
-                                                                resolvePlan(ctx, overlay),
-                                                                BlockPosArgumentType.getBlockPos(ctx, "from"),
-                                                                BlockPosArgumentType.getBlockPos(ctx, "to"))))))));
+        for (String scope : List.of("chunk", "radius", "box")) {
+            root.then(addSwapArguments(literal(scope), scope, overlay));
+        }
+        return root;
+    }
+
+    private static LiteralArgumentBuilder<ServerCommandSource> addSwapArguments(
+            LiteralArgumentBuilder<ServerCommandSource> root, String scope, boolean overlay) {
+        var target = argument(TARGET_ARGUMENT, StringArgumentType.string())
+                .suggests((context, builder) -> suggestTargets(context, builder, overlay));
+        switch (scope) {
+            case "chunk" -> target.executes(ctx -> executeChunk(ctx.getSource(), resolvePlan(ctx, overlay)));
+            case "radius" -> target.then(argument("radius", IntegerArgumentType.integer(1, MAX_RADIUS))
+                    .executes(ctx -> executeRadius(ctx.getSource(), resolvePlan(ctx, overlay),
+                            IntegerArgumentType.getInteger(ctx, "radius"))));
+            case "box" -> target.then(argument("from", BlockPosArgumentType.blockPos())
+                    .then(argument("to", BlockPosArgumentType.blockPos())
+                            .executes(ctx -> executeBox(ctx.getSource(), resolvePlan(ctx, overlay),
+                                    BlockPosArgumentType.getBlockPos(ctx, "from"),
+                                    BlockPosArgumentType.getBlockPos(ctx, "to")))));
+            default -> throw new IllegalArgumentException("Unknown swap area: " + scope);
+        }
+        return root.then(argument(SOURCE_ARGUMENT, StringArgumentType.string())
+                .suggests((context, builder) -> suggestSources(builder, overlay))
+                .then(target));
     }
 
     private static int sendOverlayHelp(ServerCommandSource source) {

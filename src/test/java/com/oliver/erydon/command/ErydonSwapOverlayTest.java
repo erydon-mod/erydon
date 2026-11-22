@@ -92,6 +92,9 @@ class ErydonSwapOverlayTest {
     void allScopesAndHelpParseAndKeepRadiusLimits() {
         var dispatcher = dispatcher();
         for (String command : Set.of("swap overlay", "swap overlay help",
+                "swap chunk metal bronze silver", "swap chunk metal silver bronze",
+                "swap radius metal bronze silver 1", "swap radius metal silver bronze 32",
+                "swap box metal bronze silver ~ ~ ~ ~15 ~15 ~15",
                 "swap overlay chunk bronze silver", "swap overlay chunk silver bronze",
                 "swap overlay radius bronze silver 1", "swap overlay radius silver bronze 32",
                 "swap overlay box bronze silver ~ ~ ~ ~15 ~15 ~15", "swap undolast")) {
@@ -101,14 +104,21 @@ class ErydonSwapOverlayTest {
             assertNotNull(parsed.getContext().getCommand(), command);
         }
         for (int radius : new int[]{0, 33}) {
-            var parsed = dispatcher.parse("swap overlay radius bronze silver " + radius, null);
-            assertFalse(parsed.getExceptions().isEmpty());
+            for (String prefix : Set.of("swap radius metal", "swap overlay radius")) {
+                var parsed = dispatcher.parse(prefix + " bronze silver " + radius, null);
+                assertFalse(parsed.getExceptions().isEmpty());
+            }
         }
     }
 
     @Test
     void suggestionsOfferOnlyTheOppositeMetal() throws Exception {
         var dispatcher = dispatcher();
+        for (String scope : Set.of("chunk", "radius", "box")) {
+            assertEquals(Set.of("bronze", "silver"), suggestions(dispatcher, "swap " + scope + " metal "));
+            assertEquals(Set.of("silver"), suggestions(dispatcher, "swap " + scope + " metal bronze "));
+            assertEquals(Set.of("bronze"), suggestions(dispatcher, "swap " + scope + " metal Silver "));
+        }
         assertEquals(Set.of("bronze", "silver"), suggestions(dispatcher, "swap overlay chunk "));
         assertEquals(Set.of("silver"), suggestions(dispatcher, "swap overlay chunk bronze "));
         assertEquals(Set.of("bronze"), suggestions(dispatcher, "swap overlay chunk Silver "));

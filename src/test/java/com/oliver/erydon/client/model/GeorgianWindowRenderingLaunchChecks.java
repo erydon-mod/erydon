@@ -122,6 +122,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
                 List<float[]> emitted = new ArrayList<>();
                 List<float[]> emittedUvs = new ArrayList<>();
                 List<Direction> emittedFaces = new ArrayList<>();
+                List<Integer> emittedTints = new ArrayList<>();
                 mesh.build().forEach(quad -> {
                     float[] positions = new float[12];
                     for (int vertex = 0; vertex < 4; vertex++) {
@@ -137,13 +138,14 @@ public final class GeorgianWindowRenderingLaunchChecks {
                     }
                     emittedUvs.add(uvs);
                     emittedFaces.add(quad.lightFace());
+                    emittedTints.add(quad.colorIndex());
                 });
                 List<Identifier> expected = expected(state);
                 require(fabric.equals(expected), "Fabric selected wrong components: " + state + " " + fabric);
                 require(axiom.equals(expected), "Axiom selected different components: " + state + " " + axiom);
                 boolean[] sourcePanes = sillGeometryAndUnchangedFrame(renderer, state, actual, expected, models,
                         emitted, emittedUvs, emittedFaces, fabricFrames);
-                fabricAxiomParity(state, actual, emitted, emittedUvs, emittedFaces, sourcePanes);
+                fabricAxiomParity(state, actual, emitted, emittedUvs, emittedFaces, emittedTints, sourcePanes);
                 if (bottomRail(state)) WindowBottomRailLaunchChecks.check(state, actual,
                         renderer.getQuads(state.with(SILL, false), null, Random.create(0)));
                 if (state.get(CORNER) == Corner.NONE) {
@@ -238,17 +240,20 @@ public final class GeorgianWindowRenderingLaunchChecks {
             sillUvGuards();
             System.out.println("ERYDON_GEORGIAN_WINDOW_RENDERING_OK states=" + checked
                     + " FabricAxiomComponents=exact closedStraightQuads=exact openCentres=clear openOuterWings=retained openCornerPost=6quads"
-                    + " fixedFanlightJambs=FabricMesh+AxiomAllFacings inwardSills=mirrorAboutFrame+unchangedFrameGlass+UVGuards noSill=bothRenderPaths+unchangedFrameGlass");
+                    + " fixedFanlightJambs=FabricMesh+AxiomAllFacings inwardSills=mirrorAboutFrame+UVGuards twoWayDirection=sillSide+FabricAxiomParity noSill=bothRenderPaths+unchangedFrameGeometry");
         } finally {
             singleton.set(null, previous);
         }
     }
 
     private static void fabricAxiomParity(BlockState state, List<BakedQuad> fallback, List<float[]> emitted,
-                                          List<float[]> uvs, List<Direction> faces, boolean[] sourcePanes) {
+                                          List<float[]> uvs, List<Direction> faces, List<Integer> tints,
+                                          boolean[] sourcePanes) {
         require(fallback.size() == emitted.size(), "Fabric/Axiom quad counts differ: " + state);
         for (int at = 0; at < fallback.size(); at++) {
             BakedQuad quad = fallback.get(at);
+            require(quad.getColorIndex() == tints.get(at),
+                    "Fabric/Axiom selected different two-way coating faces: " + state + " quad=" + at);
             int[] data = quad.getVertexData();
             for (int vertex = 0; vertex < 4; vertex++) {
                 for (int axis = 0; axis < 3; axis++) require(Math.abs(emitted.get(at)[vertex * 3 + axis]
@@ -278,6 +283,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
                                                        Map<BlockState, List<FrameQuad>> fabricFrames) {
         List<BakedQuad> frame = new ArrayList<>();
         List<FrameQuad> fabricFrame = new ArrayList<>();
+        List<Boolean> framePanes = new ArrayList<>();
         boolean[] sourcePanes = new boolean[actual.size()];
         int at = 0, sillFace = 0;
         boolean rail = state.get(SILL) && state.get(OPEN) && state.get(CORNER) == Corner.NONE
@@ -307,7 +313,9 @@ public final class GeorgianWindowRenderingLaunchChecks {
                         continue;
                     }
                     frame.add(placed);
-                    fabricFrame.add(new FrameQuad(emitted.get(at - 1), uvs.get(at - 1), faces.get(at - 1)));
+                    framePanes.add(sourceQuad.getColorIndex() == 0);
+                    fabricFrame.add(new FrameQuad(emitted.get(at - 1), uvs.get(at - 1), faces.get(at - 1),
+                            sourceQuad.getColorIndex() == 0));
                     continue;
                 }
                 for (int vertex = 0; vertex < 4; vertex++) {
@@ -326,23 +334,44 @@ public final class GeorgianWindowRenderingLaunchChecks {
         }
         require(at == actual.size(), "Unexpected geometry outside authored components");
         if (rail) return sourcePanes;
-        same(frame, renderer.getQuads(state.with(SILL, false).with(SILL_SIDE, SillSide.OUTWARD), null, Random.create(0)));
-        same(frame, renderer.getQuads(state.with(SILL, false).with(SILL_SIDE, SillSide.INWARD), null, Random.create(0)));
+        boolean reversibleCoating = state.get(GLASS) == com.oliver.erydon.block.WindowArchBlock.Glass.TWO_WAY;
+        sameFrame(frame, renderer.getQuads(state.with(SILL, false).with(SILL_SIDE, SillSide.OUTWARD), null,
+                Random.create(0)), framePanes, reversibleCoating);
+        sameFrame(frame, renderer.getQuads(state.with(SILL, false).with(SILL_SIDE, SillSide.INWARD), null,
+                Random.create(0)), framePanes, reversibleCoating);
         BlockState baselineState = state.with(SILL, false).with(SILL_SIDE, SillSide.OUTWARD);
         List<FrameQuad> baseline = fabricFrames.putIfAbsent(baselineState, fabricFrame);
         if (baseline != null) {
             require(baseline.size() == fabricFrame.size(), "Sill side changed Fabric frame/glass quad count");
             for (int quad = 0; quad < baseline.size(); quad++) {
                 FrameQuad before = baseline.get(quad), after = fabricFrame.get(quad);
-                require(Arrays.equals(before.positions, after.positions) && Arrays.equals(before.uvs, after.uvs)
+                require(Arrays.equals(before.positions, after.positions)
+                                && (reversibleCoating && after.pane || Arrays.equals(before.uvs, after.uvs))
                                 && before.face == after.face,
-                        "Sill side changed Fabric frame/glass geometry, coating UVs or normals: " + state);
+                        "Sill side changed Fabric frame/glass geometry, stone UVs or normals: " + state);
             }
         }
         return sourcePanes;
     }
 
-    private record FrameQuad(float[] positions, float[] uvs, Direction face) { }
+    private record FrameQuad(float[] positions, float[] uvs, Direction face, boolean pane) { }
+
+    private static void sameFrame(List<BakedQuad> a, List<BakedQuad> b, List<Boolean> panes,
+                                  boolean reversibleCoating) {
+        require(a.size() == b.size(), "Sill side changed frame/glass quad count");
+        for (int at = 0; at < a.size(); at++) {
+            if (!reversibleCoating || !panes.get(at)) {
+                same(List.of(a.get(at)), List.of(b.get(at)));
+                continue;
+            }
+            BakedQuad before = a.get(at), after = b.get(at);
+            require(before.getFace() == after.getFace() && before.hasShade() == after.hasShade(),
+                    "Sill side changed a pane normal or lighting");
+            for (int vertex = 0; vertex < 4; vertex++) for (int axis = 0; axis < 3; axis++)
+                require(before.getVertexData()[vertex * 8 + axis] == after.getVertexData()[vertex * 8 + axis],
+                        "Sill side changed pane geometry");
+        }
+    }
 
     /** Real emitted faces, not component IDs, must close both sides of each fixed fanlight. */
     private static void fixedFrameSurfaces(WindowFrenchGeorgianBakedModel renderer, BlockState state,

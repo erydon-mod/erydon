@@ -292,12 +292,13 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
         WindowArchBlock.Glass glass = state.get(WindowFrenchGeorgianBlock.GLASS);
         boolean open = state.get(WindowFrenchGeorgianBlock.OPEN);
         boolean leftWing = leftWing(piece, hinge);
+        boolean inward = inwardSill(state);
         Sprite mirror = glass == WindowArchBlock.Glass.TWO_WAY ? mirrorSprite() : null;
         RenderMaterial mirrorMaterial = highPolishTwoWay
                 && com.oliver.erydon.client.ErydonHighPolishStatus.supportedGlassShaderInUse()
                 ? translucentMaterial : solidMaterial;
         context.pushTransform(quad -> {
-            Direction outside = facing;
+            float depthSpan = 0;
             if (glass == WindowArchBlock.Glass.TWO_WAY && open && quad.colorIndex() == 0) {
                 float min = Float.POSITIVE_INFINITY, max = Float.NEGATIVE_INFINITY;
                 for (int i = 0; i < 4; i++) {
@@ -305,8 +306,9 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
                     min = Math.min(min, depth);
                     max = Math.max(max, depth);
                 }
-                outside = outsideForPane(facing, leftWing, max - min);
+                depthSpan = max - min;
             }
+            Direction outside = outsideForPane(facing, leftWing, depthSpan, inward);
             WindowArchBakedModel.applyGlassFinish(quad, glass, outside, mirror,
                     solidMaterial, translucentMaterial, stone, mirrorMaterial);
             return true;
@@ -323,9 +325,15 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
     }
 
     static Direction outsideForPane(Direction facing, boolean leftWing, float depthSpan) {
+        return outsideForPane(facing, leftWing, depthSpan, false);
+    }
+
+    static Direction outsideForPane(Direction facing, boolean leftWing, float depthSpan, boolean inward) {
         // Open windows retain a fixed fanlight. Only the deep, hinged pane turns its coating.
-        return depthSpan > 0.25F
+        Direction outside = depthSpan > 0.25F
                 ? (leftWing ? facing.rotateYCounterclockwise() : facing.rotateYClockwise()) : facing;
+        // The sill's existing inward/outward control also chooses the coated side.
+        return inward ? outside.getOpposite() : outside;
     }
 
     private Sprite mirrorSprite() {
@@ -407,11 +415,12 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
         if (state.get(WindowFrenchGeorgianBlock.GLASS) == WindowArchBlock.Glass.TWO_WAY) {
             boolean open = state.get(WindowFrenchGeorgianBlock.OPEN);
             boolean leftWing = leftWing(piece, hinge);
+            boolean inward = inwardSill(state);
             Sprite mirror = mirrorSprite();
             for (int i = 0; i < quads.size(); i++) {
                 BakedQuad quad = quads.get(i);
                 if (quad.getColorIndex() != 0) continue;
-                Direction outside = facing;
+                float depthSpan = 0;
                 if (open) {
                     int axis = facing.getAxis() == Direction.Axis.X ? 0 : 2;
                     int[] data = quad.getVertexData();
@@ -421,8 +430,9 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
                         min = Math.min(min, depth);
                         max = Math.max(max, depth);
                     }
-                    outside = outsideForPane(facing, leftWing, max - min);
+                    depthSpan = max - min;
                 }
+                Direction outside = outsideForPane(facing, leftWing, depthSpan, inward);
                 if (quad.getFace() == outside) quads.set(i, WindowArchBakedModel.mirrorQuad(quad, mirror));
             }
         }

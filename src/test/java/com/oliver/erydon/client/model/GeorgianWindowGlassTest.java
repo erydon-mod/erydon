@@ -40,6 +40,9 @@ class GeorgianWindowGlassTest {
                                 ? WindowFrenchGeorgianBakedModel.outsideForPane(facing, name.contains("_lh"), depth) : facing;
                         assertEquals(worldOutside, selected, name + " " + facing);
                         assertNotEquals(worldOutside.getOpposite(), selected);
+                        assertEquals(worldOutside.getOpposite(), WindowFrenchGeorgianBakedModel.outsideForPane(
+                                facing, name.contains("_lh"), open ? depth : 0, true),
+                                "Inward sill must reverse both the fixed and hinged pane: " + name + " " + facing);
                         facing = facing.rotateYClockwise();
                         worldOutside = worldOutside.rotateYClockwise();
                     }
