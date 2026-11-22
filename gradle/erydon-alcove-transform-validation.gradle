@@ -1,12 +1,15 @@
 // Exercise real BlockState entry points under Fabric, without a world or graphics window.
 tasks.register('verifyAlcoveTransforms', JavaExec) {
     group = 'verification'
-    description = 'Checks alcove flip/rotation composition and assembled cluster bounds.'
+    description = 'Checks alcove flip/rotation, assembled bounds, placement, and removal.'
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
     maxHeapSize = '1G'
     def fixture = layout.buildDirectory.dir('alcove-transform-probe')
+    def outlineTimings = providers.gradleProperty('erydon.alcoveOutlineTimings').getOrElse('false')
+    def outlineCache = providers.gradleProperty('erydon.alcoveOutlineCache').getOrElse('false')
     // Optional locally remapped Axiom and dependency JARs, separated by the OS path separator.
     def axiomMods = providers.gradleProperty('erydon.alcoveTestMods')
     doFirst {
@@ -23,7 +26,21 @@ tasks.register('verifyAlcoveTransforms', JavaExec) {
         systemProperty 'fabric.addMods', mod.absolutePath + (axiomMods.isPresent()
                 ? File.pathSeparator + axiomMods.get() : '')
         systemProperty 'erydon.alcove_test.axiom', axiomMods.isPresent()
-        args '--gameDir', root.absolutePath, '--version', '1.20.1', '--accessToken', '0'
+        systemProperty 'erydon.alcove_test.outline_timings', outlineTimings
+        systemProperty 'erydon.perf.georgian_alcove_outline_cache', outlineCache
+        def gameJar = classpath.files.find { candidate ->
+            if (!candidate.name.startsWith('minecraft-merged-') || !candidate.name.endsWith('.jar')) return false
+            new java.util.jar.JarFile(candidate).withCloseable { it.getEntry('net/minecraft/client/main/Main.class') != null }
+        }
+        if (gameJar == null) throw new GradleException('The named Minecraft client archive is missing from the alcove probe classpath')
+        systemProperty 'fabric.gameJarPath', gameJar.absolutePath
+        if (System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT).contains('windows')) {
+            def argumentFile = new File(root, 'launch-classpath.args')
+            argumentFile.setText('-classpath\n"' + classpath.asPath.replace('\\', '/') + '"\n', 'UTF-8')
+            classpath = files()
+            jvmArgs '@' + argumentFile.absolutePath
+        }
+        args '--gameDir', root.absolutePath, '--version', minecraft_version, '--accessToken', '0'
     }
 }
 

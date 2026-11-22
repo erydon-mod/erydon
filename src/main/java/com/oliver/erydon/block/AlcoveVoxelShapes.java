@@ -1,5 +1,6 @@
 package com.oliver.erydon.block;
 
+import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.shape.ArrayVoxelShape;
 import net.minecraft.util.shape.BitSetVoxelSet;
@@ -16,6 +17,10 @@ final class AlcoveVoxelShapes {
     private AlcoveVoxelShapes() { }
 
     static VoxelShape fromBoxes(List<double[]> boxes) {
+        return fromBoxes(boxes, false);
+    }
+
+    static VoxelShape fromBoxes(List<double[]> boxes, boolean cacheOutline) {
         if (boxes.isEmpty()) return VoxelShapes.empty();
         double[][] coordinates = new double[3][];
         for (int axis = 0; axis < 3; axis++) {
@@ -40,10 +45,12 @@ final class AlcoveVoxelShapes {
                 }
             }
         }
-        return new AuthoredShape(cells, coordinates[0], coordinates[1], coordinates[2]);
+        return cacheOutline
+                ? new CachedOutlineShape(cells, coordinates[0], coordinates[1], coordinates[2])
+                : new AuthoredShape(cells, coordinates[0], coordinates[1], coordinates[2]);
     }
 
-    private static final class AuthoredShape extends ArrayVoxelShape {
+    private static class AuthoredShape extends ArrayVoxelShape {
         private final List<Box> boxes;
 
         private AuthoredShape(VoxelSet cells, double[] x, double[] y, double[] z) {
@@ -53,6 +60,40 @@ final class AlcoveVoxelShapes {
 
         @Override public List<Box> getBoundingBoxes() {
             return boxes;
+        }
+    }
+
+    // Cache the exact vanilla edge sequence lazily. Collision and raycasts still use
+    // the original grid and boxes, and an untargeted shape keeps no edge buffer.
+    private static final class CachedOutlineShape extends AuthoredShape {
+        private volatile double[] outline;
+
+        private CachedOutlineShape(VoxelSet cells, double[] x, double[] y, double[] z) {
+            super(cells, x, y, z);
+        }
+
+        @Override public void forEachEdge(VoxelShapes.BoxConsumer consumer) {
+            double[] edges = outline;
+            if (edges == null) edges = prepareOutline();
+            for (int i = 0; i < edges.length; i += 6) {
+                consumer.consume(edges[i], edges[i + 1], edges[i + 2], edges[i + 3], edges[i + 4], edges[i + 5]);
+            }
+        }
+
+        private synchronized double[] prepareOutline() {
+            if (outline == null) {
+                var edges = new DoubleArrayList();
+                super.forEachEdge((x0, y0, z0, x1, y1, z1) -> {
+                    edges.add(x0);
+                    edges.add(y0);
+                    edges.add(z0);
+                    edges.add(x1);
+                    edges.add(y1);
+                    edges.add(z1);
+                });
+                outline = edges.toDoubleArray();
+            }
+            return outline;
         }
     }
 }

@@ -31,6 +31,8 @@ public final class AlcoveTransformLaunchProbe implements PreLaunchEntrypoint {
         try {
             SharedConstants.createGameVersion();
             Bootstrap.initialize();
+            AlcoveOutlineRegressionChecks.run();
+            AlcoveUpdateRegressionChecks.run();
             if (Boolean.getBoolean("erydon.alcove_test.axiom")) {
                 regionClass = Class.forName("com.moulberry.axiom.render.regions.ChunkedBlockRegion");
                 axiomRotate = regionClass.getMethod("rotate", Direction.Axis.class, int.class);

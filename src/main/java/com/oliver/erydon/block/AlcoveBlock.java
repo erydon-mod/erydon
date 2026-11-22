@@ -50,6 +50,7 @@ public class AlcoveBlock extends HorizontalFacingBlock implements Waterloggable,
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
 
     private static final VoxelShape[] SHAPES = new VoxelShape[GeometryProfile.values().length * AlcovePart.values().length * AlcoveSpan.values().length * 4];
+    private static final boolean CACHE_GEORGIAN_OUTLINES = Boolean.getBoolean("erydon.perf.georgian_alcove_outline_cache");
     private static final ThreadLocal<Boolean> SYNCING = ThreadLocal.withInitial(() -> false);
     private final int maxClusterWidth;
     private final GeometryProfile geometryProfile;
@@ -512,11 +513,11 @@ public class AlcoveBlock extends HorizontalFacingBlock implements Waterloggable,
             for (var box : GeorgianAlcoveInteractionShapes.details(part, span).getBoundingBoxes()) {
                 boxes.add(new double[]{box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ});
             }
-            SHAPES[southIndex] = AlcoveVoxelShapes.fromBoxes(boxes);
+            SHAPES[southIndex] = AlcoveVoxelShapes.fromBoxes(boxes, CACHE_GEORGIAN_OUTLINES);
         }
         for (int turn = 1; turn <= turns; turn++) {
             if (SHAPES[southIndex + turn] == null) {
-                SHAPES[southIndex + turn] = rotateShape90Y(SHAPES[southIndex + turn - 1]);
+                SHAPES[southIndex + turn] = rotateShape90Y(SHAPES[southIndex + turn - 1], CACHE_GEORGIAN_OUTLINES);
             }
         }
         return SHAPES[southIndex + turns];
@@ -565,18 +566,18 @@ public class AlcoveBlock extends HorizontalFacingBlock implements Waterloggable,
     private static VoxelShape rotateShapeY(VoxelShape shape, int turns) {
         VoxelShape rotated = shape;
         for (int i = 0; i < turns; i++) {
-            rotated = rotateShape90Y(rotated);
+            rotated = rotateShape90Y(rotated, false);
         }
         return rotated;
     }
 
-    private static VoxelShape rotateShape90Y(VoxelShape shape) {
+    private static VoxelShape rotateShape90Y(VoxelShape shape, boolean cacheOutline) {
         var boxes = new ArrayList<double[]>();
         for (var box : shape.getBoundingBoxes()) {
             boxes.add(new double[]{1.0 - box.maxZ, box.minY, box.minX,
                     1.0 - box.minZ, box.maxY, box.maxX});
         }
-        return AlcoveVoxelShapes.fromBoxes(boxes);
+        return AlcoveVoxelShapes.fromBoxes(boxes, cacheOutline);
     }
 
     public enum GeometryProfile {
