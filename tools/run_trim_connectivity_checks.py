@@ -22,7 +22,7 @@ def main():
     parser.add_argument("--classpath-args", type=Path,
                         default=ROOT / "build/coping-placement-probe/launch-classpath.args")
     parser.add_argument("--baseline", "--compiled-baseline", dest="baseline", action="store_true",
-                        help="Compile the HEAD helper to demonstrate the regression before the fix")
+                        help="Compare HEAD rendering classes against the same current immutable geometry fixtures")
     args = parser.parse_args()
     if not args.classpath_args.is_file():
         parser.error("Prepare the normal verifyCopingPlacement classpath before this standalone check.")
@@ -39,26 +39,45 @@ def main():
     javac = Path(shutil.which("javac") or "javac")
     java = javac.with_name("java.exe" if os.name == "nt" else "java")
     sources = [ROOT / "src/test/java/com/oliver/erydon/client/model/SynapheiaTrimConnectivityLaunchChecks.java"]
-    sources.append(ROOT / "src/main/java/com/oliver/erydon/client/model/SynapheiaRepeatBakedModel.java")
-    baseline_source = output / "baseline-source/SynapheiaMultifaceConnections.java"
-    if args.baseline:
-        baseline_source.parent.mkdir(exist_ok=True)
-        baseline_source.write_bytes(subprocess.check_output([
-            "git", "show", "HEAD:src/main/java/com/oliver/erydon/client/model/SynapheiaMultifaceConnections.java"
-        ], cwd=ROOT))
-        sources.append(baseline_source)
-    else:
-        sources.append(ROOT / "src/main/java/com/oliver/erydon/client/model/SynapheiaMultifaceConnections.java")
+    sources.append(ROOT / "src/test/java/com/oliver/erydon/client/model/SynapheiaMixedTrimLaunchChecks.java")
+    sources.append(ROOT / "src/test/java/com/oliver/erydon/client/model/SynapheiaInlayShallowJoinLaunchChecks.java")
+    sources.append(ROOT / "src/test/java/com/oliver/erydon/client/model/SynapheiaInlayRiserLaunchChecks.java")
+    sources.append(ROOT / "src/test/java/com/oliver/erydon/client/model/SynapheiaFullStairFaceLaunchChecks.java")
+    sources.append(ROOT / "src/test/java/com/oliver/erydon/client/model/SynapheiaTrimHingeLaunchChecks.java")
+    sources.append(ROOT / "src/test/java/com/oliver/erydon/client/model/SynapheiaTrimFaceThicknessLaunchChecks.java")
+    sources.append(ROOT / "src/test/java/com/oliver/erydon/client/model/SynapheiaTrimFoldLaunchChecks.java")
+    sources.append(ROOT / "src/test/java/com/oliver/erydon/client/model/SynapheiaMultifaceOverlayLaunchChecks.java")
+    baseline_sources = []
+    for name in ("SynapheiaRepeatBakedModel", "SynapheiaMultifaceConnections", "SynapheiaDiagonalTrim",
+                 "SynapheiaInlayStairConnections", "SynapheiaTrimHinges"):
+        relative = f"src/main/java/com/oliver/erydon/client/model/{name}.java"
+        sources.append(ROOT / relative)
     compile_args = output / (mode + "-compile.args")
     compile_args.write_text("\n".join(json.dumps(str(arg)) for arg in [
         "--release", "17", "-classpath", classpath, "-d", str(classes), "-proc:none", "-implicit:none", *map(str, sources)
     ]) + "\n", encoding="utf-8")
     try:
         subprocess.run([str(javac), "@" + str(compile_args)], check=True, cwd=ROOT)
+        if args.baseline:
+            # Keep the identical immutable stair fixtures/cell geometry in both
+            # runs; replace only the rendering classes whose behaviour changed.
+            for name in ("SynapheiaRepeatBakedModel", "SynapheiaDiagonalTrim"):
+                relative = f"src/main/java/com/oliver/erydon/client/model/{name}.java"
+                baseline_source = output / "baseline-source" / (name + ".java")
+                baseline_source.parent.mkdir(exist_ok=True)
+                baseline_source.write_bytes(subprocess.check_output(["git", "show", "HEAD:" + relative], cwd=ROOT))
+                baseline_sources.append(baseline_source)
+            baseline_args = output / "baseline-render-compile.args"
+            baseline_args.write_text("\n".join(json.dumps(str(arg)) for arg in [
+                "--release", "17", "-classpath", str(classes) + os.pathsep + classpath,
+                "-d", str(classes), "-proc:none", "-implicit:none", *map(str, baseline_sources)
+            ]) + "\n", encoding="utf-8")
+            subprocess.run([str(javac), "@" + str(baseline_args)], check=True, cwd=ROOT)
     finally:
-        if baseline_source.is_file():
+        for baseline_source in baseline_sources:
             baseline_source.unlink()
-            baseline_source.parent.rmdir()
+        if baseline_sources:
+            baseline_sources[0].parent.rmdir()
     probe = output / "probe-mod"
     probe.mkdir(exist_ok=True)
     (probe / "fabric.mod.json").write_text(json.dumps({
@@ -73,7 +92,8 @@ def main():
     launch_args.write_text("\n".join(json.dumps(str(arg)) for arg in [
         "-Xmx2G", "-Dfabric.development=true", "-Dfabric.gameJarPath=" + str(game),
         "-Dfabric.remapClasspathFile=" + str(ROOT / ".gradle/loom-cache/remapClasspath.txt"),
-        "-Derydon.trim.geometry=" + str(fixture), "-classpath",
+        "-Derydon.trim.geometry=" + str(fixture), "-Derydon.trim.sourceRoot=" + str(ROOT),
+        "-Derydon.trim.baseline=" + str(args.baseline).lower(), "-classpath",
         os.pathsep.join([str(classes), *paths, str(probe)]),
         "net.fabricmc.loader.impl.launch.knot.KnotClient", "--gameDir", str(output),
         "--version", "1.20.1", "--accessToken", "0"

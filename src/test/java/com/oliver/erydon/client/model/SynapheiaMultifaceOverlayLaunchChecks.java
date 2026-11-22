@@ -52,7 +52,8 @@ final class SynapheiaMultifaceOverlayLaunchChecks {
         partialSeams(layer, cube);
         unionShell(layer, cube);
         ruleIndependence(layer, cube);
-        emittedInsetFaces(layer, cube);
+        emittedInsetFaces(layer, cube, "trim");
+        emittedInsetFaces(layer, cube, "guilloche");
         System.out.println("ERYDON_MULTIFACE_OVERLAY_OK: " + checked
                 + " geometry/production-mask cases; 512 shared union shapes, all depths/faces/water states,"
                 + " reciprocal and segmented cube edges, partial seam occlusion, inset/gap/material/motif controls;"
@@ -60,9 +61,9 @@ final class SynapheiaMultifaceOverlayLaunchChecks {
     }
 
     /** Replay the real overlay emitter, including its per-face selection cache and sprite baking. */
-    private static void emittedInsetFaces(Block layer, Block cube) {
+    private static void emittedInsetFaces(Block layer, Block cube, String artwork) {
         BlockState state = state(layer, 2, bit(Direction.WEST) | bit(Direction.SOUTH), false);
-        var rule = rule(Set.of(id(layer), id(cube)), true, "trim", "bronze");
+        var rule = rule(Set.of(id(layer), id(cube)), true, artwork, "bronze");
         Map<BlockPos, BlockState> scene = new HashMap<>();
         scene.put(BlockPos.ORIGIN, state);
         scene.put(BlockPos.ORIGIN.up(), state);
@@ -107,14 +108,26 @@ final class SynapheiaMultifaceOverlayLaunchChecks {
                         BlockPos.ORIGIN, source) == 1, "Unexpected emitted multiface count");
             }
             List<Integer> tiles = new ArrayList<>();
+            boolean[] insetRibbon = new boolean[2];
             builder.build().forEach(quad -> {
                 float meanU = 0;
                 for (int v = 0; v < 4; v++) meanU += quad.u(v) / 4;
-                tiles.add((int) Math.floor(meanU * 47));
+                int tile = (int) Math.floor(meanU * 47);
+                tiles.add(tile);
+                if (tile != 14) return;
+                insetRibbon[0] |= coversSidePoint(quad, .375F, .1171875F);
+                insetRibbon[1] |= coversSidePoint(quad, .375F, .8828125F);
             });
-            require(tiles.equals(List.of(SynapheiaRepeatBakedModel.connectedTileIndex(64),
-                            SynapheiaRepeatBakedModel.connectedTileIndex(0))),
-                    "Real emission reused a boundary mask on an inset face: " + tiles);
+            int isolated = SynapheiaRepeatBakedModel.connectedTileIndex(0);
+            if (artwork.equals("trim")) {
+                require(tiles.size() > 2 && tiles.get(0) == 26 && tiles.get(tiles.size() - 1) == isolated
+                                && tiles.subList(1, tiles.size() - 1).stream().allMatch(tile -> tile == 14),
+                        "The qualifying inset and narrow exterior rim shared a Trim route: " + tiles);
+                require(insetRibbon[0] && !insetRibbon[1], "Trim closed the real inset join or lost its exposed edge");
+            } else {
+                require(tiles.equals(List.of(SynapheiaRepeatBakedModel.connectedTileIndex(64), isolated)),
+                        "Patterned inlay reused a boundary mask on an inset face: " + tiles);
+            }
             require(selected.size() == 2, "Different same-facing planes shared an overlay selection");
             require(SynapheiaRepeatBakedModel.connectionMask(cache(scene), state, Direction.EAST, rule) == 0,
                     "Counterfactual no-geometry path no longer reproduces the horizontal-band defect");
@@ -122,6 +135,22 @@ final class SynapheiaMultifaceOverlayLaunchChecks {
         } catch (ReflectiveOperationException failure) {
             throw new AssertionError("Unable to exercise actual multiface emission", failure);
         }
+    }
+
+    private static boolean coversSidePoint(net.fabricmc.fabric.api.renderer.v1.mesh.QuadView quad, float z, float y) {
+        for (int v = 1; v < 3; v++) {
+            float a = sideCross(quad, 0, v, z, y);
+            float b = sideCross(quad, v, v + 1, z, y);
+            float c = sideCross(quad, v + 1, 0, z, y);
+            if (Math.abs(a + b + c) > EPS * EPS && ((a >= -EPS && b >= -EPS && c >= -EPS)
+                    || (a <= EPS && b <= EPS && c <= EPS))) return true;
+        }
+        return false;
+    }
+
+    private static float sideCross(net.fabricmc.fabric.api.renderer.v1.mesh.QuadView quad,
+                                   int a, int b, float z, float y) {
+        return (quad.z(b) - quad.z(a)) * (y - quad.y(a)) - (quad.y(b) - quad.y(a)) * (z - quad.z(a));
     }
 
     private static final class ProbeSprite extends Sprite {

@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.Erydon;
+import com.oliver.erydon.block.LayerMultifaceBlock;
 import com.oliver.erydon.client.pom.ColumnMeshNormalTransport;
 import com.oliver.erydon.client.pom.ErydonCuPomRuntimeState;
 import com.oliver.erydon.client.pom.InlaySubstrateTransport;
@@ -16,6 +17,7 @@ import net.fabricmc.fabric.api.renderer.v1.model.SpriteFinder;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.fabricmc.fabric.api.util.TriState;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.StairsBlock;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
@@ -132,7 +134,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             }
             if (renderCall.tracksOverlays()) {
                 if (plan.hasSourceShapedOverlay()) {
-                    observeOverlays(renderCall, quad, plan.overlayRules(face, overlaySourceSprite),
+                    observeOverlays(renderCall, state, quad, plan.overlayRules(face, overlaySourceSprite),
                             transportSubstrate, capturedSprite, repeatRule, pos);
                 } else if (isUnitSquare(quad)) {
                     renderCall.observeUnitOverlays(face, plan.overlayRules(face, overlaySourceSprite));
@@ -272,6 +274,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
     }
 
     private void observeOverlays(RenderCallState renderCall,
+                                 BlockState state,
                                  MutableQuadView quad,
                                  List<SynapheiaManifest.Rule> matchingRules,
                                  boolean transportSubstrate,
@@ -284,6 +287,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         boolean unitSquareChecked = false;
         boolean unitSquare = false;
         boolean cellChecked = false;
+        boolean bareRiser = SynapheiaMultifaceConnections.isInternalInlayRiser(state, quad.lightFace(), quad);
         SynapheiaCellGeometry.Cell cell = null;
         CapturedQuad source = null;
         for (SynapheiaManifest.Rule rule : matchingRules) {
@@ -297,6 +301,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                 }
                 continue;
             }
+
+            if (bareRiser) continue;
 
             if (!cellChecked) {
                 cell = SynapheiaCellGeometry.singleCell(quad.lightFace(), quad);
@@ -697,6 +703,9 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                                    SourceOverlay sourceOverlay) {
         CapturedQuad source = sourceOverlay.source();
         Direction face = source.lightFace();
+        if (SynapheiaMultifaceConnections.isInternalInlayRiser(state, face, source.vertices())
+                || SynapheiaInlayStairConnections.isShallowFlightRiser(neighbourCache, state, face,
+                sourceOverlay.rule(), source.vertices())) return 0;
         List<List<SpiralStairCtmGeometry.Vertex>> fragments = SynapheiaMultifaceConnections.fragments(
                 neighbourCache, state, face, sourceOverlay.rule(), source.vertices());
         if (fragments != null) {
@@ -722,8 +731,12 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         CapturedQuad source = sourceOverlay.source();
         Direction face = source.lightFace();
         List<SpiralStairCtmGeometry.Vertex> connectionVertices = physicalConnections ? vertices : null;
+        // A full authored stair back/base is the same physical plane as a cube.
+        // Keep that fact when a partial neighbour splits its emission into patches.
+        boolean cubePlane = isFullStairBoundaryFace(state, face, source.vertices());
         OverlayTile overlay = selectOverlay(
-                neighbourCache, selectedOverlays, state, face, sourceOverlay.rule(), connectionVertices);
+                neighbourCache, selectedOverlays, state, face, sourceOverlay.rule(), connectionVertices,
+                sourceOverlay.cell(), cubePlane);
         emitter.material(overlay.material());
         emitter.colorIndex(-1);
         emitter.tag(source.tag());
@@ -749,10 +762,14 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         InlaySubstrateTransport.emit(emitter, sourceOverlay.substrateRecord());
         var whole=overlay.trimSurface();
         if(whole!=null) {
+            boolean partialSource = SynapheiaMultifaceConnections.supports(state);
             var diagonalKey=new OverlayKey(sourceOverlay.rule().id()+"|diagonal_trim",face,whole);
-            if(selectedOverlays.putIfAbsent(diagonalKey,overlay)==null) {
-                var surfaces=trimNeighbours(neighbourCache,state,face,sourceOverlay.rule(),whole);
-                var fragments=SynapheiaDiagonalTrim.compose(face,whole,surfaces);
+            if(partialSource || selectedOverlays.putIfAbsent(diagonalKey,overlay)==null) {
+                var surfaces = trimNeighbours(neighbourCache, face, sourceOverlay.rule(), whole);
+                var folded = trimFolds(neighbourCache, state, face, sourceOverlay.rule(), whole, surfaces);
+                var fragments=SynapheiaDiagonalTrim.compose(face,whole,surfaces,folded);
+                if(partialSource) fragments=SynapheiaDiagonalTrim.clipToSource(face,fragments,vertices);
+                else if (isFullCube(state)) fragments = clipToVisibleCube(face, whole, surfaces, fragments);
                 if(!fragments.isEmpty()) SynapheiaDiagonalTrim.emit(emitter,fragments,vertices,face,
                         source.cullFace(),source.nominalFace(),source.tag(),overlay.material(),
                         SynapheiaService.sprites(snapshot,sourceOverlay.rule()).get(SynapheiaDiagonalTrim.EDGE_TILE),
@@ -760,6 +777,19 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             }
         }
         recordOverlaySelection(pos, face, sourceOverlay.rule(), overlay);
+    }
+
+    private static List<List<SynapheiaDiagonalTrim.Vertex>> clipToVisibleCube(Direction face,
+            SynapheiaSlopeConnections.Surface whole, List<SynapheiaDiagonalTrim.PlacedSurface> surfaces,
+            List<List<SynapheiaDiagonalTrim.Vertex>> fragments) {
+        List<List<SynapheiaDiagonalTrim.Vertex>> exposed = null;
+        for (var part : surfaces) {
+            if (part.x() != 0 || part.y() != 0 || part.z() != 0) continue;
+            if (part.surface() == whole) return fragments;
+            if (exposed == null) exposed = new ArrayList<>();
+            exposed.addAll(SynapheiaDiagonalTrim.clipToVisibleFace(face, fragments, part.surface()));
+        }
+        return exposed == null ? List.of() : exposed;
     }
 
     /** Reprojection must retain the invisible fourth corner used by Iris for triangle bounds. */
@@ -801,7 +831,31 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                                       Direction face,
                                       SynapheiaManifest.Rule rule,
                                       List<SpiralStairCtmGeometry.Vertex> slopeSurface) {
+        return selectOverlay(neighbourCache, selectedOverlays, state, face, rule, slopeSurface, null);
+    }
+
+    private OverlayTile selectOverlay(SynapheiaNeighbourCache neighbourCache,
+                                      Map<OverlayKey, OverlayTile> selectedOverlays,
+                                      BlockState state,
+                                      Direction face,
+                                      SynapheiaManifest.Rule rule,
+                                      List<SpiralStairCtmGeometry.Vertex> slopeSurface,
+                                      SynapheiaCellGeometry.Cell cell) {
+        boolean cubePlane = isFullStairBoundaryFace(state, face, slopeSurface);
+        return selectOverlay(neighbourCache, selectedOverlays, state, face, rule, slopeSurface, cell, cubePlane);
+    }
+
+    private OverlayTile selectOverlay(SynapheiaNeighbourCache neighbourCache,
+                                      Map<OverlayKey, OverlayTile> selectedOverlays,
+                                      BlockState state,
+                                      Direction face,
+                                      SynapheiaManifest.Rule rule,
+                                      List<SpiralStairCtmGeometry.Vertex> slopeSurface,
+                                      SynapheiaCellGeometry.Cell cell,
+                                      boolean cubePlane) {
         SynapheiaSlopeConnections.Surface connectionSurface=null;
+        SynapheiaSlopeConnections.Surface stairTrimSurface=null;
+        boolean stairTrimChecked=false;
         Object cacheSurface=slopeSurface;
         if (slopeSurface!=null) {
             var source=SynapheiaSlopeConnections.surface(slopeSurface);
@@ -809,8 +863,23 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             connectionSurface = family == ErydonSlopeModelClassifier.Family.NONE ? source
                     : SynapheiaSlopeConnections.wholeFace(state,family,face,source);
             if (connectionSurface!=source) cacheSurface=connectionSurface;
+            if (SynapheiaMultifaceConnections.supportsTrimStair(state)) {
+                stairTrimChecked=true;
+                if(SynapheiaDiagonalTrim.supportsRule(blockId,rule,face)) {
+                    var candidate=SynapheiaMultifaceConnections.trimCellSurface(state,face,source);
+                    if(candidate!=null) {
+                        var cached=selectedOverlays.get(new OverlayKey(rule.id(),face,candidate));
+                        if(cached!=null && cached.trimSurface()!=null) return cached;
+                    }
+                }
+                stairTrimSurface=physicalTrimSurface(neighbourCache,state,face,rule,slopeSurface);
+                if (stairTrimSurface!=null) cacheSurface=stairTrimSurface;
+            }
         }
-        OverlayKey key = new OverlayKey(rule.id(), face, cacheSurface);
+        // Equal fragment positions can come from a full authored face or a
+        // genuinely partial tread; their connection policies must not alias.
+        OverlayKey key = new OverlayKey(rule.id(), face,
+                cubePlane ? new CubePlaneSurface(cacheSurface) : cacheSurface);
         OverlayTile selected = selectedOverlays.get(key);
         if (selected != null) {
             return selected;
@@ -825,10 +894,13 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         // A rectangular CTM corner cannot describe a triangular outer boundary. Keep
         // this source's world-phased substrate and draw its physical perimeter separately.
         // The physical perimeter owns these borders, so its ordinary mask would be discarded.
-        var trimSurface = physicalTrimSurface(neighbourCache, state, face, rule, slopeSurface);
+        var trimSurface = stairTrimChecked ? stairTrimSurface
+                : physicalTrimSurface(neighbourCache, state, face, rule, slopeSurface);
         int mask = trimSurface != null ? 255
                 : connectionSurface == null ? connectionMask(neighbourCache, state, face, rule)
-                : surfaceConnectionMask(neighbourCache, state, face, rule, connectionSurface);
+                : cubePlane ? surfaceConnectionMask(neighbourCache, state, face, rule,
+                        connectionSurface, SLOPE_SURFACES)
+                : surfaceConnectionMask(neighbourCache, state, face, rule, connectionSurface, cell);
         int tileIndex = connectedTileIndex(mask);
         RenderMaterial material = overlayMaterial(
                 state.getLuminance() == 0, rule.overlayLayer());
@@ -840,45 +912,199 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
     private SynapheiaSlopeConnections.Surface physicalTrimSurface(SynapheiaNeighbourCache cache,
             BlockState state,Direction face,SynapheiaManifest.Rule rule,
             List<SpiralStairCtmGeometry.Vertex> source) {
-        if(!SynapheiaDiagonalTrim.supportsRule(blockId,rule,face)) return null;
-        if(SynapheiaDiagonalTrim.eligible(blockId,rule,face) && source!=null) {
-            var raw=SynapheiaSlopeConnections.surface(source);
+        if (!SynapheiaDiagonalTrim.supportsPerimeter(blockId, rule)) return null;
+        boolean horizontal = face.getAxis() == Direction.Axis.Y;
+        boolean stair = SynapheiaMultifaceConnections.supportsTrimStair(state);
+        var raw = source == null ? null : SynapheiaSlopeConnections.surface(source);
+        if (!horizontal && SynapheiaDiagonalTrim.eligible(blockId, rule, face) && raw != null) {
             if(!raw.onBoundary(face)) return null;
             return SynapheiaSlopeConnections.wholeFace(state,ErydonSlopeModelClassifier.familyForId(blockId),face,raw);
         }
-        if(!isFullCube(state)) return null;
-        // Only cubes beside a real prototype side participate. Ordinary cube CTM stays
-        // on its existing path, including detailed motifs and all unrelated borders.
+        if (horizontal && stair && raw != null
+                && !SynapheiaTrimHinges.edges(cache, state, face, rule, List.of(raw), SLOPE_SURFACES).isEmpty()) return raw;
+
+        if (horizontal && stair && raw != null && SynapheiaTrimHinges.tread(state, face)) {
+            var tread = SynapheiaMultifaceConnections.containingFace(face, raw,
+                    SynapheiaMultifaceConnections.perimeterSurfaces(state));
+            if (tread != null && !SynapheiaMultifaceConnections.hasUnitFaceSpans(tread)
+                    && SynapheiaInlayStairConnections.visibleParts(cache, blockId, rule, tread, 0, 0, 0,
+                    SLOPE_SURFACES).contains(tread)) return tread;
+        }
+
+        var partial = partialCubeFacePerimeter(cache, state, face, rule, raw);
+        if (partial != null) return partial;
+        if (!stair && isFullCube(state) && hasExposedStepWall(cache, state, face, rule)) {
+            return SynapheiaSlopeConnections.cubeFace(face);
+        }
+        boolean endOfStair = stair && !horizontal
+                && (face.getAxis() == state.get(StairsBlock.FACING).getAxis() || (raw != null && !raw.onBoundary(face)));
+        boolean planarStair = raw != null && !endOfStair && !horizontal && SynapheiaTrimHinges.standardTrimStair(state)
+                && SynapheiaTrimHinges.usesPlanarStepFaces(cache, state, blockId, rule, 0, 0, 0);
+        if (raw != null && (endOfStair || planarStair || state.getBlock() instanceof LayerMultifaceBlock)
+                && (!raw.onBoundary(face) || SynapheiaMultifaceConnections.fullBoundarySurface(state, face) == null)) {
+            var band = SynapheiaMultifaceConnections.containingFace(face, raw,
+                    SynapheiaMultifaceConnections.perimeterSurfaces(state));
+            if (band != null && !SynapheiaMultifaceConnections.hasUnitFaceSpans(band)
+                    && (!band.onBoundary(face) || (!foldsIntoRamp(cache, face, rule)
+                    && visibleTrimSides(cache, state, face, rule, 0, 0, 0).contains(band)))) return band;
+        }
+        if (horizontal) return null;
+        SynapheiaSlopeConnections.Surface target;
+        if(stair) {
+            if(raw==null) return null;
+            target=SynapheiaMultifaceConnections.trimCellSurface(state,face,raw);
+            if(target==null) return null;
+        } else {
+            if(!isFullCube(state)) return null;
+            target=SynapheiaSlopeConnections.cubeFace(face);
+        }
+        // A stair side uses all of its convex exterior patches as one perimeter.
+        // Only a real exposed join to a supported ramp or shallow flight activates it.
+        // Each emission target stays within one texture cell for substrate/POM phase.
+        var own=stair ? visibleTrimSides(cache,state,face,rule,0,0,0) : List.<SynapheiaSlopeConnections.Surface>of();
         for(int s=-1;s<=1;s++) for(int y=-1;y<=1;y++) {
             if(s==0 && y==0) continue;
             int dx=face.getAxis()==Direction.Axis.Z?s:0,dz=face.getAxis()==Direction.Axis.X?s:0;
             BlockState neighbour=cache.get(dx,y,dz);
             Identifier id=Registries.BLOCK.getId(neighbour.getBlock());
-            if(!SynapheiaDiagonalTrim.eligible(id,rule,face) || !connects(cache,blockId,dx,y,dz,face,rule)) continue;
-            var side=trimBoundary(neighbour,ErydonSlopeModelClassifier.familyForId(id),face);
-            if(side!=null && SynapheiaDiagonalTrim.affects(face,SynapheiaSlopeConnections.cubeFace(face),
-                    new SynapheiaDiagonalTrim.PlacedSurface(side,dx,y,dz)))
-                return SynapheiaSlopeConnections.cubeFace(face);
+            Direction offset = dx != 0 ? (dx > 0 ? Direction.EAST : Direction.WEST)
+                    : dz != 0 ? (dz > 0 ? Direction.SOUTH : Direction.NORTH) : null;
+            boolean flight = stair && offset != null
+                    && SynapheiaInlayStairConnections.joinsShallowFlight(state, neighbour, offset, y, rule);
+            if((!flight && !SynapheiaDiagonalTrim.eligible(id,rule,face))
+                    || !overlayBlocksConnect(rule,blockId,id)) continue;
+            for(var side:visibleTrimSides(cache,neighbour,face,rule,dx,y,dz)) {
+                var placed=new SynapheiaDiagonalTrim.PlacedSurface(side,dx,y,dz);
+                if(!stair && SynapheiaDiagonalTrim.affects(face,target,placed)) return target;
+                if(stair) for(var part:own)
+                    if(SynapheiaDiagonalTrim.touches(face,part,placed)) return target;
+            }
         }
         return null;
     }
 
+    /** A partial contact needs the exposed outline of both coplanar faces, in any cardinal plane. */
+    private SynapheiaSlopeConnections.Surface partialCubeFacePerimeter(SynapheiaNeighbourCache cache,
+            BlockState state, Direction face, SynapheiaManifest.Rule rule, SynapheiaSlopeConnections.Surface source) {
+        boolean cube = isFullCube(state);
+        if (!cube && (!hasPartialTrimFaces(state) || source == null || !source.onBoundary(face))) return null;
+        var unit = SynapheiaSlopeConnections.cubeFace(face);
+        for (int index = 0; index < 4; index++) {
+            Offset offset = tangentOffset(face, index);
+            int x = offset.x(), y = offset.y(), z = offset.z();
+            BlockState other = cache.get(x, y, z);
+            if (!(cube ? hasPartialTrimFaces(other) : isFullCube(other))
+                    || !overlayBlocksConnect(rule, blockId, Registries.BLOCK.getId(other.getBlock()))) continue;
+
+            var partialFaces = visibleTrimSides(cache, cube ? other : state, face, rule,
+                    cube ? x : 0, cube ? y : 0, cube ? z : 0);
+            int dx = cube ? x : -x, dy = cube ? y : -y, dz = cube ? z : -z;
+            var edge = unit.boundary(new Offset(dx, dy, dz));
+            if (partialFaces.stream().noneMatch(part -> SynapheiaMultifaceConnections.hasPerimeterThickness(part)
+                    && part.meets(edge, dx, dy, dz)) || SynapheiaMultifaceConnections.coversEdge(
+                    face, unit, partialFaces, edge, dx, dy, dz, rule.faces())) continue;
+            if (cube) return unit;
+            var part = SynapheiaMultifaceConnections.containingFace(face, source, partialFaces);
+            if (part != null) return part;
+        }
+        return null;
+    }
+
+    private static boolean hasPartialTrimFaces(BlockState state) {
+        return state.getBlock() instanceof LayerMultifaceBlock || SynapheiaMultifaceConnections.supportsTrimStair(state);
+    }
+
+    private boolean hasExposedStepWall(SynapheiaNeighbourCache cache, BlockState state, Direction face,
+                                       SynapheiaManifest.Rule rule) {
+        BlockState neighbour = cache.get(face.getOffsetX(), face.getOffsetY(), face.getOffsetZ());
+        if (!SynapheiaTrimHinges.standardTrimStair(neighbour)
+                || !overlayBlocksConnect(rule, blockId, Registries.BLOCK.getId(neighbour.getBlock()))) return false;
+        var whole = SynapheiaSlopeConnections.cubeFace(face);
+        for (var part : visibleTrimSides(cache, state, face, rule, 0, 0, 0)) {
+            if (part != whole && SynapheiaMultifaceConnections.hasPerimeterThickness(part)) return true;
+        }
+        return false;
+    }
+
+    private boolean foldsIntoRamp(SynapheiaNeighbourCache cache, Direction face, SynapheiaManifest.Rule rule) {
+        BlockState across = cache.get(face.getOffsetX(), face.getOffsetY(), face.getOffsetZ());
+        Identifier id = Registries.BLOCK.getId(across.getBlock());
+        return ErydonSlopeModelClassifier.familyForId(id) != ErydonSlopeModelClassifier.Family.NONE
+                && overlayBlocksConnect(rule, blockId, id);
+    }
+
+    private List<SynapheiaSlopeConnections.Edge> trimFolds(SynapheiaNeighbourCache cache, BlockState state,
+            Direction face, SynapheiaManifest.Rule rule, SynapheiaSlopeConnections.Surface current,
+            List<SynapheiaDiagonalTrim.PlacedSurface> surfaces) {
+        List<SynapheiaSlopeConnections.Edge> folds = new ArrayList<>(SynapheiaTrimHinges.edges(
+                cache, state, face, rule, List.of(current), SLOPE_SURFACES));
+        for (var placed : surfaces) {
+            if (!SynapheiaDiagonalTrim.samePlane(face, current, placed)) continue;
+            BlockState owner = cache.get(placed.x(), placed.y(), placed.z());
+            SynapheiaTrimHinges.addStepEdges(folds, cache, owner, rule, placed, SLOPE_SURFACES);
+        }
+        return folds;
+    }
+
     private List<SynapheiaDiagonalTrim.PlacedSurface> trimNeighbours(SynapheiaNeighbourCache cache,
-            BlockState state,Direction face,SynapheiaManifest.Rule rule,SynapheiaSlopeConnections.Surface current) {
+            Direction face, SynapheiaManifest.Rule rule, SynapheiaSlopeConnections.Surface current) {
         List<SynapheiaDiagonalTrim.PlacedSurface> result=new ArrayList<>();
-        result.add(new SynapheiaDiagonalTrim.PlacedSurface(current,0,0,0));
+        if (face.getAxis() == Direction.Axis.Y) {
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+                BlockState neighbour = cache.get(x, 0, z);
+                if (!overlayBlocksConnect(rule, blockId, Registries.BLOCK.getId(neighbour.getBlock()))) continue;
+                var parts = current.onBoundary(face) ? visibleTrimSides(cache, neighbour, face, rule, x, 0, z)
+                        : hasPartialTrimFaces(neighbour)
+                        ? SynapheiaMultifaceConnections.surfaces(neighbour) : List.<SynapheiaSlopeConnections.Surface>of();
+                for (var part : parts) {
+                    if (part.face != face || Math.abs(part.points[0].y() - current.points[0].y()) > UNIT_EPSILON) continue;
+                    result.add(new SynapheiaDiagonalTrim.PlacedSurface(part, x, 0, z));
+                }
+            }
+            return result;
+        }
         for(int s=-1;s<=1;s++) for(int y=-1;y<=1;y++) {
-            if(s==0 && y==0) continue;
             int dx=face.getAxis()==Direction.Axis.Z?s:0,dz=face.getAxis()==Direction.Axis.X?s:0;
             BlockState neighbour=cache.get(dx,y,dz);
             Identifier id=Registries.BLOCK.getId(neighbour.getBlock());
-            if(!connects(cache,blockId,dx,y,dz,face,rule)) continue;
-            var side=isFullCube(neighbour)?SynapheiaSlopeConnections.cubeFace(face)
-                    : SynapheiaDiagonalTrim.eligible(id,rule,face)
-                    ?trimBoundary(neighbour,ErydonSlopeModelClassifier.familyForId(id),face):null;
-            if(side!=null) result.add(new SynapheiaDiagonalTrim.PlacedSurface(side,dx,y,dz));
+            if(!overlayBlocksConnect(rule,blockId,id)) continue;
+            var parts = current.onBoundary(face) ? visibleTrimSides(cache, neighbour, face, rule, dx, y, dz)
+                    : hasPartialTrimFaces(neighbour)
+                    ? SynapheiaMultifaceConnections.perimeterSurfaces(neighbour) : List.<SynapheiaSlopeConnections.Surface>of();
+            for (var side : parts) if (side.face == face)
+                result.add(new SynapheiaDiagonalTrim.PlacedSurface(side, dx, y, dz));
         }
         return result;
+    }
+
+    private List<SynapheiaSlopeConnections.Surface> visibleTrimSides(SynapheiaNeighbourCache cache,
+            BlockState state,Direction face,SynapheiaManifest.Rule rule,int dx,int dy,int dz) {
+        List<SynapheiaSlopeConnections.Surface> sides=new ArrayList<>();
+        Identifier id=Registries.BLOCK.getId(state.getBlock());
+        if(isFullCube(state)) sides.add(SynapheiaSlopeConnections.cubeFace(face));
+        else if(hasPartialTrimFaces(state)) {
+            for(var part:SynapheiaMultifaceConnections.surfaces(state))
+                if(onTrimSide(part,face)) sides.add(part);
+        } else if(SynapheiaDiagonalTrim.eligible(id,rule,face)) {
+            var side=trimBoundary(state,ErydonSlopeModelClassifier.familyForId(id),face);
+            if(side!=null) sides.add(side);
+        }
+        if(sides.isEmpty() || !rule.innerSeams()) return sides;
+        if(!SynapheiaSlopeConnections.faceVisibilityInCache(dx,dy,dz,face)) return List.of();
+        List<SynapheiaSlopeConnections.Surface> visible = new ArrayList<>();
+        for (var side : sides) visible.addAll(SynapheiaInlayStairConnections.visibleParts(
+                cache, blockId, rule, side, dx, dy, dz, SLOPE_SURFACES));
+        return visible;
+    }
+
+    private static boolean onTrimSide(SynapheiaSlopeConnections.Surface surface,Direction face) {
+        if(surface.face!=face) return false;
+        float plane=face.getDirection()==Direction.AxisDirection.POSITIVE?1:0;
+        for(var p:surface.points) {
+            float coordinate=switch(face.getAxis()) {case X->p.x();case Y->p.y();case Z->p.z();};
+            if(Math.abs(coordinate-plane)>.000001F) return false;
+        }
+        return true;
     }
 
     private static SynapheiaSlopeConnections.Surface trimBoundary(BlockState state,
@@ -893,6 +1119,15 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                                              SynapheiaManifest.Rule rule,
                                              SynapheiaSlopeConnections.Surface source) {
         return surfaceConnectionMask(cache, state, face, rule, source, SLOPE_SURFACES);
+    }
+
+    private static int surfaceConnectionMask(SynapheiaNeighbourCache cache, BlockState state, Direction face,
+                                             SynapheiaManifest.Rule rule,
+                                             SynapheiaSlopeConnections.Surface source,
+                                             SynapheiaCellGeometry.Cell cell) {
+        return SynapheiaMultifaceConnections.supportsInlayStair(state)
+                ? SynapheiaInlayStairConnections.mask(cache, state, face, rule, source, cell, SLOPE_SURFACES)
+                : surfaceConnectionMask(cache, state, face, rule, source, SLOPE_SURFACES);
     }
 
     static int surfaceConnectionMask(SynapheiaNeighbourCache cache, BlockState state, Direction face,
@@ -1086,6 +1321,41 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             };
         }
         return offsets;
+    }
+
+    /** Native cuboids may split a full back into separate base/tread quads. */
+    static boolean isFullStairBoundaryFace(BlockState state, Direction face,
+                                            List<SpiralStairCtmGeometry.Vertex> vertices) {
+        if (!SynapheiaMultifaceConnections.supportsInlayStair(state) || vertices == null || vertices.size() != 4
+                || SynapheiaMultifaceConnections.fullBoundarySurface(state, face) == null) return false;
+        float plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0;
+        for (var p : vertices) {
+            float normal = switch (face.getAxis()) { case X -> p.x(); case Y -> p.y(); case Z -> p.z(); };
+            if (!Float.isFinite(p.x()) || !Float.isFinite(p.y()) || !Float.isFinite(p.z())
+                    || Math.abs(normal - plane) > .000001F
+                    || p.x() < -.000001F || p.x() > 1.000001F
+                    || p.y() < -.000001F || p.y() > 1.000001F
+                    || p.z() < -.000001F || p.z() > 1.000001F) return false;
+        }
+        return true;
+    }
+
+    /** Exact authored boundary square; test the source before any neighbour cuts. */
+    static boolean isFullBoundaryFace(Direction face, List<SpiralStairCtmGeometry.Vertex> vertices) {
+        if (face == null || vertices == null || vertices.size() != 4) return false;
+        float plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0;
+        int corners = 0;
+        for (var p : vertices) {
+            float normal = switch (face.getAxis()) { case X -> p.x(); case Y -> p.y(); case Z -> p.z(); };
+            if (!Float.isFinite(normal) || Math.abs(normal - plane) > .000001F) return false;
+            float s = face.getAxis() == Direction.Axis.X ? p.z() : p.x();
+            float t = face.getAxis() == Direction.Axis.Y ? p.z() : p.y();
+            int first = Math.abs(s) <= .000001F ? 0 : Math.abs(s - 1) <= .000001F ? 1 : -1;
+            int second = Math.abs(t) <= .000001F ? 0 : Math.abs(t - 1) <= .000001F ? 1 : -1;
+            if (first < 0 || second < 0) return false;
+            corners |= 1 << (first | second << 1);
+        }
+        return corners == 15;
     }
 
     private static boolean isUnitSquare(QuadView quad) {
@@ -1342,6 +1612,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
     }
 
     private record GroutQuad(CapturedQuad source, Sprite sprite) { }
+
+    private record CubePlaneSurface(Object surface) { }
 
     private record OverlayKey(String ruleId, Direction face, Object surface) {
         private OverlayKey(String ruleId, Direction face) { this(ruleId, face, null); }

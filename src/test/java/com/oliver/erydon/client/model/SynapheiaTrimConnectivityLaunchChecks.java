@@ -44,6 +44,13 @@ public final class SynapheiaTrimConnectivityLaunchChecks implements PreLaunchEnt
             Bootstrap.initialize();
             run();
             SynapheiaCubeConnectionsLaunchChecks.run();
+            SynapheiaMixedTrimLaunchChecks.run();
+            SynapheiaInlayRiserLaunchChecks.run();
+            SynapheiaFullStairFaceLaunchChecks.run();
+            SynapheiaTrimHingeLaunchChecks.run();
+            SynapheiaTrimFaceThicknessLaunchChecks.run();
+            SynapheiaTrimFoldLaunchChecks.run();
+            SynapheiaInlayShallowJoinLaunchChecks.run();
             System.exit(0);
         } catch (Throwable failure) {
             failure.printStackTrace();

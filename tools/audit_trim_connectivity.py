@@ -246,7 +246,9 @@ def source_routing_matrix(forms):
     }
     helper = {"stairs", "stairs_shallow_bottom", "stairs_shallow_top", "layer_multiface"}
     slopes = {form for form in forms if form.startswith("slope")}
-    diagonal = {"block", "slope", "slope_shallow_lower", "slope_shallow_upper"}
+    stairs = helper - {"layer_multiface"}
+    prototypes = {"slope", "slope_shallow_lower", "slope_shallow_upper"}
+    diagonal = {"block"} | stairs | prototypes
 
     def route(form):
         if form == "block":
@@ -260,6 +262,7 @@ def source_routing_matrix(forms):
     rows = []
     for source, target in itertools.product(forms, repeat=2):
         mixed = (source in slopes and target in helper) or (target in slopes and source in helper)
+        supported_mixed = (source in prototypes and target in stairs) or (target in prototypes and source in stairs)
         rows.append({"source_form": source, "target_form": target,
                      "source_physical_mask_route": route(source), "target_physical_mask_route": route(target),
                      "physical_mask_routing_available": True,
@@ -267,18 +270,21 @@ def source_routing_matrix(forms):
                      "diagonal_perimeter_neighbour_contributor": target in diagonal,
                      "diagonal_pair_candidate": source in diagonal and target in diagonal,
                      "mixed_slope_stair_or_multiface": mixed,
-                     "limitation": "Diagonal union does not ingest stair/multiface geometry" if mixed
+                     "mixed_diagonal_union_supported": supported_mixed,
+                     "limitation": "Steep/vertical slope or multiface diagonal union remains outside this extension" if mixed and not supported_mixed
                          else "No diagonal perimeter route for this pair" if source not in diagonal or target not in diagonal
-                         else "Candidate only; side face, eligibility, visibility and nearby-slope activation still apply"})
+                         else "Candidate only; real side-face contact, visibility and nearby-slope activation still apply"})
     summary = {"contract": "source-routing coverage map, not runtime or visual proof",
                "ordered_form_pairs": len(rows), "physical_mask_routes_available": len(rows),
                "diagonal_pair_candidates": sum(r["diagonal_pair_candidate"] for r in rows),
                "mixed_slope_stair_or_multiface_pairs": sum(r["mixed_slope_stair_or_multiface"] for r in rows),
+               "supported_mixed_slope_stair_pairs": sum(r["mixed_diagonal_union_supported"] for r in rows),
                "diagonal_forms": sorted(diagonal), "references": references,
-               "limits": ["Cubes activate the diagonal path only beside a qualifying slope.",
-                          "Diagonal Trim is limited to supported horizontal side projections and existing shared Trim tiles.",
-                          "trimNeighbours contributes full cubes and eligible standard/shallow slopes only.",
-                          "Mixed slope/stair and slope/multiface diagonal unions remain unsupported; no fix is claimed."]}
+               "limits": ["The ordered form counts describe the general ramp-side route. Focused runtime checks cover shallow flights and qualifying partial cube/stair and cube/layer contacts in cardinal planes.",
+                          "The geometric perimeter uses the existing shared native Trim tiles.",
+                          "trimNeighbours contributes full cubes, exact stair and layer patches, and eligible standard/shallow slopes.",
+                          "Most top, underside and folded joins retain the physical-mask path. The lower-tread/ramp-back hinge has focused runtime tests.",
+                          "Steep and vertical slope diagonal unions remain outside this extension."]}
     return rows, summary
 
 

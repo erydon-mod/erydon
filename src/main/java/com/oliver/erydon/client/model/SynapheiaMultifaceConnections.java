@@ -9,6 +9,7 @@ import net.minecraft.block.enums.BlockHalf;
 import net.minecraft.block.enums.StairShape;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.math.Direction;
+import net.fabricmc.fabric.api.renderer.v1.mesh.QuadView;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,20 +34,151 @@ final class SynapheiaMultifaceConnections {
     private SynapheiaMultifaceConnections() { }
 
     static boolean supports(BlockState state) {
-        return state.getBlock() instanceof LayerMultifaceBlock || supportsTrimStair(state);
+        return state.getBlock() instanceof LayerMultifaceBlock || supportsInlayStair(state);
     }
 
-    private static boolean supportsTrimStair(BlockState state) {
+    static boolean supportsTrimStair(BlockState state) {
+        return supportsInlayStair(state) && Registries.BLOCK.getId(state.getBlock()).getPath().contains("_trim_");
+    }
+
+    static boolean supportsInlayStair(BlockState state) {
         if (!(state.getBlock() instanceof StairsBlock)) return false;
         var id = Registries.BLOCK.getId(state.getBlock());
         String path = id.getPath();
-        return "erydon".equals(id.getNamespace()) && path.contains("_trim_")
+        return "erydon".equals(id.getNamespace())
+                && (path.contains("_trim_") || path.contains("_guilloche_")
+                || path.contains("_quatrefoil_") || path.contains("_rosette_"))
                 && (path.endsWith("_stairs") || path.endsWith("_stairs_shallow_bottom")
                 || path.endsWith("_stairs_shallow_top"));
     }
 
+    /** Internal step faces below the half-block cutoff stay bare, including their PBR channels. */
+    static boolean isInternalInlayRiser(BlockState state, Direction face, List<Vertex> vertices) {
+        if (face == null || face.getAxis() == Direction.Axis.Y || !supportsInlayStair(state) || vertices.size() < 3)
+            return false;
+        float plane = coordinate(vertices.get(0), face.getAxis());
+        // Authored shallow-corner safety caps can sit 0.001 pixels inside the
+        // outer boundary; those are exterior walls, not the half-depth riser.
+        if (Math.abs(plane) <= EPS || Math.abs(plane - 1) <= EPS) return false;
+        float centerS = 0, centerT = 0;
+        for (Vertex vertex : vertices) {
+            if (Math.abs(coordinate(vertex, face.getAxis()) - plane) > .000001F) return false;
+            centerS += s(face, vertex);
+            centerT += t(face, vertex);
+        }
+        return !onPerimeterFace(state, face, plane, centerS / vertices.size(), centerT / vertices.size());
+    }
+
+    static boolean isInternalInlayRiser(BlockState state, Direction face, QuadView quad) {
+        if (face == null || face.getAxis() == Direction.Axis.Y || !supportsInlayStair(state)) return false;
+        float plane = face.getAxis() == Direction.Axis.X ? quad.x(0) : quad.z(0);
+        if (Math.abs(plane) <= EPS || Math.abs(plane - 1) <= EPS) return false;
+        float centerS = 0, centerT = 0;
+        for (int vertex = 0; vertex < 4; vertex++) {
+            float value = face.getAxis() == Direction.Axis.X ? quad.x(vertex) : quad.z(vertex);
+            if (Math.abs(value - plane) > .000001F) return false;
+            centerS += face.getAxis() == Direction.Axis.X ? quad.z(vertex) : quad.x(vertex);
+            centerT += quad.y(vertex);
+        }
+        return !onPerimeterFace(state, face, plane, centerS / 4, centerT / 4);
+    }
+
+    private static boolean onPerimeterFace(BlockState state, Direction face, float plane, float s, float t) {
+        for (Surface surface : geometry(state).perimeterSurfaces) {
+            if (surface.face == face && close(coordinate(surface.points[0], face.getAxis()), plane)
+                    && bounds(face, surface).contains(s, t)) return true;
+        }
+        return false;
+    }
+
+    /** Measure both in-plane spans on the physical face, before the world-cell split. */
+    static boolean hasPerimeterThickness(Surface surface) {
+        if (surface.face == null || surface.points.length != 4 || surface.sloped()) return false;
+        Bounds bounds = bounds(surface.face, surface);
+        if (bounds.maxS - bounds.minS < .5F - EPS || bounds.maxT - bounds.minT < .5F - EPS) return false;
+        int corners = 0;
+        for (Point point : surface.points) {
+            float s = s(surface.face, point), t = t(surface.face, point);
+            int u = close(s, bounds.minS) ? 0 : close(s, bounds.maxS) ? 1 : -1;
+            int v = close(t, bounds.minT) ? 0 : close(t, bounds.maxT) ? 2 : -1;
+            if (u < 0 || v < 0) return false;
+            corners |= 1 << (u | v);
+        }
+        return corners == 15;
+    }
+
+    static boolean hasUnitFaceSpans(Surface surface) {
+        Bounds bounds = bounds(surface.face, surface);
+        return close(bounds.maxS - bounds.minS, 1) && close(bounds.maxT - bounds.minT, 1);
+    }
+
+    static List<Surface> perimeterSurfaces(BlockState state) {
+        return geometry(state).perimeterSurfaces;
+    }
+
     static List<Surface> surfaces(BlockState state) {
         return supports(state) ? geometry(state).surfaces : List.of();
+    }
+
+    /** Stable exterior patches confined to one world texture cell, shared across materials. */
+    static List<Surface> cellSurfaces(BlockState state) {
+        return supports(state) ? geometry(state).cellSurfaces : List.of();
+    }
+
+    /** A whole boundary plane can be authored as several coplanar cuboid faces. */
+    static Surface fullBoundarySurface(BlockState state, Direction face) {
+        return face != null && supports(state) ? geometry(state).fullBoundarySurfaces[face.ordinal()] : null;
+    }
+
+    static Surface trimCellSurface(BlockState state, Direction face, Surface source) {
+        if (!supportsTrimStair(state) || !source.onBoundary(face)) return null;
+        float plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0;
+        for (Point p : source.points)
+            if (Math.abs(coordinate(p, face.getAxis()) - plane) > .000001F) return null;
+        for (Surface candidate : cellSurfaces(state)) {
+            if (candidate.face != face
+                    || Math.abs(coordinate(candidate.points[0], face.getAxis()) - plane) > .000001F) continue;
+            float minS = Float.POSITIVE_INFINITY, maxS = Float.NEGATIVE_INFINITY;
+            float minT = Float.POSITIVE_INFINITY, maxT = Float.NEGATIVE_INFINITY;
+            for (Point p : candidate.points) {
+                minS = Math.min(minS, s(face, p)); maxS = Math.max(maxS, s(face, p));
+                minT = Math.min(minT, t(face, p)); maxT = Math.max(maxT, t(face, p));
+            }
+            boolean contains = true;
+            for (Point p : source.points) {
+                contains &= s(face, p) >= minS - .000001F && s(face, p) <= maxS + .000001F
+                        && t(face, p) >= minT - .000001F && t(face, p) <= maxT + .000001F;
+            }
+            if (contains) return candidate;
+        }
+        return null;
+    }
+
+    static Surface containingFace(Direction face, Surface source, List<Surface> candidates) {
+        for (Surface candidate : candidates) {
+            if (candidate.face != face) continue;
+            float plane = coordinate(candidate.points[0], face.getAxis());
+            Bounds bounds = bounds(face, candidate);
+            boolean contains = true;
+            for (Point p : source.points) {
+                if (!close(coordinate(p, face.getAxis()), plane) || !bounds.contains(s(face, p), t(face, p))) {
+                    contains = false;
+                    break;
+                }
+            }
+            if (contains) return candidate;
+        }
+        return null;
+    }
+
+    private static Bounds bounds(Direction face, Surface surface) {
+        float minS = Float.POSITIVE_INFINITY, maxS = Float.NEGATIVE_INFINITY;
+        float minT = Float.POSITIVE_INFINITY, maxT = Float.NEGATIVE_INFINITY;
+        for (Point p : surface.points) {
+            minS = Math.min(minS, s(face, p)); maxS = Math.max(maxS, s(face, p));
+            minT = Math.min(minT, t(face, p)); maxT = Math.max(maxT, t(face, p));
+        }
+        return new Bounds(minS, maxS, minT, maxT);
     }
 
     /** Unlike an overlap test, every part of the queried border must have a neighbour. */
@@ -190,7 +322,7 @@ final class SynapheiaMultifaceConnections {
             StairShape shape = state.get(StairsBlock.SHAPE);
             int turns = state.get(StairsBlock.FACING).getHorizontal();
             if (shape == StairShape.INNER_LEFT || shape == StairShape.OUTER_LEFT) turns += 3;
-            else if (upper && (shape == StairShape.INNER_RIGHT || shape == StairShape.OUTER_RIGHT)) turns++;
+            else if (shape == StairShape.INNER_RIGHT || upper && shape == StairShape.OUTER_RIGHT) turns++;
             for (Box box : shallowBoxes(upper, shape)) boxes.add(rotateY(box, turns & 3));
         } else {
             boolean upper = state.get(StairsBlock.HALF) == BlockHalf.TOP;
@@ -316,7 +448,62 @@ final class SynapheiaMultifaceConnections {
                 }
             }
         }
-        return new Geometry(List.copyOf(boxes), List.copyOf(surfaces));
+        return new Geometry(List.copyOf(boxes), List.copyOf(surfaces), splitCells(surfaces),
+                surfaces.stream().filter(SynapheiaMultifaceConnections::hasPerimeterThickness).toList(),
+                fullBoundarySurfaces(surfaces));
+    }
+
+    private static Surface[] fullBoundarySurfaces(List<Surface> surfaces) {
+        Surface[] result = new Surface[Direction.values().length];
+        for (Surface surface : surfaces) {
+            Direction face = surface.face;
+            if (face == null || surface.points.length != 4) continue;
+            float plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0;
+            int corners = 0;
+            for (Point p : surface.points) {
+                if (Math.abs(coordinate(p, face.getAxis()) - plane) > .000001F) { corners = 0; break; }
+                float s = s(face, p), t = t(face, p);
+                int first = Math.abs(s) <= .000001F ? 0 : Math.abs(s - 1) <= .000001F ? 1 : -1;
+                int second = Math.abs(t) <= .000001F ? 0 : Math.abs(t - 1) <= .000001F ? 1 : -1;
+                if (first < 0 || second < 0) { corners = 0; break; }
+                corners |= 1 << (first | second << 1);
+            }
+            if (corners == 15) result[face.ordinal()] = surface;
+        }
+        return result;
+    }
+
+    private static List<Surface> splitCells(List<Surface> surfaces) {
+        List<Surface> result = new ArrayList<>();
+        for (Surface surface : surfaces) {
+            Direction face = surface.face;
+            float minS = Float.POSITIVE_INFINITY, maxS = Float.NEGATIVE_INFINITY;
+            float minT = Float.POSITIVE_INFINITY, maxT = Float.NEGATIVE_INFINITY;
+            for (Point p : surface.points) {
+                minS = Math.min(minS, s(face, p)); maxS = Math.max(maxS, s(face, p));
+                minT = Math.min(minT, t(face, p)); maxT = Math.max(maxT, t(face, p));
+            }
+            List<Float> ss = cellCuts(minS, maxS), ts = cellCuts(minT, maxT);
+            if (ss.size() == 2 && ts.size() == 2) { result.add(surface); continue; }
+            float plane = coordinate(surface.points[0], face.getAxis());
+            for (int si = 1; si < ss.size(); si++) for (int ti = 1; ti < ts.size(); ti++) {
+                result.add(new Surface(face,
+                        texturePoint(face, plane, ss.get(si - 1), ts.get(ti - 1)),
+                        texturePoint(face, plane, ss.get(si), ts.get(ti - 1)),
+                        texturePoint(face, plane, ss.get(si), ts.get(ti)),
+                        texturePoint(face, plane, ss.get(si - 1), ts.get(ti))));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static List<Float> cellCuts(float min, float max) {
+        List<Float> result = new ArrayList<>();
+        result.add(min);
+        for (int boundary = (int) Math.floor(min) + 1; boundary < max - .000001F; boundary++)
+            result.add((float) boundary);
+        result.add(max);
+        return result;
     }
 
     private static float[] grid(List<Box> boxes, Direction.Axis axis) {
@@ -458,6 +645,7 @@ final class SynapheiaMultifaceConnections {
     private static boolean occupied(boolean[][][] cells, int[] p) { return p[0] >= 0 && p[1] >= 0 && p[2] >= 0 && p[0] < cells.length && p[1] < cells[0].length && p[2] < cells[0][0].length && cells[p[0]][p[1]][p[2]]; }
     private static int[] indices(Direction.Axis axis, int plane, int a, int b) { return switch (axis) { case X -> new int[]{plane, a, b}; case Y -> new int[]{a, plane, b}; case Z -> new int[]{a, b, plane}; }; }
     private static Point point(Direction.Axis axis, float plane, float a, float b) { return switch (axis) { case X -> new Point(plane, a, b); case Y -> new Point(a, plane, b); case Z -> new Point(a, b, plane); }; }
+    private static Point texturePoint(Direction face, float plane, float s, float t) { return switch (face.getAxis()) { case X -> new Point(plane, t, s); case Y -> new Point(s, plane, t); case Z -> new Point(s, t, plane); }; }
     private static float coordinate(Vertex p, Direction.Axis axis) { return switch (axis) { case X -> p.x(); case Y -> p.y(); case Z -> p.z(); }; }
     private static float coordinate(Point p, Direction.Axis axis) { return switch (axis) { case X -> p.x(); case Y -> p.y(); case Z -> p.z(); }; }
     private static float s(Direction face, Vertex p) { return SpiralStairCtmGeometry.textureS(face, p.x(), p.y(), p.z()); }
@@ -466,7 +654,13 @@ final class SynapheiaMultifaceConnections {
     private static float t(Direction face, Point p) { return face.getAxis() == Direction.Axis.Y ? p.z() : p.y(); }
     private static boolean close(float a, float b) { return Math.abs(a - b) <= EPS; }
     private record Interval(float lo, float hi) { }
-    private record Geometry(List<Box> boxes, List<Surface> surfaces) { }
+    private record Bounds(float minS, float maxS, float minT, float maxT) {
+        boolean contains(float s, float t) {
+            return s >= minS - EPS && s <= maxS + EPS && t >= minT - EPS && t <= maxT + EPS;
+        }
+    }
+    private record Geometry(List<Box> boxes, List<Surface> surfaces, List<Surface> cellSurfaces,
+                            List<Surface> perimeterSurfaces, Surface[] fullBoundarySurfaces) { }
     private record Box(float x0, float y0, float z0, float x1, float y1, float z1) {
         boolean contains(Point p) { return p.x() >= x0 && p.x() <= x1 && p.y() >= y0 && p.y() <= y1 && p.z() >= z0 && p.z() <= z1; }
         float min(Direction.Axis a) { return switch (a) { case X -> x0; case Y -> y0; case Z -> z0; }; }

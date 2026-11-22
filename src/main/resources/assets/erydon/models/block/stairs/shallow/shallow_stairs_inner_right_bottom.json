@@ -4,17 +4,17 @@
     "elements":  [
                      {
                          "from":  [
-                                      0,
+                                      8,
                                       -4,
                                       0
                                   ],
                          "to":  [
                                     16,
                                     0,
-                                    8
+                                    16
                                 ],
                          "faces":  {
-                                       "north":  {
+                                       "east":  {
                                                      "texture":  "#underside",
                                                      "uv":  [
                                                                 0,
@@ -22,9 +22,9 @@
                                                                 16,
                                                                 12
                                                             ],
-                                                     "cullface":  "north"
+                                                     "cullface":  "east"
                                                  },
-                                       "east":  {
+                                       "south":  {
                                                     "texture":  "#underside",
                                                     "uv":  [
                                                                0,
@@ -32,9 +32,9 @@
                                                                16,
                                                                12
                                                            ],
-                                                    "cullface":  "east"
+                                                    "cullface":  "south"
                                                 },
-                                       "south":  {
+                                       "west":  {
                                                      "texture":  "#underside",
                                                      "uv":  [
                                                                 0,
@@ -43,7 +43,7 @@
                                                                 12
                                                             ]
                                                  },
-                                       "west":  {
+                                       "north":  {
                                                     "texture":  "#underside",
                                                     "uv":  [
                                                                0,
@@ -51,7 +51,7 @@
                                                                16,
                                                                12
                                                            ],
-                                                    "cullface":  "west"
+                                                    "cullface":  "north"
                                                 },
                                        "up":  {
                                                   "texture":  "#all"
@@ -63,17 +63,17 @@
                      },
                      {
                          "from":  [
-                                      0,
+                                      8,
                                       0,
                                       0
                                   ],
                          "to":  [
                                     16,
                                     4,
-                                    8
+                                    16
                                 ],
                          "faces":  {
-                                       "north":  {
+                                       "east":  {
                                                      "texture":  "#underside",
                                                      "uv":  [
                                                                 0,
@@ -81,9 +81,9 @@
                                                                 16,
                                                                 16
                                                             ],
-                                                     "cullface":  "north"
+                                                     "cullface":  "east"
                                                  },
-                                       "east":  {
+                                       "south":  {
                                                     "texture":  "#underside",
                                                     "uv":  [
                                                                0,
@@ -91,9 +91,9 @@
                                                                16,
                                                                16
                                                            ],
-                                                    "cullface":  "east"
+                                                    "cullface":  "south"
                                                 },
-                                       "south":  {
+                                       "west":  {
                                                      "texture":  "#underside",
                                                      "uv":  [
                                                                 0,
@@ -102,7 +102,7 @@
                                                                 16
                                                             ]
                                                  },
-                                       "west":  {
+                                       "north":  {
                                                     "texture":  "#underside",
                                                     "uv":  [
                                                                0,
@@ -110,7 +110,7 @@
                                                                16,
                                                                16
                                                            ],
-                                                    "cullface":  "west"
+                                                    "cullface":  "north"
                                                 },
                                        "up":  {
                                                   "texture":  "#all"
@@ -125,15 +125,15 @@
                          "from":  [
                                       0,
                                       0,
-                                      8
+                                      0
                                   ],
                          "to":  [
-                                    16,
+                                    8,
                                     8,
                                     16
                                 ],
                          "faces":  {
-                                       "north":  {
+                                       "east":  {
                                                      "texture":  "#underside",
                                                      "uv":  [
                                                                 0,
@@ -142,7 +142,7 @@
                                                                 16
                                                             ]
                                                  },
-                                       "east":  {
+                                       "south":  {
                                                     "texture":  "#underside",
                                                     "uv":  [
                                                                0,
@@ -150,9 +150,9 @@
                                                                16,
                                                                16
                                                            ],
-                                                    "cullface":  "east"
+                                                    "cullface":  "south"
                                                 },
-                                       "south":  {
+                                       "west":  {
                                                      "texture":  "#underside",
                                                      "uv":  [
                                                                 0,
@@ -160,9 +160,9 @@
                                                                 16,
                                                                 16
                                                             ],
-                                                     "cullface":  "south"
+                                                     "cullface":  "west"
                                                  },
-                                       "west":  {
+                                       "north":  {
                                                     "texture":  "#underside",
                                                     "uv":  [
                                                                0,
@@ -170,7 +170,7 @@
                                                                16,
                                                                16
                                                            ],
-                                                    "cullface":  "west"
+                                                    "cullface":  "north"
                                                 },
                                        "up":  {
                                                   "texture":  "#all"
@@ -185,15 +185,15 @@
                          "from":  [
                                       8,
                                       4,
-                                      0
+                                      8
                                   ],
                          "to":  [
                                     16,
                                     8,
-                                    8
+                                    16
                                 ],
                          "faces":  {
-                                       "north":  {
+                                       "east":  {
                                                      "texture":  "#all",
                                                      "uv":  [
                                                                 0,
@@ -201,9 +201,9 @@
                                                                 16,
                                                                 16
                                                             ],
-                                                     "cullface":  "north"
+                                                     "cullface":  "east"
                                                  },
-                                       "east":  {
+                                       "south":  {
                                                     "texture":  "#all",
                                                     "uv":  [
                                                                0,
@@ -211,9 +211,9 @@
                                                                16,
                                                                16
                                                            ],
-                                                    "cullface":  "east"
+                                                    "cullface":  "south"
                                                 },
-                                       "south":  {
+                                       "west":  {
                                                      "texture":  "#all",
                                                      "uv":  [
                                                                 0,
@@ -222,7 +222,7 @@
                                                                 16
                                                             ]
                                                  },
-                                       "west":  {
+                                       "north":  {
                                                     "texture":  "#all",
                                                     "uv":  [
                                                                0,

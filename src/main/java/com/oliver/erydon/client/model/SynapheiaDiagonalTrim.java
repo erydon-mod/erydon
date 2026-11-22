@@ -11,6 +11,7 @@ import net.minecraft.client.texture.Sprite;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
 import com.oliver.erydon.client.model.SynapheiaSlopeConnections.Point;
+import com.oliver.erydon.client.model.SynapheiaSlopeConnections.Edge;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +34,20 @@ final class SynapheiaDiagonalTrim {
             .build(new CacheLoader<CompositionKey,List<List<Vertex>>>() {
                 @Override public List<List<Vertex>> load(CompositionKey key) { return buildComposition(key); }
             });
+    private static final LoadingCache<VisibilityKey,List<SynapheiaSlopeConnections.Surface>> VISIBLE_PARTS =
+            CacheBuilder.newBuilder().maximumSize(MAX_COMPOSITIONS).concurrencyLevel(4)
+                    .build(new CacheLoader<VisibilityKey,List<SynapheiaSlopeConnections.Surface>>() {
+                        @Override public List<SynapheiaSlopeConnections.Surface> load(VisibilityKey key) {
+                            return subtractCovers(key);
+                        }
+                    });
+    private static final LoadingCache<SourceClipKey,List<List<Vertex>>> SOURCE_CLIPS =
+            CacheBuilder.newBuilder().maximumSize(MAX_COMPOSITIONS).concurrencyLevel(4)
+                    .build(new CacheLoader<SourceClipKey,List<List<Vertex>>>() {
+                        @Override public List<List<Vertex>> load(SourceClipKey key) {
+                            return buildSourceClip(key);
+                        }
+                    });
 
     private SynapheiaDiagonalTrim() { }
 
@@ -45,7 +60,11 @@ final class SynapheiaDiagonalTrim {
     }
 
     static boolean supportsRule(Identifier block, SynapheiaManifest.Rule rule, Direction face) {
-        if (!ENABLED || face.getAxis() == Direction.Axis.Y || rule.tiles().size() != 47
+        return face.getAxis() != Direction.Axis.Y && supportsPerimeter(block, rule);
+    }
+
+    static boolean supportsPerimeter(Identifier block, SynapheiaManifest.Rule rule) {
+        if (!ENABLED || rule.tiles().size() != 47
                 || rule.method() != SynapheiaManifest.Method.OVERLAY_CTM
                 || rule.overlayShape() != SynapheiaManifest.OverlayShape.SOURCE
                 || !block.getPath().contains("_trim_")) return false;
@@ -55,16 +74,202 @@ final class SynapheiaDiagonalTrim {
         return tile.endsWith("/overlay/trim/bronze/14") || tile.endsWith("/overlay/trim/silver/14");
     }
 
-    static void clear() { FRAGMENTS.clear(); COMPOSITIONS.invalidateAll(); COMPOSITIONS.cleanUp(); }
+    static void clear() {
+        FRAGMENTS.clear(); COMPOSITIONS.invalidateAll(); COMPOSITIONS.cleanUp();
+        VISIBLE_PARTS.invalidateAll(); VISIBLE_PARTS.cleanUp();
+        SOURCE_CLIPS.invalidateAll(); SOURCE_CLIPS.cleanUp();
+    }
     static int cachedFragmentCount() { return FRAGMENTS.size(); }
     static long cachedCompositionCount() { COMPOSITIONS.cleanUp(); return COMPOSITIONS.size(); }
+    static long cachedVisibilityCount() { VISIBLE_PARTS.cleanUp(); return VISIBLE_PARTS.size(); }
+    static long cachedSourceClipCount() { SOURCE_CLIPS.cleanUp(); return SOURCE_CLIPS.size(); }
 
     record PlacedSurface(SynapheiaSlopeConnections.Surface surface, int x, int y, int z) { }
 
     /** Compose the coplanar union locally, including the inset line crossing a raised cube corner. */
     static List<List<Vertex>> compose(Direction face, SynapheiaSlopeConnections.Surface target,
                                       List<PlacedSurface> neighbours) {
-        return COMPOSITIONS.getUnchecked(new CompositionKey(face,target,List.copyOf(neighbours)));
+        return compose(face, target, neighbours, List.of());
+    }
+
+    static List<List<Vertex>> compose(Direction face, SynapheiaSlopeConnections.Surface target,
+                                      List<PlacedSurface> neighbours, List<Edge> joinedEdges) {
+        return COMPOSITIONS.getUnchecked(new CompositionKey(face, target, List.copyOf(neighbours),
+                List.copyOf(joinedEdges)));
+    }
+
+    /** Positive-area overlap or a real shared edge; a corner alone does not join. */
+    static boolean touches(Direction face, SynapheiaSlopeConnections.Surface target, PlacedSurface neighbour) {
+        if (!samePlane(face, target, neighbour)) return false;
+        List<Vertex> a = outline(target), b = shiftedOutline(neighbour);
+        if (Math.abs(projectedArea(face, intersection(face, a, b))) > EPS * EPS) return true;
+        for (int i = 0; i < target.points.length; i++) {
+            var edge = new SynapheiaSlopeConnections.Edge(target.points[i], target.points[(i + 1) % target.points.length]);
+            for (int j = 0; j < neighbour.surface.points.length; j++) {
+                Point c = shift(neighbour.surface.points[j], neighbour);
+                Point d = shift(neighbour.surface.points[(j + 1) % neighbour.surface.points.length], neighbour);
+                if (edge.overlaps(new SynapheiaSlopeConnections.Edge(c, d))) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Cached convex pieces of the visible face after coplanar foreground covers.
+     * Only geometry is cached: source cell UVs, lighting and substrate records stay
+     * with the eventual source emission. The original identity survives no overlap.
+     */
+    static List<SynapheiaSlopeConnections.Surface> visibleParts(Direction face,
+            SynapheiaSlopeConnections.Surface target, List<PlacedSurface> covers) {
+        if (covers.isEmpty()) return List.of(target);
+        return VISIBLE_PARTS.getUnchecked(new VisibilityKey(face, target, List.copyOf(covers)));
+    }
+
+    /** Geometry-only clipping; each source keeps its own lighting and substrate record. */
+    static List<List<Vertex>> clipToSource(Direction face, List<List<Vertex>> composed,
+                                          List<SpiralStairCtmGeometry.Vertex> source) {
+        if (composed.isEmpty()) return composed;
+        List<Point> positions = new ArrayList<>(source.size());
+        for (var p : source) {
+            Point point = new Point(p.x(), p.y(), p.z());
+            if (positions.stream().noneMatch(other -> samePoint(other, point))) positions.add(point);
+        }
+        if (positions.size() < 3) return List.of();
+        return SOURCE_CLIPS.getUnchecked(new SourceClipKey(face, composed, List.copyOf(positions)));
+    }
+
+    static List<List<Vertex>> clipToVisibleFace(Direction face, List<List<Vertex>> composed,
+                                                 SynapheiaSlopeConnections.Surface visible) {
+        return SOURCE_CLIPS.getUnchecked(new SourceClipKey(face, composed, List.of(visible.points)));
+    }
+
+    private static List<List<Vertex>> buildSourceClip(SourceClipKey key) {
+        List<Vertex> boundary = new ArrayList<>(key.source.size());
+        for (Point p : key.source) boundary.add(point(p, 0, 0));
+        if (Math.abs(projectedArea(key.face, boundary)) <= EPS * EPS) return List.of();
+        float plane = normalCoordinate(key.face, key.source.get(0));
+        for (Point p : key.source)
+            if (Math.abs(normalCoordinate(key.face, p) - plane) > EPS) return List.of();
+        List<List<Vertex>> result = new ArrayList<>();
+        for (List<Vertex> primitive : key.composed) {
+            List<Vertex> visible = new ArrayList<>(primitive.size());
+            boolean coplanar = true;
+            for (Vertex p : primitive) {
+                if (Math.abs(normalCoordinate(key.face, new Point(p.x, p.y, p.z)) - plane) > EPS) {
+                    coplanar = false;
+                    break;
+                }
+                // The fourth Iris triangle corner has a duplicated position and
+                // a synthetic bounding UV. Remove it before geometric clipping.
+                if (visible.stream().noneMatch(other -> other.near(p))) visible.add(p);
+            }
+            if (!coplanar || visible.size() < 3) continue;
+            List<Vertex> clipped = intersection(key.face, visible, boundary);
+            if (clipped.size() >= 3 && Math.abs(projectedArea(key.face, clipped)) > EPS * EPS)
+                result.addAll(primitives(clipped));
+        }
+        return List.copyOf(result);
+    }
+
+    private static List<SynapheiaSlopeConnections.Surface> subtractCovers(VisibilityKey key) {
+        List<List<Vertex>> remaining = new ArrayList<>();
+        remaining.add(outline(key.target));
+        boolean changed = false;
+        for (PlacedSurface cover : key.covers) {
+            if (!samePlane(key.face, key.target, cover)) continue;
+            List<Vertex> polygon = shiftedOutline(cover);
+            float winding = Math.signum(projectedArea(key.face, polygon));
+            if (winding == 0) continue;
+            List<List<Vertex>> next = new ArrayList<>();
+            for (List<Vertex> part : remaining) {
+                if (Math.abs(projectedArea(key.face, intersection(key.face, part, polygon))) <= EPS * EPS) {
+                    next.add(part);
+                    continue;
+                }
+                changed = true;
+                List<Vertex> inside = part;
+                for (int edge = 0; edge < polygon.size() && !inside.isEmpty(); edge++) {
+                    Vertex a = polygon.get(edge), b = polygon.get((edge + 1) % polygon.size());
+                    if (projectedLength(key.face, a, b) < EPS) continue;
+                    List<Vertex> outside = deduplicate(clipDistance(inside,
+                            p -> -winding * projectedDistance(key.face, a, b, p)));
+                    if (outside.size() >= 3 && Math.abs(projectedArea(key.face, outside)) > EPS * EPS)
+                        next.add(outside);
+                    inside = deduplicate(clipDistance(inside,
+                            p -> winding * projectedDistance(key.face, a, b, p)));
+                }
+            }
+            remaining = next;
+            if (remaining.isEmpty()) return List.of();
+        }
+        if (!changed) return List.of(key.target);
+        List<SynapheiaSlopeConnections.Surface> result = new ArrayList<>(remaining.size());
+        for (List<Vertex> part : remaining) {
+            Point[] points = new Point[part.size()];
+            for (int i = 0; i < points.length; i++) {
+                Vertex p = part.get(i);
+                points[i] = new Point(p.x, p.y, p.z);
+            }
+            result.add(new SynapheiaSlopeConnections.Surface(key.face, points));
+        }
+        return List.copyOf(result);
+    }
+
+    static boolean samePlane(Direction face, SynapheiaSlopeConnections.Surface target, PlacedSurface neighbour) {
+        if (target.points.length < 3 || neighbour.surface.points.length < 3) return false;
+        float plane = normalCoordinate(face, target.points[0]);
+        for (Point point : target.points)
+            if (Math.abs(normalCoordinate(face, point) - plane) > EPS) return false;
+        for (Point point : neighbour.surface.points)
+            if (Math.abs(normalCoordinate(face, shift(point, neighbour)) - plane) > EPS) return false;
+        return true;
+    }
+
+    private static float normalCoordinate(Direction face, Point p) {
+        return switch (face.getAxis()) { case X -> p.x(); case Y -> p.y(); case Z -> p.z(); };
+    }
+
+    private static List<Vertex> shiftedOutline(PlacedSurface placed) {
+        List<Vertex> result = new ArrayList<>(placed.surface.points.length);
+        for (Point p : placed.surface.points) result.add(point(shift(p, placed), 0, 0));
+        return result;
+    }
+
+    private static float projectedT(Direction face, Vertex p) {
+        return face.getAxis() == Direction.Axis.Y ? p.z : p.y;
+    }
+
+    private static float projectedArea(Direction face, List<Vertex> points) {
+        float sum = 0;
+        for (int i = 0; i < points.size(); i++) {
+            Vertex a = points.get(i), b = points.get((i + 1) % points.size());
+            sum += s(face, a) * projectedT(face, b) - s(face, b) * projectedT(face, a);
+        }
+        return sum * .5F;
+    }
+
+    private static float projectedTurn(Direction face, Vertex a, Vertex b, Vertex p) {
+        return (s(face, b) - s(face, a)) * (projectedT(face, p) - projectedT(face, a))
+                - (projectedT(face, b) - projectedT(face, a)) * (s(face, p) - s(face, a));
+    }
+
+    private static float projectedLength(Direction face, Vertex a, Vertex b) {
+        return (float) Math.hypot(s(face, b) - s(face, a), projectedT(face, b) - projectedT(face, a));
+    }
+
+    private static float projectedDistance(Direction face, Vertex a, Vertex b, Vertex p) {
+        return projectedTurn(face, a, b, p) / projectedLength(face, a, b);
+    }
+
+    private static List<Vertex> intersection(Direction face, List<Vertex> source, List<Vertex> boundary) {
+        float winding = Math.signum(projectedArea(face, boundary));
+        if (winding == 0) return List.of();
+        for (int i = 0; i < boundary.size() && !source.isEmpty(); i++) {
+            Vertex a = boundary.get(i), b = boundary.get((i + 1) % boundary.size());
+            if (projectedLength(face, a, b) < EPS) continue;
+            source = clipDistance(source, p -> winding * projectedDistance(face, a, b, p));
+        }
+        return deduplicate(source);
     }
 
     /** Activate a cube only where an actual inset diagonal can reach its physical face. */
@@ -87,37 +292,48 @@ final class SynapheiaDiagonalTrim {
     }
 
     private static List<List<Vertex>> buildComposition(CompositionKey key) {
+        if (key.face.getAxis() == Direction.Axis.Y) {
+            // Rotate the horizontal plane into the same 2D basis used by the
+            // side solver. Invert that rotation on the resulting vertices.
+            Direction rotatedFace = key.face == Direction.UP ? Direction.NORTH : Direction.SOUTH;
+            var neighbours = key.neighbours.stream().map(p -> new PlacedSurface(
+                    vertical(p.surface, rotatedFace), p.x, p.z, -p.y)).toList();
+            var joins = key.joinedEdges.stream().map(e -> new Edge(vertical(e.a()), vertical(e.b()))).toList();
+            return buildComposition(new CompositionKey(rotatedFace, vertical(key.target, rotatedFace), neighbours, joins))
+                    .stream().map(quad -> quad.stream().map(v -> new Vertex(v.x, -v.z, v.y, v.u, v.v)).toList())
+                    .toList();
+        }
         List<Segment> boundary = new ArrayList<>();
-        var outlines=new java.util.IdentityHashMap<PlacedSurface,Point[]>();
-        for(var placed:key.neighbours) outlines.put(placed,borderPoints(key.face,placed.surface));
-        for (var placed : key.neighbours) {
-            var points = outlines.get(placed);
+        List<Point[]> outlines = uniqueOutlines(key);
+        int[] components = connectedComponents(key.face, outlines);
+        for (int owner = 0; owner < outlines.size(); owner++) {
+            var points = outlines.get(owner);
             float centreS=0,centreY=0;
-            for(var p:points) { centreS+=s(key.face,p)+horizontalShift(key.face,placed); centreY+=p.y()+placed.y; }
+            for(var p:points) { centreS+=s(key.face,p); centreY+=p.y(); }
             centreS/=points.length; centreY/=points.length;
             for(int index=0;index<points.length;index++) {
-                Point a=shift(points[index],placed),b=shift(points[(index+1)%points.length],placed);
+                Point a=points[index],b=points[(index+1)%points.length];
                 float ds=s(key.face,b)-s(key.face,a),dy=b.y()-a.y();
                 float length=(float)Math.sqrt(ds*ds+dy*dy);
                 if(length<EPS) continue;
                 float ns=-dy/length,ny=ds/length;
                 if(ns*(centreS-s(key.face,a))+ny*(centreY-a.y())<0) { ns=-ns; ny=-ny; }
                 List<float[]> uncovered=new ArrayList<>(); uncovered.add(new float[]{0,1});
-                var edge=new SynapheiaSlopeConnections.Edge(a,b);
-                for(var other:key.neighbours) {
-                    if(other==placed) continue;
-                    var otherPoints=outlines.get(other);
-                    for(int j=0;j<otherPoints.length;j++) {
-                        Point c=shift(otherPoints[j],other),d=shift(otherPoints[(j+1)%otherPoints.length],other);
-                        if(!edge.overlaps(new SynapheiaSlopeConnections.Edge(c,d))) continue;
-                        float lengthSquared=length*length;
-                        float lo=((s(key.face,c)-s(key.face,a))*ds+(c.y()-a.y())*dy)/lengthSquared;
-                        float hi=((s(key.face,d)-s(key.face,a))*ds+(d.y()-a.y())*dy)/lengthSquared;
-                        uncovered=subtract(uncovered,Math.min(lo,hi),Math.max(lo,hi));
-                    }
+                for(int other=0;other<outlines.size() && !uncovered.isEmpty();other++) {
+                    if(other==owner) continue;
+                    Coverage coverage = coveredInterval(key.face, a, b, ns, ny, outlines.get(other));
+                    if(coverage == null) continue;
+                    // Same-side coincident boundary belongs to one deterministic
+                    // polygon. Opposite sides and strict interior are union seams.
+                    if(!coverage.sameSide || other<owner)
+                        uncovered=subtract(uncovered,coverage.lo,coverage.hi);
+                }
+                for (Edge joined : key.joinedEdges) {
+                    if (uncovered.isEmpty()) break;
+                    uncovered = subtractJoin(uncovered, a, b, joined);
                 }
                 for(var interval:uncovered) if(interval[1]-interval[0]>EPS)
-                    boundary.add(new Segment(interpolate(a,b,interval[0]),interpolate(a,b,interval[1]),ns,ny));
+                    boundary.add(new Segment(interpolate(a,b,interval[0]),interpolate(a,b,interval[1]),ns,ny,components[owner]));
             }
         }
         List<List<Vertex>> result=new ArrayList<>();
@@ -134,7 +350,8 @@ final class SynapheiaDiagonalTrim {
                 float intoS=(end==0?ds:-ds)/length,intoY=(end==0?dy:-dy)/length;
                 boolean mitred=false;
                 for(var adjacent:boundary) {
-                    if(adjacent==edge || !(adjacent.a.near(corner)||adjacent.b.near(corner))) continue;
+                    if(adjacent==edge || adjacent.component!=edge.component
+                            || !(adjacent.a.near(corner)||adjacent.b.near(corner))) continue;
                     float convex=adjacent.ns*intoS+adjacent.ny*intoY;
                     if(Math.abs(convex)<EPS) continue; // Straight continuation owns its own half.
                     float sign=convex>0?1:-1;
@@ -152,6 +369,154 @@ final class SynapheiaDiagonalTrim {
             result.addAll(primitives(ribbon));
         }
         return List.copyOf(result);
+    }
+
+    private static Point vertical(Point p) {
+        return new Point(p.x(), p.z(), -p.y());
+    }
+
+    private static SynapheiaSlopeConnections.Surface vertical(SynapheiaSlopeConnections.Surface face,
+                                                               Direction rotatedFace) {
+        var points = new Point[face.points.length];
+        for (int i = 0; i < points.length; i++) points[i] = vertical(face.points[i]);
+        return new SynapheiaSlopeConnections.Surface(rotatedFace, points);
+    }
+
+    private static List<float[]> subtractJoin(List<float[]> intervals, Point a, Point b, Edge joined) {
+        Point along = b.minus(a);
+        float length = along.dot(along);
+        Point start = joined.a().minus(a), end = joined.b().minus(a);
+        Point startCross = along.cross(start), endCross = along.cross(end);
+        if (startCross.dot(startCross) > EPS * EPS * length || endCross.dot(endCross) > EPS * EPS * length)
+            return intervals;
+        float t = start.dot(along) / length, u = end.dot(along) / length;
+        return subtract(intervals, Math.min(t, u), Math.max(t, u));
+    }
+
+    /** Point-touching islands keep independent mitres, even inside one clip target. */
+    private static int[] connectedComponents(Direction face, List<Point[]> outlines) {
+        int[] components = new int[outlines.size()];
+        SynapheiaSlopeConnections.Surface[] polygons = new SynapheiaSlopeConnections.Surface[outlines.size()];
+        for (int i = 0; i < components.length; i++) {
+            components[i] = i;
+            polygons[i] = new SynapheiaSlopeConnections.Surface(face, outlines.get(i));
+        }
+        for (int i = 0; i < components.length; i++) for (int j = 0; j < i; j++) {
+            int first = component(components, i), second = component(components, j);
+            if (first != second && touches(face, polygons[i], new PlacedSurface(polygons[j], 0, 0, 0)))
+                components[first] = second;
+        }
+        for (int i = 0; i < components.length; i++) components[i] = component(components, i);
+        return components;
+    }
+
+    private static int component(int[] components, int index) {
+        while (components[index] != index) {
+            components[index] = components[components[index]];
+            index = components[index];
+        }
+        return index;
+    }
+
+    private static List<Point[]> uniqueOutlines(CompositionKey key) {
+        List<Point[]> result = new ArrayList<>();
+        for (PlacedSurface placed : key.neighbours) {
+            if (!samePlane(key.face, key.target, placed)) continue;
+            Point[] original = borderPoints(key.face, placed.surface);
+            List<Point> points = new ArrayList<>(original.length);
+            for (Point point : original) {
+                Point moved = shift(point, placed);
+                if (points.isEmpty() || !samePoint(points.get(points.size() - 1), moved)) points.add(moved);
+            }
+            if (points.size() > 1 && samePoint(points.get(0), points.get(points.size() - 1)))
+                points.remove(points.size() - 1);
+            if (points.size() < 3) continue;
+            Point[] polygon = points.toArray(Point[]::new);
+            if (Math.abs(outlineArea(key.face, polygon)) <= EPS * EPS) continue;
+            boolean duplicate = false;
+            for (Point[] other : result) if (samePolygon(polygon, other)) { duplicate = true; break; }
+            if (!duplicate) result.add(polygon);
+        }
+        return result;
+    }
+
+    private static boolean samePoint(Point a, Point b) {
+        return Math.abs(a.x() - b.x()) < EPS && Math.abs(a.y() - b.y()) < EPS
+                && Math.abs(a.z() - b.z()) < EPS;
+    }
+
+    private static boolean samePolygon(Point[] a, Point[] b) {
+        if (a.length != b.length) return false;
+        for (int start = 0; start < b.length; start++) {
+            if (!samePoint(a[0], b[start])) continue;
+            for (int sign : new int[]{1, -1}) {
+                boolean same = true;
+                for (int i = 1; i < a.length; i++)
+                    if (!samePoint(a[i], b[(start + sign * i + b.length) % b.length])) { same = false; break; }
+                if (same) return true;
+            }
+        }
+        return false;
+    }
+
+    private static float outlineArea(Direction face, Point[] points) {
+        float sum = 0;
+        for (int i = 0; i < points.length; i++) {
+            Point a = points[i], b = points[(i + 1) % points.length];
+            sum += s(face, a) * b.y() - s(face, b) * a.y();
+        }
+        return sum * .5F;
+    }
+
+    /** Interval of this edge covered by a convex union contributor. */
+    private static Coverage coveredInterval(Direction face, Point a, Point b, float inwardS,
+                                             float inwardY, Point[] polygon) {
+        float winding = Math.signum(outlineArea(face, polygon));
+        if (winding == 0) return null;
+        float lo = 0, hi = 1;
+        boolean sameSide = false;
+        for (int i = 0; i < polygon.length; i++) {
+            Point c = polygon[i], d = polygon[(i + 1) % polygon.length];
+            float ds = s(face, d) - s(face, c), dy = d.y() - c.y();
+            float length = (float) Math.hypot(ds, dy);
+            if (length < EPS) continue;
+            float first = winding * (ds * (a.y() - c.y()) - dy * (s(face, a) - s(face, c))) / length;
+            float second = winding * (ds * (b.y() - c.y()) - dy * (s(face, b) - s(face, c))) / length;
+            if (Math.abs(first) < EPS) first = 0;
+            if (Math.abs(second) < EPS) second = 0;
+            if (first < 0 && second < 0) return null;
+            if (first < 0) lo = Math.max(lo, first / (first - second));
+            if (second < 0) hi = Math.min(hi, first / (first - second));
+            if (hi - lo <= EPS) return null;
+            if (first == 0 && second == 0) {
+                // The outward side of the owner edge lies outside this polygon
+                // too: both polygons own the same outside boundary, not a seam.
+                float outwardDerivative = winding * (dy * inwardS - ds * inwardY) / length;
+                if (outwardDerivative < -EPS) sameSide = true;
+            }
+        }
+        return new Coverage(lo, hi, sameSide);
+    }
+
+    private record Coverage(float lo, float hi, boolean sameSide) { }
+    private record VisibilityKey(Direction face, SynapheiaSlopeConnections.Surface target,
+                                 List<PlacedSurface> covers) { }
+
+    /** Composition plans already have stable identities; do not hash all their quads per source. */
+    private static final class SourceClipKey {
+        private final Direction face;
+        private final List<List<Vertex>> composed;
+        private final List<Point> source;
+        private final int hash;
+        private SourceClipKey(Direction face, List<List<Vertex>> composed, List<Point> source) {
+            this.face = face; this.composed = composed; this.source = source;
+            this.hash = 31 * (31 * face.hashCode() + System.identityHashCode(composed)) + source.hashCode();
+        }
+        @Override public int hashCode() { return hash; }
+        @Override public boolean equals(Object other) {
+            return other instanceof SourceClipKey key && face == key.face && composed == key.composed
+                    && source.equals(key.source);
+        }
     }
 
     /** The native ramp keeps a 0.001-high end for non-degenerate POM bounds. That
@@ -221,8 +586,9 @@ final class SynapheiaDiagonalTrim {
     private static Point shift(Point p,PlacedSurface placed) { return p.shifted(placed.x,placed.y,placed.z); }
     private static Point interpolate(Point a,Point b,float t) { return new Point(a.x()+(b.x()-a.x())*t,a.y()+(b.y()-a.y())*t,a.z()+(b.z()-a.z())*t); }
     private static Point move(Direction face,Point p,float ds,float dy) { return new Point(p.x()+(face.getAxis()==Direction.Axis.Z?ds:0),p.y()+dy,p.z()+(face.getAxis()==Direction.Axis.X?ds:0)); }
-    private record Segment(Point a,Point b,float ns,float ny) { }
-    private record CompositionKey(Direction face,SynapheiaSlopeConnections.Surface target,List<PlacedSurface> neighbours) { }
+    private record Segment(Point a,Point b,float ns,float ny,int component) { }
+    private record CompositionKey(Direction face, SynapheiaSlopeConnections.Surface target,
+                                  List<PlacedSurface> neighbours, List<Edge> joinedEdges) { }
 
     static void emit(QuadEmitter emitter, List<List<Vertex>> fragments,
                      List<SpiralStairCtmGeometry.Vertex> source, Direction face,
@@ -325,21 +691,80 @@ final class SynapheiaDiagonalTrim {
     }
 
     private static List<List<Vertex>> primitives(List<Vertex> polygon) {
+        polygon = alignedRibbonU(polygon);
         List<SpiralStairCtmGeometry.CellVertex> projected = new ArrayList<>(polygon.size());
         for (var vertex : polygon) projected.add(new SpiralStairCtmGeometry.CellVertex(
                 new SpiralStairCtmGeometry.Vertex(vertex.x, vertex.y, vertex.z, -1, 0, false, 0, 0, 0), vertex.u, vertex.v));
         List<List<Vertex>> result = new ArrayList<>();
         for (var primitive : ArchRepeatCtmRenderer.pomSafePrimitives(projected)) {
             List<Vertex> quad = new ArrayList<>(4);
-            for (int index = 0; index < 4; index++) {
-                var cell = index < primitive.size() ? primitive.get(index)
-                        : ArchRepeatCtmRenderer.pomSafeTriangleGhost(primitive.get(0), primitive.get(1), primitive.get(2));
+            boolean triangle = primitive.size() == 3;
+            int start = triangle ? ribbonTriangleStart(primitive) : 0;
+            for (int index = 0; index < primitive.size(); index++) {
+                var cell = primitive.get((start + index) % primitive.size());
                 var vertex = cell.vertex();
                 quad.add(new Vertex(vertex.x(), vertex.y(), vertex.z(), cell.localS(), cell.localT()));
+            }
+            if (triangle) {
+                var bounds = ArchRepeatCtmRenderer.pomSafeTriangleGhost(primitive.get(start),
+                        primitive.get((start + 1) % 3), primitive.get((start + 2) % 3));
+                Vertex apex = quad.get(2);
+                quad.add(new Vertex(apex.x, apex.y, apex.z, bounds.localS(), apex.v));
             }
             result.add(List.copyOf(quad));
         }
         return List.copyOf(result);
+    }
+
+    /** Put the single-V apex last so both render diagonals agree on the stripe's width. */
+    private static int ribbonTriangleStart(List<SpiralStairCtmGeometry.CellVertex> triangle) {
+        // POM triangles have two vertices on one V row. Duplicating the opposite
+        // apex lets its extra UV supply the missing bounds without changing V.
+        // Tile 14 is uniform in U, so Sodium's brightness-based quad rotation
+        // can use either corner at that position without moving the visible edge.
+        float a = triangle.get(0).localT();
+        float b = triangle.get(1).localT();
+        float c = triangle.get(2).localT();
+        float ab = Math.abs(a - b), bc = Math.abs(b - c), ca = Math.abs(c - a);
+        if (ab <= bc && ab <= ca) return 0;
+        return bc <= ca ? 1 : 2;
+    }
+
+    /**
+     * A clipped leaning triangle can have an apex U outside every other V row,
+     * forcing the generic POM splitter to subdivide indefinitely. Tile 14 is
+     * constant along U in all native albedo/normal/specular rows. Shear that
+     * uniform coordinate so the centers of the end rows align, then normalize U.
+     * Convexity gives every row a common U, so a finite set of POM bands suffices.
+     * Positions and V (the actual Trim inset) stay exact. At constant V the U
+     * tangent and its handedness are unchanged, including normal-map orientation.
+     */
+    private static List<Vertex> alignedRibbonU(List<Vertex> polygon) {
+        if (polygon.size() < 3) return polygon;
+        float minV = Float.POSITIVE_INFINITY, maxV = Float.NEGATIVE_INFINITY;
+        for (Vertex p : polygon) { minV = Math.min(minV, p.v); maxV = Math.max(maxV, p.v); }
+        double spanV = (double) maxV - minV;
+        if (spanV <= EPS) return polygon;
+        float lowMin = Float.POSITIVE_INFINITY, lowMax = Float.NEGATIVE_INFINITY;
+        float highMin = Float.POSITIVE_INFINITY, highMax = Float.NEGATIVE_INFINITY;
+        for (Vertex p : polygon) {
+            if (p.v == minV) { lowMin = Math.min(lowMin, p.u); lowMax = Math.max(lowMax, p.u); }
+            if (p.v == maxV) { highMin = Math.min(highMin, p.u); highMax = Math.max(highMax, p.u); }
+        }
+        double shear = ((double) highMin + highMax - lowMin - lowMax) * .5D / spanV;
+        double minU = Double.POSITIVE_INFINITY, maxU = Double.NEGATIVE_INFINITY;
+        for (Vertex p : polygon) {
+            double u = p.u - shear * (p.v - (double) minV);
+            minU = Math.min(minU, u); maxU = Math.max(maxU, u);
+        }
+        double spanU = maxU - minU;
+        if (spanU <= 0) return polygon;
+        List<Vertex> result = new ArrayList<>(polygon.size());
+        for (Vertex p : polygon) {
+            float u = (float) ((p.u - shear * (p.v - (double) minV) - minU) / spanU);
+            result.add(new Vertex(p.x, p.y, p.z, Math.max(0, Math.min(1, u)), p.v));
+        }
+        return result;
     }
 
     private static List<Vertex> clip(Direction face, List<Vertex> polygon, List<Vertex> boundary) {

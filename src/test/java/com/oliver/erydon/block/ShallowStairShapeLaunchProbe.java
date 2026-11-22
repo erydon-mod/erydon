@@ -31,6 +31,7 @@ public final class ShallowStairShapeLaunchProbe implements PreLaunchEntrypoint {
         try {
             SharedConstants.createGameVersion();
             Bootstrap.initialize();
+            LowerShallowStairLaunchChecks.run();
             GlazingShallowSlopeLaunchChecks.run();
             verifySpiralCollisionShapes();
             SpiralStairCollisionLaunchChecks.run();

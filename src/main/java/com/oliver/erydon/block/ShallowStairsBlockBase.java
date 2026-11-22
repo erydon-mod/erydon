@@ -90,12 +90,13 @@ public abstract class ShallowStairsBlockBase extends StairsBlock implements Wate
 
     @Override
     public BlockState getPlacementState(ItemPlacementContext ctx) {
-        BlockState state = super.getPlacementState(ctx);
-        if (state == null) {
-            return null;
-        }
-        boolean waterlogged = ctx.getWorld().getFluidState(ctx.getBlockPos()).getFluid() == Fluids.WATER;
-        return state.with(WATERLOGGED, waterlogged);
+        BlockPos pos = ctx.getBlockPos();
+        BlockView world = ctx.getWorld();
+        // The item fixes the height of this section, regardless of where the player clicks.
+        BlockState state = getDefaultState()
+                .with(FACING, ctx.getHorizontalPlayerFacing())
+                .with(WATERLOGGED, world.getFluidState(pos).getFluid() == Fluids.WATER);
+        return state.with(SHAPE, cornerShape(state, world, pos));
     }
 
     @Override
@@ -105,10 +106,47 @@ public abstract class ShallowStairsBlockBase extends StairsBlock implements Wate
                                                 WorldAccess world,
                                                 BlockPos pos,
                                                 BlockPos neighborPos) {
+        if (!direction.getAxis().isHorizontal()) {
+            return super.getStateForNeighborUpdate(state, direction, neighborState, world, pos, neighborPos);
+        }
         if (state.get(WATERLOGGED)) {
             world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
         }
-        return super.getStateForNeighborUpdate(state, direction, neighborState, world, pos, neighborPos);
+        return state.with(SHAPE, cornerShape(state, world, pos));
+    }
+
+    private StairShape cornerShape(BlockState state, BlockView world, BlockPos pos) {
+        Direction facing = state.get(FACING);
+        BlockState front = world.getBlockState(pos.offset(facing));
+        if (isMatchingStairSection(front)) {
+            Direction turn = front.get(FACING);
+            if (turn.getAxis() != facing.getAxis()
+                    && !continuesStraight(world, pos.offset(turn.getOpposite()), facing)) {
+                return turn == facing.rotateYCounterclockwise() ? StairShape.OUTER_LEFT : StairShape.OUTER_RIGHT;
+            }
+        }
+
+        BlockState back = world.getBlockState(pos.offset(facing.getOpposite()));
+        if (isMatchingStairSection(back)) {
+            Direction turn = back.get(FACING);
+            if (turn.getAxis() != facing.getAxis() && !continuesStraight(world, pos.offset(turn), facing)) {
+                return turn == facing.rotateYCounterclockwise() ? StairShape.INNER_LEFT : StairShape.INNER_RIGHT;
+            }
+        }
+        return StairShape.STRAIGHT;
+    }
+
+    private boolean continuesStraight(BlockView world, BlockPos pos, Direction facing) {
+        BlockState state = world.getBlockState(pos);
+        return isMatchingStairSection(state) && state.get(FACING) == facing;
+    }
+
+    private boolean isMatchingStairSection(BlockState state) {
+        // Saved HALF can disagree with the fixed shallow geometry after a builder-tool flip.
+        if (state.getBlock() instanceof ShallowStairsBlockBase shallow) {
+            return shallow.isTopHalf() == isTopHalf();
+        }
+        return StairsBlock.isStairs(state) && state.get(HALF) == getDefaultState().get(HALF);
     }
 
     @Override
@@ -119,19 +157,10 @@ public abstract class ShallowStairsBlockBase extends StairsBlock implements Wate
     private VoxelShape calculateShape(BlockState state) {
         Direction facing = state.get(FACING);
         StairShape shape = state.get(SHAPE);
-        BlockHalf half = isTopHalf() ? BlockHalf.TOP : BlockHalf.BOTTOM;
-
-        VoxelShape baseShapeNorth = createBaseShape(shape, half);
-        int deg = (facingDeg(facing) + shapeOffsetDeg(shape)) % 360;
-        return rotateY(baseShapeNorth, deg);
-    }
-
-    private VoxelShape createBaseShape(StairShape shape, BlockHalf half) {
-        if (half == BlockHalf.BOTTOM) {
-            return createBottomShape(shape);
-        } else {
-            return createTopShape(shape);
+        if (isTopHalf()) {
+            return rotateY(createTopShape(shape), facingDeg(facing) + shapeOffsetDeg(shape));
         }
+        return rotateY(createBottomShape(shape), facingDeg(facing));
     }
 
     // Rotation helpers to align collision/outline with blockstate render rotations
@@ -146,7 +175,7 @@ public abstract class ShallowStairsBlockBase extends StairsBlock implements Wate
     }
 
     private static int shapeOffsetDeg(StairShape shape) {
-        // Match blockstate rotations: baseline +180 for all; outer_left extra +270; outer_right extra +90
+        // Legacy upper stair outline rotations.
         switch (shape) {
             case STRAIGHT:
             case INNER_LEFT:
@@ -185,51 +214,29 @@ public abstract class ShallowStairsBlockBase extends StairsBlock implements Wate
     }
 
     private VoxelShape createBottomShape(StairShape shape) {
-        switch (shape) {
-            case STRAIGHT:
-                // Front section: y -4..4, z 0..8 (extends below and up to LOW_Y)
-                // Back raised section: y 0..8, z 8..16
-                return VoxelShapes.union(
-                        Block.createCuboidShape(0, -4, 0, 16, LOW_Y, 8),
-                        Block.createCuboidShape(0, 0, 8, 16, HIGH_Y, 16)
-                );
-            case INNER_LEFT:
-                // Front: y 0..8, z 0..8
-                // Back: y 0..8, z 8..16
-                // No additional side piece needed as both are same height
-                return VoxelShapes.union(
-                        Block.createCuboidShape(0, 0, 0, 16, HIGH_Y, 8),
-                        Block.createCuboidShape(0, 0, 8, 16, HIGH_Y, 16)
-                );
-            case INNER_RIGHT:
-                // Front: y 0..8, z 0..8
-                // Back: y 0..8, z 8..16
-                // No additional side piece needed as both are same height
-                return VoxelShapes.union(
-                        Block.createCuboidShape(0, 0, 0, 16, HIGH_Y, 8),
-                        Block.createCuboidShape(0, 0, 8, 16, HIGH_Y, 16)
-                );
-            case OUTER_LEFT:
-                // Base layer: y 0..4, full 16x16
-                // Left-back raised corner: y 4..8, x 0..8, z 8..16
-                // Back lower trim: y -4..0, z 8..16
-                return VoxelShapes.union(
-                        Block.createCuboidShape(0, 0, 0, 16, LOW_Y, 16),
-                        Block.createCuboidShape(0, LOW_Y, 8, 8, HIGH_Y, 16),
-                        Block.createCuboidShape(0, -4, 8, 16, 0, 16)
-                );
-            case OUTER_RIGHT:
-                // Base layer: y 0..4, full 16x16
-                // Right-back raised corner: y 4..8, x 8..16, z 8..16
-                // Right-side lower trim: y -4..0, x 8..16, full depth
-                return VoxelShapes.union(
-                        Block.createCuboidShape(0, 0, 0, 16, LOW_Y, 16),
-                        Block.createCuboidShape(8, LOW_Y, 8, 16, HIGH_Y, 16),
-                        Block.createCuboidShape(8, -4, 0, 16, 0, 16)
-                );
-            default:
-                return VoxelShapes.fullCube();
-        }
+        // North-facing volumes of the placed models, including the lip below the block.
+        VoxelShape base = Block.createCuboidShape(0, 0, 0, 16, LOW_Y, 16);
+        return switch (shape) {
+            case STRAIGHT -> VoxelShapes.union(base,
+                    Block.createCuboidShape(0, LOW_Y, 0, 16, HIGH_Y, 8),
+                    Block.createCuboidShape(0, -4, 8, 16, 0, 16));
+            case INNER_LEFT -> VoxelShapes.union(base,
+                    Block.createCuboidShape(0, LOW_Y, 0, 16, HIGH_Y, 8),
+                    Block.createCuboidShape(0, LOW_Y, 8, 8, HIGH_Y, 16),
+                    Block.createCuboidShape(8, -4, 0, 16, 0, 16));
+            case INNER_RIGHT -> VoxelShapes.union(base,
+                    Block.createCuboidShape(0, LOW_Y, 0, 16, HIGH_Y, 8),
+                    Block.createCuboidShape(8, LOW_Y, 8, 16, HIGH_Y, 16),
+                    Block.createCuboidShape(0, -4, 0, 8, 0, 16));
+            case OUTER_LEFT -> VoxelShapes.union(base,
+                    Block.createCuboidShape(0, LOW_Y, 0, 8, HIGH_Y, 8),
+                    Block.createCuboidShape(8, -4, 0, 16, 0, 16),
+                    Block.createCuboidShape(0, -4, 8, 8, 0, 16));
+            case OUTER_RIGHT -> VoxelShapes.union(base,
+                    Block.createCuboidShape(8, LOW_Y, 0, 16, HIGH_Y, 8),
+                    Block.createCuboidShape(0, -4, 0, 8, 0, 16),
+                    Block.createCuboidShape(8, -4, 8, 16, 0, 16));
+        };
     }
 
     private VoxelShape createTopShape(StairShape shape) {
