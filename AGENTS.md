@@ -57,6 +57,14 @@ Codex is responsible for routine Git and GitHub maintenance for this repository:
 - Never force-push.
 - Help maintain issues, pull requests, dependencies, and releases when requested.
 
+## Performance protocol for new blocks and features
+
+1. Design for reuse before generating variants. Count the added block states, distinct baked models, and geometry in representative placements. Reuse shared shapes, model components, rotation and CTM helpers wherever the behavior matches. Preserve published IDs and saved states.
+2. Keep repeated work out of rendering, chunk builds, and ticks. Share immutable state-only results. Give world-dependent caches an explicit invalidation rule for relevant state, neighbor, or resource changes. Cull geometry only when it cannot contribute to any supported view or render pass.
+3. Run `./gradlew check` and the affected family checks in `docs/VALIDATION.md`. Verify the placed model and native and Collection CTM coverage. Compare matched in-game screenshots wherever geometry, shading, or materials could change. Include relevant facings, joins, inlays, Gloss, and glazing.
+4. Benchmark changes that can affect rendering, chunk builds, or loading in a disposable instance. Use the same scene, route, resolution, time, weather, resource packs, shader preset, and JVM settings for before / after / repeat-before captures. Record typical and 99th-percentile frame times while stationary and flying. For new state or model families, also compare world-entry time, peak heap, and chunk rebuilds at 12 GiB without FerriteCore.
+5. Record the measured result and any remaining visual or compatibility checks in the handoff. Enable an optimization by default only after equivalence and a repeatable lack of regression are demonstrated. Keep shader- or renderer-specific shortcuts guarded, with the ordinary path for unverified inputs.
+
 ## Changelog dates
 
 - Whenever a live changelog row is added or amended, fill the `Date of change` column with the actual date of the work. Never use `Not Recorded` for newly added or amended work.
