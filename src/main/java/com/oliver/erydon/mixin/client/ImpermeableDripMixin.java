@@ -10,13 +10,19 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Vanilla's impermeable check skips partial and empty collision shapes. */
+/** Cover both the block below a fluid and the waterlogged block holding it. */
 @Mixin(ClientWorld.class)
 public abstract class ImpermeableDripMixin {
     @Inject(method = "addParticle(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;Lnet/minecraft/particle/ParticleEffect;Z)V",
             at = @At("HEAD"), cancellable = true)
     private void erydon$suppressImpermeableDrips(BlockPos pos, BlockState state, ParticleEffect particle,
                                                 boolean upperFullSquare, CallbackInfo ci) {
-        if (state.isIn(ErydonBlockTags.IMPERMEABLE)) ci.cancel();
+        // Vanilla passes the block BELOW the fluid to this helper. For a
+        // waterlogged slab that can be air, so checking only state allows a
+        // particle to escape directly from the impermeable slab's underside.
+        if (state.isIn(ErydonBlockTags.IMPERMEABLE)
+                || ((ClientWorld) (Object) this).getBlockState(pos.up()).isIn(ErydonBlockTags.IMPERMEABLE)) {
+            ci.cancel();
+        }
     }
 }
