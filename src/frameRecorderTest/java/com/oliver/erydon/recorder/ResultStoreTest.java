@@ -2,6 +2,13 @@ package com.oliver.erydon.recorder;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.channels.FileChannel;
+import java.nio.file.StandardOpenOption;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import com.sun.nio.file.ExtendedOpenOption;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -39,6 +46,46 @@ class ResultStoreTest {
         assertThrows(java.nio.file.FileAlreadyExistsException.class, () -> store.reserve(request));
         assertEquals("{\"id\":\"run01\"}", Files.readString(output.resolve("request.json")));
         assertTrue(store.pending().isEmpty());
+    }
+
+    @Test @EnabledOnOs(OS.WINDOWS)
+    void temporaryWindowsReaderDoesNotLoseCompletedStatus() throws Exception {
+        Path status = directory.resolve("status.json");
+        Path pending = directory.resolve("status.json.pending");
+        Files.writeString(status, "old status");
+        var worker = Executors.newSingleThreadExecutor();
+        try {
+            java.util.concurrent.Future<?> finished;
+            try (var reader = FileChannel.open(status, StandardOpenOption.READ, ExtendedOpenOption.NOSHARE_DELETE)) {
+                finished = worker.submit(() -> {
+                    ResultStore.atomicJson(status, java.util.Map.of("state", "COMPLETE"));
+                    return null;
+                });
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+                while (!Files.exists(pending) && !finished.isDone() && System.nanoTime() < deadline) Thread.sleep(2);
+                assertTrue(Files.exists(pending));
+                Thread.sleep(80);
+                assertFalse(finished.isDone(), "The IO worker must wait for the share lock");
+                assertEquals("old status", Files.readString(status));
+            }
+            finished.get(3, TimeUnit.SECONDS);
+            assertTrue(Files.readString(status).contains("COMPLETE"));
+            assertFalse(Files.exists(pending));
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+
+    @Test @EnabledOnOs(OS.WINDOWS)
+    void persistentWindowsReaderLeavesPriorStatusIntact() throws Exception {
+        Path status = directory.resolve("status.json");
+        Files.writeString(status, "old status");
+        try (var reader = FileChannel.open(status, StandardOpenOption.READ, ExtendedOpenOption.NOSHARE_DELETE)) {
+            assertThrows(java.nio.file.FileSystemException.class,
+                    () -> ResultStore.atomicJson(status, java.util.Map.of("state", "COMPLETE")));
+        }
+        assertEquals("old status", Files.readString(status));
+        assertFalse(Files.exists(directory.resolve("status.json.pending")));
     }
 
     @Test void csvKeepsLongIntervalsAndAtomicStatusHasNoPendingRemainder() throws Exception {

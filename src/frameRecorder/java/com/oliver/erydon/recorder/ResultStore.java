@@ -3,7 +3,10 @@ package com.oliver.erydon.recorder;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -19,6 +22,7 @@ import java.util.TreeMap;
 /** All methods run on the IO worker. Output locations are fixed children of the game directory. */
 final class ResultStore {
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final int MAX_MOVE_ATTEMPTS = 16;
     final Path game, root, requests, results;
 
     ResultStore(Path gameDirectory) throws IOException {
@@ -55,7 +59,7 @@ final class ResultStore {
         Path output = results.resolve(id);
         Files.createDirectory(output); // Atomic claim. Never overwrite a previous result or follow a link.
         try {
-            Files.move(request, output.resolve("request.json"), StandardCopyOption.ATOMIC_MOVE);
+            atomicMove(request, output.resolve("request.json"), StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException error) {
             // Keep the reservation; a failed claim must not be retried as a second run.
             atomicJson(output.resolve("status.json"), Map.of("id", id, "state", "INVALID", "reason", "Request claim failed"));
@@ -75,7 +79,7 @@ final class ResultStore {
         Files.writeString(temporary, JSON.toJson(value), StandardCharsets.UTF_8,
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
         try {
-            Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            atomicMove(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException failure) {
             Files.deleteIfExists(temporary);
             throw failure;
@@ -97,7 +101,41 @@ final class ResultStore {
             Files.deleteIfExists(temporary);
             throw failure;
         }
-        Files.move(temporary, output.resolve("frames.csv"), StandardCopyOption.ATOMIC_MOVE);
+        atomicMove(temporary, output.resolve("frames.csv"), StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    // Windows readers can briefly hold a completed status file without FILE_SHARE_DELETE.
+    // Retry just the rename. The previous complete file remains readable until the swap succeeds.
+    static void atomicMove(Path source, Path target, StandardCopyOption... options) throws IOException {
+        long delayMillis = 10;
+        for (int attempt = 1; ; attempt++) {
+            try {
+                Files.move(source, target, options);
+                return;
+            } catch (FileSystemException denied) {
+                if (attempt == MAX_MOVE_ATTEMPTS || !source.getFileSystem().getSeparator().equals("\\")
+                        || !isWindowsSharingFailure(denied)) throw denied;
+                try {
+                    Thread.sleep(delayMillis);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    var failure = new InterruptedIOException("Interrupted while publishing " + target.getFileName());
+                    failure.initCause(interrupted);
+                    failure.addSuppressed(denied);
+                    throw failure;
+                }
+                delayMillis = Math.min(delayMillis * 2, 160);
+            }
+        }
+    }
+
+    private static boolean isWindowsSharingFailure(FileSystemException failure) {
+        if (failure instanceof AccessDeniedException) return true;
+        String reason = failure.getReason();
+        if (reason == null) return false;
+        String message = reason.toLowerCase(Locale.ROOT);
+        return message.contains("being used by another process") || message.contains("sharing violation")
+                || message.contains("locked a portion of the file");
     }
 
     Map<String, Object> files(List<String> enabledPacks) throws Exception {

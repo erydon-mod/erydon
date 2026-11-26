@@ -16,6 +16,8 @@ import org.slf4j.LoggerFactory;
 
 /** Optional companion: observes frames and consumes data-only requests; never controls the game. */
 public final class FrameRecorder implements ClientModInitializer {
+    private static final String VERSION = FabricLoader.getInstance().getModContainer("erydon_frame_recorder")
+            .orElseThrow().getMetadata().getVersion().getFriendlyString();
     private static final Logger LOG = LoggerFactory.getLogger("erydon-frame-recorder");
     private static volatile FrameRecorder instance;
     private static volatile long completedFrames;
@@ -196,7 +198,7 @@ public final class FrameRecorder implements ClientModInitializer {
         var sample = work.session.status();
         var value = new LinkedHashMap<String, Object>();
         value.put("id", work.request.id()); value.put("state", state); value.put("reason", reason);
-        value.put("version", "1.1.1"); value.put("pid", ProcessHandle.current().pid());
+        value.put("version", VERSION); value.put("pid", ProcessHandle.current().pid());
         value.put("intervals", sample.intervals()); value.put("elapsedSeconds", sample.elapsedNanos() / 1_000_000_000.0);
         value.put("longestFrameMs", sample.longestFrameNanos() / 1_000_000.0);
         value.put("longFramesRetained", true);
@@ -207,7 +209,7 @@ public final class FrameRecorder implements ClientModInitializer {
     }
 
     private void heartbeat(Work work) throws Exception {
-        ResultStore.atomicJson(store.root.resolve("heartbeat.json"), Map.of("version", "1.1.1",
+        ResultStore.atomicJson(store.root.resolve("heartbeat.json"), Map.of("version", VERSION,
                 "pid", ProcessHandle.current().pid(), "completedFrames", completedFrames,
                 "activeId", work == null ? "" : work.request.id(),
                 "state", work == null ? "IDLE" : work.session.state().name(), "wallTimeMillis", System.currentTimeMillis()));

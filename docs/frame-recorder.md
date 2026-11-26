@@ -12,7 +12,7 @@ Build only when a test artifact has been authorised:
 gradlew -Perydon.frameRecorder=true frameRecorderTest verifyFrameRecorderIsolation remapFrameRecorderJar
 ```
 
-The installable output is `build/frame-recorder/erydon-frame-recorder-fabric-mc1.20.1-compat2-1.1.1.jar`. The adjacent `-dev.jar` is not an installable remapped artifact. Install the ordinary JAR in the selected closed client's `mods` folder, then start Minecraft normally. It has its own mod ID/version and can be removed independently. Its sources, resources and mixins are excluded from ordinary ERYDON builds, including when the opt-in tasks are present.
+The installable output is `build/frame-recorder/erydon-frame-recorder-fabric-mc1.20.1-compat2-1.1.2.jar`. The adjacent `-dev.jar` is not an installable remapped artifact. Install the ordinary JAR in the selected closed client's `mods` folder, then start Minecraft normally. It has its own mod ID/version and can be removed independently. Its sources, resources and mixins are excluded from ordinary ERYDON builds, including when the opt-in tasks are present.
 
 No service, scheduled task, driver, Java agent, launch argument or security change is required. Compilation/unit tests do not replace first-launch verification that the mixin loaded and a real game capture completed.
 
@@ -28,7 +28,7 @@ IDs are 1–48 ASCII letters/digits/underscores/hyphens, start with a letter/dig
 
 ## Optional GPU stage diagnostics
 
-Version 1.1.1 also accepts `"gpuStages":true`, or the helper's `request --gpu-stages` option. Ordinary requests remain compatible and issue no OpenGL timing queries. Explicitly opted-in captures sample roughly one frame per second using bounded asynchronous timestamp queries on OpenGL 3.3 or its timer-query extension. Query results are read only after availability; there is no GPU finish, blocking wait, render-state change or rendering change.
+Versions 1.1.1 and later also accept `"gpuStages":true`, or the helper's `request --gpu-stages` option. Ordinary requests remain compatible and issue no OpenGL timing queries. Explicitly opted-in captures sample roughly one frame per second using bounded asynchronous timestamp queries on OpenGL 3.3 or its timer-query extension. Query results are read only after availability; there is no GPU finish, blocking wait, render-state change or rendering change.
 
 Supported Iris 1.7.6/Sodium 0.5.13 hooks measure main terrain, shadows, depth-copy/deferred, composite/final, and output color-space conversion separately. Terrain inside the shadow span is excluded from the main terrain total. The separate `gpu-stages.json` reports samples, availability, errors and unresolved queries dropped at capture completion. Missing hooks or unavailable results must not be interpreted as zero cost.
 
@@ -50,4 +50,4 @@ Initial/final configuration includes loaded mod IDs/versions, Java/heap/GPU cont
 
 Every positive frame interval is retained in a preallocated buffer, including long stalls and a final frame that crosses the requested duration. Buffer overflow, non-increasing timestamps and a request deadline invalidate the run rather than dropping samples. A deadline failure can occur without another frame returning. `frames.csv` uses `frame_index,frame_ms`; consumers must require `COMPLETE`, contiguous indices, matching counts and positive finite intervals. Average FPS is `1000 / mean(frame_ms)`, not the mean of per-frame reciprocals.
 
-The worker fails closed on metadata/IO errors without crashing or exiting the client. A missing/stale status, dead process, unfinished request or non-COMPLETE state is never usable FPS evidence. Recording results are local diagnostics and must not be committed to the repository.
+Version 1.1.2 retries a Windows atomic rename for up to 16 attempts (about 1.9 seconds of total backoff) when a reader temporarily holds the destination. The IO worker publishes the same already-written bytes and preserves the previous complete file until the rename succeeds. The worker fails closed on metadata/IO errors without crashing or exiting the client. A missing/stale status, dead process, unfinished request or non-COMPLETE state is never usable FPS evidence. Recording results are local diagnostics and must not be committed to the repository.
