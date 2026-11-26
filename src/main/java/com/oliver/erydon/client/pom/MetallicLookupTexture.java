@@ -163,13 +163,20 @@ public final class MetallicLookupTexture {
         MinecraftClient.getInstance().getTextureManager().registerTexture(TEXTURE_ID, texture);
     }
 
+    /** Identifies the texels the material shader can currently read, including same-object reuploads. */
+    public static long uploadRevision(NativeImageBackedTexture texture) {
+        return texture instanceof ClampedNearestTexture lookup ? lookup.uploadRevision : 0;
+    }
+
     private static final class ClampedNearestTexture extends NativeImageBackedTexture {
+        private long uploadRevision;
         private ClampedNearestTexture(NativeImage image) { super(image); }
         @Override public void upload() {
             NativeImage image = getImage();
             if (image == null) return;
             bindTexture();
             image.upload(0, 0, 0, 0, 0, image.getWidth(), image.getHeight(), false, true, false, false);
+            uploadRevision++;
         }
     }
 }

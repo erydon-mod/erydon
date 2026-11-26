@@ -48,7 +48,8 @@
   },
   "mixins": [
     "erydon.mixins.json",
-    "erydon-texture-alias.mixins.json"
+    "erydon-texture-alias.mixins.json",
+    {"config": "erydon-ordinary-terrain.mixins.json", "environment": "client"}
   ],
 
   "recommends": {

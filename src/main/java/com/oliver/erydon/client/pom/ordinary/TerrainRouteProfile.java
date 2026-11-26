@@ -1,0 +1,98 @@
+package com.oliver.erydon.client.pom.ordinary;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.Properties;
+import java.util.TreeMap;
+import net.irisshaders.iris.Iris;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL11;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Compatibility boundary for the privately tested terrain shader profile. */
+public final class TerrainRouteProfile {
+    private static final Logger LOGGER = LoggerFactory.getLogger("erydon/terrain-route");
+    private static final boolean TRACE = Boolean.getBoolean("erydon.debug.ordinaryTerrain");
+    private static final String NAME = "ComplementaryUnbound_r5.10_dev6.zip";
+    private static final String SHADER_SHA = "7cca32b9c5a2c458b51cad75e68c25f944b04e7933f79ee8c5825b5a7c780a08";
+    private static final String OPTIONS_SHA = "f48378607d29ee5f2f116fe8c1a750660ec906a2431744a33e0c3499ca5f45ed";
+    private static String lastName;
+    private static int lastReload = Integer.MIN_VALUE;
+    private static long generation;
+    private static boolean enabled;
+
+    private TerrainRouteProfile() {}
+
+    public static boolean enabled() {
+        if (!RenderSystem.isOnRenderThread()) return false;
+        var config = Iris.getIrisConfig();
+        if (config == null) return false;
+        String name = config.getShaderPackName().orElse("");
+        int reload = Iris.getPipelineManager().getVersionCounterForSodiumShaderReload();
+        if (reload != lastReload || !name.equals(lastName)) {
+            lastName = name;
+            lastReload = reload;
+            generation++;
+            enabled = NAME.equals(name) && qualifies();
+            if (TRACE) LOGGER.info("Ordinary terrain profile: pack={}, generation={}, eligible={}", name, generation, enabled);
+        }
+        return enabled;
+    }
+
+    public static long generation() {
+        return generation;
+    }
+
+    static void fallback(String reason) {
+        if (TRACE) LOGGER.info("Using the stock terrain shader ({})", reason);
+        else LOGGER.debug("Using the stock terrain shader ({})", reason);
+    }
+
+    static void trace(String message) {
+        if (TRACE) LOGGER.info("Ordinary terrain: {}", message);
+    }
+
+    private static boolean qualifies() {
+        try {
+            String renderer = GL11.glGetString(GL11.GL_RENDERER);
+            String driver = GL11.glGetString(GL11.GL_VERSION);
+            var caps = GL.getCapabilities();
+            if (renderer == null || !renderer.contains("RTX 5090") || driver == null || !driver.contains("621.14")
+                    || !caps.GL_ARB_separate_shader_objects || !caps.GL_ARB_program_interface_query) return false;
+            Path directory = Iris.getShaderpacksDirectory();
+            try (InputStream stream = Files.newInputStream(directory.resolve(NAME))) {
+                var digest = MessageDigest.getInstance("SHA-256");
+                byte[] buffer = new byte[8192];
+                for (int count; (count = stream.read(buffer)) != -1;) digest.update(buffer, 0, count);
+                if (!HexFormat.of().formatHex(digest.digest()).equals(SHADER_SHA)) return false;
+            }
+            var preset = new Properties();
+            try (InputStream stream = Files.newInputStream(directory.resolve(NAME + ".txt"))) {
+                preset.load(stream);
+            }
+            var sorted = new TreeMap<String, String>();
+            for (String key : preset.stringPropertyNames()) {
+                String value = preset.getProperty(key);
+                if (key.indexOf('=') >= 0 || multiline(key) || multiline(value)) return false;
+                sorted.put(key, value);
+            }
+            var normalized = new StringBuilder();
+            sorted.forEach((key, value) -> normalized.append(key).append('=').append(value).append('\n'));
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(normalized.toString().getBytes(StandardCharsets.UTF_8))).equals(OPTIONS_SHA);
+        } catch (Exception ex) {
+            fallback(ex.toString());
+            return false;
+        }
+    }
+
+    private static boolean multiline(String value) {
+        return value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0;
+    }
+}
