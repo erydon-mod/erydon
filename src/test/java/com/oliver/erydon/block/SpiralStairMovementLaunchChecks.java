@@ -3,33 +3,62 @@ package com.oliver.erydon.block;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
+import net.minecraft.Bootstrap;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.AbstractBlock;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.world.ServerEntityManager;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.profiler.DummyProfiler;
+import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
+import net.minecraft.world.HeightLimitView;
 import net.minecraft.world.World;
 import net.minecraft.world.border.WorldBorder;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.chunk.PalettedContainer;
+import net.minecraft.world.chunk.WorldChunk;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Drives vanilla entity collision and automatic stepping through a complete spiral turn. */
-final class SpiralStairMovementLaunchChecks {
-    private SpiralStairMovementLaunchChecks() { }
+/** Drives entity collision and automatic stepping through a complete spiral turn, with or without Lithium. */
+public final class SpiralStairMovementLaunchChecks implements PreLaunchEntrypoint {
+    @Override
+    public void onPreLaunch() {
+        try {
+            SharedConstants.createGameVersion();
+            Bootstrap.initialize();
+            SpiralStairCollisionLaunchChecks.run();
+            run();
+            System.exit(0);
+        } catch (Throwable failure) {
+            failure.printStackTrace();
+            System.exit(1);
+        }
+    }
 
     static void run() throws Exception {
         var block = new StairsSpiralLargeBlock(AbstractBlock.Settings.copy(Blocks.STONE));
@@ -39,6 +68,7 @@ final class SpiralStairMovementLaunchChecks {
         Field position = Entity.class.getDeclaredField("pos");
         position.setAccessible(true);
         verifyAuthoredShaft();
+        verifyDiagonalStep(block, movement, position);
         int routes = 0, tightControls = 0, ticks = 0;
         for (boolean legacy : new boolean[]{false, true}) {
             for (int rotation = 0; rotation < 4; rotation++) {
@@ -59,6 +89,7 @@ final class SpiralStairMovementLaunchChecks {
                     }
                     facing = facing.rotateYClockwise();
                 }
+                world.loadSections();
                 Walker walker = DoubleColumnRepairLaunchProbe.allocate(Walker.class);
                 walker.fixture = world;
                 double startAngle = Math.PI / 2 + rotation * Math.PI / 2;
@@ -98,6 +129,40 @@ final class SpiralStairMovementLaunchChecks {
         System.out.println("ERYDON_SPIRAL_MOVEMENT_OK: clearRoutes=" + routes + " tightShaftControls=" + tightControls
                 + " ticks=" + ticks + " facings=4 legacyHelpers=both vanillaStepHeight=0.6 playerWidth=0.6"
                 + " noStalls=true noDescendingSteps=true");
+    }
+
+    /** Walking on a diagonal tread requires support from an owner outside both player-box axes. */
+    private static void verifyDiagonalStep(StairsSpiralLargeBlock block, Method movement, Field position) throws Exception {
+        BlockState spiral = block.getDefaultState().with(StairsSpiralLargeBlock.FACING, Direction.WEST);
+        VoxelShape treadShape = spiral.getCollisionShape(null, BlockPos.ORIGIN);
+        Block ordinary = new Block(AbstractBlock.Settings.copy(Blocks.STONE)) {
+            @Override
+            public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+                return treadShape;
+            }
+        };
+        ordinary.getDefaultState().initShapeCache();
+        BlockPos owner = new BlockPos(0, 64, 0);
+        Vec3d location = new Vec3d(-.35, 65, 1.35);
+        Box playerBox = new Box(-.65, 65, 1.05, -.05, 66.8, 1.65);
+        require(treadShape.offset(0, owner.getY(), 0).calculateMaxDistance(Direction.Axis.Y, playerBox, -.08) == 0,
+                "Diagonal fixture is missing a tread under the player's feet");
+        for (BlockState state : List.of(spiral, ordinary.getDefaultState())) {
+            MovementWorld world = DoubleColumnRepairLaunchProbe.allocate(MovementWorld.class);
+            world.states = Map.of(owner, state);
+            world.border = new WorldBorder();
+            world.loadSections();
+            Walker walker = DoubleColumnRepairLaunchProbe.allocate(Walker.class);
+            walker.fixture = world;
+            walker.setBoundingBox(playerBox);
+            position.set(walker, location);
+            Vec3d actual = (Vec3d) movement.invoke(walker, new Vec3d(0, -.08, 0));
+            boolean lithium = FabricLoader.getInstance().isModLoaded("lithium");
+            require(!lithium || world.chunkReads > 0, "The configured Lithium movement path was not exercised");
+            require(actual.y == (state == spiral ? 0 : -.08), "Unexpected diagonal tread support: state=" + state
+                    + " lithium=" + lithium + " verticalMovement=" + actual.y);
+        }
+        System.out.println("ERYDON_SPIRAL_DIAGONAL_SUPPORT_OK: playerSupported=true ordinaryBlockUnchanged=true");
     }
 
     /** Independent polygon/cell overlap checks against the actual authored, rotated shaft bars. */
@@ -194,14 +259,61 @@ final class SpiralStairMovementLaunchChecks {
     }
 
     private static final class MovementWorld extends ServerWorld {
+        // Lithium caches these from the World constructor, which this in-memory fixture bypasses.
+        private static final HeightLimitView HEIGHT_LIMIT = HeightLimitView.create(-64, 384);
         Map<BlockPos, BlockState> states;
+        Map<ChunkPos, MovementChunk> chunks;
+        int chunkReads;
         WorldBorder border;
         private MovementWorld() { super(null, null, null, null, null, null, null, false, 0, List.of(), false, null); }
+        void loadSections() throws Exception {
+            // The walker is the only entity. Give Lithium's adjacent-entity query a real, empty cache.
+            Field entityManager = ServerWorld.class.getDeclaredField("entityManager");
+            entityManager.setAccessible(true);
+            entityManager.set(this, new ServerEntityManager<>(Entity.class, null, null));
+            chunks = new HashMap<>();
+            ChunkSection empty = newSection();
+            for (var entry : states.entrySet()) {
+                BlockPos pos = entry.getKey();
+                ChunkPos chunkPos = new ChunkPos(pos);
+                MovementChunk chunk = chunks.get(chunkPos);
+                if (chunk == null) {
+                    chunk = DoubleColumnRepairLaunchProbe.allocate(MovementChunk.class);
+                    chunk.sections = new ChunkSection[countVerticalSections()];
+                    Arrays.fill(chunk.sections, empty);
+                    chunks.put(chunkPos, chunk);
+                }
+                int sectionIndex = getSectionIndex(pos.getY());
+                if (chunk.sections[sectionIndex] == empty) chunk.sections[sectionIndex] = newSection();
+                chunk.sections[sectionIndex].setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, entry.getValue());
+            }
+        }
+        private static ChunkSection newSection() {
+            return new ChunkSection(new PalettedContainer<>(Block.STATE_IDS, Blocks.AIR.getDefaultState(),
+                    PalettedContainer.PaletteProvider.BLOCK_STATE), null);
+        }
         @Override public BlockState getBlockState(BlockPos pos) { return states.getOrDefault(pos, Blocks.AIR.getDefaultState()); }
         @Override public BlockView getChunkAsView(int x, int z) { return this; }
+        @Override public Chunk getChunk(int x, int z, ChunkStatus status, boolean create) {
+            chunkReads++;
+            return chunks.get(new ChunkPos(x, z));
+        }
         @Override public List<VoxelShape> getEntityCollisions(Entity entity, Box box) { return List.of(); }
+        @Override public Profiler getProfiler() { return DummyProfiler.INSTANCE; }
         @Override public WorldBorder getWorldBorder() { return border; }
-        @Override public int getHeight() { return 384; }
-        @Override public int getBottomY() { return -64; }
+        @Override public int getHeight() { return HEIGHT_LIMIT.getHeight(); }
+        @Override public int getBottomY() { return HEIGHT_LIMIT.getBottomY(); }
+        @Override public int getTopY() { return HEIGHT_LIMIT.getTopY(); }
+        @Override public int countVerticalSections() { return HEIGHT_LIMIT.countVerticalSections(); }
+        @Override public int getBottomSectionCoord() { return HEIGHT_LIMIT.getBottomSectionCoord(); }
+        @Override public int getTopSectionCoord() { return HEIGHT_LIMIT.getTopSectionCoord(); }
+        @Override public boolean isOutOfHeightLimit(int y) { return HEIGHT_LIMIT.isOutOfHeightLimit(y); }
+        @Override public int getSectionIndex(int y) { return HEIGHT_LIMIT.getSectionIndex(y); }
+    }
+
+    private static final class MovementChunk extends WorldChunk {
+        ChunkSection[] sections;
+        private MovementChunk() { super(null, new ChunkPos(0, 0)); }
+        @Override public ChunkSection[] getSectionArray() { return sections; }
     }
 }

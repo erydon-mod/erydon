@@ -3,10 +3,17 @@ tasks.register('verifyShallowStairShapes', JavaExec) {
     group = 'verification'
     description = 'Checks shallow-stair voxels and fixed-section glazing placement, corners and targeting.'
     dependsOn tasks.named('testClasses')
+    def fixture = layout.buildDirectory.dir('shallow-stair-shape-probe')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
     maxHeapSize = '1G'
-    def fixture = layout.buildDirectory.dir('shallow-stair-shape-probe')
+    // Optional production mod JARs, separated by the OS path separator.
+    def testMods = providers.gradleProperty('erydon.shallowStairTestMods')
+    if (testMods.isPresent()) {
+        dependsOn tasks.named('configureLaunch')
+        classpath += files(fixture.map { it.dir('probe-mod') })
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+    }
     doFirst {
         def root = fixture.get().asFile
         root.mkdirs()
@@ -15,10 +22,29 @@ tasks.register('verifyShallowStairShapes', JavaExec) {
         mod.mkdirs()
         new File(mod, 'fabric.mod.json').text = groovy.json.JsonOutput.toJson([
                 schemaVersion: 1, id: 'erydon_shallow_stair_shape_probe', version: '1.0.0',
-                environment: 'client', entrypoints: [preLaunch: ['com.oliver.erydon.block.ShallowStairShapeLaunchProbe']]
+                environment: 'client', entrypoints: [preLaunch: [testMods.isPresent()
+                        ? 'com.oliver.erydon.block.SpiralStairMovementLaunchChecks'
+                        : 'com.oliver.erydon.block.ShallowStairShapeLaunchProbe']]
         ])
         systemProperty 'fabric.development', 'true'
-        systemProperty 'fabric.addMods', mod.absolutePath
+        if (testMods.isPresent()) {
+            def mods = testMods.get().split(java.util.regex.Pattern.quote(File.pathSeparator))
+                    .collect { file(it) }
+            if (mods.any { !it.isFile() || !it.name.endsWith('.jar') }) {
+                throw new GradleException('erydon.shallowStairTestMods must name existing mod JARs')
+            }
+            systemProperty 'fabric.addMods', mods.collect { it.absolutePath }.join(File.pathSeparator)
+            systemProperty 'fabric.remapClasspathFile', file('.gradle/loom-cache/remapClasspath.txt').absolutePath
+            if (System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT).contains('windows')) {
+                // Fabric needs the real classpath, which Gradle can hide in a manifest on Windows.
+                def argumentFile = new File(root, 'launch-classpath.args')
+                argumentFile.setText('-classpath\n"' + classpath.asPath.replace('\\', '\\\\').replace('"', '\\"') + '"\n', 'UTF-8')
+                classpath = files()
+                jvmArgs '@' + argumentFile.absolutePath
+            }
+        } else {
+            systemProperty 'fabric.addMods', mod.absolutePath
+        }
         systemProperty 'erydon.perf.shared_stair_shapes', 'true'
         args '--gameDir', root.absolutePath, '--version', '1.20.1', '--accessToken', '0'
     }

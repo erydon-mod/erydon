@@ -53,6 +53,11 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
                     && !Boolean.getBoolean("erydon.debug.disableLithiumCollisionLookupCache")
                     && LithiumCollisionLookupCompat.supported();
         }
+        if (mixinClassName.contains(".compat.lithium.")) {
+            return FabricLoader.getInstance().getModContainer("lithium")
+                    .map(mod -> mod.getMetadata().getVersion().getFriendlyString().equals("0.11.4"))
+                    .orElse(false);
+        }
         if (mixinClassName.contains(".compat.rei.")) {
             return FabricLoader.getInstance().isModLoaded("roughlyenoughitems");
         }
