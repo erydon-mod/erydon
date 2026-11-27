@@ -390,7 +390,7 @@ public class CoverBlock extends Block implements Waterloggable, ClusterRebuildab
                 continue;
             }
 
-            Direction worldDir = mapLocalToWorld(attach, local);
+            Direction worldDir = modelEdgeDirection(attach, local);
             Direction rotatedWorldDir = rotateDirection(worldDir, rotation);
             rotatedMask |= bitFor(mapWorldToLocal(rotatedAttach, rotatedWorldDir));
         }
@@ -407,7 +407,7 @@ public class CoverBlock extends Block implements Waterloggable, ClusterRebuildab
                 continue;
             }
 
-            Direction worldDir = mapLocalToWorld(attach, local);
+            Direction worldDir = modelEdgeDirection(attach, local);
             Direction mirroredWorldDir = mirrorDirection(worldDir, mirror);
             mirroredMask |= bitFor(mapWorldToLocal(mirroredAttach, mirroredWorldDir));
         }
@@ -426,10 +426,7 @@ public class CoverBlock extends Block implements Waterloggable, ClusterRebuildab
 
     private enum LocalDir { NORTH, EAST, SOUTH, WEST }
 
-    /**
-     * Converts “local” N/E/S/W on the unrotated floor-plate model into world directions
-     * for each ATTACH orientation. This matches the x/y rotations used in blockstates.
-     */
+    /** Neighbour lookup used when calculating extension masks in existing builds. */
     private Direction mapLocalToWorld(Direction attach, LocalDir local) {
         return switch (attach) {
             case DOWN -> switch (local) {
@@ -471,9 +468,18 @@ public class CoverBlock extends Block implements Waterloggable, ClusterRebuildab
         };
     }
 
+    /** The east and west blockstate models both pitch the floor plate by 90 degrees. */
+    private Direction modelEdgeDirection(Direction attach, LocalDir local) {
+        Direction edge = mapLocalToWorld(attach, local);
+        if (attach.getAxis() == Direction.Axis.X && edge.getAxis() == Direction.Axis.Y) {
+            return edge.getOpposite();
+        }
+        return edge;
+    }
+
     private LocalDir mapWorldToLocal(Direction attach, Direction worldDir) {
         for (LocalDir local : LocalDir.values()) {
-            if (mapLocalToWorld(attach, local) == worldDir) {
+            if (modelEdgeDirection(attach, local) == worldDir) {
                 return local;
             }
         }

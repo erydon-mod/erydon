@@ -453,7 +453,7 @@ public class AlcoveBlock extends HorizontalFacingBlock implements Waterloggable,
     }
 
     private static void setSpanOverride(World world, BlockPos pos, AlcoveSpan span) {
-        ClusterManualLockState.setInt(world, SPAN_OVERRIDE_SCOPE, pos, spanOverrideValue(span));
+        ClusterManualLockState.setInt(world, SPAN_OVERRIDE_SCOPE, pos, span.storedValue());
     }
 
     private static void clearSpanOverride(WorldAccess world, BlockPos pos) {
@@ -464,26 +464,7 @@ public class AlcoveBlock extends HorizontalFacingBlock implements Waterloggable,
     }
 
     private static AlcoveSpan getSpanOverride(WorldAccess world, BlockPos pos) {
-        return switch (ClusterManualLockState.getInt(world, SPAN_OVERRIDE_SCOPE, pos)) {
-            case 1 -> AlcoveSpan.SINGLE;
-            case 2 -> AlcoveSpan.LEFT;
-            case 3 -> AlcoveSpan.RIGHT;
-            case 4 -> AlcoveSpan.TRIPLE_LEFT;
-            case 5 -> AlcoveSpan.TRIPLE_CENTER;
-            case 6 -> AlcoveSpan.TRIPLE_RIGHT;
-            default -> null;
-        };
-    }
-
-    private static int spanOverrideValue(AlcoveSpan span) {
-        return switch (span) {
-            case SINGLE -> 1;
-            case LEFT -> 2;
-            case RIGHT -> 3;
-            case TRIPLE_LEFT -> 4;
-            case TRIPLE_CENTER -> 5;
-            case TRIPLE_RIGHT -> 6;
-        };
+        return AlcoveSpan.fromStoredValue(ClusterManualLockState.getInt(world, SPAN_OVERRIDE_SCOPE, pos));
     }
 
     private VoxelShape getShape(BlockState state) {
@@ -635,6 +616,29 @@ public class AlcoveBlock extends HorizontalFacingBlock implements Waterloggable,
 
         public boolean isTriple() {
             return this == TRIPLE_LEFT || this == TRIPLE_CENTER || this == TRIPLE_RIGHT;
+        }
+
+        public static AlcoveSpan fromStoredValue(int value) {
+            return switch (value) {
+                case 1 -> SINGLE;
+                case 2 -> LEFT;
+                case 3 -> RIGHT;
+                case 4 -> TRIPLE_LEFT;
+                case 5 -> TRIPLE_CENTER;
+                case 6 -> TRIPLE_RIGHT;
+                default -> null;
+            };
+        }
+
+        public int storedValue() {
+            return switch (this) {
+                case SINGLE -> 1;
+                case LEFT -> 2;
+                case RIGHT -> 3;
+                case TRIPLE_LEFT -> 4;
+                case TRIPLE_CENTER -> 5;
+                case TRIPLE_RIGHT -> 6;
+            };
         }
 
         public AlcoveSpan mirrored() {

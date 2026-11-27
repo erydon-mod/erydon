@@ -1,0 +1,15 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('exportAxiomRegistryRuntime') {
+            doLast {
+                def output = file(project.property('axiomRuntimeOutput'))
+                output.text = groovy.json.JsonOutput.toJson([
+                        libs: tasks.named('runClient').get().classpath.files*.absolutePath,
+                        classes: sourceSets.main.output.classesDirs.files*.absolutePath,
+                        resources: sourceSets.main.output.resourcesDir.absolutePath,
+                        gradleHome: gradle.gradleUserHomeDir.absolutePath
+                ])
+            }
+        }
+    }
+}

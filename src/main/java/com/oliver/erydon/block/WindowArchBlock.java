@@ -1,5 +1,6 @@
 package com.oliver.erydon.block;
 
+import com.oliver.erydon.item.PickedBlockProperties;
 import com.oliver.erydon.state.ClusterManualLockState;
 import com.oliver.erydon.util.ClusterRecalcSafety;
 import net.minecraft.block.Block;
@@ -10,6 +11,7 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.state.StateManager;
@@ -690,6 +692,9 @@ public class WindowArchBlock extends Block implements ClusterRebuildableBlock {
         if (!world.setBlockState(target, placeState, Block.NOTIFY_ALL)) return false;
 
         reflowConnectedAutoComponent(world, target);
+        if (world instanceof ServerWorld server) {
+            PickedBlockProperties.restoreSettings(server, target, player.getStackInHand(hand));
+        }
 
         return true;
     }

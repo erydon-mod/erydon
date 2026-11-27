@@ -281,6 +281,16 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
 
     private void entityClearanceAndBlockedShrink() {
         BlockPos centre = new BlockPos(0, 3, 0);
+        Fixture copied = seed(centre);
+        copied.states.put(centre.down(), block.getDefaultState());
+        copied.states.put(centre.east(), Blocks.STONE.getDefaultState());
+        var copiedPlan = EktabronPlacement.planSeedDiameter(copied, centre, block, 4);
+        require(copiedPlan.apply(copied).success()
+                        && EktabronLayout.part(copied.state(centre).get(EktabronBlock.PART)).diameter() == 4
+                        && copied.state(centre.down()).get(EktabronBlock.PART) == 0
+                        && copied.state(centre.east()).isOf(Blocks.STONE) && copied.state(centre.down().east()).isAir(),
+                "Copied diameter resized a neighbouring column or displaced an obstacle");
+        cases++;
         Fixture fitted = seed(centre);
         fitted.entityCells.add(centre.east());
         var outcome = EktabronPlacement.resize(fitted, centre, 4);

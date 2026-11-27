@@ -7,6 +7,10 @@ import net.minecraft.block.Waterloggable;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import com.oliver.erydon.item.PickedBlockProperties;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.EnumProperty;
@@ -65,6 +69,16 @@ public final class EktabronBlock extends Block implements ClusterRebuildableBloc
 
     @Override public FluidState getFluidState(BlockState state) {
         return state.get(WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+    }
+
+    @Override public void onPlaced(World world, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+        super.onPlaced(world, pos, state, placer, stack);
+        if (world.isClient || !(placer instanceof PlayerEntity player) || !player.isCreative() || state.get(PART) != 0) return;
+        int diameter = PickedBlockProperties.ektabronDiameter(stack);
+        if (diameter > 1 && diameter <= EktabronLayout.MAX_DIAMETER) {
+            EktabronPlacement.Access access = EktabronPlacement.access(world, player);
+            EktabronPlacement.planSeedDiameter(access, pos, this, diameter).apply(access);
+        }
     }
 
     public static boolean matchesNeighbour(BlockState state, BlockState other, Direction direction) {

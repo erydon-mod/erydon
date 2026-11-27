@@ -1,5 +1,8 @@
 package com.oliver.erydon.block;
 
+import com.oliver.erydon.item.PickedBlockProperties;
+import com.oliver.erydon.util.BlockStateTagHelper;
+
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
@@ -349,7 +352,9 @@ public class LayerMultifaceBlock extends Block implements Waterloggable {
         Direction first = requestedFace(s, ctx);
         if (first == null) first = Direction.SOUTH;
 
-        return s.with(prop(first), true);
+        s = s.with(prop(first), true);
+        return PickedBlockProperties.copiedFaces(ctx.getStack())
+                ? BlockStateTagHelper.applyBlockStateTag(s, ctx.getStack()) : s;
     }
 
     private BlockState nextState(BlockState state, ItemPlacementContext ctx) {

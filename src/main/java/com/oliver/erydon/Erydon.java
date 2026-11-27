@@ -37,6 +37,7 @@ public final class Erydon implements ModInitializer {
         ModItemGroups.register();
         ErydonLoot.init();
         ErydonConfigNetworking.registerServer();
+        com.oliver.erydon.network.AuthoredSettingsNetworking.register();
         CapitalDebugControls.register();
         ErydonLightUpdateQueue.register();
         ErydonRecalcCommand.register();

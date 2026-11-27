@@ -34,6 +34,7 @@ public final class ErydonClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ErydonConfigNetworkingClient.register();
+        com.oliver.erydon.client.AuthoredSettingsNetworkingClient.register();
         CollectionResourcePackNotice.register();
         // Ã¢Å“â€¦ REQUIRED: register model plugin manually
         ModelLoadingPlugin.register(new CoverModelLoadingPlugin());

@@ -3,6 +3,11 @@ package com.oliver.erydon.state;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.world.PersistentState;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
@@ -39,6 +44,41 @@ public final class ClusterManualLockState extends PersistentState {
     private final Map<String, Set<Long>> lockedPositionsByScope = new HashMap<>();
     private final Map<String, Map<Long, Integer>> intValuesByScope = new HashMap<>();
 
+    // Sparse indexes for chunk watch snapshots and coalesced updates; the saved file format stays the same.
+    private final Long2ObjectMap<LongSet> authoredByChunk = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectMap<LongSet> changedByChunk = new Long2ObjectOpenHashMap<>();
+
+    public LongSet authoredInChunk(long chunk) {
+        return authoredByChunk.getOrDefault(chunk, LongSet.of());
+    }
+
+    public Long2ObjectMap<LongSet> changedByChunk() {
+        return changedByChunk;
+    }
+
+    private static long chunkKey(long pos) {
+        return ChunkPos.toLong(BlockPos.unpackLongX(pos) >> 4, BlockPos.unpackLongZ(pos) >> 4);
+    }
+
+    private void index(long pos) {
+        authoredByChunk.computeIfAbsent(chunkKey(pos), ignored -> new LongOpenHashSet()).add(pos);
+    }
+
+    private void changed(BlockPos position) {
+        markDirty();
+        long pos = position.asLong();
+        long chunk = chunkKey(pos);
+        changedByChunk.computeIfAbsent(chunk, ignored -> new LongOpenHashSet()).add(pos);
+        boolean present = lockedPositionsByScope.values().stream().anyMatch(values -> values.contains(pos))
+                || intValuesByScope.values().stream().anyMatch(values -> values.containsKey(pos));
+        if (present) {
+            index(pos);
+        } else {
+            LongSet positions = authoredByChunk.get(chunk);
+            if (positions != null && positions.remove(pos) && positions.isEmpty()) authoredByChunk.remove(chunk);
+        }
+    }
+
     public static ClusterManualLockState get(ServerWorld world) {
         return world.getPersistentStateManager().getOrCreate(
                 ClusterManualLockState::fromNbt,
@@ -61,7 +101,7 @@ public final class ClusterManualLockState extends PersistentState {
 
         ClusterManualLockState state = get(serverWorld);
         if (state.setLockedInternal(scope, pos, locked)) {
-            state.markDirty();
+            state.changed(pos);
         }
         return state.isLocked(scope, pos);
     }
@@ -77,7 +117,7 @@ public final class ClusterManualLockState extends PersistentState {
 
         ClusterManualLockState state = get(serverWorld);
         if (state.setLockedInternal(scope, pos, false)) {
-            state.markDirty();
+            state.changed(pos);
         }
     }
 
@@ -95,7 +135,7 @@ public final class ClusterManualLockState extends PersistentState {
 
         ClusterManualLockState state = get(serverWorld);
         if (state.setIntInternal(scope, pos, value)) {
-            state.markDirty();
+            state.changed(pos);
         }
         return state.getIntInternal(scope, pos);
     }
@@ -107,7 +147,7 @@ public final class ClusterManualLockState extends PersistentState {
 
         ClusterManualLockState state = get(serverWorld);
         if (state.setIntInternal(scope, pos, 0)) {
-            state.markDirty();
+            state.changed(pos);
         }
     }
 
@@ -141,6 +181,7 @@ public final class ClusterManualLockState extends PersistentState {
             Set<Long> positions = new HashSet<>(encodedPositions.length);
             for (long encodedPos : encodedPositions) {
                 positions.add(encodedPos);
+                state.index(encodedPos);
             }
             state.lockedPositionsByScope.put(scope, positions);
         }
@@ -159,6 +200,7 @@ public final class ClusterManualLockState extends PersistentState {
             for (int i = 0; i < count; i++) {
                 if (values[i] != 0) {
                     scoped.put(encodedPositions[i], values[i]);
+                    state.index(encodedPositions[i]);
                 }
             }
             if (!scoped.isEmpty()) {
@@ -213,12 +255,12 @@ public final class ClusterManualLockState extends PersistentState {
         return nbt;
     }
 
-    private boolean isLocked(String scope, BlockPos pos) {
+    boolean isLocked(String scope, BlockPos pos) {
         Set<Long> positions = lockedPositionsByScope.get(scope);
         return positions != null && positions.contains(pos.asLong());
     }
 
-    private int getIntInternal(String scope, BlockPos pos) {
+    int getIntInternal(String scope, BlockPos pos) {
         Map<Long, Integer> values = intValuesByScope.get(scope);
         if (values == null) {
             return 0;
@@ -227,19 +269,13 @@ public final class ClusterManualLockState extends PersistentState {
     }
 
     private boolean setLockedInternal(String scope, BlockPos pos, boolean locked) {
-        Set<Long> positions = lockedPositionsByScope.computeIfAbsent(scope, ignored -> new HashSet<>());
-        boolean changed;
-
         if (locked) {
-            changed = positions.add(pos.asLong());
-        } else {
-            changed = positions.remove(pos.asLong());
-            if (positions.isEmpty()) {
-                lockedPositionsByScope.remove(scope);
-            }
+            return lockedPositionsByScope.computeIfAbsent(scope, ignored -> new HashSet<>()).add(pos.asLong());
         }
-
-        return changed;
+        Set<Long> positions = lockedPositionsByScope.get(scope);
+        if (positions == null || !positions.remove(pos.asLong())) return false;
+        if (positions.isEmpty()) lockedPositionsByScope.remove(scope);
+        return true;
     }
 
     private boolean setIntInternal(String scope, BlockPos pos, int value) {

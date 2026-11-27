@@ -187,3 +187,35 @@ They check smooth triangular meshes, automatic inner/outer corners, placement,
 collision and selection shapes, and the permanent Vertical Diagonal aliases under
 Fabric on both client and server. Outputs stay in the isolated Gradle validation
 directory; no game window, world or mod JAR is created.
+
+### Axiom copy, rotate, paste and undo for ERYDON and Daedalon
+
+The launcher runs from the ERYDON checkout and requires a Java 17 JDK, Python
+with `nbtlib`, the matching Daedalon 1.20.1 checkout and a local Axiom JAR.
+
+```console
+python -B tools/verify_axiom_registry.py --axiom "/path/to/Axiom-6.1.5-for-MC1.20.1.jar" --daedalon "../daedalon-fabric-mc1.20.1"
+```
+
+The launcher builds the two projects' classes and opens the disposable creative
+world `Axiom Catalogue Audit` under `build/axiom-registry-audit`. It runs the
+installed editor's selection, clipboard, placement and history operations. A
+raw region-file check compares each stored cell with the pre-close snapshot. A
+second client process reopens the same save and checks the cells and authored
+settings after the mods' chunk-load repairs. Both clients close automatically. The command returns a
+nonzero exit code on failure. Allow sufficient memory for both complete mod
+catalogues. `--heap` adjusts the 21 GiB maximum.
+
+The per-version results directory contains `registrations.tsv`, the state
+manifest and the audit and reload failure lists. Every live registration in
+both namespaces receives a default and an asymmetric sample where distinct.
+Every property value is exercised separately for each implementation and state
+schema. The quarter-turn oracle checks individual directions, connection slots
+and footprint offsets independently of the four-turn identity. Complete
+multi-block structures, helper ownership, block-entity data, overwritten
+editing settings and chunk boundaries have additional placed-world checks.
+Wet and dry large Louterions keep all thirteen owned helper cells. Four
+intentionally ownerless Louterion helpers in the isolated registry samples
+must release their water or air during normal chunk loading. The raw region
+check still requires those four original states to have been saved exactly.
+Use `--pass reload` to repeat the reopen check on the same world.

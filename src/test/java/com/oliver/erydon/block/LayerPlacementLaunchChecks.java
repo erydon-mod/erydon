@@ -3,6 +3,7 @@ package com.oliver.erydon.block;
 import com.mojang.authlib.GameProfile;
 import com.oliver.erydon.item.ErydonBlockItem;
 import com.oliver.erydon.item.ErydonLayerItem;
+import com.oliver.erydon.item.PickedBlockProperties;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -193,6 +194,31 @@ public final class LayerPlacementLaunchChecks {
                 controls++;
             }
             player.abilities.creativeMode = false;
+        }
+        for (Block block : blocks) {
+            if (!(block instanceof LayerMultifaceBlock)) continue;
+            reset(world);
+            BlockState picked = block.getDefaultState().with(LayerMultifaceBlock.NORTH, true)
+                    .with(LayerMultifaceBlock.EAST, true).with(Properties.LAYERS, 5).with(Properties.WATERLOGGED, true);
+            ItemStack plain = PickedBlockProperties.stackFor(world, owner, picked, false);
+            require(plain.isOf(block.asItem()) && !plain.hasNbt(), "Plain pick retained multiface settings");
+            player.held = PickedBlockProperties.stackFor(world, owner, picked, true);
+            player.sneaking = false;
+            player.abilities.creativeMode = true;
+            world.states.put(owner, Blocks.STONE.getDefaultState());
+            var use = new ItemUsageContext(world, player, Hand.MAIN_HAND, player.held, hit(owner, Direction.UP));
+            require(((BlockItem) block.asItem()).useOnBlock(use).isAccepted() && world.getBlockState(owner.up()) == picked,
+                    "Property pick lost multiface settings on fresh placement");
+            BlockState target = picked.with(Properties.LAYERS, 3).with(LayerMultifaceBlock.EAST, false);
+            world.states.put(owner.up(), target);
+            var existingHit = hit(owner.up(), Direction.UP);
+            ActionResult added = target.onUse(world, player, Hand.MAIN_HAND, existingHit);
+            if (!added.isAccepted()) added = ((BlockItem) block.asItem()).useOnBlock(
+                    new ItemUsageContext(world, player, Hand.MAIN_HAND, player.held, existingHit));
+            require(added.isAccepted() && world.getBlockState(owner.up()) == target.with(Properties.LAYERS, 4),
+                    "Property pick replaced the destination faces while thickening an existing piece");
+            player.abilities.creativeMode = false;
+            controls += 3;
         }
         // The layer item's underside shortcut must also respect sneak bypass.
         LayerBlock layer = (LayerBlock) blocks.get(3);

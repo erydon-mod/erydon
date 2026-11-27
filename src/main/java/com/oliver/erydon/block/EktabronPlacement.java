@@ -190,6 +190,16 @@ public final class EktabronPlacement {
         } catch (Unavailable ignored) { return empty(Status.UNLOADED); }
     }
 
+    /** A picked seed grows its newly placed layer only. Towers above and below keep their footprints. */
+    static Plan planSeedDiameter(Access access, BlockPos seed, EktabronBlock block, int diameter) {
+        try {
+            if (!owned(access.state(seed), seed, block, seed, 1)) return empty(Status.NOT_ALLOWED);
+            return plan(access, block, seed, 1, diameter, seed.getY(), seed.getY(), false);
+        } catch (Unavailable ignored) {
+            return empty(Status.UNLOADED);
+        }
+    }
+
     public static Plan planAddLayer(Access access, BlockPos hit, Direction direction) {
         if (direction.getAxis() != Direction.Axis.Y) throw new IllegalArgumentException("Layer direction must be vertical");
         if (!access.loaded(hit)) return empty(Status.UNLOADED);
