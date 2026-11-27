@@ -29,6 +29,7 @@
     "client.WindowArchBreakParticlesMixin",
     "client.CorniceRedrawMixin",
     "client.CorniceChangedBlockRedrawMixin",
+    "client.GeorgianWallRedrawMixin",
     "client.CorniceAssemblyPickMixin",
     "client.CorniceAssemblyClientBreakMixin",
     "client.HighPolishResourceManagerMixin",

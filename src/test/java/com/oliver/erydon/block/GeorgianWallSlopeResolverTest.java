@@ -26,7 +26,7 @@ class GeorgianWallSlopeResolverTest {
                 GeorgianWallSlopeResolver.partForShallowStair(true, StairShape.STRAIGHT)
         );
         assertEquals(
-                GeorgianWallSlopeResolver.Part.NONE,
+                GeorgianWallSlopeResolver.Part.UPPER,
                 GeorgianWallSlopeResolver.partForShallowStair(false, StairShape.INNER_LEFT)
         );
     }
@@ -43,11 +43,20 @@ class GeorgianWallSlopeResolverTest {
                 Direction.NORTH,
                 Direction.EAST
         ));
-        assertFalse(GeorgianWallSlopeResolver.isAlignedShallowStair(
-                StairShape.OUTER_RIGHT,
-                Direction.EAST,
-                Direction.EAST
-        ));
+        for (Direction facing : Direction.Type.HORIZONTAL) {
+            for (StairShape shape : StairShape.values()) {
+                for (Direction uphill : Direction.Type.HORIZONTAL) {
+                    boolean aligned = facing == uphill
+                            || (shape == StairShape.INNER_LEFT || shape == StairShape.OUTER_LEFT)
+                            && facing.rotateYCounterclockwise() == uphill
+                            || (shape == StairShape.INNER_RIGHT || shape == StairShape.OUTER_RIGHT)
+                            && facing.rotateYClockwise() == uphill;
+                    assertEquals(aligned, GeorgianWallSlopeResolver.isAlignedShallowStair(shape, facing, uphill));
+                    assertEquals(aligned, GeorgianWallSlopeResolver.isAlignedSteepStair(
+                            true, false, BlockHalf.BOTTOM, shape, facing, uphill));
+                }
+            }
+        }
     }
 
     @Test
@@ -214,16 +223,6 @@ class GeorgianWallSlopeResolverTest {
 
     @Test
     void steepOnrampIsAnchoredOnTheLowerFlatGroundBlock() {
-        assertTrue(GeorgianWallSlopeResolver.isSteepOnrampAnchor(
-                GeorgianWallSlopeResolver.Part.LOWER,
-                false,
-                true
-        ));
-        assertFalse(GeorgianWallSlopeResolver.isSteepOnrampAnchor(
-                GeorgianWallSlopeResolver.Part.LOWER,
-                true,
-                true
-        ));
         assertEquals(
                 GeorgianWallSlopeResolver.Variant.ONRAMP,
                 GeorgianWallSlopeResolver.transitionVariant(

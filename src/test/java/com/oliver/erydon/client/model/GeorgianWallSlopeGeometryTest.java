@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.google.gson.JsonParser;
+import com.oliver.erydon.block.GeorgianWallSlopeResolver;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.minecraft.util.Identifier;
@@ -13,10 +14,16 @@ import java.io.InputStreamReader;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -88,10 +95,7 @@ class GeorgianWallSlopeGeometryTest {
                 model,
                 new Identifier("erydon", "flat_side")
         );
-        GeorgianWallSlopeGeometry arm = GeorgianWallSlopeGeometry.parseFlatSideArm(
-                model,
-                new Identifier("erydon", "flat_side_arm")
-        );
+        GeorgianWallSlopeGeometry arm = fullSide.levelArm(false, 0);
 
         assertEquals(224, fullSide.surfaceCount());
         assertEquals(117, arm.surfaceCount());
@@ -100,6 +104,150 @@ class GeorgianWallSlopeGeometryTest {
         }) {
             assertEquals(117, capture(arm, direction).emitted());
         }
+    }
+
+    @Test
+    void junctionArmsKeepTheInclineSeamAndTerminateInsideTheLevelPost() throws Exception {
+        for (String name : List.of("27_lower_onramp", "27_upper_offramp", "45_onramp", "45_offramp")) {
+            boolean rises = name.endsWith("_onramp");
+            var source = GeorgianWallSlopeGeometry.parse(read(name), new Identifier("erydon", name));
+            var arm = source.inclineArm(rises, name.startsWith("27"));
+            for (Direction facing : Direction.Type.HORIZONTAL) {
+                var full = capture(source, facing).quads();
+                var shortened = capture(arm, facing).quads();
+                // All original vertices within two pixels of the mating edge remain exact.
+                var originalSeam = seam(full, facing, rises);
+                assertFalse(originalSeam.isEmpty());
+                assertEquals(originalSeam, seam(shortened, facing, rises), name + " " + facing);
+                boolean handrailAtPost = false;
+                boolean baseAtPost = false;
+                for (var quad : shortened) {
+                    assertFalse(SpiralStairCtmGeometry.split(quad.face(), quad.vertices()).isEmpty());
+                    for (var v : quad.vertices()) {
+                        float z = localZ(v, facing);
+                        assertTrue(rises ? z < 0.875F : z > 0.125F, name + " has an unused tail");
+                        if (Math.abs(z - 0.5F) < 0.18F) {
+                            handrailAtPost |= v.y() >= 13.5F / 16 && v.y() <= 15.1F / 16;
+                            baseAtPost |= v.y() >= 0 && v.y() <= 1.51F / 16;
+                        }
+                    }
+                }
+                assertTrue(handrailAtPost && baseAtPost, name + " " + facing);
+            }
+        }
+    }
+
+    @Test
+    void sideBranchesMatchFlatNeighboursAtEveryHeightAndRotation() throws Exception {
+        for (boolean diagonal : List.of(false, true)) {
+            String name = diagonal ? "wall_georgian_side_diagonal" : "wall_georgian_side";
+            var source = GeorgianWallSlopeGeometry.parse(readResource(
+                    "assets/erydon/models/block/wall/georgian/" + name + ".json"),
+                    new Identifier("erydon", name));
+            for (int centreRise : new int[]{-4, 0, 4}) {
+                var arm = source.levelArm(diagonal, centreRise);
+                for (Direction facing : Direction.Type.HORIZONTAL) {
+                    var quads = capture(arm, facing).quads();
+                    var expected = seam(capture(source, facing).quads(), facing, true);
+                    assertFalse(expected.isEmpty());
+                    assertEquals(expected, seam(quads, facing, true), name + " " + facing);
+                    boolean meetsPost = false;
+                    for (var quad : quads) {
+                        assertFalse(SpiralStairCtmGeometry.split(quad.face(), quad.vertices()).isEmpty(),
+                                name + " " + facing + " " + quad);
+                        for (var v : quad.vertices()) {
+                            float z = localZ(v, facing);
+                            meetsPost |= Math.abs(z - 0.5F) < 0.25F
+                                    && Math.abs(v.y() * 16 - (15 + centreRise)) < 0.001F;
+                        }
+                    }
+                    assertTrue(meetsPost, name + " " + facing + " centre " + centreRise);
+                }
+            }
+        }
+    }
+
+    @Test
+    void sharedLandingsEmitOnePostAndTheSelectedInclinesAtTheirExactRotatedSeams() throws Exception {
+        var upper = parsed("27_upper");
+        var lower = parsed("27_lower");
+        var low = parsed("27_lower_onramp");
+        var high = parsed("27_upper_offramp");
+        var steepLow = parsed("45_onramp");
+        var steepHigh = parsed("45_offramp");
+        var post = flatModel("post");
+        var models = new GeorgianWallSlopeModelLoadingPlugin.PreparedModels(upper, lower, low, high,
+                parsed("45"), steepLow, steepHigh, flatModel("side"), flatModel("side_diagonal"), post);
+        var model = new GeorgianWallSlopeBakedModel(null, models);
+        var arms = new GeorgianWallSlopeGeometry[]{null, low.inclineArm(true, true),
+                high.inclineArm(false, true), steepLow.inclineArm(true, false), steepHigh.inclineArm(false, false)};
+        Map<GeorgianWallSlopeResolver.Mode, Set<SpiralStairCtmGeometry.Vertex>> seams = new HashMap<>();
+        // Each cardinal can be empty or one of the four grade/direction combinations.
+        // Exercise every two-, three- and four-flight combination in the actual emitter.
+        int checked = 0;
+        for (int layout = 0; layout < 625; layout++) {
+            int digits = layout;
+            int flights = 0;
+            int count = 0;
+            int expectedFaces = post.surfaceCount();
+            for (Direction outward : Direction.Type.HORIZONTAL) {
+                int code = digits % 5;
+                digits /= 5;
+                if (code != 0) {
+                    flights |= code << (3 * outward.getHorizontal());
+                    expectedFaces += arms[code].surfaceCount();
+                    count++;
+                }
+            }
+            if (count < 2) continue;
+            var mode = new GeorgianWallSlopeResolver.Mode(GeorgianWallSlopeResolver.Part.NONE,
+                    Direction.NORTH, GeorgianWallSlopeResolver.Profile.NONE,
+                    GeorgianWallSlopeResolver.Variant.REGULAR, flights);
+            var actual = capture(context -> assertTrue(model.emitResolved(mode, 0, context, null)));
+            assertEquals(expectedFaces, actual.emitted(), "layout " + layout);
+            for (Direction outward : Direction.Type.HORIZONTAL) {
+                int code = (flights >> (3 * outward.getHorizontal())) & 7;
+                if (code == 0) continue;
+                boolean rising = code == 1 || code == 3;
+                Direction facing = rising ? outward : outward.getOpposite();
+                var expectedSeam = seams.computeIfAbsent(mode.flight(outward),
+                        unused -> seam(capture(arms[code], facing).quads(), facing, rising));
+                assertTrue(seam(actual.quads(), facing, rising).containsAll(expectedSeam));
+            }
+            checked++;
+        }
+        assertEquals(608, checked);
+    }
+
+    private static GeorgianWallSlopeGeometry flatModel(String suffix) throws Exception {
+        return GeorgianWallSlopeGeometry.parse(readResource("assets/erydon/models/block/wall/georgian/wall_georgian_"
+                + suffix + ".json"), new Identifier("erydon", suffix));
+    }
+
+    private static GeorgianWallSlopeGeometry parsed(String name) throws Exception {
+        return GeorgianWallSlopeGeometry.parse(read(name), new Identifier("erydon", name));
+    }
+
+    private static Set<SpiralStairCtmGeometry.Vertex> seam(
+            List<SourceQuad> quads, Direction facing, boolean rises) {
+        var vertices = new HashSet<SpiralStairCtmGeometry.Vertex>();
+        for (var quad : quads) {
+            for (var v : quad.vertices()) {
+                float z = localZ(v, facing);
+                if (rises ? z < 0.125F : z > 0.875F) vertices.add(v);
+            }
+        }
+        return vertices;
+    }
+
+    private static float localZ(SpiralStairCtmGeometry.Vertex v, Direction facing) {
+        return switch (facing) {
+            case NORTH -> v.z();
+            case EAST -> 1 - v.x();
+            case SOUTH -> 1 - v.z();
+            case WEST -> v.x();
+            default -> throw new IllegalArgumentException();
+        };
     }
 
     private static void assertSourceEmission(ModelExpectation expectation) throws Exception {
@@ -134,6 +282,10 @@ class GeorgianWallSlopeGeometryTest {
 
     private static CapturedEmission capture(GeorgianWallSlopeGeometry geometry,
                                              Direction uphill) {
+        return capture(context -> geometry.emit(context, uphill, null));
+    }
+
+    private static CapturedEmission capture(Consumer<RenderContext> draw) {
         AtomicInteger emitted = new AtomicInteger();
         float[][] uv = new float[4][2];
         List<SourceQuad> sourceQuads = new ArrayList<>();
@@ -148,7 +300,7 @@ class GeorgianWallSlopeGeometryTest {
                     return defaultValue(method.getReturnType(), proxy);
                 }
         );
-        geometry.emit(context, uphill, null);
+        draw.accept(context);
         return new CapturedEmission(emitted.get(), uv, List.copyOf(sourceQuads));
     }
 

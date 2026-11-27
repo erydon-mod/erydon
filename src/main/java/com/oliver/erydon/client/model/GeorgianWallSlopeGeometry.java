@@ -22,7 +22,8 @@ import java.util.Map;
 
 final class GeorgianWallSlopeGeometry {
     private static final float EPSILON = 0.00001F;
-    private static final float FLAT_SIDE_CENTRE_POST_START = 5.0F;
+    private static final float HALF = 0.5F;
+    private static final float DIAGONAL = (float) Math.sqrt(0.5D);
 
     private final List<Surface> surfaces;
 
@@ -31,17 +32,6 @@ final class GeorgianWallSlopeGeometry {
     }
 
     static GeorgianWallSlopeGeometry load(ResourceManager resourceManager, Identifier id) throws IOException {
-        return load(resourceManager, id, false);
-    }
-
-    static GeorgianWallSlopeGeometry loadFlatSideArm(ResourceManager resourceManager,
-                                                      Identifier id) throws IOException {
-        return load(resourceManager, id, true);
-    }
-
-    private static GeorgianWallSlopeGeometry load(ResourceManager resourceManager,
-                                                  Identifier id,
-                                                  boolean flatSideArmOnly) throws IOException {
         Resource resource = resourceManager.getResource(id)
                 .orElseThrow(() -> new IOException("Missing Georgian wall slope model " + id));
         try (Reader reader = resource.getReader()) {
@@ -49,9 +39,7 @@ final class GeorgianWallSlopeGeometry {
             if (!root.isJsonObject()) {
                 throw new IOException("Georgian wall slope model must be a JSON object: " + id);
             }
-            return flatSideArmOnly
-                    ? parseFlatSideArm(root.getAsJsonObject(), id)
-                    : parse(root.getAsJsonObject(), id);
+            return parse(root.getAsJsonObject(), id);
         } catch (RuntimeException exception) {
             throw new IOException("Invalid Georgian wall slope model " + id, exception);
         }
@@ -79,17 +67,6 @@ final class GeorgianWallSlopeGeometry {
     }
 
     static GeorgianWallSlopeGeometry parse(JsonObject model, Identifier id) throws IOException {
-        return parse(model, id, false);
-    }
-
-    static GeorgianWallSlopeGeometry parseFlatSideArm(JsonObject model,
-                                                       Identifier id) throws IOException {
-        return parse(model, id, true);
-    }
-
-    private static GeorgianWallSlopeGeometry parse(JsonObject model,
-                                                    Identifier id,
-                                                    boolean flatSideArmOnly) throws IOException {
         JsonArray elements = model.getAsJsonArray("elements");
         if (elements == null || elements.isEmpty()) {
             throw new IOException("Georgian wall slope model has no elements: " + id);
@@ -103,14 +80,12 @@ final class GeorgianWallSlopeGeometry {
             JsonObject element = elementValue.getAsJsonObject();
             float[] from = vector3(element.get("from"), "from");
             float[] to = vector3(element.get("to"), "to");
-            // The multipart flat side contains its own centre post. The slope
-            // model already supplies that post, so retain only geometry which
-            // reaches into the outward (authored north) half of the block.
-            if (flatSideArmOnly
-                    && Math.min(from[2], to[2]) >= FLAT_SIDE_CENTRE_POST_START) {
-                continue;
-            }
             Rotation rotation = Rotation.parse(element.get("rotation"));
+            Vector3f centre = rotation.transform(new Vector3f(
+                    (from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2)).div(16);
+            boolean sloping = rotation.axis == Direction.Axis.X && rotation.angleRadians != 0;
+            boolean longRail = Math.abs(to[2] - from[2]) > 8;
+            float railHalfWidth = Math.min(3, Math.abs(to[0] - from[0]) / 2) / 16;
             String elementName = element.has("name")
                     ? element.get("name").getAsString()
                     : "";
@@ -128,10 +103,81 @@ final class GeorgianWallSlopeGeometry {
                 for (int index = 0; index < vertices.length; index++) {
                     vertices[index] = rotation.transform(vertices[index]).div(16.0F);
                 }
-                surfaces.add(new Surface(vertices, elementName));
+                surfaces.add(new Surface(vertices, elementName, centre, sloping, longRail, railHalfWidth));
             }
         }
         return new GeorgianWallSlopeGeometry(surfaces);
+    }
+
+    /** Keep the outer half-post and rails; a single shared post finishes their inner ends. */
+    GeorgianWallSlopeGeometry levelArm(boolean diagonal, int centreRise) {
+        return levelArm(diagonal, centreRise, centreRise != 0);
+    }
+
+    GeorgianWallSlopeGeometry levelArm(boolean diagonal, int centreRise, boolean throughFlight) {
+        float dx = diagonal ? DIAGONAL : 0;
+        float dz = diagonal ? -DIAGONAL : -1;
+        List<Surface> arm = new ArrayList<>();
+        for (Surface surface : surfaces) {
+            if (!surface.longRail) {
+                if (outward(surface.centre, dx, dz) > 0.25F) arm.add(surface);
+                continue;
+            }
+            Vector3f[] trimmed = new Vector3f[4];
+            for (int i = 0; i < trimmed.length; i++) {
+                Vector3f point = new Vector3f(surface.vertices[i]);
+                float distance = outward(point, dx, dz);
+                // A mid-flight branch ends within the existing incline post.
+                float trim = Math.max(0, (throughFlight ? 0 : surface.railHalfWidth) - distance);
+                if (distance < 0.25F) point.y += centreRise / 16F;
+                trimmed[i] = point.add(trim * dx, 0, trim * dz);
+            }
+            arm.add(surface.withVertices(trimmed));
+        }
+        return new GeorgianWallSlopeGeometry(arm);
+    }
+
+    private static float outward(Vector3f point, float dx, float dz) {
+        return (point.x - HALF) * dx + (point.z - HALF) * dz;
+    }
+
+    /** The below-grade plinth in the next block is needed only if the landing continues ahead. */
+    GeorgianWallSlopeGeometry landingFiller() {
+        return new GeorgianWallSlopeGeometry(surfaces.stream()
+                .filter(surface -> !surface.sloping && surface.longRail && surface.centre.z < -0.25F)
+                .toList());
+    }
+
+    /**
+     * Keep the transition's sloping rails and incline-side border post. Shallow
+     * handoffs level out at the far block face. Bring just that end of each
+     * rail back to the centre, preserving the exact mating face at the incline.
+     * The 45-degree transitions already level out at the centre.
+     */
+    GeorgianWallSlopeGeometry inclineArm(boolean uphillArm, boolean shallow) {
+        List<Surface> arm = new ArrayList<>();
+        for (Surface surface : surfaces) {
+            if (!surface.sloping) {
+                if (uphillArm ? surface.centre.z < 0.25F : surface.centre.z > 0.75F) {
+                    arm.add(surface);
+                }
+                continue;
+            }
+            if (!shallow) {
+                arm.add(surface);
+                continue;
+            }
+            Vector3f[] shortened = new Vector3f[4];
+            for (int i = 0; i < shortened.length; i++) {
+                Vector3f point = new Vector3f(surface.vertices[i]);
+                if (uphillArm ? point.z > HALF : point.z < HALF) {
+                    point.z += uphillArm ? -HALF : HALF;
+                }
+                shortened[i] = point;
+            }
+            arm.add(surface.withVertices(shortened));
+        }
+        return new GeorgianWallSlopeGeometry(arm);
     }
 
     private static Vector3f[] faceVertices(float[] from, float[] to, Direction face) {
@@ -232,7 +278,11 @@ final class GeorgianWallSlopeGeometry {
         return new float[]{array.get(0).getAsFloat(), array.get(1).getAsFloat(), array.get(2).getAsFloat()};
     }
 
-    private record Surface(Vector3f[] vertices, String elementName) {
+    private record Surface(Vector3f[] vertices, String elementName, Vector3f centre,
+                           boolean sloping, boolean longRail, float railHalfWidth) {
+        Surface withVertices(Vector3f[] replacement) {
+            return new Surface(replacement, elementName, centre, sloping, longRail, railHalfWidth);
+        }
     }
 
 

@@ -1,6 +1,5 @@
 package com.oliver.erydon.block;
 
-import net.minecraft.block.BlockState;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
@@ -20,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 final class GeorgianWallInteractionShapes {
     private static final int SLOPE_SLICES = 8;
     private static final Map<ShapeKey, VoxelShape> CACHE = new ConcurrentHashMap<>();
-    private static final Map<GeorgianWallSlopeResolver.Mode, VoxelShape> BASE_CACHE =
+    private static final Map<BaseKey, VoxelShape> BASE_CACHE =
             new ConcurrentHashMap<>();
     private static final Map<NorthShapeKey, VoxelShape> NORTH_CACHE = new ConcurrentHashMap<>();
 
@@ -29,60 +28,113 @@ final class GeorgianWallInteractionShapes {
             box(5.0D, 13.5D, 0.0D, 11.0D, 15.0D, 8.0D),
             box(5.5D, 1.5D, 0.0D, 10.5D, 16.0D, 2.5D)
     );
+    private static final VoxelShape CENTRE_POST = box(4, 0, 4, 12, 16, 12);
+    private static final VoxelShape NORTH_SHALLOW_LANDING_FILLER =
+            box(4.75, -7.0006, -15.82177, 11.25, 1.4994, 0.17823);
+    private static final Map<LevelArm, VoxelShape> LEVEL_ARM_CACHE = new ConcurrentHashMap<>();
 
     private GeorgianWallInteractionShapes() {
-    }
-
-    static VoxelShape shapeFor(BlockState state, GeorgianWallSlopeResolver.Mode mode) {
-        int flatArmMask = 0;
-        for (Direction direction : GeorgianWallSlopeResolver.flatCornerDirections(
-                state,
-                mode.uphill()
-        )) {
-            flatArmMask |= directionBit(direction);
-        }
-        return shapeFor(mode, flatArmMask);
     }
 
     static VoxelShape shapeFor(GeorgianWallSlopeResolver.Mode mode, int flatArmMask) {
         if (!mode.isSlope()) {
             return VoxelShapes.empty();
         }
-        int horizontalArms = flatArmMask & 0xF;
         return CACHE.computeIfAbsent(
-                new ShapeKey(mode, horizontalArms),
+                new ShapeKey(mode, flatArmMask),
                 GeorgianWallInteractionShapes::createShape
         );
     }
 
-    static int directionBit(Direction direction) {
-        return switch (direction) {
-            case NORTH -> 1;
-            case EAST -> 1 << 1;
-            case SOUTH -> 1 << 2;
-            case WEST -> 1 << 3;
-            default -> 0;
-        };
-    }
-
     private static VoxelShape createShape(ShapeKey key) {
         GeorgianWallSlopeResolver.Mode mode = key.mode();
-        VoxelShape shape = BASE_CACHE.computeIfAbsent(
-                mode,
-                ignored -> rotateNorthTo(
-                        NORTH_CACHE.computeIfAbsent(
-                                new NorthShapeKey(mode.part(), mode.profile(), mode.variant()),
-                                unused -> createNorthSlopeShape(mode)
-                        ),
-                        mode.uphill()
-                )
-        );
+        int centreRise = GeorgianWallJunction.centreRise(mode);
+        boolean junction = key.flatArmMask() != 0 && mode.variant() != GeorgianWallSlopeResolver.Variant.REGULAR;
+        VoxelShape shape;
+        if (mode.isJunction()) {
+            shape = CENTRE_POST;
+            for (Direction outward : Direction.Type.HORIZONTAL) {
+                GeorgianWallSlopeResolver.Mode flight = mode.flight(outward);
+                if (flight.isSlope()) {
+                    shape = VoxelShapes.union(shape, baseShape(flight, true, key.flatArmMask()));
+                }
+            }
+        } else {
+            shape = baseShape(mode, junction, key.flatArmMask());
+        }
         for (Direction direction : Direction.Type.HORIZONTAL) {
-            if ((key.flatArmMask() & directionBit(direction)) != 0) {
-                shape = VoxelShapes.union(shape, rotateNorthTo(NORTH_FLAT_ARM, direction));
+            if ((key.flatArmMask() & GeorgianWallJunction.bit(direction)) != 0) {
+                shape = VoxelShapes.union(shape, levelArm(direction, false, centreRise));
+            }
+            if ((key.flatArmMask() & GeorgianWallJunction.diagonalBit(direction)) != 0) {
+                shape = VoxelShapes.union(shape, levelArm(direction, true, centreRise));
             }
         }
         return shape;
+    }
+
+    private static VoxelShape baseShape(GeorgianWallSlopeResolver.Mode mode, boolean junction, int levelArms) {
+        VoxelShape shape = BASE_CACHE.computeIfAbsent(new BaseKey(mode, junction), ignored -> rotateNorthTo(
+                NORTH_CACHE.computeIfAbsent(new NorthShapeKey(mode.part(), mode.profile(), mode.variant(), junction),
+                        unused -> junction ? createNorthJunction(mode) : createNorthSlopeShape(mode)),
+                mode.uphill()));
+        if (GeorgianWallJunction.hasShallowLandingFiller(mode, levelArms)) {
+            return VoxelShapes.union(shape, rotateNorthTo(NORTH_SHALLOW_LANDING_FILLER, mode.uphill()));
+        }
+        return shape;
+    }
+
+    private static VoxelShape levelArm(Direction facing, boolean diagonal, int rise) {
+        return LEVEL_ARM_CACHE.computeIfAbsent(new LevelArm(facing, diagonal, rise), key -> {
+            if (!diagonal && rise == 0) return rotateNorthTo(NORTH_FLAT_ARM, facing);
+            VoxelShape endPost = diagonal ? box(13.5, 1.5, -1, 17, 16, 2.5)
+                    : box(5.5, 1.5, 0, 10.5, 16, 2.5);
+            return rotateNorthTo(VoxelShapes.union(endPost, levelRail(0, 1.5, 3.25, diagonal, rise),
+                    levelRail(13.5, 15, 3, diagonal, rise)), facing);
+        });
+    }
+
+    private static VoxelShape levelRail(double minY, double maxY, double halfWidth, boolean diagonal, int rise) {
+        double half = diagonal ? halfWidth * Math.sqrt(0.5D) : halfWidth;
+        VoxelShape result = VoxelShapes.empty();
+        for (int i = 0; i < 8; i++) {
+            double y0 = rise * (8 - i) / 8D;
+            double y1 = rise * (7 - i) / 8D;
+            result = VoxelShapes.union(result, box(8 + (diagonal ? i : 0) - half, minY + Math.min(y0, y1),
+                    7 - i - (diagonal ? half : 0), 8 + (diagonal ? i + 1 : 0) + half,
+                    maxY + Math.max(y0, y1), 8 - i + (diagonal ? half : 0)));
+        }
+        return result;
+    }
+
+    private static VoxelShape createNorthJunction(GeorgianWallSlopeResolver.Mode mode) {
+        if (mode.profile() == GeorgianWallSlopeResolver.Profile.SHALLOW_27) {
+            // Match the model's half-block displacement of the level end.
+            if (mode.part() == GeorgianWallSlopeResolver.Part.LOWER) {
+                return VoxelShapes.union(CENTRE_POST,
+                        rotatedXElement(4.75, -3, -0.73, 11.25, 5.5, 17.389, 4.75, 8, 26.565, 0, -8),
+                        rotatedXElement(5, 18, 0.056, 11, 19.5, 18.215, 18.75, 8, 26.565, 0, -8),
+                        box(5.5, 8, 0, 10.5, 25, 2.5));
+            }
+            return VoxelShapes.union(CENTRE_POST,
+                    rotatedXElement(4.75, -11, -1.12, 11.25, -2.5, 17.159, -3.25, 8, 26.565, 8, 0),
+                    rotatedXElement(5, 10, -0.014, 11, 11.5, 17.945, 10.75, 8, 26.565, 8, 0),
+                    box(5.5, -8, 13.5, 10.5, 9, 16));
+        }
+        VoxelShape result = CENTRE_POST;
+        if (GeorgianWallJunction.hasUphillIncline(mode)) {
+            result = VoxelShapes.union(result,
+                    rotatedXElement(4.75, -5.5, -2.814, 11.25, 0.25, 6.503, 0.75, 8, 45),
+                    rotatedXElement(5, 13.5, -3.314, 11, 15, 8.323, 14.25, 8, 45),
+                    box(5.5, 5.5, 0, 10.5, 25.5, 2.5));
+        }
+        if (GeorgianWallJunction.hasDownhillIncline(mode)) {
+            result = VoxelShapes.union(result,
+                    rotatedXElement(4.75, -5.5, 6.426, 11.25, 0.25, 19.813, 0.75, 8, 45),
+                    rotatedXElement(5, 13.5, 7.686, 11, 15, 19.313, 14.25, 8, 45),
+                    box(5.5, -10.5, 13.5, 10.5, 9.5, 16));
+        }
+        return result;
     }
 
     private static VoxelShape createNorthSlopeShape(GeorgianWallSlopeResolver.Mode mode) {
@@ -237,6 +289,14 @@ final class GeorgianWallInteractionShapes {
                                                double originY,
                                                double originZ,
                                                double angleDegrees) {
+        return rotatedXElement(minX, minY, minZ, maxX, maxY, maxZ,
+                originY, originZ, angleDegrees, 0, 0);
+    }
+
+    private static VoxelShape rotatedXElement(double minX, double minY, double minZ,
+                                               double maxX, double maxY, double maxZ,
+                                               double originY, double originZ, double angleDegrees,
+                                               double startShiftZ, double endShiftZ) {
         VoxelShape shape = VoxelShapes.empty();
         double sliceDepth = (maxZ - minZ) / SLOPE_SLICES;
         double radians = Math.toRadians(angleDegrees);
@@ -257,6 +317,7 @@ final class GeorgianWallInteractionShapes {
                     double localZ = z - originZ;
                     double transformedY = localY * cosine - localZ * sine + originY;
                     double transformedZ = localY * sine + localZ * cosine + originZ;
+                    transformedZ += startShiftZ + (endShiftZ - startShiftZ) * (z - minZ) / (maxZ - minZ);
                     transformedMinY = Math.min(transformedMinY, transformedY);
                     transformedMinZ = Math.min(transformedMinZ, transformedZ);
                     transformedMaxY = Math.max(transformedMaxY, transformedY);
@@ -322,8 +383,14 @@ final class GeorgianWallInteractionShapes {
     private record ShapeKey(GeorgianWallSlopeResolver.Mode mode, int flatArmMask) {
     }
 
+    private record BaseKey(GeorgianWallSlopeResolver.Mode mode, boolean junction) {
+    }
+
+    private record LevelArm(Direction direction, boolean diagonal, int rise) {
+    }
+
     private record NorthShapeKey(GeorgianWallSlopeResolver.Part part,
                                  GeorgianWallSlopeResolver.Profile profile,
-                                 GeorgianWallSlopeResolver.Variant variant) {
+                                 GeorgianWallSlopeResolver.Variant variant, boolean junction) {
     }
 }

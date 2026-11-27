@@ -47,6 +47,10 @@ public final class GeorgianWallSlopeModelLoadingPlugin
             Erydon.MOD_ID,
             "models/block/wall/georgian/wall_georgian_side.json"
     );
+    private static final Identifier FLAT_DIAGONAL_MODEL = new Identifier(
+            Erydon.MOD_ID, "models/block/wall/georgian/wall_georgian_side_diagonal.json");
+    private static final Identifier POST_MODEL = new Identifier(
+            Erydon.MOD_ID, "models/block/wall/georgian/wall_georgian_post.json");
     private static final Identifier MODEL_PHASE = new Identifier(
             Erydon.MOD_ID,
             "georgian_wall_slope"
@@ -61,32 +65,10 @@ public final class GeorgianWallSlopeModelLoadingPlugin
                 loadModel(resourceManager, STEEP_MODEL),
                 loadModel(resourceManager, STEEP_ONRAMP_MODEL),
                 loadModel(resourceManager, STEEP_OFFRAMP_MODEL),
-                loadFlatSideArm(resourceManager)
+                loadModel(resourceManager, FLAT_SIDE_MODEL),
+                loadModel(resourceManager, FLAT_DIAGONAL_MODEL),
+                loadModel(resourceManager, POST_MODEL)
         ), executor);
-    }
-
-    private static GeorgianWallSlopeGeometry loadFlatSideArm(ResourceManager resourceManager) {
-        try {
-            GeorgianWallSlopeGeometry geometry = GeorgianWallSlopeGeometry.loadFlatSideArm(
-                    resourceManager,
-                    FLAT_SIDE_MODEL
-            );
-            Erydon.LOGGER.info(
-                    "[{}] Loaded {} Georgian wall flat corner-arm surfaces from {}.",
-                    Erydon.MOD_ID,
-                    geometry.surfaceCount(),
-                    FLAT_SIDE_MODEL
-            );
-            return geometry;
-        } catch (IOException exception) {
-            Erydon.LOGGER.error(
-                    "[{}] Failed to load Georgian wall flat corner arm {}.",
-                    Erydon.MOD_ID,
-                    FLAT_SIDE_MODEL,
-                    exception
-            );
-            return null;
-        }
     }
 
     private static GeorgianWallSlopeGeometry loadModel(ResourceManager resourceManager, Identifier id) {
@@ -140,16 +122,25 @@ public final class GeorgianWallSlopeModelLoadingPlugin
         private final GeorgianWallSlopeGeometry steep;
         private final GeorgianWallSlopeGeometry steepOnramp;
         private final GeorgianWallSlopeGeometry steepOfframp;
-        private final GeorgianWallSlopeGeometry flatSideArm;
+        private final GeorgianWallSlopeGeometry[] flatSideArms;
+        private final GeorgianWallSlopeGeometry[] diagonalArms;
+        final GeorgianWallSlopeGeometry post;
+        final GeorgianWallSlopeGeometry landingFiller;
+        private final GeorgianWallSlopeGeometry shallowUphillArm;
+        private final GeorgianWallSlopeGeometry shallowDownhillArm;
+        private final GeorgianWallSlopeGeometry steepUphillArm;
+        private final GeorgianWallSlopeGeometry steepDownhillArm;
 
-        private PreparedModels(GeorgianWallSlopeGeometry shallowUpper,
+        PreparedModels(GeorgianWallSlopeGeometry shallowUpper,
                                GeorgianWallSlopeGeometry shallowLower,
                                GeorgianWallSlopeGeometry shallowLowerOnramp,
                                GeorgianWallSlopeGeometry shallowUpperOfframp,
                                GeorgianWallSlopeGeometry steep,
                                GeorgianWallSlopeGeometry steepOnramp,
                                GeorgianWallSlopeGeometry steepOfframp,
-                               GeorgianWallSlopeGeometry flatSideArm) {
+                               GeorgianWallSlopeGeometry flatSide,
+                               GeorgianWallSlopeGeometry diagonalSide,
+                               GeorgianWallSlopeGeometry post) {
             this.shallowUpper = shallowUpper;
             this.shallowLower = shallowLower;
             this.shallowLowerOnramp = shallowLowerOnramp;
@@ -157,11 +148,45 @@ public final class GeorgianWallSlopeModelLoadingPlugin
             this.steep = steep;
             this.steepOnramp = steepOnramp;
             this.steepOfframp = steepOfframp;
-            this.flatSideArm = flatSideArm;
+            this.flatSideArms = levelArms(flatSide, false);
+            this.diagonalArms = levelArms(diagonalSide, true);
+            this.post = post;
+            this.landingFiller = shallowUpperOfframp == null ? null : shallowUpperOfframp.landingFiller();
+            this.shallowUphillArm = inclineArm(shallowLowerOnramp, true, true);
+            this.shallowDownhillArm = inclineArm(shallowUpperOfframp, false, true);
+            this.steepUphillArm = inclineArm(steepOnramp, true, false);
+            this.steepDownhillArm = inclineArm(steepOfframp, false, false);
         }
 
-        GeorgianWallSlopeGeometry flatSideArm() {
-            return flatSideArm;
+        private static GeorgianWallSlopeGeometry[] levelArms(GeorgianWallSlopeGeometry model,
+                                                             boolean diagonal) {
+            if (model == null) return new GeorgianWallSlopeGeometry[4];
+            return new GeorgianWallSlopeGeometry[] {
+                    model.levelArm(diagonal, -4), model.levelArm(diagonal, 0), model.levelArm(diagonal, 4),
+                    model.levelArm(diagonal, 0, true)};
+        }
+
+        GeorgianWallSlopeGeometry levelArm(boolean diagonal, int centreRise, boolean throughFlight) {
+            int index = throughFlight && centreRise == 0 ? 3 : 1 + centreRise / 4;
+            return (diagonal ? diagonalArms : flatSideArms)[index];
+        }
+
+        private static GeorgianWallSlopeGeometry inclineArm(GeorgianWallSlopeGeometry model,
+                                                           boolean uphill, boolean shallow) {
+            return model == null ? null : model.inclineArm(uphill, shallow);
+        }
+
+        GeorgianWallSlopeGeometry inclineArm(GeorgianWallSlopeResolver.Mode mode, boolean uphill) {
+            if (mode.profile() == GeorgianWallSlopeResolver.Profile.SHALLOW_27) {
+                return uphill ? shallowUphillArm : shallowDownhillArm;
+            }
+            return uphill ? steepUphillArm : steepDownhillArm;
+        }
+
+        boolean hasJunctionComponents() {
+            return post != null && flatSideArms[1] != null && diagonalArms[1] != null
+                    && shallowUphillArm != null && shallowDownhillArm != null
+                    && steepUphillArm != null && steepDownhillArm != null;
         }
 
         GeorgianWallSlopeGeometry forMode(GeorgianWallSlopeResolver.Mode mode) {

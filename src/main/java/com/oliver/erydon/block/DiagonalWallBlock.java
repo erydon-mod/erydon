@@ -13,6 +13,7 @@ import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.EnumProperty;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.BlockMirror;
@@ -193,7 +194,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         GeorgianWallPierSpacing next = pierSpacing(world, pos).next();
         ClusterRecalcResult result = ClusterRecalcSafety.run(
                 serverWorld,
-                () -> rebuildComponent(world, pos, next)
+                () -> rebuildComponent(world, pos, next, false)
         );
         if (result.recalculated()) {
             player.sendMessage(Text.translatable(
@@ -208,7 +209,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
 
     @Override
     public void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
-        ClusterRecalcSafety.run(world, () -> recalcCluster(world, pos));
+        ClusterRecalcSafety.run(world, () -> rebuildComponent(world, pos, pierSpacing(world, pos), false));
     }
 
     @Override
@@ -228,11 +229,11 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
 
     @Override
     public ClusterRecalcResult recalcCluster(World world, BlockPos seed) {
-        return rebuildComponent(world, seed, pierSpacing(world, seed));
+        return rebuildComponent(world, seed, pierSpacing(world, seed), true);
     }
 
     private static ClusterRecalcResult rebuildComponent(World world, BlockPos seed,
-                                                        GeorgianWallPierSpacing spacing) {
+                                                        GeorgianWallPierSpacing spacing, boolean repairCardinals) {
         if (!(world.getBlockState(seed).getBlock() instanceof DiagonalWallBlock)) {
             return ClusterRecalcResult.none();
         }
@@ -248,7 +249,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
 
         setPierSpacing(world, component, spacing);
         for (BlockPos pos : component) {
-            refreshWallAt(world, pos, spacing);
+            refreshWallAt(world, pos, spacing, repairCardinals);
         }
 
         Set<BlockPos> periodicPiers = periodicPierPositions(world, component, spacing);
@@ -278,24 +279,55 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         builder.add(NORTH_EAST, SOUTH_EAST, SOUTH_WEST, NORTH_WEST);
     }
 
-    private BlockState withDiagonalProperties(BlockState state, BlockView world, BlockPos pos,
+    private BlockState withDiagonalProperties(BlockState state, WorldAccess world, BlockPos pos,
                                               GeorgianWallPierSpacing spacing) {
         return withDiagonalProperties(state, world, pos, spacing, false);
     }
 
-    private BlockState withDiagonalProperties(BlockState state, BlockView world, BlockPos pos,
+    private BlockState withDiagonalProperties(BlockState state, WorldAccess world, BlockPos pos,
                                               GeorgianWallPierSpacing spacing,
                                               boolean preserveStartingPier) {
-        boolean northEast = connectsDiagonal(state, world, pos, Direction.NORTH, Direction.EAST);
-        boolean southEast = connectsDiagonal(state, world, pos, Direction.SOUTH, Direction.EAST);
-        boolean southWest = connectsDiagonal(state, world, pos, Direction.SOUTH, Direction.WEST);
-        boolean northWest = connectsDiagonal(state, world, pos, Direction.NORTH, Direction.WEST);
+        int rails = GeorgianWallJunction.railConnections(world, pos);
+        boolean slope = GeorgianWallSlopeResolver.resolve(world, state, pos, rails).isSlope();
+        boolean isolated = !slope && rails == 0;
+        boolean terminal = !slope && Integer.bitCount(rails) == 1;
+        BlockState connected = state;
+        for (Direction direction : Direction.Type.HORIZONTAL) {
+            var side = cardinalProperty(direction);
+            if ((rails & GeorgianWallJunction.bit(direction)) != 0) {
+                if (connected.get(side) == WallShape.NONE) connected = connected.with(side, WallShape.LOW);
+            } else if (!isolated && !(terminal && (rails & GeorgianWallJunction.bit(direction.getOpposite())) != 0)) {
+                connected = connected.with(side, WallShape.NONE);
+            } else if (connected.get(side) == WallShape.NONE) {
+                // Removing a rail can uncover a masonry termination that was
+                // hidden by the former route. Reapply only that vanilla rule.
+                BlockPos neighbour = pos.offset(direction);
+                BlockState target = world.getBlockState(neighbour);
+                if (!target.isAir()) {
+                    BlockState vanilla = super.getStateForNeighborUpdate(state, direction, target, world, pos, neighbour);
+                    connected = connected.with(side, normalizedShape(vanilla.get(side)));
+                }
+            }
+        }
+        for (Direction direction : Direction.Type.HORIZONTAL) {
+            boolean realRail = (rails & GeorgianWallJunction.diagonalBit(direction)) != 0;
+            boolean acceptsMasonry = isolated
+                    || terminal && (rails & GeorgianWallJunction.diagonalBit(direction.getOpposite())) != 0;
+            boolean connects = realRail || acceptsMasonry
+                    && connectsDiagonal(connected, world, pos, direction, direction.rotateYClockwise());
+            connected = connected.with(diagonalProperty(direction), connects);
+        }
+        return withPierState(connected, world, pos, spacing, preserveStartingPier, slope);
+    }
 
-        return withPierState(state
-                .with(NORTH_EAST, northEast)
-                .with(SOUTH_EAST, southEast)
-                .with(SOUTH_WEST, southWest)
-                .with(NORTH_WEST, northWest), world, pos, spacing, preserveStartingPier);
+    private static BooleanProperty diagonalProperty(Direction direction) {
+        return switch (direction) {
+            case NORTH -> NORTH_EAST;
+            case EAST -> SOUTH_EAST;
+            case SOUTH -> SOUTH_WEST;
+            case WEST -> NORTH_WEST;
+            default -> throw new IllegalArgumentException("Expected a horizontal wall side");
+        };
     }
 
     private boolean connectsDiagonal(BlockState state, BlockView world, BlockPos pos, Direction first, Direction second) {
@@ -304,10 +336,10 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         }
         BlockPos diagonalPos = pos.offset(first).offset(second);
         BlockState diagonalState = world.getBlockState(diagonalPos);
-        if (isFullDiagonalCorner(diagonalState, world, diagonalPos, first, second)) {
-            return true;
-        }
-        return diagonalState.getBlock() instanceof DiagonalWallBlock;
+        // Georgian neighbours were routed separately, including turns through
+        // a landing on the level above or below.
+        return !(diagonalState.getBlock() instanceof DiagonalWallBlock)
+                && isFullDiagonalCorner(diagonalState, world, diagonalPos, first, second);
     }
 
     static boolean cardinalPriorityAllowsDiagonal(WallShape first, WallShape second) {
@@ -323,12 +355,16 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
     }
 
     private static WallShape cardinalShape(BlockState state, Direction direction) {
+        return state.get(cardinalProperty(direction));
+    }
+
+    private static EnumProperty<WallShape> cardinalProperty(Direction direction) {
         return switch (direction) {
-            case NORTH -> state.get(NORTH_SHAPE);
-            case EAST -> state.get(EAST_SHAPE);
-            case SOUTH -> state.get(SOUTH_SHAPE);
-            case WEST -> state.get(WEST_SHAPE);
-            default -> WallShape.NONE;
+            case NORTH -> NORTH_SHAPE;
+            case EAST -> EAST_SHAPE;
+            case SOUTH -> SOUTH_SHAPE;
+            case WEST -> WEST_SHAPE;
+            default -> throw new IllegalArgumentException("Expected a horizontal wall side");
         };
     }
 
@@ -360,13 +396,15 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
     }
 
     private static boolean refreshWallAt(World world, BlockPos pos) {
-        return refreshWallAt(world, pos, pierSpacing(world, pos));
+        return refreshWallAt(world, pos, pierSpacing(world, pos), false);
     }
 
-    private static boolean refreshWallAt(World world, BlockPos pos, GeorgianWallPierSpacing spacing) {
+    private static boolean refreshWallAt(World world, BlockPos pos, GeorgianWallPierSpacing spacing,
+                                         boolean repairCardinals) {
         BlockState state = world.getBlockState(pos);
         if (state.getBlock() instanceof DiagonalWallBlock block) {
-            BlockState updated = block.withDiagonalProperties(state, world, pos, spacing);
+            BlockState sides = repairCardinals ? block.rebuildCardinalSides(state, world, pos) : state;
+            BlockState updated = block.withDiagonalProperties(sides, world, pos, spacing, isStartingPierMarker(state));
             if (!updated.equals(state)) {
                 world.setBlockState(pos.toImmutable(), updated,
                         ClusterRecalcSafety.updateFlags(Block.NOTIFY_ALL));
@@ -374,6 +412,24 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             }
         }
         return false;
+    }
+
+    private BlockState rebuildCardinalSides(BlockState saved, World world, BlockPos pos) {
+        // Replay vanilla's connection rules for structures and old saves whose
+        // side properties missed a neighbour update. Keep our pier markers and
+        // the stored water state independent of vanilla's post-height choice.
+        BlockState sides = saved;
+        for (Direction direction : Direction.Type.HORIZONTAL) {
+            BlockPos neighbourPos = pos.offset(direction);
+            BlockState vanilla = super.getStateForNeighborUpdate(
+                    sides, direction, world.getBlockState(neighbourPos), world, pos, neighbourPos);
+            EnumProperty<WallShape> property = cardinalProperty(direction);
+            boolean connected = vanilla.get(property) != WallShape.NONE;
+            if (connected != (sides.get(property) != WallShape.NONE)) {
+                sides = sides.with(property, connected ? WallShape.LOW : WallShape.NONE);
+            }
+        }
+        return sides;
     }
 
     private static Set<BlockPos> collectConnectedComponent(BlockView world, BlockPos seed) {
@@ -467,7 +523,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
     private static VoxelShape interactionShape(BlockState state, BlockView world, BlockPos pos) {
         GeorgianWallSlopeResolver.Mode mode = GeorgianWallSlopeResolver.resolve(world, state, pos);
         return mode.isSlope()
-                ? GeorgianWallInteractionShapes.shapeFor(state, mode)
+                ? GeorgianWallInteractionShapes.shapeFor(mode, GeorgianWallJunction.levelArms(world, pos, state, mode))
                 : cachedShape(state);
     }
 
@@ -534,13 +590,13 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
                                             BlockView world,
                                             BlockPos pos,
                                             GeorgianWallPierSpacing spacing,
-                                            boolean preserveStartingPier) {
+                                            boolean preserveStartingPier, boolean slope) {
         boolean startingPier = spacing.piersEnabled()
                 && (preserveStartingPier || isStartingPierMarker(state));
         BlockState normalized = normalizeCardinalShapes(state);
         int cardinals = cardinalMask(normalized);
         boolean hasDiagonal = hasAnyDiagonal(normalized);
-        if (isSlopeRunSection(world, pos, normalized)) {
+        if (slope || GeorgianWallSlopeResolver.isPierFreeShallowStairEndpoint(world, normalized, pos)) {
             return normalized.with(UP, true);
         }
 
@@ -890,7 +946,14 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
                     BlockPos neighbourPos = pos.offset(direction, distance).add(0, yOffset, 0);
                     BlockState neighbour = world.getBlockState(neighbourPos);
                     if (neighbour.getBlock() instanceof DiagonalWallBlock) {
-                        world.updateListeners(neighbourPos, neighbour, neighbour, Block.NOTIFY_LISTENERS);
+                        // An elevated wall is outside vanilla's planar wall updates.
+                        // Its placement/removal may immediately turn a masonry
+                        // attachment into a flight, even with no change at its base.
+                        boolean repaired = !world.isClient && yOffset != 0 && !ClusterRecalcSafety.isActive()
+                                && refreshWallAt(world, neighbourPos);
+                        if (!repaired) {
+                            world.updateListeners(neighbourPos, neighbour, neighbour, Block.NOTIFY_LISTENERS);
+                        }
                     }
                 }
             }

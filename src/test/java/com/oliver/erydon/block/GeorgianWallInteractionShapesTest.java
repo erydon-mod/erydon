@@ -118,12 +118,61 @@ class GeorgianWallInteractionShapesTest {
                 GeorgianWallSlopeResolver.Variant.REGULAR
         );
         VoxelShape withoutArm = GeorgianWallInteractionShapes.shapeFor(mode, 0);
-        int eastArm = GeorgianWallInteractionShapes.directionBit(Direction.EAST);
+        int eastArm = GeorgianWallJunction.bit(Direction.EAST);
         VoxelShape withArm = GeorgianWallInteractionShapes.shapeFor(mode, eastArm);
 
         assertTrue(withoutArm.getBoundingBox().maxX < 1.0D);
         assertEquals(1.0D, withArm.getBoundingBox().maxX, EPSILON);
         assertSame(withArm, GeorgianWallInteractionShapes.shapeFor(mode, eastArm));
+    }
+
+    @Test
+    void cornerEndsStopAtThePostUnlessTheLevelRunContinues() {
+        for (GeorgianWallSlopeResolver.Profile profile : new GeorgianWallSlopeResolver.Profile[]{
+                GeorgianWallSlopeResolver.Profile.SHALLOW_27, GeorgianWallSlopeResolver.Profile.STEEP_45}) {
+            for (boolean begins : new boolean[]{true, false}) {
+                var part = profile == GeorgianWallSlopeResolver.Profile.SHALLOW_27 && !begins
+                        ? GeorgianWallSlopeResolver.Part.UPPER : GeorgianWallSlopeResolver.Part.LOWER;
+                var mode = mode(part, Direction.NORTH, profile, begins
+                        ? GeorgianWallSlopeResolver.Variant.ONRAMP : GeorgianWallSlopeResolver.Variant.OFFRAMP);
+                int east = GeorgianWallJunction.bit(Direction.EAST);
+                var corner = GeorgianWallInteractionShapes.shapeFor(mode, east).getBoundingBox();
+                if (begins) assertTrue(corner.maxZ < 0.875);
+                else assertTrue(corner.minZ > 0.125);
+                int through = GeorgianWallJunction.bit(begins ? Direction.SOUTH : Direction.NORTH);
+                var tee = GeorgianWallInteractionShapes.shapeFor(mode, east | through);
+                double height = 14.75 / 16;
+                assertTrue(tee.getBoundingBoxes().stream().anyMatch(box -> box.minY <= height
+                        && box.maxY >= height && (begins ? box.maxZ >= 1 : box.minZ <= 0)));
+            }
+        }
+    }
+
+    @Test
+    void aSharedPostHasCollisionAtEachActualFlightHeight() {
+        for (Direction first : Direction.Type.HORIZONTAL) {
+            Direction second = first.rotateYClockwise();
+            for (int a = 1; a <= 4; a++) {
+                for (int b = 1; b <= 4; b++) {
+                    int flights = (a << (3 * first.getHorizontal())) | (b << (3 * second.getHorizontal()));
+                    var mode = new GeorgianWallSlopeResolver.Mode(GeorgianWallSlopeResolver.Part.NONE,
+                            Direction.NORTH, GeorgianWallSlopeResolver.Profile.NONE,
+                            GeorgianWallSlopeResolver.Variant.REGULAR, flights);
+                    VoxelShape shape = GeorgianWallInteractionShapes.shapeFor(mode, 0);
+                    assertTrue(borderPostAt(shape, first, a));
+                    assertTrue(borderPostAt(shape, second, b));
+                    assertFalse(borderPostAt(shape, first.getOpposite(), 1));
+                    assertFalse(borderPostAt(shape, first.getOpposite(), 2));
+                }
+            }
+        }
+    }
+
+    private static boolean borderPostAt(VoxelShape shape, Direction direction, int grade) {
+        double x = 0.5 + 0.47 * direction.getOffsetX();
+        double z = 0.5 + 0.47 * direction.getOffsetZ();
+        double y = grade == 1 || grade == 3 ? 1.2 : -0.25;
+        return shape.getBoundingBoxes().stream().anyMatch(box -> box.contains(x, y, z));
     }
 
     private static GeorgianWallSlopeResolver.Mode mode(

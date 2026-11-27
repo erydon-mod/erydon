@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.block.GeorgianWallSlopeResolver;
+import com.oliver.erydon.block.GeorgianWallJunction;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.minecraft.block.BlockState;
@@ -41,24 +42,60 @@ final class GeorgianWallSlopeBakedModel implements BakedModel, FabricBakedModel 
                                Supplier<Random> randomSupplier,
                                RenderContext context) {
         GeorgianWallSlopeResolver.Mode mode = GeorgianWallSlopeResolver.resolve(view, state, pos);
-        GeorgianWallSlopeGeometry geometry = models.forMode(mode);
-        if (!mode.isSlope() || geometry == null) {
-            context.fallbackConsumer().accept(wrapped);
-            return;
+        if (mode.isSlope()) {
+            int arms = GeorgianWallJunction.levelArms(view, pos, state, mode);
+            // Keep the active material and resource pack's particle sprite for every component.
+            if (emitResolved(mode, arms, context, wrapped.getParticleSprite())) return;
         }
+        context.fallbackConsumer().accept(wrapped);
+    }
 
-        // The particle sprite comes from the active material wrapper, so all
-        // 159 production variants and resource-pack overrides retain their
-        // own surface instead of relying on a hard-coded material list.
-        Sprite sprite = wrapped.getParticleSprite();
-        geometry.emit(context, mode.uphill(), sprite);
-        GeorgianWallSlopeGeometry flatSideArm = models.flatSideArm();
-        if (flatSideArm != null) {
-            for (Direction direction : GeorgianWallSlopeResolver.flatCornerDirections(
-                    state,
-                    mode.uphill()
-            )) {
-                flatSideArm.emit(context, direction, sprite);
+    boolean emitResolved(GeorgianWallSlopeResolver.Mode mode, int arms, RenderContext context, Sprite sprite) {
+        boolean sharedLanding = mode.isJunction();
+        GeorgianWallSlopeGeometry geometry = sharedLanding ? null : models.forMode(mode);
+        if (!sharedLanding && geometry == null) return false;
+        if (!sharedLanding && arms == 0) {
+            geometry.emit(context, mode.uphill(), sprite);
+            return true;
+        }
+        if (!models.hasJunctionComponents()) return false;
+
+        boolean throughFlight = !sharedLanding && mode.variant() == GeorgianWallSlopeResolver.Variant.REGULAR;
+        if (throughFlight) {
+            geometry.emit(context, mode.uphill(), sprite);
+        } else {
+            models.post.emit(context, Direction.NORTH, sprite);
+            if (sharedLanding) {
+                for (Direction outward : Direction.Type.HORIZONTAL) {
+                    GeorgianWallSlopeResolver.Mode flight = mode.flight(outward);
+                    if (flight.isSlope()) emitEndpoint(flight, outward == flight.uphill(), arms, context, sprite);
+                }
+            } else {
+                emitEndpoint(mode, GeorgianWallJunction.hasUphillIncline(mode), arms, context, sprite);
+            }
+        }
+        int centreRise = GeorgianWallJunction.centreRise(mode);
+        emitLevelArms(arms, models.levelArm(false, centreRise, throughFlight),
+                models.levelArm(true, centreRise, throughFlight), context, sprite);
+        return true;
+    }
+
+    private void emitEndpoint(GeorgianWallSlopeResolver.Mode mode, boolean rising, int arms,
+                              RenderContext context, Sprite sprite) {
+        models.inclineArm(mode, rising).emit(context, mode.uphill(), sprite);
+        if (GeorgianWallJunction.hasShallowLandingFiller(mode, arms)) {
+            models.landingFiller.emit(context, mode.uphill(), sprite);
+        }
+    }
+
+    private static void emitLevelArms(int arms, GeorgianWallSlopeGeometry sideArm,
+                                      GeorgianWallSlopeGeometry diagonalArm, RenderContext context, Sprite sprite) {
+        for (Direction direction : Direction.Type.HORIZONTAL) {
+            if ((arms & GeorgianWallJunction.bit(direction)) != 0) {
+                sideArm.emit(context, direction, sprite);
+            }
+            if ((arms & GeorgianWallJunction.diagonalBit(direction)) != 0) {
+                diagonalArm.emit(context, direction, sprite);
             }
         }
     }

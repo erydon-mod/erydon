@@ -1,0 +1,52 @@
+// Builds an inspectable world. This headless server is opt-in and binds only to loopback.
+tasks.register('verifyGeorgianWallGallery', JavaExec) {
+    group = 'verification'
+    description = 'Places Georgian wall junctions in a disposable world and verifies their connections.'
+    dependsOn tasks.named('testClasses')
+    def gallery = layout.buildDirectory.dir('georgian-wall-gallery')
+    classpath = sourceSets.test.runtimeClasspath + files(gallery.map { it.dir('probe-mod') })
+    mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotServer'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+    maxHeapSize = providers.gradleProperty('erydon.galleryHeap').getOrElse('16G')
+    doFirst {
+        def root = gallery.get().asFile
+        root.mkdirs()
+        workingDir root
+        def mod = new File(root, 'probe-mod')
+        mod.mkdirs()
+        new File(mod, 'fabric.mod.json').text = groovy.json.JsonOutput.toJson([
+                schemaVersion: 1, id: 'erydon_georgian_wall_gallery', version: '1.0.0',
+                environment: 'server', entrypoints: [main: ['com.oliver.erydon.block.GeorgianWallGallery']]
+        ])
+        def terrain = groovy.json.JsonOutput.toJson([biome: 'minecraft:plains', layers: [
+                [block: 'minecraft:bedrock', height: 1], [block: 'minecraft:stone', height: 66],
+                [block: 'minecraft:smooth_stone', height: 1]]])
+        new File(root, 'server.properties').text = [
+                'level-name=world', 'level-type=minecraft:flat', "generator-settings=${terrain}",
+                'level-seed=87165', 'generate-structures=false', 'gamemode=creative',
+                'difficulty=peaceful', 'spawn-animals=false', 'spawn-monsters=false', 'view-distance=4',
+                'simulation-distance=4',
+                'online-mode=false', 'server-ip=127.0.0.1', 'server-port=0', 'max-tick-time=-1'
+        ].join('\n') + '\n'
+        new File(root, 'eula.txt').text = 'eula=true\n'
+        java.nio.file.Files.deleteIfExists(new File(root, 'verified.txt').toPath())
+        java.nio.file.Files.deleteIfExists(new File(root, 'gallery-report.txt').toPath())
+        systemProperty 'fabric.development', 'true'
+        systemProperty 'fabric.remapClasspathFile', file('.gradle/loom-cache/remapClasspath.txt').absolutePath
+        def gameJar = classpath.files.find { it.name.startsWith('minecraft-merged-') && it.name.endsWith('.jar') }
+        if (gameJar == null) throw new GradleException('Missing the named Minecraft server archive')
+        systemProperty 'fabric.gameJarPath', gameJar.absolutePath
+        if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')) {
+            def argFile = new File(root, 'launch-classpath.args')
+            argFile.setText('-classpath\n"' + classpath.asPath.replace('\\', '/') + '"\n', 'UTF-8')
+            classpath = files()
+            jvmArgs '@' + argFile.absolutePath
+        }
+        args 'nogui'
+    }
+    doLast {
+        if (!new File(gallery.get().asFile, 'verified.txt').isFile()) {
+            throw new GradleException('Georgian wall gallery verification failed; see the server log and gallery-report.txt.')
+        }
+    }
+}
