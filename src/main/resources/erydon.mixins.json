@@ -24,6 +24,7 @@
     "compat.axiom.CompressedSettingsAccessor",
     "compat.axiom.RequestAuthoredSettingsMixin",
     "compat.axiom.ApplyAuthoredSettingsMixin",
+    "compat.lithium.CollisionCallbackLookupMixin",
     "compat.worldedit.WorldEditBlockStateAccessor",
     "compat.worldedit.WorldEditBlockStateMixin",
     "compat.worldedit.CorniceAssemblyTransformMixin"

@@ -3,6 +3,7 @@ package com.oliver.erydon.mixin;
 import com.oliver.erydon.client.pom.InlaySubstrateVertexFormat;
 import com.oliver.erydon.client.compat.sodium.SodiumArenaUploadCompat;
 import com.oliver.erydon.client.compat.sodium.SodiumChunkBufferDiagnostics;
+import com.oliver.erydon.compat.lithium.LithiumCollisionLookupCompat;
 import net.fabricmc.loader.api.FabricLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -46,6 +47,11 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.contains(".compat.continuity.")) {
             return FabricLoader.getInstance().isModLoaded("continuity");
+        }
+        if (mixinClassName.equals("com.oliver.erydon.mixin.compat.lithium.CollisionCallbackLookupMixin")) {
+            return FabricLoader.getInstance().isModLoaded("lithium")
+                    && !Boolean.getBoolean("erydon.debug.disableLithiumCollisionLookupCache")
+                    && LithiumCollisionLookupCompat.supported();
         }
         if (mixinClassName.contains(".compat.rei.")) {
             return FabricLoader.getInstance().isModLoaded("roughlyenoughitems");
