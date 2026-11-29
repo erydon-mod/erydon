@@ -1,9 +1,9 @@
 package com.oliver.erydon.block;
 
+import com.oliver.erydon.util.BlockStateTagHelper;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
-import net.minecraft.block.Waterloggable;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
@@ -31,7 +31,7 @@ import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
 
 @SuppressWarnings("deprecation")
-public class HorizontalSliceBlock extends Block implements Waterloggable {
+public class HorizontalSliceBlock extends Block implements StackableLayer {
     public static final IntProperty LAYERS = Properties.LAYERS;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
@@ -88,7 +88,9 @@ public class HorizontalSliceBlock extends Block implements Waterloggable {
 
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext ctx) {
-        if (ctx.getPlayer() != null && ctx.getPlayer().isSneaking()) return false;
+        if (ctx.getPlayer() != null && ctx.getPlayer().isSneaking()) {
+            return StackableLayer.canThickenClickedLayer(state, ctx);
+        }
         if (ctx.getStack().isOf(this.asItem())) {
             return state.get(LAYERS) < 8 && ctx.getSide().getAxis() == Direction.Axis.Y;
         }
@@ -101,20 +103,17 @@ public class HorizontalSliceBlock extends Block implements Waterloggable {
         BlockState existing = ctx.getWorld().getBlockState(pos);
         if (existing.isOf(this)) {
             if (!canReplace(existing, ctx)) return null;
-            return existing
-                    .with(LAYERS, Math.min(8, existing.get(LAYERS) + 1))
-                    .with(WATERLOGGED, existing.get(WATERLOGGED))
-                    .with(FACING, existing.get(FACING))
-                    .with(TOP, existing.get(TOP));
+            return existing.with(LAYERS, existing.get(LAYERS) + 1);
         }
 
         boolean waterlogged = ctx.getWorld().getFluidState(pos).getFluid() == Fluids.WATER;
         Placement placement = resolvePlacement(pos, ctx.getHitPos(), ctx.getSide());
 
-        return this.getDefaultState()
+        BlockState placed = getDefaultState()
                 .with(FACING, placement.facing())
                 .with(TOP, placement.top())
                 .with(WATERLOGGED, waterlogged);
+        return BlockStateTagHelper.applyBlockStateTag(placed, ctx.getStack());
     }
 
     @Override

@@ -26,6 +26,11 @@ JAR was produced.
   centre handle with the same item to thicken all covered faces by one eighth.
   At thicknesses one through eight, right-click normally to add a missing face.
   Repeat with a copied Axiom stack and a waterlogged layer.
+- Hold a matching horizontal slice, vertical slice or post and sneak-right-click
+  the placed piece from each side, including its edges. Each click should add one
+  eighth up to a full block and preserve its orientation and waterlogging.
+  With an ordinary click, slices should thicken from the top or bottom and posts
+  from any side.
 - Inlay slopes: join standard, shallow, steep and vertical hypotenuses where
   their physical edges meet, including a continuation one block up/down.
   Check straight/corner and inverted variants; separate edges must keep a border.
