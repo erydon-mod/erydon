@@ -78,7 +78,8 @@ Themelios's public source is `https://github.com/erydon-mod/themelios`, with
 public history starts from reviewed source snapshots; retain the older private
 branches and repositories separately and never push that private ancestry.
 
-The ERYDON resource packs still require their own clean-export review and
-explicit publication approval before receiving a public repository. Do not
-create or publish one automatically. Preserve its licensing review, README,
-ignore rules, and CI boundary, and never import private development history.
+The reviewed public Collection pack source is
+`https://github.com/erydon-mod/erydon-resource-packs`. Keep the working pack
+repository's private history separate. Any new public export still requires
+a clean-export review and explicit publication approval. Preserve the
+licensing review, README, ignore rules and CI boundary.
