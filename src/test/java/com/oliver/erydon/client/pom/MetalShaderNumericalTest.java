@@ -203,7 +203,7 @@ class MetalShaderNumericalTest {
             GL20.glUseProgram(program);
             GL20.glUniform1i(GL20.glGetUniformLocation(program, "erydonMetalLookup"), 0);
             albedoAtlas = atlas(program, "tex", 1, new int[]{204, 102, 26, 255}, new int[]{51, 77, 102, 255});
-            normalAtlas = atlas(program, "normals", 2, new int[]{128, 128, 255, 255}, new int[]{128, 128, 255, 255});
+            normalAtlas = atlas(program, "normals", 2, new int[]{185, 128, 255, 255}, new int[]{128, 128, 255, 255});
             specularAtlas = atlas(program, "specular", 3, new int[]{230, 255, 0, 255}, new int[]{80, 10, 0, 255});
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
@@ -330,6 +330,9 @@ class MetalShaderNumericalTest {
             GL20.glUniform3f(GL20.glGetUniformLocation(program, "testView"), 0, 0, -1);
             assertArrayEquals(metalColor, sample(program, 31.5f, 32.5f, 0, 0, 0, 0, 8), 0.00001f,
                     "Frontal viewing must see the metal floor through its original one-texel opening");
+            assertArrayEquals(new float[]{185F / 255, 128F / 255, 1, 1},
+                    sample(program, 31.5f, 32.5f, 0, 0, 0, 0, 12), 0.00001f,
+                    "The metal floor must retain its authored trim bevel and metallic specular category");
             assertArrayEquals(baseColor, sample(program, 30.5f, 32.5f, 0, 0, 0, 0, 8), 0.00001f,
                     "A pixel outside the groove must reproduce the actual substrate color");
             for (float direction : new float[]{-4, 4}) {

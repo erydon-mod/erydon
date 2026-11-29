@@ -201,7 +201,8 @@ void erydonInlayTrace(inout vec2 sampledUv, inout vec4 color, float distanceToSu
         baseColor.rgb = mix(baseColor.rgb, metalColor.rgb, coverage);
         if (coverage > 0.999) {
             sampledUv = overlayUv;
-            erydonInlayNormalSample = vec4(0.5, 0.5, 1.0, 1.0);
+            // The metal's authored bevel steers its reflection at the groove floor.
+            erydonInlayNormalSample = textureGrad(normals, overlayUv, dcdx, dcdy);
             erydonInlaySpecularSample = textureGrad(specular, overlayUv, dcdx, dcdy);
         }
     }

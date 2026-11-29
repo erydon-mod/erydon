@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
 /** The material specialization is valid only for an audited, exact shader pair. */
 public final class OrdinaryTerrainShaders {
     private static final String VERTEX = "0fcd3a6fb503e2debc119336641c2f7489bfcd3498c162c47cee7c4456de6a4b";
-    private static final String FRAGMENT = "b21c470bcdb7f7129b94f56ba93c44a3908d8b168e27beba944eb034f88f02e9";
-    private static final String ORDINARY_FRAGMENT = "4680f85bf0ceb3e562f01f467e4ced04897f5caad9d797704f6976601957b4a6";
+    private static final String FRAGMENT = "90c9a87d42a9c1e7c79eca705da6fd10b7014a8f3b73d275099a1b5a53b2b9d1";
+    private static final String ORDINARY_FRAGMENT = "d6b5dec3113e9381fb00d7cb4f5edb18b374bbad136aea18d4cb6a72ed2b0bcf";
     private static final String MATERIAL = "void GetCustomMaterials(";
     private static final String RAW = "ivec4 erydonInfo = erydonMetalInfo;";
     private static final Pattern INLAY = Pattern.compile("\\berydonInlayActive\\b");
