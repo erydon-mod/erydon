@@ -20,7 +20,7 @@ import static com.oliver.erydon.block.GeorgianWallSlopeResolver.*;
 
 /** All pairs of legal upper and lower landing connections, using the same layout as the saved gallery. */
 final class GeorgianWallConnectionMatrix {
-    private enum Support { SLABS, SHALLOW_STAIRS, STEEP_STAIRS }
+    private enum Support { SLABS, SHALLOW_STAIRS, STEEP_STAIRS, SHALLOW_SLOPES, STANDARD_SLOPES }
 
     static boolean distinctMask(int mask) {
         int hiddenDiagonals = ((mask & 1) != 0 ? 9 : 0) | ((mask & 2) != 0 ? 3 : 0) | ((mask & 4) != 0 ? 12 : 0);
@@ -41,12 +41,12 @@ final class GeorgianWallConnectionMatrix {
                 }
             }
         }
-        if (layouts != 3 * 4 * 34 * 34) throw new AssertionError("Unexpected number of wall layouts " + layouts);
+        if (layouts != 5 * 4 * 34 * 34) throw new AssertionError("Unexpected number of wall layouts " + layouts);
         return layouts;
     }
 
     private static void verifyLayout(DiagonalWallBlock wall, Support support, Direction facing, int low, int high) {
-        boolean steep = support == Support.STEEP_STAIRS;
+        boolean steep = support == Support.STEEP_STAIRS || support == Support.STANDARD_SLOPES;
         Map<BlockPos, BlockState> supports = new HashMap<>();
         BlockPos[] run = new BlockPos[4];
         for (int i = 0; i < run.length; i++) {
@@ -99,6 +99,9 @@ final class GeorgianWallConnectionMatrix {
 
     private static BlockState supportState(Support support, Direction facing, int i) {
         if (i == 0) return Blocks.SMOOTH_STONE.getDefaultState();
+        if (support == Support.SHALLOW_SLOPES || support == Support.STANDARD_SLOPES) {
+            return GeorgianWallSmoothSlopeChecks.ramp(support == Support.SHALLOW_SLOPES, i, facing);
+        }
         if (support == Support.SLABS) {
             return ((i & 1) == 1 ? Blocks.SMOOTH_STONE_SLAB : Blocks.SMOOTH_STONE).getDefaultState();
         }
@@ -110,7 +113,7 @@ final class GeorgianWallConnectionMatrix {
                 .getDefaultState().with(Properties.HORIZONTAL_FACING, facing);
     }
 
-    private static final class View implements BlockView {
+    static final class View implements BlockView {
         final Map<BlockPos, BlockState> states = new HashMap<>();
         BlockPos origin;
 

@@ -58,6 +58,10 @@ public class GlazingShallowSlopeBlock extends HorizontalFacingBlock implements W
 
     private final Variant variant;
 
+    Variant variant() {
+        return variant;
+    }
+
     public GlazingShallowSlopeBlock(Settings settings, Variant variant) {
         super(settings.nonOpaque());
         this.variant = variant;

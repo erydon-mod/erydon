@@ -39,12 +39,15 @@ These include Java tests, ID migration, CTM path and isolation checks,
 texture-alias validation, Mod Menu checks, model performance checks, Georgian
 structure checks, and the final JAR audit.
 
-`./gradlew verifyGeorgianWallGallery` builds the Georgian stair railing gallery
+`./gradlew verifyGeorgianWallGallery` builds the Georgian wall railing gallery
 with registered wall items on a local dedicated server. It checks level walls,
 shallow and steep flights, straight and diagonal landings, mid-flight branches,
 corner stair supports, shared landings and direct junctions, nearby masonry,
-and recovery of stale waterlogged states. A separate in-memory resolver matrix
-in the same task checks 13,872 pairs of lower and upper landings.
+and recovery of stale waterlogged states. Place a Georgian Wall above each
+section of a 45° or shallow ramp just as you would on stairs. Solid ramps,
+sloped framed glazing and stair sections can share a flight. The gallery also
+checks these placements in all four directions and compares 23,120 pairs of
+lower and upper landings in memory.
 The playable world is in `build/georgian-wall-gallery/world`. The adjacent
 `gallery-key.txt` gives teleport coordinates and `gallery-report.txt` records
 the check results. Rerunning the task rebuilds these fixtures.

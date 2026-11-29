@@ -228,6 +228,53 @@ class GeorgianWallSlopeGeometryTest {
         return GeorgianWallSlopeGeometry.parse(read(name), new Identifier("erydon", name));
     }
 
+    @Test
+    void continuousBaseFollowsTheActualSmoothRampSurfaceInEveryFacing() throws Exception {
+        for (Direction uphill : Direction.Type.HORIZONTAL) {
+            for (String name : List.of("45", "27_upper", "27_lower")) {
+                boolean steep = name.equals("45");
+                boolean lowRamp = name.equals("27_upper");
+                var centre = capture(parsed(name), uphill).quads();
+                var adjacent = steep ? centre : capture(parsed(lowRamp ? "27_lower" : "27_upper"), uphill).quads();
+                // Part of the continuous base is emitted by the wall next door. Include both seams.
+                for (int i = 0; i < 32; i++) {
+                    double progress = (i + .5) / 32;
+                    double x = .5 + (progress - .5) * uphill.getOffsetX();
+                    double z = .5 + (progress - .5) * uphill.getOffsetZ();
+                    double base = lowestFace(centre, x, z);
+                    for (int step : new int[]{-1, 1}) {
+                        int dy = steep ? step : Math.floorDiv(step + (lowRamp ? 0 : 1), 2);
+                        base = Math.min(base, dy + lowestFace(adjacent,
+                                x - step * uphill.getOffsetX(), z - step * uphill.getOffsetZ()));
+                    }
+                    // Heights are relative to the wall cell one block above the ramp's origin.
+                    double support = steep ? progress - 1 : progress * .5 - (lowRamp ? 1 : .5);
+                    assertEquals(support, base, 1.0 / 32, name + " facing " + uphill + " at " + progress);
+                }
+            }
+        }
+    }
+
+    private static double lowestFace(List<SourceQuad> quads, double x, double z) {
+        double low = Double.POSITIVE_INFINITY;
+        for (SourceQuad quad : quads) {
+            var vertices = quad.vertices();
+            var a = vertices.get(0);
+            for (int k = 1; k < 3; k++) {
+                var b = vertices.get(k);
+                var c = vertices.get(k + 1);
+                double det = (b.x() - a.x()) * (c.z() - a.z()) - (b.z() - a.z()) * (c.x() - a.x());
+                if (Math.abs(det) < 1e-9) continue;
+                double u = ((x - a.x()) * (c.z() - a.z()) - (z - a.z()) * (c.x() - a.x())) / det;
+                double v = ((b.x() - a.x()) * (z - a.z()) - (b.z() - a.z()) * (x - a.x())) / det;
+                if (u >= -1e-7 && v >= -1e-7 && u + v <= 1 + 1e-7) {
+                    low = Math.min(low, a.y() + u * (b.y() - a.y()) + v * (c.y() - a.y()));
+                }
+            }
+        }
+        return low;
+    }
+
     private static Set<SpiralStairCtmGeometry.Vertex> seam(
             List<SourceQuad> quads, Direction facing, boolean rises) {
         var vertices = new HashSet<SpiralStairCtmGeometry.Vertex>();

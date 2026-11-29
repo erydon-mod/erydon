@@ -124,6 +124,10 @@ public final class GeorgianWallGallery implements ModInitializer {
             int obstructionLayouts = GeorgianWallObstructionChecks.verify(world, wall, this::check);
             layout = "flights sharing one wall";
             int directJunctions = GeorgianWallFlightJunctionChecks.verify(world, wall, this::check);
+            layout = "solid smooth slopes and mixed stair flights";
+            int smoothSlopes = GeorgianWallSmoothSlopeChecks.verify(world, wall, this::check);
+            layout = "framed glazing slopes";
+            int glazedSlopes = GeorgianWallGlazingChecks.verify(world, wall, this::check);
             server.saveAll(false, true, true);
             int connectionPairs = 0;
             try {
@@ -135,7 +139,8 @@ public final class GeorgianWallGallery implements ModInitializer {
             var summary = new StringBuilder().append(slopeRuns).append(" slope runs, ").append(cornerSupports)
                     .append(" corner supports, ").append(landings).append(" shared landings, 256 flat neighbourhoods, ")
                     .append(obstructionLayouts).append(" obstruction layouts, ").append(directJunctions)
-                    .append(" direct flight junction layouts, ").append(checks).append(" checks, ")
+                    .append(" direct flight junction layouts, ").append(smoothSlopes).append(" solid smooth-slope layouts, ")
+                    .append(glazedSlopes).append(" framed glazing layouts, ").append(checks).append(" checks, ")
                     .append(failures).append(" failures\n")
                     .append(connectionPairs).append(" paired landing layouts passed in the resolver matrix\n");
             totals.forEach((problem, count) -> summary.append(count).append(" × ").append(examples.get(problem)).append('\n'));
@@ -165,6 +170,12 @@ public final class GeorgianWallGallery implements ModInitializer {
                     Mixed-grade corner with three flights and a west landing: /tp @s 264 12 773 -141 25
                     Vanilla stair corners serving two flights start at X=8, Y=9, Z=840, spaced 12 blocks apart.
                     Genuine diagonal landing beside two flights: Z=872, Y=9.
+                    Smooth stone flights: X=12+12*(mask-1), Y=8, Z=916+12*(F+4*P), where P=0 is shallow and P=1 is 45 degrees.
+                    Mask 1..7 selects which of the three stair sections use smooth ramps; 7 is all smooth.
+                    East-facing solid shallow and 45-degree flights: /tp @s 86 11 932 or /tp @s 86 13 980.
+                    Smooth corner supports: X=120..270, Y=8, Z=916..952. Framed glazing flights begin at X=8, Y=12, Z=1100.
+                    Shared smooth 27/45-degree landing with level branches: /tp @s 124 13 1022 146 28.
+                    Glazing with equivalent stair controls nine blocks overhead: /tp @s 8 16 1106 180 20.
                     """);
             if (failures == 0) passedReport = report;
             System.out.println(report);
@@ -444,7 +455,7 @@ public final class GeorgianWallGallery implements ModInitializer {
         return Registries.BLOCK.getOrEmpty(new Identifier("erydon", path)).orElseThrow();
     }
 
-    private static void place(ServerWorld world, DiagonalWallBlock wall, BlockPos pos) {
+    static void place(ServerWorld world, DiagonalWallBlock wall, BlockPos pos) {
         var stack = new ItemStack(wall);
         var context = new AutomaticItemPlacementContext(world, pos, Direction.NORTH, stack, Direction.UP);
         if (!((BlockItem) stack.getItem()).place(context).isAccepted() || !world.getBlockState(pos).isOf(wall)) {

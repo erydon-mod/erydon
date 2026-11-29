@@ -17,18 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class GeorgianWallSlopeResolverTest {
     @Test
     void erydonShallowStairsMapToTheAlternatingTwentySevenDegreeParts() {
-        assertEquals(
-                GeorgianWallSlopeResolver.Part.UPPER,
-                GeorgianWallSlopeResolver.partForShallowStair(false, StairShape.STRAIGHT)
-        );
-        assertEquals(
-                GeorgianWallSlopeResolver.Part.LOWER,
-                GeorgianWallSlopeResolver.partForShallowStair(true, StairShape.STRAIGHT)
-        );
-        assertEquals(
-                GeorgianWallSlopeResolver.Part.UPPER,
-                GeorgianWallSlopeResolver.partForShallowStair(false, StairShape.INNER_LEFT)
-        );
+        assertEquals(GeorgianWallSlopeResolver.Part.UPPER, GeorgianWallSupport.SHALLOW_LOWER.shallowPart());
+        assertEquals(GeorgianWallSlopeResolver.Part.LOWER, GeorgianWallSupport.SHALLOW_UPPER.shallowPart());
+        assertEquals(GeorgianWallSlopeResolver.Part.NONE, GeorgianWallSupport.STEEP.shallowPart());
     }
 
     @Test
@@ -52,31 +43,18 @@ class GeorgianWallSlopeResolverTest {
                             || (shape == StairShape.INNER_RIGHT || shape == StairShape.OUTER_RIGHT)
                             && facing.rotateYClockwise() == uphill;
                     assertEquals(aligned, GeorgianWallSlopeResolver.isAlignedShallowStair(shape, facing, uphill));
-                    assertEquals(aligned, GeorgianWallSlopeResolver.isAlignedSteepStair(
-                            true, false, BlockHalf.BOTTOM, shape, facing, uphill));
                 }
             }
         }
     }
 
     @Test
-    void erydonShallowStairsAreNotMisreadAsFortyFiveDegreeStairs() {
-        assertFalse(GeorgianWallSlopeResolver.isAlignedSteepStair(
-                true,
-                true,
-                BlockHalf.BOTTOM,
-                StairShape.STRAIGHT,
-                Direction.EAST,
-                Direction.EAST
-        ));
-        assertTrue(GeorgianWallSlopeResolver.isAlignedSteepStair(
-                true,
-                false,
-                BlockHalf.BOTTOM,
-                StairShape.STRAIGHT,
-                Direction.EAST,
-                Direction.EAST
-        ));
+    void solidWedgesPreserveTheirPitchAndOnlyUprightSurfacesEstablishAFlight() {
+        for (var pitch : List.of(GeorgianWallSupport.STEEP, GeorgianWallSupport.SHALLOW_LOWER,
+                GeorgianWallSupport.SHALLOW_UPPER)) {
+            assertEquals(pitch, GeorgianWallSupport.solid(BlockHalf.BOTTOM, pitch));
+            assertEquals(GeorgianWallSupport.INVERTED, GeorgianWallSupport.solid(BlockHalf.TOP, pitch));
+        }
     }
 
     @Test
