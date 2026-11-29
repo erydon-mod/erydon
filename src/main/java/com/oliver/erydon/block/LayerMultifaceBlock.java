@@ -6,7 +6,6 @@ import com.oliver.erydon.util.BlockStateTagHelper;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
-import net.minecraft.block.Waterloggable;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
@@ -27,7 +26,7 @@ import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
 
 @SuppressWarnings("deprecation")
-public class LayerMultifaceBlock extends Block implements Waterloggable {
+public class LayerMultifaceBlock extends Block implements StackableLayer {
 
     public static final IntProperty LAYERS = Properties.LAYERS; // 1..8
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
@@ -196,17 +195,6 @@ public class LayerMultifaceBlock extends Block implements Waterloggable {
         return m;
     }
 
-    private static int faceCount(BlockState s) {
-        int c = 0;
-        if (s.get(NORTH)) c++;
-        if (s.get(SOUTH)) c++;
-        if (s.get(EAST))  c++;
-        if (s.get(WEST))  c++;
-        if (s.get(UP))    c++;
-        if (s.get(DOWN))  c++;
-        return c;
-    }
-
     /**
      * Returns the boundary face of THIS block position if the hit is on a boundary plane.
      * Otherwise returns null.
@@ -292,43 +280,19 @@ public class LayerMultifaceBlock extends Block implements Waterloggable {
         return best;
     }
 
-    /**
-     * When layers==1, clicking a face that's already present should thicken (more intuitive),
-     * whether that face came from an adjacent click or a post-side click.
-     */
-    private static Direction impliedFaceClick(ItemPlacementContext ctx) {
-        if (isAdjacentFaceClick(ctx)) return adjacentClickedFace(ctx);
-        return ctx.getSide(); // post/veneer click -> the side you clicked
-    }
-
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext ctx) {
-        if (!ctx.getStack().isOf(this.asItem())) return false;
+        return editedState(state, ctx) != null;
+    }
 
-        PlayerEntity p = ctx.getPlayer();
-        boolean sneaking = (p != null && p.isSneaking());
-        if (sneaking) return false;
-
-        int layers = state.get(LAYERS);
-        boolean locked = layers > 1;
-
-        // Once layers>1, ordinary clicks thicken; sneaking always places adjacent.
-        if (locked && layers < 8) return true;
-
-        // Face-adding phase (layers==1, not sneaking)
-        if (layers == 1 && !sneaking) {
-            Direction implied = impliedFaceClick(ctx);
-            if (implied != null && state.get(prop(implied))) {
-                return layers < 8; // allow thickening by re-clicking the same face
-            }
-
-            if (faceCount(state) >= 6) return false;
-
-            Direction want = requestedFace(state, ctx);
-            return want != null && !state.get(prop(want));
+    private BlockState editedState(BlockState state, ItemPlacementContext ctx) {
+        if (ctx.getPlayer() != null && ctx.getPlayer().isSneaking()) {
+            return StackableLayer.canThickenClickedLayer(state, ctx)
+                    ? state.with(LAYERS, state.get(LAYERS) + 1) : null;
         }
-
-        return false;
+        if (!ctx.getStack().isOf(asItem())) return null;
+        Direction face = requestedFace(state, ctx);
+        return face != null && !state.get(prop(face)) ? state.with(prop(face), true) : null;
     }
 
     @Override
@@ -336,15 +300,12 @@ public class LayerMultifaceBlock extends Block implements Waterloggable {
         BlockPos pos = ctx.getBlockPos();
         BlockState existing = ctx.getWorld().getBlockState(pos);
 
-        boolean water = ctx.getWorld().getFluidState(pos).getFluid() == Fluids.WATER;
-
-        // Modify existing
         if (existing.isOf(this)) {
-            if (!canReplace(existing, ctx)) return null;
-            return nextState(existing, ctx);
+            return editedState(existing, ctx);
         }
 
         // New placement: start with exactly one face
+        boolean water = ctx.getWorld().getFluidState(pos).getFluid() == Fluids.WATER;
         BlockState s = this.getDefaultState()
                 .with(WATERLOGGED, water)
                 .with(LAYERS, 1);
@@ -355,33 +316,6 @@ public class LayerMultifaceBlock extends Block implements Waterloggable {
         s = s.with(prop(first), true);
         return PickedBlockProperties.copiedFaces(ctx.getStack())
                 ? BlockStateTagHelper.applyBlockStateTag(s, ctx.getStack()) : s;
-    }
-
-    private BlockState nextState(BlockState state, ItemPlacementContext ctx) {
-        int layers = state.get(LAYERS);
-        boolean locked = layers > 1;
-
-        // Thickening
-        if (locked && layers < 8) {
-            return state.with(LAYERS, layers + 1);
-        }
-
-        // Face-adding phase (layers==1)
-        if (layers == 1) {
-            Direction implied = impliedFaceClick(ctx);
-            if (implied != null && state.get(prop(implied)) && layers < 8) {
-                return state.with(LAYERS, layers + 1);
-            }
-
-            if (faceCount(state) < 6) {
-                Direction want = requestedFace(state, ctx);
-                if (want != null && !state.get(prop(want))) {
-                    return state.with(prop(want), true);
-                }
-            }
-        }
-
-        return state;
     }
 
     @Override

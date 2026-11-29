@@ -1,5 +1,6 @@
 package com.oliver.erydon.block;
 
+import com.oliver.erydon.util.BlockStateTagHelper;
 import net.minecraft.block.*;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.FluidState;
@@ -28,7 +29,7 @@ import net.minecraft.world.WorldView;
 
 import java.util.stream.IntStream;
 
-public class LayerBlock extends Block implements Waterloggable {
+public class LayerBlock extends Block implements StackableLayer {
     public static final IntProperty LAYERS = IntProperty.of("layers", 1, 8);
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     // When true, the stack is anchored to the top of the block space (ceiling-oriented)
@@ -99,7 +100,9 @@ public class LayerBlock extends Block implements Waterloggable {
 
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext context) {
-        if (context.getPlayer() != null && context.getPlayer().isSneaking()) return false;
+        if (context.getPlayer() != null && context.getPlayer().isSneaking()) {
+            return StackableLayer.canThickenClickedLayer(state, context);
+        }
         int layers = state.get(LAYERS);
         if (layers < 8 && context.getStack().getItem() instanceof BlockItem blockItem && blockItem.getBlock() == this) {
             Direction side = context.getSide();
@@ -140,7 +143,7 @@ public class LayerBlock extends Block implements Waterloggable {
             top = localY > 0.5d;
         }
 
-        return this.getDefaultState().with(WATERLOGGED, water).with(TOP, top);
+        return BlockStateTagHelper.applyBlockStateTag(getDefaultState().with(WATERLOGGED, water).with(TOP, top), ctx.getStack());
     }
 
     @Override

@@ -57,7 +57,6 @@ public final class CopingPlacementLaunchProbe implements PreLaunchEntrypoint {
                 block.getStateManager().getStates().forEach(BlockState::initShapeCache);
             }
             ImpermeableDripLaunchChecks.run();
-            LayerPlacementLaunchChecks.run();
             com.oliver.erydon.client.model.SlopeShapeLaunchChecks.run();
             CornicePlacementLaunchChecks.run();
             com.oliver.erydon.client.model.CorniceOuterCornerLaunchChecks.run();
@@ -178,6 +177,8 @@ public final class CopingPlacementLaunchProbe implements PreLaunchEntrypoint {
             CorniceAssemblyBreakLaunchChecks.run();
             com.oliver.erydon.client.model.CorniceAssemblyRenderingLaunchChecks.run();
             com.oliver.erydon.command.CorniceAssemblySwapLaunchChecks.run();
+            // Layer fixtures use real ERYDON IDs to exercise picked items, after catalogue checks have finished.
+            LayerPlacementLaunchChecks.run();
             System.exit(0);
         } catch (Throwable failure) { failure.printStackTrace(); System.exit(1); }
     }

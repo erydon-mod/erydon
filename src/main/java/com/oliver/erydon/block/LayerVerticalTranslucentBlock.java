@@ -1,5 +1,6 @@
 package com.oliver.erydon.block;
 
+import com.oliver.erydon.util.BlockStateTagHelper;
 import net.minecraft.block.*;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.FluidState;
@@ -25,7 +26,7 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 
-public class LayerVerticalTranslucentBlock extends Block implements Waterloggable {
+public class LayerVerticalTranslucentBlock extends Block implements StackableLayer {
     public static final IntProperty LAYERS = Properties.LAYERS;               // 1..8
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
@@ -82,7 +83,9 @@ public class LayerVerticalTranslucentBlock extends Block implements Waterloggabl
 
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext ctx) {
-        if (ctx.getPlayer() != null && ctx.getPlayer().isSneaking()) return false;
+        if (ctx.getPlayer() != null && ctx.getPlayer().isSneaking()) {
+            return StackableLayer.canThickenClickedLayer(state, ctx);
+        }
         ItemStack stack = ctx.getStack();
         if (!stack.isOf(this.asItem())) return false;
         if (state.get(LAYERS) >= 8) return false;
@@ -117,10 +120,11 @@ public class LayerVerticalTranslucentBlock extends Block implements Waterloggabl
                 ? side.getOpposite()
                 : (ctx.getPlayer() != null ? ctx.getPlayer().getHorizontalFacing() : Direction.NORTH);
 
-        return this.getDefaultState()
+        BlockState placed = getDefaultState()
                 .with(FACING, facing)
                 .with(LAYERS, 1)
                 .with(WATERLOGGED, fluid.getFluid() == Fluids.WATER);
+        return BlockStateTagHelper.applyBlockStateTag(placed, ctx.getStack());
     }
 
 

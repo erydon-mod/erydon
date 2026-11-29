@@ -5,7 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.oliver.erydon.item.PickedBlockProperties;
 import com.oliver.erydon.block.ClusterRebuildableBlock;
-import com.oliver.erydon.block.LayerMultifaceBlock;
+import com.oliver.erydon.block.StackableLayer;
 import com.oliver.erydon.util.BlockStateTagHelper;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -35,11 +35,10 @@ public abstract class BlockItemMixin {
     }
 
     @Inject(method = "placeFromNbt", at = @At("HEAD"), cancellable = true)
-    private void erydon$preserveMultifacePlacement(BlockPos pos, World world, ItemStack stack,
-                                                  BlockState state, CallbackInfoReturnable<BlockState> cir) {
-        // Picked/Axiom palette stacks can carry faces and layers=1. Applying these
-        // after placement would undo the surface/thickness selected by the click.
-        if (state.getBlock() instanceof LayerMultifaceBlock) cir.setReturnValue(state);
+    private void erydon$preserveLayerPlacement(BlockPos pos, World world, ItemStack stack,
+                                              BlockState state, CallbackInfoReturnable<BlockState> cir) {
+        // Layers already apply copied settings to fresh placements. Reapplying them here would undo an edit.
+        if (state.getBlock() instanceof StackableLayer) cir.setReturnValue(state);
     }
 
     @Inject(method = "postPlacement", at = @At("TAIL"))
@@ -56,8 +55,7 @@ public abstract class BlockItemMixin {
         }
 
         BlockState current = world.getBlockState(pos);
-        // Multiface placement deliberately follows the clicked surface and supports stacking.
-        if (current.getBlock() instanceof LayerMultifaceBlock) return;
+        if (current.getBlock() instanceof StackableLayer) return;
         Identifier blockId = Registries.BLOCK.getId(current.getBlock());
         if (!Erydon.MOD_ID.equals(blockId.getNamespace())) {
             return;

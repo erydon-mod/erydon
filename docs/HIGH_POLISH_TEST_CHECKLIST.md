@@ -22,9 +22,10 @@ JAR was produced.
   90/180/270 degrees, then mirror along each horizontal axis. Include in-place
   overlapping edits, mixed arch materials, open windows and two-way glass.
   Check left/right pieces, undo/redo, further placement and recalc.
-- Overlay multiface layers: place against each of six solid faces, including
-  edge/corner hits. Crouch-click with the same item to thicken up to eight
-  layers; repeat using a picked/Axiom-palette stack and a waterlogged sample.
+- On ordinary and overlay multiface layers, sneak-right-click a face, edge or
+  centre handle with the same item to thicken all covered faces by one eighth.
+  At thicknesses one through eight, right-click normally to add a missing face.
+  Repeat with a copied Axiom stack and a waterlogged layer.
 - Inlay slopes: join standard, shallow, steep and vertical hypotenuses where
   their physical edges meet, including a continuation one block up/down.
   Check straight/corner and inverted variants; separate edges must keep a border.
