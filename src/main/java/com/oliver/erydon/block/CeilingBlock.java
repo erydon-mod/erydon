@@ -5,11 +5,9 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.block.Waterloggable;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.item.ItemStack;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.EnumProperty;
@@ -29,7 +27,6 @@ import net.minecraft.world.WorldView;
 
 import java.util.ArrayDeque;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 
 public class CeilingBlock extends Block implements Waterloggable, ClusterRebuildableBlock, ConfigurableLuminance {
@@ -139,27 +136,18 @@ public class CeilingBlock extends Block implements Waterloggable, ClusterRebuild
     }
 
     @Override
-    public void onPlaced(World world, BlockPos pos, BlockState state, LivingEntity placer, ItemStack itemStack) {
-        super.onPlaced(world, pos, state, placer, itemStack);
-        if (world.isClient) {
-            return;
-        }
+    public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        if (world.isClient || oldState.isOf(this)) return;
 
         refreshCeilingAt(world, pos);
-        refreshNearbyCeilings(world, pos);
+        if (!(oldState.getBlock() instanceof CeilingBlock)) refreshNearbyCeilings(world, pos);
     }
 
     @Override
     public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (!world.isClient) {
-            if (state.getBlock() instanceof CeilingBlock) {
-                refreshNearbyCeilings(world, pos);
-            }
-
-            if (newState.getBlock() instanceof CeilingBlock) {
-                refreshCeilingAt(world, pos);
-                refreshNearbyCeilings(world, pos);
-            }
+        if (!world.isClient && !(newState.getBlock() instanceof CeilingBlock)) {
+            refreshNearbyCeilings(world, pos);
         }
 
         super.onStateReplaced(state, world, pos, newState, moved);
@@ -344,41 +332,19 @@ public class CeilingBlock extends Block implements Waterloggable, ClusterRebuild
     }
 
     private BlockState resolveAttachments(BlockState state, BlockView world, BlockPos pos) {
-        boolean northWall = isWall(world, pos, Direction.NORTH);
-        boolean eastWall = isWall(world, pos, Direction.EAST);
-        boolean southWall = isWall(world, pos, Direction.SOUTH);
-        boolean westWall = isWall(world, pos, Direction.WEST);
+        boolean north = isCeiling(world, pos.north());
+        boolean east = isCeiling(world, pos.east());
+        boolean south = isCeiling(world, pos.south());
+        boolean west = isCeiling(world, pos.west());
 
-        boolean outerNe = hasOuterCorner(world, pos, Direction.NORTH, Direction.EAST, northWall, eastWall);
-        boolean outerSe = hasOuterCorner(world, pos, Direction.SOUTH, Direction.EAST, southWall, eastWall);
-        boolean outerSw = hasOuterCorner(world, pos, Direction.SOUTH, Direction.WEST, southWall, westWall);
-        boolean outerNw = hasOuterCorner(world, pos, Direction.NORTH, Direction.WEST, northWall, westWall);
-
-        int mask = 0;
-        if (northWall) {
-            mask |= NORTH_WALL_MASK;
-        }
-        if (eastWall) {
-            mask |= EAST_WALL_MASK;
-        }
-        if (southWall) {
-            mask |= SOUTH_WALL_MASK;
-        }
-        if (westWall) {
-            mask |= WEST_WALL_MASK;
-        }
-        if (outerNe) {
-            mask |= OUTER_NE_MASK;
-        }
-        if (outerSe) {
-            mask |= OUTER_SE_MASK;
-        }
-        if (outerSw) {
-            mask |= OUTER_SW_MASK;
-        }
-        if (outerNw) {
-            mask |= OUTER_NW_MASK;
-        }
+        int mask = (north ? 0 : NORTH_WALL_MASK) | (east ? 0 : EAST_WALL_MASK)
+                | (south ? 0 : SOUTH_WALL_MASK) | (west ? 0 : WEST_WALL_MASK);
+        // Two exposed straight mouldings already meet. Only a recess between two
+        // adjoining panels needs a separate corner piece to join their runs.
+        if (north && east && !isCeiling(world, pos.north().east())) mask |= OUTER_NE_MASK;
+        if (east && south && !isCeiling(world, pos.south().east())) mask |= OUTER_SE_MASK;
+        if (south && west && !isCeiling(world, pos.south().west())) mask |= OUTER_SW_MASK;
+        if (west && north && !isCeiling(world, pos.north().west())) mask |= OUTER_NW_MASK;
 
         return state.with(UNUSED, CeilingHiddenState.fromMask(mask));
     }
@@ -401,7 +367,7 @@ public class CeilingBlock extends Block implements Waterloggable, ClusterRebuild
 
         for (BlockPos pos : component) {
             BlockState state = world.getBlockState(pos);
-            if (state.isOf(this) && !state.canPlaceAt(world, pos)) {
+            if (state.getBlock() instanceof CeilingBlock && !state.canPlaceAt(world, pos)) {
                 world.setBlockState(pos, net.minecraft.block.Blocks.AIR.getDefaultState(),
                         ClusterRecalcSafety.updateFlags(Block.NOTIFY_ALL));
             }
@@ -413,36 +379,8 @@ public class CeilingBlock extends Block implements Waterloggable, ClusterRebuild
         return new ClusterRecalcResult(component, true);
     }
 
-    private static boolean isWall(BlockView world, BlockPos pos, Direction direction) {
-        BlockPos wallPos = pos.offset(direction);
-        BlockState wallState = world.getBlockState(wallPos);
-        return wallState.isSideSolidFullSquare(world, wallPos, direction.getOpposite());
-    }
-
-    private static boolean hasOuterCorner(BlockView world, BlockPos pos, Direction first, Direction second,
-                                          boolean firstWall, boolean secondWall) {
-        if (firstWall && secondWall && !hasFilledCorner(world, pos, first, second)) {
-            return true;
-        }
-
-        if (firstWall || secondWall || !hasFilledCorner(world, pos, first, second)) {
-            return false;
-        }
-
-        return hasCorniceRun(world, pos.offset(first), second)
-                && hasCorniceRun(world, pos.offset(second), first);
-    }
-
-    private static boolean hasCorniceRun(BlockView world, BlockPos pos, Direction wallDirection) {
-        BlockState state = world.getBlockState(pos);
-        return state.getBlock() instanceof CeilingBlock && isWall(world, pos, wallDirection);
-    }
-
-    private static boolean hasFilledCorner(BlockView world, BlockPos pos, Direction first, Direction second) {
-        BlockPos cornerPos = pos.offset(first).offset(second);
-        BlockState cornerState = world.getBlockState(cornerPos);
-        return cornerState.isSideSolidFullSquare(world, cornerPos, first.getOpposite())
-                && cornerState.isSideSolidFullSquare(world, cornerPos, second.getOpposite());
+    private static boolean isCeiling(BlockView world, BlockPos pos) {
+        return ClusterRecalcSafety.getBlockState(world, pos).getBlock() instanceof CeilingBlock;
     }
 
     private Set<BlockPos> collectPlanarComponent(WorldAccess world, BlockPos seed) {
@@ -460,9 +398,9 @@ public class CeilingBlock extends Block implements Waterloggable, ClusterRebuild
 
         while (!queue.isEmpty()) {
             BlockPos pos = queue.removeFirst();
-            for (BlockPos neighbor : planarNeighbours(pos)) {
-                if (component.contains(neighbor)
-                        || !ClusterRecalcSafety.getBlockState(world, neighbor).isOf(this)) {
+            for (Direction direction : Direction.Type.HORIZONTAL) {
+                BlockPos neighbor = pos.offset(direction);
+                if (component.contains(neighbor) || !isCeiling(world, neighbor)) {
                     continue;
                 }
                 if (!ClusterRecalcSafety.claim(neighbor)) {
@@ -474,19 +412,6 @@ public class CeilingBlock extends Block implements Waterloggable, ClusterRebuild
         }
 
         return component;
-    }
-
-    private static List<BlockPos> planarNeighbours(BlockPos pos) {
-        return List.of(
-                pos.north(),
-                pos.east(),
-                pos.south(),
-                pos.west(),
-                pos.north().east(),
-                pos.east().south(),
-                pos.south().west(),
-                pos.west().north()
-        );
     }
 
     private static void refreshNearbyCeilings(WorldAccess world, BlockPos pos) {

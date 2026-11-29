@@ -28,6 +28,7 @@ public final class CornicePlacementLaunchChecks {
     private CornicePlacementLaunchChecks() { }
 
     public static void run() throws Exception {
+        CeilingPerimeterLaunchChecks.run();
         int placements = 0, selected = 0, transforms = 0;
         var rayEntity = new net.minecraft.entity.MarkerEntity(net.minecraft.entity.EntityType.MARKER, null);
         String[] styles = {"modern", "georgian", "byzantine", "gothic"};
