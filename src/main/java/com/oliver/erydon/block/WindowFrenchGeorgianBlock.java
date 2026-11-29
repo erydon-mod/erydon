@@ -91,14 +91,6 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         CLOSED_LOWER_SINGLE,
         CLOSED_UPPER_SINGLE,
 
-        CLOSED_LOWER_MULTI_LH,
-        CLOSED_LOWER_MULTI_MID,
-        CLOSED_LOWER_MULTI_RH,
-
-        CLOSED_UPPER_MULTI_LH,
-        CLOSED_UPPER_MULTI_MID,
-        CLOSED_UPPER_MULTI_RH,
-
         OPEN_LOWER_SINGLE_LH,
         OPEN_LOWER_SINGLE_RH,
 
@@ -118,13 +110,11 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         MOVING_RAIL_RH,
         CLOSED_BOTTOM_RAIL,
         CORNER_POST,
-        CORNER_FANLIGHT,
-        CORNER_FANLIGHT_SINGLE_LH,
-        CORNER_FANLIGHT_SINGLE_RH
+        CORNER_FANLIGHT
     }
 
     private static final EnumMap<ShapeKey, VoxelShape[]> SHAPES = new EnumMap<>(ShapeKey.class);
-    private static final VoxelShape[] OPEN_CORNER_SHAPES = new VoxelShape[128];
+    private static final VoxelShape[] OPEN_CORNER_SHAPES = new VoxelShape[64];
     // Material-independent, immutable shapes are populated once as vanilla initializes states.
     private static final VoxelShape[] SASH_BOTTOM_SHAPES = new VoxelShape[192];
     private static final VoxelShape[] CLOSED_BOTTOM_SHAPES = new VoxelShape[96];
@@ -132,14 +122,6 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
     static {
         register(ShapeKey.CLOSED_LOWER_SINGLE, makeClosedLowerSingleShape());
         register(ShapeKey.CLOSED_UPPER_SINGLE, makeClosedUpperSingleShape());
-
-        register(ShapeKey.CLOSED_LOWER_MULTI_LH, makeClosedLowerMultiLhShape());
-        register(ShapeKey.CLOSED_LOWER_MULTI_MID, makeClosedLowerMultiMidShape());
-        register(ShapeKey.CLOSED_LOWER_MULTI_RH, makeClosedLowerMultiRhShape());
-
-        register(ShapeKey.CLOSED_UPPER_MULTI_LH, makeClosedUpperMultiLhShape());
-        register(ShapeKey.CLOSED_UPPER_MULTI_MID, makeClosedUpperMultiMidShape());
-        register(ShapeKey.CLOSED_UPPER_MULTI_RH, makeClosedUpperMultiRhShape());
 
         register(ShapeKey.OPEN_LOWER_SINGLE_LH, makeOpenLowerSingleLhShape());
         register(ShapeKey.OPEN_LOWER_SINGLE_RH, makeOpenLowerSingleRhShape());
@@ -167,17 +149,13 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         register(ShapeKey.CORNER_POST, VoxelShapes.cuboid(0, 0, 0, 3 / 16.0, 1, 3 / 16.0));
         VoxelShape fanlight = VoxelShapes.cuboid(0, 4.846 / 16, 0, 1, 1, 3 / 16.0);
         register(ShapeKey.CORNER_FANLIGHT, fanlight);
-        register(ShapeKey.CORNER_FANLIGHT_SINGLE_LH, VoxelShapes.combine(fanlight,
-                VoxelShapes.cuboid(0, 0, 0, 1.5 / 16, 14.5 / 16, 3 / 16.0), BooleanBiFunction.OR));
-        register(ShapeKey.CORNER_FANLIGHT_SINGLE_RH, VoxelShapes.combine(fanlight,
-                VoxelShapes.cuboid(14.5 / 16, 0, 0, 1, 14.5 / 16, 3 / 16.0), BooleanBiFunction.OR));
-        for (int kind = 0; kind < 4; kind++) {
+        for (boolean upper : new boolean[]{false, true}) {
             for (Direction facing : Direction.Type.HORIZONTAL) {
                 for (Corner corner : new Corner[]{Corner.LEFT, Corner.RIGHT}) {
                     for (boolean sill : new boolean[]{false, true}) {
                         for (SillSide side : new SillSide[]{SillSide.OUTWARD, SillSide.INWARD}) {
-                            OPEN_CORNER_SHAPES[openCornerShapeIndex(kind, facing, corner, sill, side)] =
-                                    makeOpenCornerShape(kind, facing, corner, sill, side);
+                            OPEN_CORNER_SHAPES[openCornerShapeIndex(upper, facing, corner, sill, side)] =
+                                    makeOpenCornerShape(upper, facing, corner, sill, side);
                         }
                     }
                 }
@@ -551,10 +529,8 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
 
     private VoxelShape windowBaseShape(BlockState state) {
         if (state.get(OPEN) && state.get(CORNER) != Corner.NONE) {
-            Piece piece = state.get(PIECE);
-            int kind = piece.single() == Piece.LOWER_SINGLE ? 0
-                    : piece != Piece.UPPER_SINGLE ? 1 : state.get(HINGE) == DoorHinge.LEFT ? 2 : 3;
-            return OPEN_CORNER_SHAPES[openCornerShapeIndex(kind, state.get(FACING), state.get(CORNER),
+            boolean upper = state.get(PIECE).single() == Piece.UPPER_SINGLE;
+            return OPEN_CORNER_SHAPES[openCornerShapeIndex(upper, state.get(FACING), state.get(CORNER),
                     hasSill(state), state.get(SILL_SIDE))];
         }
         VoxelShape shape = getWindowFaceShape(state, state.get(FACING), primaryPiece(state),
@@ -572,21 +548,19 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         return state.get(SILL) && state.get(SILL_SIDE) != SillSide.NONE;
     }
 
-    private static int openCornerShapeIndex(int kind, Direction facing, Corner corner, boolean sill, SillSide side) {
-        return ((((kind * 4 + facingIndex(facing)) * 2 + (corner == Corner.RIGHT ? 1 : 0)) * 2)
+    private static int openCornerShapeIndex(boolean upper, Direction facing, Corner corner, boolean sill, SillSide side) {
+        return (((((upper ? 4 : 0) + facingIndex(facing)) * 2 + (corner == Corner.RIGHT ? 1 : 0)) * 2)
                 + (sill ? 1 : 0)) * 2 + (side == SillSide.INWARD ? 1 : 0);
     }
 
-    private static VoxelShape makeOpenCornerShape(int kind, Direction facing, Corner corner, boolean sill, SillSide side) {
+    private static VoxelShape makeOpenCornerShape(boolean upper, Direction facing, Corner corner, boolean sill, SillSide side) {
         Direction secondary = corner.secondaryFacing(facing);
         Direction postFacing = corner == Corner.RIGHT ? facing.rotateYClockwise() : facing;
         VoxelShape shape = SHAPES.get(ShapeKey.CORNER_POST)[facingIndex(postFacing)];
-        if (kind != 0) {
-            ShapeKey first = kind == 2 ? ShapeKey.CORNER_FANLIGHT_SINGLE_LH
-                    : kind == 3 ? ShapeKey.CORNER_FANLIGHT_SINGLE_RH : ShapeKey.CORNER_FANLIGHT;
-            shape = VoxelShapes.combine(shape, SHAPES.get(first)[facingIndex(facing)], BooleanBiFunction.OR);
-            shape = VoxelShapes.combine(shape, SHAPES.get(ShapeKey.CORNER_FANLIGHT)[facingIndex(secondary)],
-                    BooleanBiFunction.OR);
+        if (upper) {
+            VoxelShape[] fanlights = SHAPES.get(ShapeKey.CORNER_FANLIGHT);
+            shape = VoxelShapes.combine(shape, fanlights[facingIndex(facing)], BooleanBiFunction.OR);
+            shape = VoxelShapes.combine(shape, fanlights[facingIndex(secondary)], BooleanBiFunction.OR);
         }
         if (sill) {
             VoxelShape[] sills = SHAPES.get(side == SillSide.INWARD ? ShapeKey.SILL_INWARD : ShapeKey.SILL);
@@ -619,18 +593,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
     private ShapeKey shapeKeyForState(boolean open, Piece piece, DoorHinge hinge) {
 
         if (!open) {
-            return switch (piece) {
-                case UPPER_SINGLE -> ShapeKey.CLOSED_UPPER_SINGLE;
-                case LOWER_SINGLE -> ShapeKey.CLOSED_LOWER_SINGLE;
-
-                case UPPER_MULTI_LH -> ShapeKey.CLOSED_UPPER_MULTI_LH;
-                case UPPER_MULTI_MID -> ShapeKey.CLOSED_UPPER_MULTI_MID;
-                case UPPER_MULTI_RH -> ShapeKey.CLOSED_UPPER_MULTI_RH;
-
-                case LOWER_MULTI_LH -> ShapeKey.CLOSED_LOWER_MULTI_LH;
-                case LOWER_MULTI_MID -> ShapeKey.CLOSED_LOWER_MULTI_MID;
-                case LOWER_MULTI_RH -> ShapeKey.CLOSED_LOWER_MULTI_RH;
-            };
+            return piece.single() == Piece.UPPER_SINGLE ? ShapeKey.CLOSED_UPPER_SINGLE : ShapeKey.CLOSED_LOWER_SINGLE;
         }
 
         return switch (piece) {
@@ -670,19 +633,9 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         if (component == null) component = collectPlaneComponent(world, seed, facing);
         if (component.isEmpty() || ClusterRecalcSafety.unsafeResult(component) != null) return;
 
-        // Corners retain their authored end pieces and the existing rectangle layout.
-        // Preflight that path before changing any straight columns.
-        List<Rect> cornerRects = List.of();
-        for (BlockPos pos : component) {
-            if (world.getBlockState(pos).get(CORNER) != Corner.NONE) {
-                cornerRects = partitionComponent(world, seed, facing, component).rects;
-                break;
-            }
+        for (Rect column : partitionColumns(component, facing)) {
+            applyColumnLayout(world, column, component);
         }
-        if (ClusterRecalcSafety.unsafeResult(component) != null) return;
-
-        for (Rect column : partitionColumns(component, facing)) applyRectLayout(world, column, false, component);
-        for (Rect rect : cornerRects) applyRectLayout(world, rect, true, component);
     }
 
     /** Independent vertical runs avoid wide fanlights and artificial tops in ragged clusters. */
@@ -765,280 +718,33 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
                 .with(CORNER, corner);
     }
 
-    private void applyRectLayout(World world, Rect rect, boolean cornersOnly, Set<BlockPos> component) {
-        BlockState seedState = world.getBlockState(rect.bottomLeft);
-        if (!seedState.isOf(this)) return;
-
-        boolean open = seedState.get(OPEN);
-        WindowArchBlock.Glass glass = seedState.get(GLASS);
-        DoorHinge hinge = seedState.get(HINGE);
-
-        int w = rect.width;
-        int h = rect.height;
-
-        for (int dy = 0; dy < h; dy++) {
-            int y = rect.bottomLeft.getY() + dy;
-            boolean isBottom = dy == 0;
-            boolean isTop = dy == (h - 1);
-
-            for (int dx = 0; dx < w; dx++) {
-                BlockPos p = rect.bottomLeft.offset(rect.rightDir, dx).withY(y);
-
-                BlockState s = world.getBlockState(p);
-                if (!s.isOf(this) || !occupiesFacing(s, rect.facing)) continue;
-                if ((s.get(CORNER) != Corner.NONE) != cornersOnly) continue;
-                Piece piece = computePiece(w, isTop, dx);
-                if (!cornersOnly) {
-                    boolean left = component.contains(p.offset(rect.rightDir.getOpposite()));
-                    boolean right = component.contains(p.offset(rect.rightDir));
-                    // Preserve each column's own top, but retain row-end information
-                    // so only the outside columns carry a swung-open pane.
-                    piece = computePiece(left || right ? 3 : 1, isTop, left ? (right ? 1 : 2) : 0);
-                }
-
-                BlockState ns = s
-                        .with(OPEN, open)
-                        .with(GLASS, glass);
-                if (rect.facing == s.get(FACING)) {
-                    ns = ns.with(HINGE, hinge).with(PIECE, piece).with(SILL, isBottom);
-                }
-
-                if (!Objects.equals(ns, s)) {
-                    world.setBlockState(p, ns, ClusterRecalcSafety.updateFlags(Block.NOTIFY_ALL));
-                }
+    private void applyColumnLayout(World world, Rect column, Set<BlockPos> component) {
+        BlockState bottom = world.getBlockState(column.bottomLeft);
+        for (int row = 0; row < column.height; row++) {
+            BlockPos pos = column.bottomLeft.up(row);
+            BlockState state = world.getBlockState(pos);
+            if (!state.isOf(this) || !occupiesFacing(state, column.facing)) continue;
+            BlockState next = state.with(OPEN, bottom.get(OPEN)).with(GLASS, bottom.get(GLASS));
+            if (column.facing == state.get(FACING)) {
+                // Height follows this column, including at a turn. The actual neighbours
+                // on each row determine which opening leaves belong at the outer edges.
+                boolean left = component.contains(pos.offset(column.rightDir.getOpposite()));
+                boolean right = component.contains(pos.offset(column.rightDir));
+                Piece piece = rowPiece(row == column.height - 1, left, right);
+                next = next.with(PIECE, piece).with(SILL, row == 0).with(HINGE, bottom.get(HINGE));
             }
+            if (next != state) world.setBlockState(pos, next, ClusterRecalcSafety.updateFlags(Block.NOTIFY_ALL));
         }
     }
 
-    private Piece computePiece(int width, boolean isTop, int col) {
-        if (width == 1) {
-            return isTop ? Piece.UPPER_SINGLE : Piece.LOWER_SINGLE;
-        }
-
-        boolean leftEdge  = (col == 0);
-        boolean rightEdge = (col == width - 1);
-
-        if (isTop) {
-            if (leftEdge)  return Piece.UPPER_MULTI_RH;   // swapped
-            if (rightEdge) return Piece.UPPER_MULTI_LH;   // swapped
-            return Piece.UPPER_MULTI_MID;
-        }
-
-        if (leftEdge)  return Piece.LOWER_MULTI_RH;       // swapped
-        if (rightEdge) return Piece.LOWER_MULTI_LH;       // swapped
-        return Piece.LOWER_MULTI_MID;
+    private static Piece rowPiece(boolean top, boolean left, boolean right) {
+        if (!left && !right) return top ? Piece.UPPER_SINGLE : Piece.LOWER_SINGLE;
+        if (!left) return top ? Piece.UPPER_MULTI_RH : Piece.LOWER_MULTI_RH;
+        if (!right) return top ? Piece.UPPER_MULTI_LH : Piece.LOWER_MULTI_LH;
+        return top ? Piece.UPPER_MULTI_MID : Piece.LOWER_MULTI_MID;
     }
 
     
-
-    private ClusterPartition partitionFromComponent(Set<BlockPos> component, Direction facing) {
-        if (component.isEmpty()) return new ClusterPartition(List.of(), facing);
-
-        Direction rightDir = facing.rotateYClockwise();
-
-        int dx = rightDir.getOffsetX();
-        int dz = rightDir.getOffsetZ();
-
-        int fx = facing.getOffsetX();
-        int fz = facing.getOffsetZ();
-
-        int minY    = Integer.MAX_VALUE;
-        int maxY    = Integer.MIN_VALUE;
-        int minCol  = Integer.MAX_VALUE;
-        int maxCol  = Integer.MIN_VALUE;
-        Integer dep = null;
-
-        for (BlockPos p : component) {
-            minY = Math.min(minY, p.getY());
-            maxY = Math.max(maxY, p.getY());
-
-            int col = (p.getX() * dx) + (p.getZ() * dz);
-            minCol = Math.min(minCol, col);
-            maxCol = Math.max(maxCol, col);
-
-            int d = (p.getX() * fx) + (p.getZ() * fz);
-            if (dep == null) dep = d;
-        }
-
-        if (dep == null) return new ClusterPartition(List.of(), facing);
-
-        java.util.Map<Long, BlockPos> grid = new java.util.HashMap<>();
-        for (BlockPos p : component) {
-            int row = p.getY() - minY;
-            int col = ((p.getX() * dx) + (p.getZ() * dz)) - minCol;
-            long key = (((long) row) << 32) ^ (col & 0xffffffffL);
-            grid.put(key, p);
-        }
-
-        int rows = (maxY - minY) + 1;
-        int cols = (maxCol - minCol) + 1;
-
-        boolean[][] present = new boolean[rows][cols];
-        for (int r = 0; r < rows; r++) {
-            for (int c = 0; c < cols; c++) {
-                long key = (((long) r) << 32) ^ (c & 0xffffffffL);
-                present[r][c] = grid.containsKey(key);
-            }
-        }
-
-        java.util.List<Rect> rects = partitionRects(present, grid, minY, minCol, rightDir, facing, dep);
-        return new ClusterPartition(rects, facing);
-    }
-
-    private static java.util.List<Rect> partitionRects(boolean[][] present,
-                                                       java.util.Map<Long, BlockPos> grid,
-                                                       int minY,
-                                                       int minCol,
-                                                       Direction rightDir,
-                                                       Direction facing,
-                                                       Integer dep) {
-
-        int rows = present.length;
-        int cols = (rows == 0) ? 0 : present[0].length;
-
-        boolean[][] used = new boolean[rows][cols];
-        java.util.List<Rect> rects = new java.util.ArrayList<>();
-
-        for (int r = 0; r < rows; r++) {
-            for (int c = 0; c < cols; c++) {
-                if (!present[r][c] || used[r][c]) continue;
-
-                int w = 0;
-                while (c + w < cols && present[r][c + w] && !used[r][c + w]) {
-                    w++;
-                }
-
-                int h = 1;
-                outer:
-                while (r + h < rows) {
-                    for (int cc = 0; cc < w; cc++) {
-                        if (!present[r + h][c + cc] || used[r + h][c + cc]) {
-                            break outer;
-                        }
-                    }
-                    h++;
-                }
-
-                for (int rr = 0; rr < h; rr++) {
-                    for (int cc = 0; cc < w; cc++) {
-                        used[r + rr][c + cc] = true;
-                    }
-                }
-
-                long key = (((long) r) << 32) ^ (c & 0xffffffffL);
-                BlockPos bottomLeft = grid.get(key);
-                if (bottomLeft != null) {
-                    rects.add(new Rect(bottomLeft, w, h, facing));
-                }
-            }
-        }
-        return rects;
-    }
-
-
-
-private ClusterPartition partitionComponent(World world, BlockPos seed, Direction facing,
-                                            Set<BlockPos> discoveredComponent) {
-        BlockState seedState = world.getBlockState(seed);
-        if (!seedState.isOf(this) || !occupiesFacing(seedState, facing)) {
-            return new ClusterPartition(List.of(), facing);
-        }
-        Direction rightDir = facing.rotateYClockwise();
-
-        Set<BlockPos> component = discoveredComponent == null
-                ? collectPlaneComponent(world, seed, facing)
-                : discoveredComponent;
-        if (component.isEmpty()) {
-            return new ClusterPartition(List.of(), facing);
-        }
-
-        // Project to a 2D grid using dot-product coords (same approach as SurroundBlock)
-        int dx = rightDir.getOffsetX();
-        int dz = rightDir.getOffsetZ();
-
-        int fx = facing.getOffsetX();
-        int fz = facing.getOffsetZ();
-
-        int minY    = Integer.MAX_VALUE;
-        int maxY    = Integer.MIN_VALUE;
-        int minCol  = Integer.MAX_VALUE;
-        int maxCol  = Integer.MIN_VALUE;
-        Integer dep = null;
-
-        for (BlockPos p : component) {
-            minY = Math.min(minY, p.getY());
-            maxY = Math.max(maxY, p.getY());
-
-            int col = (p.getX() * dx) + (p.getZ() * dz);
-            minCol = Math.min(minCol, col);
-            maxCol = Math.max(maxCol, col);
-
-            int d = (p.getX() * fx) + (p.getZ() * fz);
-            if (dep == null) dep = d;
-            else if (!dep.equals(d)) {
-                // Non-planar component: fail safe (treat each block as its own cluster)
-                List<Rect> singles = new ArrayList<>();
-                for (BlockPos q : component) singles.add(new Rect(q, 1, 1, facing));
-                return new ClusterPartition(singles, facing);
-            }
-        }
-
-        int width  = (maxCol - minCol) + 1;
-        int height = (maxY   - minY)   + 1;
-
-        ClusterRecalcSafety.requireLayoutArea((long) width * height);
-        if (ClusterRecalcSafety.unsafeResult(component) != null) {
-            return new ClusterPartition(List.of(), facing);
-        }
-
-        BlockPos[][] grid   = new BlockPos[height][width];
-        boolean[][] filled  = new boolean[height][width];
-        boolean[][] used    = new boolean[height][width];
-
-        for (BlockPos p : component) {
-            int col = (p.getX() * dx) + (p.getZ() * dz);
-            int x   = col - minCol;
-            int y   = p.getY() - minY;   // y=0 is bottom row
-
-            if (x < 0 || x >= width || y < 0 || y >= height) continue;
-
-            filled[y][x] = true;
-            grid[y][x]   = p;
-        }
-
-        List<Rect> rects = new ArrayList<>();
-
-        // Greedy rectangle packing: guarantees vertical growth works
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                if (!filled[y][x] || used[y][x]) continue;
-
-                int w = 0;
-                while (x + w < width && filled[y][x + w] && !used[y][x + w]) w++;
-
-                int h = 1;
-                outer:
-                while (y + h < height) {
-                    for (int xx = 0; xx < w; xx++) {
-                        if (!filled[y + h][x + xx] || used[y + h][x + xx]) break outer;
-                    }
-                    h++;
-                }
-
-                for (int yy = 0; yy < h; yy++) {
-                    for (int xx = 0; xx < w; xx++) {
-                        used[y + yy][x + xx] = true;
-                    }
-                }
-
-                BlockPos bottomLeft = grid[y][x];
-                rects.add(new Rect(bottomLeft, w, h, facing));
-            }
-        }
-
-        return new ClusterPartition(rects, facing);
-    }
-
 
     private Set<BlockPos> collectPlaneComponent(World world, BlockPos start, Direction facing) {
         return collectPlaneComponentWithLock(world, start, facing, false);
@@ -1186,88 +892,6 @@ private ClusterPartition partitionComponent(World world, BlockPos seed, Directio
         };
     }
 
-    private static BlockPos pickBottomLeft(Set<BlockPos> positions, Direction rightDir) {
-        BlockPos best = null;
-        int bestY = Integer.MAX_VALUE;
-        int bestU = Integer.MAX_VALUE;
-
-        for (BlockPos p : positions) {
-            int y = p.getY();
-            int u = axisCoord(p, rightDir);
-            if (y < bestY || (y == bestY && u < bestU)) {
-                best = p;
-                bestY = y;
-                bestU = u;
-            }
-        }
-        return best;
-    }
-
-    private static Rect growMaxRect(BlockPos bottomLeft, Set<BlockPos> available, Direction facing, Direction rightDir) {
-        int maxW = 0;
-        while (available.contains(bottomLeft.offset(rightDir, maxW))) {
-            maxW++;
-        }
-        if (maxW <= 0) maxW = 1;
-
-        int bestW = 1;
-        int bestH = 1;
-        int bestArea = 1;
-
-        for (int w = maxW; w >= 1; w--) {
-            int h = 1;
-            while (nextRowFilled(bottomLeft, available, rightDir, w, h)) {
-                h++;
-            }
-            h = Math.max(1, h - 1);
-
-            int area = w * h;
-            if (area > bestArea || (area == bestArea && w > bestW)) {
-                bestArea = area;
-                bestW = w;
-                bestH = h;
-            }
-        }
-
-        return new Rect(bottomLeft, bestW, bestH, facing);
-    }
-
-    private static boolean nextRowFilled(BlockPos bottomLeft, Set<BlockPos> available, Direction rightDir, int width, int height) {
-        int y = bottomLeft.getY() + height;
-        for (int dx = 0; dx < width; dx++) {
-            BlockPos p = bottomLeft.offset(rightDir, dx).withY(y);
-            if (!available.contains(p)) return false;
-        }
-        return true;
-    }
-
-    private static int axisCoord(BlockPos pos, Direction dir) {
-        return switch (dir) {
-            case EAST -> pos.getX();
-            case WEST -> -pos.getX();
-            case SOUTH -> pos.getZ();
-            case NORTH -> -pos.getZ();
-            default -> 0;
-        };
-    }
-
-    private static final class ClusterPartition {
-        final List<Rect> rects;
-        final Direction facing;
-
-        ClusterPartition(List<Rect> rects, Direction facing) {
-            this.rects = rects;
-            this.facing = facing;
-        }
-
-        Rect rectContaining(BlockPos pos) {
-            for (Rect r : rects) {
-                if (r.contains(pos)) return r;
-            }
-            return null;
-        }
-    }
-
     static final class Rect {
         final BlockPos bottomLeft;
         final int width;
@@ -1281,15 +905,6 @@ private ClusterPartition partitionComponent(World world, BlockPos seed, Directio
             this.height = height;
             this.facing = facing;
             this.rightDir = facing.rotateYClockwise();
-        }
-
-        boolean contains(BlockPos p) {
-            if (p.getY() < bottomLeft.getY() || p.getY() >= bottomLeft.getY() + height) return false;
-
-            int u0 = axisCoord(bottomLeft, rightDir);
-            int u1 = axisCoord(p, rightDir);
-            int dx = u1 - u0;
-            return dx >= 0 && dx < width;
         }
 
         Iterable<BlockPos> iterate() {
@@ -1438,42 +1053,6 @@ private ClusterPartition partitionComponent(World world, BlockPos seed, Directio
     }
 
     private static VoxelShape makeClosedUpperSingleShape() {
-        VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, -7.152557435219364e-9, 1, 1, 0.12499999284744256), BooleanBiFunction.OR);
-        return shape;
-    }
-
-    private static VoxelShape makeClosedLowerMultiLhShape() {
-        VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 1, 1, 0.125), BooleanBiFunction.OR);
-        return shape;
-    }
-
-    private static VoxelShape makeClosedLowerMultiMidShape() {
-        VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.0006249999999999867, 0, 0, 0.999375, 1, 0.125), BooleanBiFunction.OR);
-        return shape;
-    }
-
-    private static VoxelShape makeClosedLowerMultiRhShape() {
-        VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 1, 1, 0.125), BooleanBiFunction.OR);
-        return shape;
-    }
-
-    private static VoxelShape makeClosedUpperMultiLhShape() {
-        VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, -7.152557435219364e-9, 1, 1, 0.12499999284744256), BooleanBiFunction.OR);
-        return shape;
-    }
-
-    private static VoxelShape makeClosedUpperMultiMidShape() {
-        VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, -7.152557435219364e-9, 1, 1, 0.12499999284744256), BooleanBiFunction.OR);
-        return shape;
-    }
-
-    private static VoxelShape makeClosedUpperMultiRhShape() {
         VoxelShape shape = VoxelShapes.empty();
             shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, -7.152557435219364e-9, 1, 1, 0.12499999284744256), BooleanBiFunction.OR);
         return shape;

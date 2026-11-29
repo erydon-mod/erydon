@@ -40,12 +40,6 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
     public static final String[] MODEL_SUFFIXES = {
             "closed_upper_single",
             "closed_lower_single",
-            "closed_upper_multi_lh",
-            "closed_upper_multi_mid",
-            "closed_upper_multi_rh",
-            "closed_lower_multi_lh",
-            "closed_lower_multi_mid",
-            "closed_lower_multi_rh",
             "open_upper_single_lh",
             "open_upper_single_rh",
             "open_lower_single_lh",
@@ -55,11 +49,6 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
             "open_upper_single_edge_lh",
             "open_upper_single_edge_rh",
             "open_upper_single_mid",
-            "open_upper_multi_mid",
-            "open_corner_upper_single_lh",
-            "open_corner_upper_single_rh",
-            "open_corner_upper_multi_lh",
-            "open_corner_upper_multi_rh",
             "open_corner_post",
             "sill",
             "sill_lh",
@@ -162,17 +151,13 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
     private static String mainSuffix(WindowFrenchGeorgianBlock.Piece piece, boolean open, DoorHinge hinge,
                                      boolean corner) {
         if (!open) {
-            return "closed_" + piece.asString();
+            return piece.single() == WindowFrenchGeorgianBlock.Piece.UPPER_SINGLE
+                    ? "closed_upper_single" : "closed_lower_single";
         }
 
         if (corner) {
-            return switch (piece) {
-                case UPPER_SINGLE -> "open_corner_upper_single_" + hingeSuffix(hinge);
-                case UPPER_MULTI_LH -> "open_corner_upper_multi_lh";
-                case UPPER_MULTI_RH -> "open_corner_upper_multi_rh";
-                case UPPER_MULTI_MID -> "open_upper_multi_mid";
-                default -> null;
-            };
+            // Both faces share the wingless fanlight. The turn has one separate post below it.
+            return piece.single() == WindowFrenchGeorgianBlock.Piece.UPPER_SINGLE ? "open_upper_single_mid" : null;
         }
 
         return switch (piece) {

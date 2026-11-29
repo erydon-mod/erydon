@@ -168,13 +168,14 @@ public final class WindowFrenchGeorgianLaunchProbe implements PreLaunchEntrypoin
                     }
                 }
             } else if (!state.get(OPEN)) {
-                VoxelShape first = (VoxelShape) oldFace.invoke(block, state, state.get(FACING), state.get(PIECE),
+                Piece oneWide = state.get(PIECE).single();
+                VoxelShape first = (VoxelShape) oldFace.invoke(block, state, state.get(FACING), oneWide,
                         state.get(HINGE), expectedSillVisible(state));
-                VoxelShape second = (VoxelShape) oldFace.invoke(block, state, secondaryFacing(state), cornerPiece(state),
+                VoxelShape second = (VoxelShape) oldFace.invoke(block, state, secondaryFacing(state), oneWide,
                         state.get(HINGE), expectedSillVisible(state));
                 VoxelShape cornerExpected = VoxelShapes.combine(first, second, BooleanBiFunction.OR);
                 cornerExpected = VoxelShapes.combine(cornerExpected, expectedRail(state), BooleanBiFunction.OR);
-                same(shape, cornerExpected, "Closed corner collision changed");
+                same(shape, cornerExpected, "Closed corner collision differs from its two one-wide panels");
             } else {
                 require(shape == collision(block, state), "Open corner collision was rebuilt per query");
                 Direction facing = state.get(FACING);
@@ -186,6 +187,14 @@ public final class WindowFrenchGeorgianLaunchProbe implements PreLaunchEntrypoin
                 require(contains(shape, post), "Fixed corner mullion has no collision");
                 if (state.get(PIECE).single() == Piece.UPPER_SINGLE) {
                     require(contains(shape, rotate(.5, .9, .0625, facing)), "Fixed upper fanlight lost collision");
+                    for (Direction arm : new Direction[]{facing, secondaryFacing(state)}) {
+                        for (double x : new double[]{.05, .95}) {
+                            double[] point = rotate(x, .2, .0625, arm);
+                            boolean insidePost = Math.abs(point[0] - post[0]) < .09375
+                                    && Math.abs(point[2] - post[2]) < .09375;
+                            require(contains(shape, point) == insidePost, "Open corner retained an invisible outer jamb");
+                        }
+                    }
                 }
             }
             for (BlockMirror mirror : BlockMirror.values()) {
@@ -264,6 +273,19 @@ public final class WindowFrenchGeorgianLaunchProbe implements PreLaunchEntrypoin
                     }
                 }
                 sync(block, world, owner);
+                checked++;
+
+                // The corner is taller than its short primary arm. The uppermost corner
+                // is a single on that row, while the two below it are connected ends.
+                for (int x = 1; x < 3; x++) world.states.remove(owner.offset(run, x).up(2));
+                require(block.recalcCluster(world, owner).recalculated(), "Stepped corner did not recalculate");
+                for (int y = 0; y < 3; y++) {
+                    BlockState actual = world.getBlockState(owner.up(y));
+                    Piece expected = y == 2 ? Piece.UPPER_SINGLE
+                            : corner == Corner.LEFT ? Piece.LOWER_MULTI_RH : Piece.LOWER_MULTI_LH;
+                    require(actual.get(PIECE) == expected && actual.get(SILL) == (y == 0),
+                            "Stepped corner acquired an extra top or sill at " + owner.up(y) + ": " + actual);
+                }
                 checked++;
             }
             // Vertical holes form independent true-height columns; adjacency is row-local.

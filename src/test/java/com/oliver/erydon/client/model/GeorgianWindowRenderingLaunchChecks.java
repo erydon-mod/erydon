@@ -143,6 +143,11 @@ public final class GeorgianWindowRenderingLaunchChecks {
                 List<Identifier> expected = expected(state);
                 require(fabric.equals(expected), "Fabric selected wrong components: " + state + " " + fabric);
                 require(axiom.equals(expected), "Axiom selected different components: " + state + " " + axiom);
+                if (state.get(CORNER) != Corner.NONE && (!state.get(OPEN) || state.get(PIECE).single() == Piece.UPPER_SINGLE)
+                        && !state.get(SILL) && state.get(SILL_SIDE) == SillSide.OUTWARD
+                        && state.get(GLASS) == com.oliver.erydon.block.WindowArchBlock.Glass.NORMAL) {
+                    oneWideCornerGeometry(state, models, expected, actual, emitted);
+                }
                 boolean[] sourcePanes = sillGeometryAndUnchangedFrame(renderer, state, actual, expected, models,
                         emitted, emittedUvs, emittedFaces, fabricFrames);
                 fabricAxiomParity(state, actual, emitted, emittedUvs, emittedFaces, emittedTints, sourcePanes);
@@ -161,24 +166,31 @@ public final class GeorgianWindowRenderingLaunchChecks {
                         openStraightGeometry(renderer, state, models.get(WindowFrenchGeorgianBakedModel.modelId(
                                 "aganite_window_french_georgian", "sill")));
                     }
-                } else if (state.get(OPEN) && state.get(PIECE).single() == Piece.LOWER_SINGLE && !state.get(SILL)) {
-                    require(actual.size() == 6, "Open lower corner retained leaf/frame/glass geometry");
+                } else if (state.get(OPEN) && !state.get(SILL)) {
+                    int postStart = actual.size() - 6;
+                    require(postStart >= 0, "Missing corner mullion");
+                    if (state.get(PIECE).single() == Piece.LOWER_SINGLE)
+                        require(postStart == 0, "Open lower corner retained leaf/frame/glass geometry");
+                    for (BakedQuad quad : actual.subList(0, postStart)) {
+                        for (int vertex = 0; vertex < 4; vertex++)
+                            require(Float.intBitsToFloat(quad.getVertexData()[vertex * 8 + 1]) >= 4.846 / 16,
+                                    "An open corner retained geometry below its fixed fanlight");
+                    }
                     double x = state.get(CORNER) == Corner.LEFT ? .09375 : .90625;
-                    for (BakedQuad quad : actual) {
+                    double[] centre = rotate(x, .09375, state.get(FACING));
+                    for (BakedQuad quad : actual.subList(postStart, actual.size())) {
                         require(quad.getColorIndex() == -1, "Corner mullion retained glass or lead");
                         int[] data = quad.getVertexData();
                         for (int vertex = 0; vertex < 4; vertex++) {
                             float px = Float.intBitsToFloat(data[vertex * 8]);
                             float pz = Float.intBitsToFloat(data[vertex * 8 + 2]);
-                            double[] centre = rotate(x, .09375, state.get(FACING));
                             require(Math.abs(px - centre[0]) <= .093751 && Math.abs(pz - centre[1]) <= .093751,
                                     "Corner post moved or a wing survives");
                         }
                     }
                 }
-                if (state.get(OPEN) && (state.get(CORNER) == Corner.NONE && state.get(PIECE).asString().startsWith("upper")
-                        || state.get(PIECE) == Piece.UPPER_SINGLE)) {
-                    fixedFrameSurfaces(renderer, state, emitted);
+                if (state.get(OPEN) && state.get(PIECE).single() == Piece.UPPER_SINGLE) {
+                    fixedFrameSurfaces(state, actual, emitted);
                 }
                 checked++;
             }
@@ -240,10 +252,47 @@ public final class GeorgianWindowRenderingLaunchChecks {
             sillUvGuards();
             System.out.println("ERYDON_GEORGIAN_WINDOW_RENDERING_OK states=" + checked
                     + " FabricAxiomComponents=exact closedStraightQuads=exact openCentres=clear openOuterWings=retained openCornerPost=6quads"
-                    + " fixedFanlightJambs=FabricMesh+AxiomAllFacings inwardSills=mirrorAboutFrame+UVGuards twoWayDirection=sillSide+FabricAxiomParity noSill=bothRenderPaths+unchangedFrameGeometry");
+                    + " oneWideCornerPanels=bothFaces+allSavedPieces+allFacings fixedFanlightJambs=FabricMesh+AxiomAllFacings inwardSills=mirrorAboutFrame+UVGuards twoWayDirection=sillSide+FabricAxiomParity noSill=bothRenderPaths+unchangedFrameGeometry");
         } finally {
             singleton.set(null, previous);
         }
+    }
+
+    private static void oneWideCornerGeometry(BlockState state, Lookup models, List<Identifier> expected,
+                                              List<BakedQuad> axiom, List<float[]> fabric) {
+        Direction primary = state.get(FACING);
+        Direction secondary = state.get(CORNER) == Corner.LEFT
+                ? primary.rotateYCounterclockwise() : primary.rotateYClockwise();
+        int at = 0;
+        // With the sill disabled, the two authored window faces come first. The open mullion follows.
+        for (int leg = 0; leg < 2; leg++) {
+            BakedModel reference = models.get(expected.get(leg));
+            Direction facing = leg == 0 ? primary : secondary;
+            for (int bucket = -1; bucket < 6; bucket++) {
+                Direction side = bucket < 0 ? null : Direction.values()[bucket];
+                for (BakedQuad source : reference.getQuads(state, side, Random.create(0))) {
+                    int[] local = source.getVertexData();
+                    int[] placed = axiom.get(at).getVertexData();
+                    float[] emitted = fabric.get(at++);
+                    for (int vertex = 0; vertex < 4; vertex++) {
+                        int offset = vertex * 8;
+                        double[] point = rotate(Float.intBitsToFloat(local[offset]),
+                                Float.intBitsToFloat(local[offset + 2]), facing);
+                        float y = Float.intBitsToFloat(local[offset + 1]);
+                        if (Math.abs(Float.intBitsToFloat(placed[offset]) - point[0]) > .000002
+                                || Math.abs(Float.intBitsToFloat(placed[offset + 1]) - y) > .000002
+                                || Math.abs(Float.intBitsToFloat(placed[offset + 2]) - point[1]) > .000002
+                                || Math.abs(emitted[vertex * 3] - point[0]) > .000002
+                                || Math.abs(emitted[vertex * 3 + 1] - y) > .000002
+                                || Math.abs(emitted[vertex * 3 + 2] - point[1]) > .000002)
+                            throw new AssertionError("One-wide corner geometry differs on the " + facing + " face: " + state);
+                    }
+                }
+            }
+        }
+        int expectedQuads = at + (state.get(OPEN) ? 6 : 0);
+        require(axiom.size() == expectedQuads && fabric.size() == expectedQuads,
+                "Unexpected geometry around the two one-wide window panels: " + state);
     }
 
     private static void fabricAxiomParity(BlockState state, List<BakedQuad> fallback, List<float[]> emitted,
@@ -374,27 +423,31 @@ public final class GeorgianWindowRenderingLaunchChecks {
     }
 
     /** Real emitted faces, not component IDs, must close both sides of each fixed fanlight. */
-    private static void fixedFrameSurfaces(WindowFrenchGeorgianBakedModel renderer, BlockState state,
+    private static void fixedFrameSurfaces(BlockState state, List<BakedQuad> actual,
                                            List<float[]> emitted) {
         List<float[]> fallback = new ArrayList<>();
-        for (int face = -1; face < 6; face++) {
-            for (BakedQuad quad : renderer.getQuads(state, face < 0 ? null : Direction.values()[face], Random.create(0))) {
-                float[] positions = new float[12];
-                for (int vertex = 0; vertex < 4; vertex++) for (int axis = 0; axis < 3; axis++)
-                    positions[vertex * 3 + axis] = Float.intBitsToFloat(quad.getVertexData()[vertex * 8 + axis]);
-                fallback.add(positions);
-            }
+        for (BakedQuad quad : actual) {
+            float[] positions = new float[12];
+            for (int vertex = 0; vertex < 4; vertex++) for (int axis = 0; axis < 3; axis++)
+                positions[vertex * 3 + axis] = Float.intBitsToFloat(quad.getVertexData()[vertex * 8 + axis]);
+            fallback.add(positions);
         }
+        checkJambs(state, state.get(FACING), fallback, emitted);
+        if (state.get(CORNER) != Corner.NONE)
+            checkJambs(state, secondaryFacing(state), fallback, emitted);
+    }
+
+    private static void checkJambs(BlockState state, Direction facing, List<float[]> fallback, List<float[]> emitted) {
         for (double x : new double[]{.75, 15.25}) for (double y : new double[]{6.5, 10, 14}) {
-            double[] horizontal = rotate(x / 16, 3.0 / 16, state.get(FACING));
+            double[] horizontal = rotate(x / 16, 3.0 / 16, facing);
             double[] point = {horizontal[0], y / 16, horizontal[1]};
             require(emitted.stream().anyMatch(quad -> covers(quad, point)), "Fabric lost fixed fanlight jamb at "
                     + Arrays.toString(point) + " " + state);
             require(fallback.stream().anyMatch(quad -> covers(quad, point)), "Axiom lost fixed fanlight jamb at "
                     + Arrays.toString(point) + " " + state);
         }
-        if (state.get(CORNER) == Corner.NONE && state.get(PIECE) != Piece.UPPER_SINGLE) {
-            double[] horizontal = rotate(.75 / 16, 1.5 / 16, state.get(FACING));
+        if (state.get(CORNER) != Corner.NONE || state.get(PIECE) != Piece.UPPER_SINGLE) {
+            double[] horizontal = rotate(.75 / 16, 1.5 / 16, facing);
             double[] point = {horizontal[0], 5.852 / 16, horizontal[1]};
             require(emitted.stream().anyMatch(quad -> covers(quad, point)), "Fabric lost the clipped jamb's internal bottom cap");
             require(fallback.stream().anyMatch(quad -> covers(quad, point)), "Axiom lost the clipped jamb's internal bottom cap");
@@ -456,14 +509,8 @@ public final class GeorgianWindowRenderingLaunchChecks {
         boolean open = state.get(OPEN);
         String hinge = state.get(HINGE) == DoorHinge.LEFT ? "lh" : "rh";
         String suffix;
-        if (!open) suffix = "closed_" + piece.asString();
-        else if (corner) suffix = switch (piece) {
-            case UPPER_SINGLE -> "open_corner_upper_single_" + hinge;
-            case UPPER_MULTI_LH -> "open_corner_upper_multi_lh";
-            case UPPER_MULTI_RH -> "open_corner_upper_multi_rh";
-            case UPPER_MULTI_MID -> "open_upper_multi_mid";
-            default -> null;
-        };
+        if (!open) suffix = "closed_" + piece.single().asString();
+        else if (corner) suffix = piece.single() == Piece.UPPER_SINGLE ? "open_upper_single_mid" : null;
         else suffix = switch (piece) {
             case UPPER_SINGLE -> "open_upper_single_" + hinge;
             case LOWER_SINGLE -> "open_lower_single_" + hinge;
