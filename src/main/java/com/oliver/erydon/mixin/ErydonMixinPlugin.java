@@ -34,6 +34,9 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains(".compat.sodium.")) {
             return !Boolean.getBoolean(SodiumArenaUploadCompat.DISABLE_PROPERTY) && SodiumArenaHooks.SUPPORTED;
         }
+        if (mixinClassName.contains(".compat.conquest.")) {
+            return FabricLoader.getInstance().isModLoaded("conquest");
+        }
         if (mixinClassName.contains(".compat.axiom.")) {
             return FabricLoader.getInstance().isModLoaded("axiom");
         }

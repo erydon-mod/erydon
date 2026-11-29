@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.oliver.erydon.item.ErydonBlockItem;
 import com.oliver.erydon.item.ErydonLayerItem;
 import com.oliver.erydon.item.PickedBlockProperties;
+import com.oliver.erydon.client.ErydonBlockPick;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -240,6 +241,27 @@ public final class LayerPlacementLaunchChecks {
             player.abilities.creativeMode = false;
             controls += 3;
         }
+        int copiedFaces = 0;
+        for (Block block : blocks) {
+            for (BlockState source : block.getStateManager().getStates()) {
+                if (source.get(Properties.LAYERS) != 2 || source.get(Properties.WATERLOGGED)) continue;
+                if (block instanceof LayerMultifaceBlock && source.getCollisionShape(world, owner).isEmpty()) continue;
+                for (Direction clickedFace : Direction.values()) {
+                    reset(world);
+                    BlockPos original = owner.add(4, 0, 0);
+                    world.states.put(original, source);
+                    world.states.put(owner, Blocks.STONE.getDefaultState());
+                    player.sneaking = false;
+                    player.abilities.creativeMode = true;
+                    player.held = ErydonBlockPick.pick(world, original, world.getBlockState(original), true);
+                    require(interact(world, player, Hand.MAIN_HAND, hit(owner, clickedFace)).isAccepted()
+                                    && world.getBlockState(owner.offset(clickedFace)) == source,
+                            "Configured layer changed facing after placement on " + clickedFace + ": " + source);
+                    copiedFaces++;
+                }
+            }
+        }
+        player.abilities.creativeMode = false;
         // Ordinary clicks retain the horizontal layer item's ceiling shortcut.
         LayerBlock layer = (LayerBlock) blocks.get(3);
         reset(world);
@@ -254,7 +276,7 @@ public final class LayerPlacementLaunchChecks {
                 "Ordinary underside placement lost the existing stack below the ceiling");
         controls++;
         System.out.println("ERYDON_LAYER_PLACEMENT_OK: paidPlacements=" + placements + " adjacent=" + adjacent
-                + " stacked=" + stacked + " multifaceAdds=" + facesAdded + " controls=" + controls
+                + " stacked=" + stacked + " multifaceAdds=" + facesAdded + " controls=" + controls + " copiedFaces=" + copiedFaces
                 + " families=7 faces=6 layers=1..8 water=both sneak=both originalSettings=preserved");
     }
 

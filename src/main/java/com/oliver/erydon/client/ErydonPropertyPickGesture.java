@@ -3,7 +3,7 @@ package com.oliver.erydon.client;
 import com.oliver.erydon.mixin.client.PropertyPickInvoker;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Util;
@@ -18,6 +18,7 @@ import java.lang.reflect.Method;
 /** Observe a solitary left Ctrl tap without consuming the sprint binding or a keyboard/mouse chord. */
 public final class ErydonPropertyPickGesture {
     private static final long TAP_MILLIS = 350;
+    private static final boolean HAS_CONQUEST = FabricLoader.getInstance().isModLoaded("conquest");
     private static BlockPos target;
     private static World sourceWorld;
     private static long started;
@@ -27,7 +28,14 @@ public final class ErydonPropertyPickGesture {
 
     private ErydonPropertyPickGesture() { }
 
-    public static boolean isCopying() { return copying; }
+    public static boolean isCopying() {
+        // Conquest's Ctrl-modified pick normally drops facing. Family picks carry the complete owner state.
+        if (copying || !HAS_CONQUEST) return copying;
+        MinecraftClient client = MinecraftClient.getInstance();
+        return client.player != null && client.player.getAbilities().creativeMode && client.currentScreen == null
+                && GLFW.glfwGetKey(client.getWindow().getHandle(), GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS
+                && !Screen.hasAltDown() && !Screen.hasShiftDown();
+    }
 
     public static void cancel() {
         target = null;
@@ -64,15 +72,13 @@ public final class ErydonPropertyPickGesture {
                     && ItemStack.areEqual(before, client.player.getMainHandStack());
             cancel();
             if (!same) return;
-            if (FabricLoader.getInstance().isModLoaded("axiom")) {
-                Axiom.pick(client, hit.getBlockPos());
-            } else {
-                copying = true;
-                try {
-                    ((PropertyPickInvoker) client).erydon$pickBlock();
-                } finally {
-                    copying = false;
-                }
+            if (FabricLoader.getInstance().isModLoaded("axiom") && Axiom.ownsInput()) return;
+            // This gesture requires a real crosshair hit. The ordinary pick pipeline also reaches extended hotbars.
+            copying = true;
+            try {
+                ((PropertyPickInvoker) client).erydon$pickBlock();
+            } finally {
+                copying = false;
             }
         }
     }
@@ -92,29 +98,25 @@ public final class ErydonPropertyPickGesture {
         private static boolean reportedFailure;
         private static final Method EDITOR = method("editor.EditorUI", "isActive");
         private static final Method TOOL = method("buildertools.BuilderToolManager", "isToolSlotActive");
-        private static final Method PICK = method("GeneralGameFeatures", "tryAxiomPickBlock",
-                ClientPlayerEntity.class, World.class, BlockPos.class, boolean.class, boolean.class, boolean.class);
 
-        private static Method method(String owner, String name, Class<?>... types) {
+        private static Method method(String owner, String name) {
             try {
-                return Class.forName("com.moulberry.axiom." + owner).getMethod(name, types);
+                return Class.forName("com.moulberry.axiom." + owner).getMethod(name);
             } catch (ReflectiveOperationException ignored) {
                 return null;
             }
         }
 
-        private static void pick(MinecraftClient client, BlockPos pos) {
-            if (EDITOR == null || TOOL == null || PICK == null) return;
+        private static boolean ownsInput() {
+            if (EDITOR == null || TOOL == null) return true;
             try {
-                if (!(boolean) EDITOR.invoke(null) && !(boolean) TOOL.invoke(null)) {
-                    // Axiom checks its current game mode, permissions and server handshake.
-                    PICK.invoke(null, client.player, client.world, pos, true, true, true);
-                }
+                return (boolean) EDITOR.invoke(null) || (boolean) TOOL.invoke(null);
             } catch (ReflectiveOperationException error) {
                 if (!reportedFailure) {
                     reportedFailure = true;
-                    com.oliver.erydon.Erydon.LOGGER.warn("Could not use Axiom's exact block picker", error);
+                    com.oliver.erydon.Erydon.LOGGER.warn("Could not check Axiom's editor and builder tool slot", error);
                 }
+                return true;
             }
         }
     }
