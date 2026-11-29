@@ -11,7 +11,29 @@ public final class GeorgianWallJunction {
     private GeorgianWallJunction() {}
 
     public static int levelArms(BlockView world, BlockPos pos, BlockState state, GeorgianWallSlopeResolver.Mode mode) {
-        return levelArms(railConnections(world, pos), mode);
+        return levelArms(railConnections(world, pos), mode, hasPier(state, mode));
+    }
+
+    /** Inclines use their existing UP bit to distinguish the ordinary post from a joint pier. */
+    public static boolean hasPier(BlockState state, GeorgianWallSlopeResolver.Mode mode) {
+        return mode.isSlope() && !state.get(DiagonalWallBlock.UP);
+    }
+
+    // An old save can have a starting-pier marker one flat cell beyond the actual joint.
+    // Inspect the rail route so this also works on the first recalc, in either visit order.
+    static boolean besideSlopeJoint(BlockView world, BlockPos pos, int rails) {
+        for (Direction side : Direction.Type.HORIZONTAL) {
+            if ((rails & bit(side)) != 0 && hasLevelArm(world, pos.offset(side), bit(side.getOpposite()))) return true;
+            if ((rails & diagonalBit(side)) != 0 && hasLevelArm(world,
+                    pos.offset(side).offset(side.rotateYClockwise()), diagonalBit(side.getOpposite()))) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasLevelArm(BlockView world, BlockPos pos, int arm) {
+        BlockState state = GeorgianWallSlopeResolver.loadedState(world, pos);
+        var mode = GeorgianWallSlopeResolver.resolve(world, state, pos);
+        return mode.isSlope() && (levelArms(railConnections(world, pos), mode, true) & arm) != 0;
     }
 
     static int railConnections(BlockView world, BlockPos pos) {
@@ -42,10 +64,10 @@ public final class GeorgianWallJunction {
         if (state.get(DiagonalWallBlock.SOUTH_WEST)) arms |= diagonalBit(Direction.SOUTH);
         if (state.get(DiagonalWallBlock.NORTH_WEST)) arms |= diagonalBit(Direction.WEST);
 
-        return levelArms(arms, mode);
+        return levelArms(arms, mode, hasPier(state, mode));
     }
 
-    private static int levelArms(int arms, GeorgianWallSlopeResolver.Mode mode) {
+    static int levelArms(int arms, GeorgianWallSlopeResolver.Mode mode, boolean pier) {
         if (mode.isJunction()) {
             for (Direction outward : Direction.Type.HORIZONTAL) {
                 if (mode.flight(outward).isSlope()) arms &= ~bit(outward);
@@ -55,7 +77,7 @@ public final class GeorgianWallJunction {
         int uphill = bit(mode.uphill());
         int downhill = bit(mode.uphill().getOpposite());
         // Ordinary straight runs keep their full authored models and handoffs.
-        if ((arms & ~(uphill | downhill)) == 0) return 0;
+        if (!pier && (arms & ~(uphill | downhill)) == 0) return 0;
         if (centreRise(mode) != 0) return arms & ~(uphill | downhill);
         if (hasUphillIncline(mode)) arms &= ~uphill;
         if (hasDownhillIncline(mode)) arms &= ~downhill;

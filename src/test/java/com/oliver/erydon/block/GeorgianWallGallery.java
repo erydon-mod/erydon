@@ -128,6 +128,8 @@ public final class GeorgianWallGallery implements ModInitializer {
             int smoothSlopes = GeorgianWallSmoothSlopeChecks.verify(world, wall, this::check);
             layout = "framed glazing slopes";
             int glazedSlopes = GeorgianWallGlazingChecks.verify(world, wall, this::check);
+            layout = "piers where a flight meets a level run";
+            int pierLayouts = GeorgianWallSlopePierChecks.verify(world, wall, this::check);
             server.saveAll(false, true, true);
             int connectionPairs = 0;
             try {
@@ -140,7 +142,8 @@ public final class GeorgianWallGallery implements ModInitializer {
                     .append(" corner supports, ").append(landings).append(" shared landings, 256 flat neighbourhoods, ")
                     .append(obstructionLayouts).append(" obstruction layouts, ").append(directJunctions)
                     .append(" direct flight junction layouts, ").append(smoothSlopes).append(" solid smooth-slope layouts, ")
-                    .append(glazedSlopes).append(" framed glazing layouts, ").append(checks).append(" checks, ")
+                    .append(glazedSlopes).append(" framed glazing layouts, ").append(pierLayouts)
+                    .append(" slope-joint pier layouts, ").append(checks).append(" checks, ")
                     .append(failures).append(" failures\n")
                     .append(connectionPairs).append(" paired landing layouts passed in the resolver matrix\n");
             totals.forEach((problem, count) -> summary.append(count).append(" × ").append(examples.get(problem)).append('\n'));
@@ -176,6 +179,7 @@ public final class GeorgianWallGallery implements ModInitializer {
                     Smooth corner supports: X=120..270, Y=8, Z=916..952. Framed glazing flights begin at X=8, Y=12, Z=1100.
                     Shared smooth 27/45-degree landing with level branches: /tp @s 124 13 1022 146 28.
                     Glazing with equivalent stair controls nine blocks overhead: /tp @s 8 16 1106 180 20.
+                    Slope/level pier settings: Z=1210 onwards. The first rows show stairs, slabs, solid and glazed ramps.
                     """);
             if (failures == 0) passedReport = report;
             System.out.println(report);
@@ -447,7 +451,7 @@ public final class GeorgianWallGallery implements ModInitializer {
         return GeorgianWallSlopeResolver.resolve(world, world.getBlockState(pos), pos);
     }
 
-    private static EnumProperty<WallShape> cardinal(Direction direction) {
+    static EnumProperty<WallShape> cardinal(Direction direction) {
         return CARDINALS.get(FACINGS.indexOf(direction));
     }
 

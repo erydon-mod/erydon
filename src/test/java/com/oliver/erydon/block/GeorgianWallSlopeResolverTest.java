@@ -4,7 +4,6 @@ import net.minecraft.block.enums.BlockHalf;
 import net.minecraft.block.enums.SlabType;
 import net.minecraft.block.enums.StairShape;
 import net.minecraft.block.enums.WallShape;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.Test;
 
@@ -394,46 +393,20 @@ class GeorgianWallSlopeResolverTest {
     }
 
     @Test
-    void bothEndsOfShallowAndSteepInclinesAreJointBoundaries() {
-        BlockPos shallowPos = new BlockPos(10, 20, 30);
-        GeorgianWallSlopeResolver.Mode shallow = GeorgianWallSlopeResolver.modeForSlope(
-                GeorgianWallSlopeResolver.Part.UPPER,
-                Direction.NORTH,
-                GeorgianWallSlopeResolver.Profile.SHALLOW_27,
-                GeorgianWallSlopeResolver.Variant.OFFRAMP
-        );
-        assertTrue(GeorgianWallSlopeResolver.isSlopeEndpoint(
-                GeorgianWallSlopeResolver.downhillNeighbourPos(shallowPos, shallow),
-                shallowPos,
-                shallow
-        ));
-        assertTrue(GeorgianWallSlopeResolver.isSlopeEndpoint(
-                GeorgianWallSlopeResolver.uphillNeighbourPos(shallowPos, shallow),
-                shallowPos,
-                shallow
-        ));
-
-        BlockPos steepPos = new BlockPos(-4, 8, 12);
-        GeorgianWallSlopeResolver.Mode steep = GeorgianWallSlopeResolver.modeForSlope(
-                GeorgianWallSlopeResolver.Part.LOWER,
-                Direction.WEST,
-                GeorgianWallSlopeResolver.Profile.STEEP_45,
-                GeorgianWallSlopeResolver.Variant.ONRAMP
-        );
-        assertTrue(GeorgianWallSlopeResolver.isSlopeEndpoint(
-                GeorgianWallSlopeResolver.downhillNeighbourPos(steepPos, steep),
-                steepPos,
-                steep
-        ));
-        assertTrue(GeorgianWallSlopeResolver.isSlopeEndpoint(
-                GeorgianWallSlopeResolver.uphillNeighbourPos(steepPos, steep),
-                steepPos,
-                steep
-        ));
-        assertFalse(GeorgianWallSlopeResolver.isSlopeEndpoint(
-                steepPos.offset(Direction.NORTH),
-                steepPos,
-                steep
-        ));
+    void sameHeightNeighbourAlongAShallowFlightOnlyCountsWhenTheRailLevelsOut() {
+        for (Direction uphill : Direction.Type.HORIZONTAL) {
+            int ahead = GeorgianWallJunction.bit(uphill);
+            int behind = GeorgianWallJunction.bit(uphill.getOpposite());
+            for (var part : List.of(GeorgianWallSlopeResolver.Part.UPPER, GeorgianWallSlopeResolver.Part.LOWER)) {
+                boolean low = part == GeorgianWallSlopeResolver.Part.LOWER;
+                var level = low ? GeorgianWallSlopeResolver.Variant.ONRAMP : GeorgianWallSlopeResolver.Variant.OFFRAMP;
+                var regular = GeorgianWallSlopeResolver.Variant.REGULAR;
+                var pitch = GeorgianWallSlopeResolver.Profile.SHALLOW_27;
+                assertEquals(0, GeorgianWallJunction.levelArms(ahead | behind,
+                        GeorgianWallSlopeResolver.modeForSlope(part, uphill, pitch, regular), true));
+                assertEquals(low ? behind : ahead, GeorgianWallJunction.levelArms(ahead | behind,
+                        GeorgianWallSlopeResolver.modeForSlope(part, uphill, pitch, level), true));
+            }
+        }
     }
 }

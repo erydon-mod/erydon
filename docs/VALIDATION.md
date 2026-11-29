@@ -48,6 +48,10 @@ section of a 45° or shallow ramp just as you would on stairs. Solid ramps,
 sloped framed glazing and stair sections can share a flight. The gallery also
 checks these placements in all four directions and compares 23,120 pairs of
 lower and upper landings in memory.
+The gallery cycles all six pier settings at both ends of stairs, solid and
+glazed ramps, and slab flights. It checks that a level rail meets one pier
+at the joint, including straight, turned and diagonal landings, and that
+switching piers off restores the ordinary post.
 The playable world is in `build/georgian-wall-gallery/world`. The adjacent
 `gallery-key.txt` gives teleport coordinates and `gallery-report.txt` records
 the check results. Rerunning the task rebuilds these fixtures.

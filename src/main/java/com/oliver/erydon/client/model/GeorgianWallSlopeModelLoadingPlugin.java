@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.Erydon;
+import com.oliver.erydon.block.GeorgianWallPierFooting;
 import com.oliver.erydon.block.GeorgianWallSlopeResolver;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelModifier;
@@ -11,6 +12,7 @@ import net.minecraft.util.Identifier;
 
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
 public final class GeorgianWallSlopeModelLoadingPlugin
@@ -51,6 +53,10 @@ public final class GeorgianWallSlopeModelLoadingPlugin
             Erydon.MOD_ID, "models/block/wall/georgian/wall_georgian_side_diagonal.json");
     private static final Identifier POST_MODEL = new Identifier(
             Erydon.MOD_ID, "models/block/wall/georgian/wall_georgian_post.json");
+    private static final Identifier PIER_MODEL = new Identifier(
+            Erydon.MOD_ID, "models/block/wall/georgian/wall_georgian_pier.json");
+    private static final Identifier PIER_STUB_MODEL = new Identifier(
+            Erydon.MOD_ID, "models/block/wall/georgian/wall_georgian_pier_stub.json");
     private static final Identifier MODEL_PHASE = new Identifier(
             Erydon.MOD_ID,
             "georgian_wall_slope"
@@ -67,7 +73,9 @@ public final class GeorgianWallSlopeModelLoadingPlugin
                 loadModel(resourceManager, STEEP_OFFRAMP_MODEL),
                 loadModel(resourceManager, FLAT_SIDE_MODEL),
                 loadModel(resourceManager, FLAT_DIAGONAL_MODEL),
-                loadModel(resourceManager, POST_MODEL)
+                loadModel(resourceManager, POST_MODEL),
+                loadModel(resourceManager, PIER_MODEL),
+                loadModel(resourceManager, PIER_STUB_MODEL)
         ), executor);
     }
 
@@ -125,6 +133,12 @@ public final class GeorgianWallSlopeModelLoadingPlugin
         private final GeorgianWallSlopeGeometry[] flatSideArms;
         private final GeorgianWallSlopeGeometry[] diagonalArms;
         final GeorgianWallSlopeGeometry post;
+        final GeorgianWallSlopeGeometry pier;
+        final GeorgianWallSlopeGeometry pierStub;
+        private final ConcurrentHashMap<GeorgianWallPierFooting, GeorgianWallSlopeGeometry[]> seatedPiers = new ConcurrentHashMap<>();
+        private final GeorgianWallSlopeGeometry steepAroundPier;
+        private final GeorgianWallSlopeGeometry lowerAroundPier;
+        private final GeorgianWallSlopeGeometry upperAroundPier;
         final GeorgianWallSlopeGeometry landingFiller;
         private final GeorgianWallSlopeGeometry shallowUphillArm;
         private final GeorgianWallSlopeGeometry shallowDownhillArm;
@@ -140,7 +154,9 @@ public final class GeorgianWallSlopeModelLoadingPlugin
                                GeorgianWallSlopeGeometry steepOfframp,
                                GeorgianWallSlopeGeometry flatSide,
                                GeorgianWallSlopeGeometry diagonalSide,
-                               GeorgianWallSlopeGeometry post) {
+                               GeorgianWallSlopeGeometry post,
+                               GeorgianWallSlopeGeometry pier,
+                               GeorgianWallSlopeGeometry pierStub) {
             this.shallowUpper = shallowUpper;
             this.shallowLower = shallowLower;
             this.shallowLowerOnramp = shallowLowerOnramp;
@@ -151,6 +167,11 @@ public final class GeorgianWallSlopeModelLoadingPlugin
             this.flatSideArms = levelArms(flatSide, false);
             this.diagonalArms = levelArms(diagonalSide, true);
             this.post = post;
+            this.pier = pier;
+            this.pierStub = pierStub;
+            this.steepAroundPier = steep == null ? null : steep.withoutCentreBaluster();
+            this.lowerAroundPier = shallowLower == null ? null : shallowLower.withoutCentreBaluster();
+            this.upperAroundPier = shallowUpper == null ? null : shallowUpper.withoutCentreBaluster();
             this.landingFiller = shallowUpperOfframp == null ? null : shallowUpperOfframp.landingFiller();
             this.shallowUphillArm = inclineArm(shallowLowerOnramp, true, true);
             this.shallowDownhillArm = inclineArm(shallowUpperOfframp, false, true);
@@ -187,6 +208,19 @@ public final class GeorgianWallSlopeModelLoadingPlugin
             return post != null && flatSideArms[1] != null && diagonalArms[1] != null
                     && shallowUphillArm != null && shallowDownhillArm != null
                     && steepUphillArm != null && steepDownhillArm != null;
+        }
+
+        GeorgianWallSlopeGeometry throughPier(GeorgianWallSlopeResolver.Mode mode) {
+            if (mode.profile() == GeorgianWallSlopeResolver.Profile.STEEP_45) return steepAroundPier;
+            return mode.part() == GeorgianWallSlopeResolver.Part.UPPER ? upperAroundPier : lowerAroundPier;
+        }
+
+        GeorgianWallSlopeGeometry seatedPier(GeorgianWallPierFooting footing, int rise) {
+            if (footing.rise() == 0 && footing.highEdge() >= rise / 16F) return pier;
+            GeorgianWallSlopeGeometry[] heights = seatedPiers.computeIfAbsent(footing, support ->
+                    new GeorgianWallSlopeGeometry[]{pier.seatedPier(support, -4), pier.seatedPier(support, 0),
+                            pier.seatedPier(support, 4)});
+            return heights[1 + rise / 4];
         }
 
         GeorgianWallSlopeGeometry forMode(GeorgianWallSlopeResolver.Mode mode) {

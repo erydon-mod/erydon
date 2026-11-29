@@ -85,7 +85,7 @@ final class GeorgianWallGlazingChecks {
         }
     }
 
-    private static BlockState pane(boolean shallow, int i, String finish, Direction facing, StairShape shape, BlockHalf half) {
+    static BlockState pane(boolean shallow, int i, String finish, Direction facing, StairShape shape, BlockHalf half) {
         String suffix = shallow ? "_shallow_slope_" + ((i & 1) == 1 ? "lower" : "upper") : "_slope";
         Block block = Registries.BLOCK.getOrEmpty(new Identifier("erydon", "glazing_framed_" + finish + suffix)).orElseThrow();
         BlockState state = block.getDefaultState().with(Properties.HORIZONTAL_FACING, facing).with(Properties.BLOCK_HALF, half);

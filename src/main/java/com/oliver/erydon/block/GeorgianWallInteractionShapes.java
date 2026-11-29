@@ -1,6 +1,8 @@
 package com.oliver.erydon.block;
 
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.function.BooleanBiFunction;
+import net.minecraft.block.enums.StairShape;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 
@@ -29,19 +31,31 @@ final class GeorgianWallInteractionShapes {
             box(5.5D, 1.5D, 0.0D, 10.5D, 16.0D, 2.5D)
     );
     private static final VoxelShape CENTRE_POST = box(4, 0, 4, 12, 16, 12);
+    private static final VoxelShape SHALLOW_BALUSTER = box(5.5, 0, 5.5, 10.5, 17, 10.5);
+    private static final VoxelShape STEEP_BALUSTER = box(5.5, -2.5, 5.5, 10.5, 17.5, 10.5);
     private static final VoxelShape NORTH_SHALLOW_LANDING_FILLER =
             box(4.75, -7.0006, -15.82177, 11.25, 1.4994, 0.17823);
     private static final Map<LevelArm, VoxelShape> LEVEL_ARM_CACHE = new ConcurrentHashMap<>();
+    private static final Map<FootingKey, VoxelShape> FOOTINGS = new ConcurrentHashMap<>();
 
     private GeorgianWallInteractionShapes() {
     }
 
     static VoxelShape shapeFor(GeorgianWallSlopeResolver.Mode mode, int flatArmMask) {
+        return shapeFor(mode, flatArmMask, false);
+    }
+
+    static VoxelShape shapeFor(GeorgianWallSlopeResolver.Mode mode, int flatArmMask, boolean pier) {
+        return shapeFor(mode, flatArmMask, pier, GeorgianWallPierFooting.FLAT);
+    }
+
+    static VoxelShape shapeFor(GeorgianWallSlopeResolver.Mode mode, int flatArmMask, boolean pier,
+                               GeorgianWallPierFooting footing) {
         if (!mode.isSlope()) {
             return VoxelShapes.empty();
         }
         return CACHE.computeIfAbsent(
-                new ShapeKey(mode, flatArmMask),
+                new ShapeKey(mode, flatArmMask, pier, footing),
                 GeorgianWallInteractionShapes::createShape
         );
     }
@@ -49,10 +63,11 @@ final class GeorgianWallInteractionShapes {
     private static VoxelShape createShape(ShapeKey key) {
         GeorgianWallSlopeResolver.Mode mode = key.mode();
         int centreRise = GeorgianWallJunction.centreRise(mode);
-        boolean junction = key.flatArmMask() != 0 && mode.variant() != GeorgianWallSlopeResolver.Variant.REGULAR;
+        boolean junction = (key.flatArmMask() != 0 || key.pier())
+                && mode.variant() != GeorgianWallSlopeResolver.Variant.REGULAR;
         VoxelShape shape;
         if (mode.isJunction()) {
-            shape = CENTRE_POST;
+            shape = VoxelShapes.empty();
             for (Direction outward : Direction.Type.HORIZONTAL) {
                 GeorgianWallSlopeResolver.Mode flight = mode.flight(outward);
                 if (flight.isSlope()) {
@@ -62,15 +77,54 @@ final class GeorgianWallInteractionShapes {
         } else {
             shape = baseShape(mode, junction, key.flatArmMask());
         }
+        boolean usePierStubs = key.pier() && centreRise == 0;
         for (Direction direction : Direction.Type.HORIZONTAL) {
-            if ((key.flatArmMask() & GeorgianWallJunction.bit(direction)) != 0) {
+            if (!usePierStubs && (key.flatArmMask() & GeorgianWallJunction.bit(direction)) != 0) {
                 shape = VoxelShapes.union(shape, levelArm(direction, false, centreRise));
             }
             if ((key.flatArmMask() & GeorgianWallJunction.diagonalBit(direction)) != 0) {
                 shape = VoxelShapes.union(shape, levelArm(direction, true, centreRise));
             }
         }
+        if (key.pier()) {
+            VoxelShape centre = DiagonalWallBlock.jointPierShape(usePierStubs ? key.flatArmMask() & 15 : 0);
+            double top = centreRise / 16D;
+            VoxelShape joint = VoxelShapes.union(shape, centre.offset(0, top, 0));
+            if (key.footing().rise() == 0 && key.footing().highEdge() >= top) return joint;
+            var foot = FOOTINGS.computeIfAbsent(new FootingKey(key.footing(), centreRise),
+                    GeorgianWallInteractionShapes::footingShape);
+            return VoxelShapes.union(joint, foot);
+        }
+        if (mode.isJunction() || junction) return VoxelShapes.union(shape, CENTRE_POST);
+        if (mode.variant() == GeorgianWallSlopeResolver.Variant.REGULAR) {
+            VoxelShape baluster = mode.profile() == GeorgianWallSlopeResolver.Profile.STEEP_45
+                    ? STEEP_BALUSTER : SHALLOW_BALUSTER.offset(0, centreRise / 16D, 0);
+            return VoxelShapes.union(shape, baluster);
+        }
         return shape;
+    }
+
+    private static VoxelShape footingShape(FootingKey key) {
+        // The bottom course has the same square footprint as the native Georgian pier.
+        float lo = 2.13133F / 16F, hi = 1 - lo;
+        float top = key.rise() / 16F;
+        GeorgianWallPierFooting terrain = key.footing();
+        if (terrain.rise() == 0) return VoxelShapes.cuboid(lo, terrain.highEdge(), lo, hi, top, hi);
+        boolean corner = terrain.turn() != StairShape.STRAIGHT;
+        int nx = corner || terrain.uphill().getAxis() == Direction.Axis.X ? SLOPE_SLICES : 1;
+        int nz = corner || terrain.uphill().getAxis() == Direction.Axis.Z ? SLOPE_SLICES : 1;
+        VoxelShape result = VoxelShapes.empty();
+        for (int ix = 0; ix < nx; ix++) {
+            float x0 = lo + (hi - lo) * ix / nx, x1 = lo + (hi - lo) * (ix + 1) / nx;
+            for (int iz = 0; iz < nz; iz++) {
+                float z0 = lo + (hi - lo) * iz / nz, z1 = lo + (hi - lo) * (iz + 1) / nz;
+                float bottom = Math.min(Math.min(terrain.height(x0, z0), terrain.height(x0, z1)),
+                        Math.min(terrain.height(x1, z0), terrain.height(x1, z1)));
+                if (bottom < top) result = VoxelShapes.combine(result,
+                        VoxelShapes.cuboid(x0, bottom, z0, x1, top, z1), BooleanBiFunction.OR);
+            }
+        }
+        return result.simplify();
     }
 
     private static VoxelShape baseShape(GeorgianWallSlopeResolver.Mode mode, boolean junction, int levelArms) {
@@ -111,17 +165,15 @@ final class GeorgianWallInteractionShapes {
         if (mode.profile() == GeorgianWallSlopeResolver.Profile.SHALLOW_27) {
             // Match the model's half-block displacement of the level end.
             if (mode.part() == GeorgianWallSlopeResolver.Part.LOWER) {
-                return VoxelShapes.union(CENTRE_POST,
-                        rotatedXElement(4.75, -3, -0.73, 11.25, 5.5, 17.389, 4.75, 8, 26.565, 0, -8),
+                return VoxelShapes.union(rotatedXElement(4.75, -3, -0.73, 11.25, 5.5, 17.389, 4.75, 8, 26.565, 0, -8),
                         rotatedXElement(5, 18, 0.056, 11, 19.5, 18.215, 18.75, 8, 26.565, 0, -8),
                         box(5.5, 8, 0, 10.5, 25, 2.5));
             }
-            return VoxelShapes.union(CENTRE_POST,
-                    rotatedXElement(4.75, -11, -1.12, 11.25, -2.5, 17.159, -3.25, 8, 26.565, 8, 0),
+            return VoxelShapes.union(rotatedXElement(4.75, -11, -1.12, 11.25, -2.5, 17.159, -3.25, 8, 26.565, 8, 0),
                     rotatedXElement(5, 10, -0.014, 11, 11.5, 17.945, 10.75, 8, 26.565, 8, 0),
                     box(5.5, -8, 13.5, 10.5, 9, 16));
         }
-        VoxelShape result = CENTRE_POST;
+        VoxelShape result = VoxelShapes.empty();
         if (GeorgianWallJunction.hasUphillIncline(mode)) {
             result = VoxelShapes.union(result,
                     rotatedXElement(4.75, -5.5, -2.814, 11.25, 0.25, 6.503, 0.75, 8, 45),
@@ -165,7 +217,6 @@ final class GeorgianWallInteractionShapes {
         return addPosts(
                 shape,
                 new Post(0.0D, 2.5D, 0.0D, 17.0D),
-                new Post(5.5D, 10.5D, -4.0D, 13.0D),
                 new Post(13.5D, 16.0D, -8.0D, 9.0D)
         );
     }
@@ -180,7 +231,6 @@ final class GeorgianWallInteractionShapes {
         return addPosts(
                 shape,
                 new Post(0.0D, 2.5D, 8.0D, 25.0D),
-                new Post(5.5D, 10.5D, 4.0D, 21.0D),
                 new Post(13.5D, 16.0D, 0.0D, 17.0D)
         );
     }
@@ -230,7 +280,6 @@ final class GeorgianWallInteractionShapes {
         return addPosts(
                 shape,
                 new Post(0.0D, 2.5D, 5.5D, 25.5D),
-                new Post(5.5D, 10.5D, -2.5D, 17.5D),
                 new Post(13.5D, 16.0D, -10.5D, 9.5D)
         );
     }
@@ -380,8 +429,10 @@ final class GeorgianWallInteractionShapes {
     private record Post(double minZ, double maxZ, double minY, double maxY) {
     }
 
-    private record ShapeKey(GeorgianWallSlopeResolver.Mode mode, int flatArmMask) {
+    private record ShapeKey(GeorgianWallSlopeResolver.Mode mode, int flatArmMask, boolean pier, GeorgianWallPierFooting footing) {
     }
+
+    private record FootingKey(GeorgianWallPierFooting footing, int rise) {}
 
     private record BaseKey(GeorgianWallSlopeResolver.Mode mode, boolean junction) {
     }

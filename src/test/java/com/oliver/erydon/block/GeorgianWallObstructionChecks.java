@@ -129,14 +129,18 @@ final class GeorgianWallObstructionChecks {
 
     static void recalc(ServerWorld world, DiagonalWallBlock wall, BlockPos seed,
                        Set<BlockPos> members, BiConsumer<Boolean, String> check) {
+        loadNeighbours(world, members);
+        var result = ClusterRecalcSafety.run(world, () -> wall.recalcCluster(world, seed));
+        check.accept(result.recalculated() && result.positions().containsAll(members),
+                "obstructed recalc missed railing at " + seed);
+    }
+
+    static void loadNeighbours(ServerWorld world, Set<BlockPos> members) {
         for (BlockPos pos : members) {
             for (int dx : new int[]{-2, 2}) for (int dz : new int[]{-2, 2}) {
                 world.getChunk((pos.getX() + dx) >> 4, (pos.getZ() + dz) >> 4);
             }
         }
-        var result = ClusterRecalcSafety.run(world, () -> wall.recalcCluster(world, seed));
-        check.accept(result.recalculated() && result.positions().containsAll(members),
-                "obstructed recalc missed railing at " + seed);
     }
 
     private static void flat(ServerWorld world, DiagonalWallBlock wall, BlockPos center, Direction front, int kind,

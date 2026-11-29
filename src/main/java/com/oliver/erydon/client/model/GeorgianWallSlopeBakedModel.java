@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.block.GeorgianWallSlopeResolver;
+import com.oliver.erydon.block.GeorgianWallPierFooting;
 import com.oliver.erydon.block.GeorgianWallJunction;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -45,26 +46,31 @@ final class GeorgianWallSlopeBakedModel implements BakedModel, FabricBakedModel 
         if (mode.isSlope()) {
             int arms = GeorgianWallJunction.levelArms(view, pos, state, mode);
             // Keep the active material and resource pack's particle sprite for every component.
-            if (emitResolved(mode, arms, context, wrapped.getParticleSprite())) return;
+            boolean pier = arms != 0 && GeorgianWallJunction.hasPier(state, mode);
+            var footing = pier ? GeorgianWallPierFooting.at(view, pos, mode) : GeorgianWallPierFooting.FLAT;
+            if (emitResolved(mode, arms, pier, footing, context, wrapped.getParticleSprite())) return;
         }
         context.fallbackConsumer().accept(wrapped);
     }
 
-    boolean emitResolved(GeorgianWallSlopeResolver.Mode mode, int arms, RenderContext context, Sprite sprite) {
+    boolean emitResolved(GeorgianWallSlopeResolver.Mode mode, int arms, boolean pier,
+                         GeorgianWallPierFooting footing, RenderContext context, Sprite sprite) {
         boolean sharedLanding = mode.isJunction();
         GeorgianWallSlopeGeometry geometry = sharedLanding ? null : models.forMode(mode);
         if (!sharedLanding && geometry == null) return false;
-        if (!sharedLanding && arms == 0) {
+        if (!sharedLanding && arms == 0 && !pier) {
             geometry.emit(context, mode.uphill(), sprite);
             return true;
         }
-        if (!models.hasJunctionComponents()) return false;
+        if (!models.hasJunctionComponents() || pier && (models.pier == null || models.pierStub == null)) return false;
 
         boolean throughFlight = !sharedLanding && mode.variant() == GeorgianWallSlopeResolver.Variant.REGULAR;
+        int centreRise = GeorgianWallJunction.centreRise(mode);
+        if (pier) models.seatedPier(footing, centreRise).emit(context, Direction.NORTH, sprite, centreRise);
         if (throughFlight) {
-            geometry.emit(context, mode.uphill(), sprite);
+            (pier ? models.throughPier(mode) : geometry).emit(context, mode.uphill(), sprite);
         } else {
-            models.post.emit(context, Direction.NORTH, sprite);
+            if (!pier) models.post.emit(context, Direction.NORTH, sprite);
             if (sharedLanding) {
                 for (Direction outward : Direction.Type.HORIZONTAL) {
                     GeorgianWallSlopeResolver.Mode flight = mode.flight(outward);
@@ -74,8 +80,9 @@ final class GeorgianWallSlopeBakedModel implements BakedModel, FabricBakedModel 
                 emitEndpoint(mode, GeorgianWallJunction.hasUphillIncline(mode), arms, context, sprite);
             }
         }
-        int centreRise = GeorgianWallJunction.centreRise(mode);
-        emitLevelArms(arms, models.levelArm(false, centreRise, throughFlight),
+        GeorgianWallSlopeGeometry sideArm = pier && centreRise == 0
+                ? models.pierStub : models.levelArm(false, centreRise, throughFlight);
+        emitLevelArms(arms, sideArm,
                 models.levelArm(true, centreRise, throughFlight), context, sprite);
         return true;
     }

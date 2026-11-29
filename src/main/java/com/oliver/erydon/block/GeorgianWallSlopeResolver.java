@@ -624,42 +624,6 @@ public final class GeorgianWallSlopeResolver {
         return List.copyOf(result);
     }
 
-    /**
-     * A stair joint belongs to the genuinely flat wall immediately beyond an
-     * incline endpoint. Transition models remain ordinary incline posts.
-     */
-    static boolean isFlatStairJoint(BlockView world, BlockState state, BlockPos pos) {
-        if (!(state.getBlock() instanceof DiagonalWallBlock)
-                || resolve(world, state, pos).isSlope()
-                || isPierFreeShallowStairEndpoint(world, state, pos)) {
-            return false;
-        }
-
-        for (BlockPos slopePos : connectedSlopeNeighbours(world, pos)) {
-            BlockState slopeState = loadedState(world, slopePos);
-            Mode slopeMode = resolve(world, slopeState, slopePos);
-            if (isSlopeEndpoint(pos, slopePos, slopeMode)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    static boolean isSlopeEndpoint(BlockPos candidate, BlockPos slopePos, Mode slopeMode) {
-        if (slopeMode.isJunction()) {
-            for (Direction side : Direction.Type.HORIZONTAL) {
-                Mode arm = slopeMode.flight(side);
-                if (arm.isSlope() && candidate.equals(slopePos.offset(side).add(0, arm.uphill() == side ? 1 : -1, 0))) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        return slopeMode.isSlope()
-                && (candidate.equals(uphillNeighbourPos(slopePos, slopeMode))
-                || candidate.equals(downhillNeighbourPos(slopePos, slopeMode)));
-    }
-
     static BlockPos uphillNeighbourPos(BlockPos pos, Mode mode) {
         if (!mode.isSlope()) {
             return pos;
@@ -724,7 +688,7 @@ public final class GeorgianWallSlopeResolver {
      * chunk work. Treat that neighbour as absent until a normal server-thread
      * render/collision query can resolve the authored incline.
      */
-    private static BlockState loadedState(BlockView world, BlockPos pos) {
+    static BlockState loadedState(BlockView world, BlockPos pos) {
         if (world instanceof ServerWorld serverWorld) {
             WorldChunk chunk = serverWorld.getChunkManager().getWorldChunk(
                     pos.getX() >> 4,

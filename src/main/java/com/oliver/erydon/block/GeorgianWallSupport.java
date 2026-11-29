@@ -58,11 +58,15 @@ enum GeorgianWallSupport {
     }
 
     static boolean follows(BlockState state, Direction uphill) {
+        return GeorgianWallSlopeResolver.isAlignedShallowStair(turn(state), uphillFacing(state), uphill);
+    }
+
+    static Direction uphillFacing(BlockState state) {
         Direction facing = state.get(Properties.HORIZONTAL_FACING);
         // Solid ramp blocks name the low edge. Stairs and framed glazing name the high edge.
         if (state.getBlock() instanceof SlopeBlock || state.getBlock() instanceof ShallowSlopeBlock) {
-            facing = facing.getOpposite();
+            return facing.getOpposite();
         }
-        return GeorgianWallSlopeResolver.isAlignedShallowStair(turn(state), facing, uphill);
+        return facing;
     }
 }

@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.oliver.erydon.block.GeorgianWallPierFooting;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -58,12 +59,51 @@ final class GeorgianWallSlopeGeometry {
     void emit(RenderContext context,
               Direction uphill,
               Sprite sourceSprite) {
+        emit(context, uphill, sourceSprite, 0);
+    }
+
+    void emit(RenderContext context, Direction uphill, Sprite sourceSprite, int risePixels) {
         QuadEmitter emitter = context.getEmitter();
         for (Surface surface : surfaces) {
             Vector3f[] rotated = rotate(surface.vertices, uphill);
             Direction face = closestDirection(rotated);
-            emitSourceQuad(emitter, rotated, face, sourceSprite);
+            emitSourceQuad(emitter, rotated, face, sourceSprite, risePixels / 16F);
         }
+    }
+
+    /** A branching flight keeps its full grade and both border balusters around a replacement pier. */
+    GeorgianWallSlopeGeometry withoutCentreBaluster() {
+        return new GeorgianWallSlopeGeometry(surfaces.stream().filter(surface -> surface.sloping
+                || surface.centre.z < 0.25F || surface.centre.z > 0.75F).toList());
+    }
+
+    /** Extend only the bottom course of the authored plinth down to its supporting surface. */
+    GeorgianWallSlopeGeometry seatedPier(GeorgianWallPierFooting footing, int risePixels) {
+        float rise = risePixels / 16F;
+        if (footing.rise() == 0 && footing.highEdge() >= rise) return this;
+        var seated = new ArrayList<Surface>(surfaces.size() + 1);
+        for (Surface face : surfaces) {
+            Vector3f[] corners = face.vertices;
+            int bottom = 0;
+            for (int i = 0; i < corners.length; i++) {
+                Vector3f p = corners[i];
+                if (Math.abs(p.y) > EPSILON) continue;
+                if (bottom == 0) corners = corners.clone();
+                corners[i] = new Vector3f(p.x, Math.min(0, footing.height(p.x, p.z) - rise), p.z);
+                bottom++;
+            }
+            if (bottom == 4 && Math.abs(corners[0].y + corners[2].y - corners[1].y - corners[3].y) > EPSILON) {
+                // A folded support has a crease along one diagonal of the square sole.
+                float centre = Math.min(0, footing.height(.5F, .5F) - rise);
+                int a = Math.abs((corners[0].y + corners[2].y) * .5F - centre) < EPSILON ? 0 : 1;
+                Vector3f b = corners[(a + 1) % 4], c = corners[(a + 2) % 4], d = corners[(a + 3) % 4];
+                seated.add(face.withVertices(new Vector3f[]{corners[a], b, c, c}));
+                seated.add(face.withVertices(new Vector3f[]{corners[a], c, d, d}));
+            } else {
+                seated.add(bottom == 0 ? face : face.withVertices(corners));
+            }
+        }
+        return new GeorgianWallSlopeGeometry(seated);
     }
 
     static GeorgianWallSlopeGeometry parse(JsonObject model, Identifier id) throws IOException {
@@ -248,10 +288,10 @@ final class GeorgianWallSlopeGeometry {
     private static void emitSourceQuad(QuadEmitter emitter,
                                        Vector3f[] vertices,
                                        Direction face,
-                                       Sprite sourceSprite) {
+                                       Sprite sourceSprite, float rise) {
         for (int index = 0; index < vertices.length; index++) {
             Vector3f vertex = vertices[index];
-            emitter.pos(index, vertex.x, vertex.y, vertex.z);
+            emitter.pos(index, vertex.x, vertex.y + rise, vertex.z);
         }
         // Keep the source coordinates safely inside the base sprite so the outer
         // Synapheia pass can identify the material. Synapheia then derives the

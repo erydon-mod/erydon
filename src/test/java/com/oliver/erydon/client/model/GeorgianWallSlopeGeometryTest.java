@@ -1,10 +1,13 @@
 package com.oliver.erydon.client.model;
 
 import com.google.gson.JsonParser;
+import com.oliver.erydon.block.GeorgianWallJunction;
+import com.oliver.erydon.block.GeorgianWallPierFooting;
 import com.oliver.erydon.block.GeorgianWallSlopeResolver;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.minecraft.util.Identifier;
+import net.minecraft.block.enums.StairShape;
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.Test;
 
@@ -177,7 +180,8 @@ class GeorgianWallSlopeGeometryTest {
         var steepHigh = parsed("45_offramp");
         var post = flatModel("post");
         var models = new GeorgianWallSlopeModelLoadingPlugin.PreparedModels(upper, lower, low, high,
-                parsed("45"), steepLow, steepHigh, flatModel("side"), flatModel("side_diagonal"), post);
+                parsed("45"), steepLow, steepHigh, flatModel("side"), flatModel("side_diagonal"), post,
+                flatModel("pier"), flatModel("pier_stub"));
         var model = new GeorgianWallSlopeBakedModel(null, models);
         var arms = new GeorgianWallSlopeGeometry[]{null, low.inclineArm(true, true),
                 high.inclineArm(false, true), steepLow.inclineArm(true, false), steepHigh.inclineArm(false, false)};
@@ -203,7 +207,7 @@ class GeorgianWallSlopeGeometryTest {
             var mode = new GeorgianWallSlopeResolver.Mode(GeorgianWallSlopeResolver.Part.NONE,
                     Direction.NORTH, GeorgianWallSlopeResolver.Profile.NONE,
                     GeorgianWallSlopeResolver.Variant.REGULAR, flights);
-            var actual = capture(context -> assertTrue(model.emitResolved(mode, 0, context, null)));
+            var actual = capture(context -> assertTrue(model.emitResolved(mode, 0, false, GeorgianWallPierFooting.FLAT, context, null)));
             assertEquals(expectedFaces, actual.emitted(), "layout " + layout);
             for (Direction outward : Direction.Type.HORIZONTAL) {
                 int code = (flights >> (3 * outward.getHorizontal())) & 7;
@@ -222,6 +226,83 @@ class GeorgianWallSlopeGeometryTest {
     private static GeorgianWallSlopeGeometry flatModel(String suffix) throws Exception {
         return GeorgianWallSlopeGeometry.parse(readResource("assets/erydon/models/block/wall/georgian/wall_georgian_"
                 + suffix + ".json"), new Identifier("erydon", suffix));
+    }
+
+    @Test
+    void jointPiersReplaceTheMiddleBalusterAndKeepTheInclineSeams() throws Exception {
+        var pier = flatModel("pier");
+        var models = new GeorgianWallSlopeModelLoadingPlugin.PreparedModels(parsed("27_upper"), parsed("27_lower"),
+                parsed("27_lower_onramp"), parsed("27_upper_offramp"), parsed("45"), parsed("45_onramp"),
+                parsed("45_offramp"), flatModel("side"), flatModel("side_diagonal"), flatModel("post"),
+                pier, flatModel("pier_stub"));
+        var model = new GeorgianWallSlopeBakedModel(null, models);
+        for (Direction uphill : Direction.Type.HORIZONTAL) {
+            var lower = GeorgianWallSlopeResolver.Part.LOWER;
+            var upper = GeorgianWallSlopeResolver.Part.UPPER;
+            var steep = GeorgianWallSlopeResolver.Profile.STEEP_45;
+            var shallow = GeorgianWallSlopeResolver.Profile.SHALLOW_27;
+            var on = GeorgianWallSlopeResolver.Variant.ONRAMP;
+            var off = GeorgianWallSlopeResolver.Variant.OFFRAMP;
+            var run = GeorgianWallSlopeResolver.Variant.REGULAR;
+            for (var mode : List.of(new GeorgianWallSlopeResolver.Mode(lower, uphill, steep, on),
+                    new GeorgianWallSlopeResolver.Mode(lower, uphill, steep, off),
+                    new GeorgianWallSlopeResolver.Mode(lower, uphill, shallow, on),
+                    new GeorgianWallSlopeResolver.Mode(upper, uphill, shallow, off),
+                    new GeorgianWallSlopeResolver.Mode(lower, uphill, steep, run),
+                    new GeorgianWallSlopeResolver.Mode(lower, uphill, shallow, run),
+                    new GeorgianWallSlopeResolver.Mode(upper, uphill, shallow, run))) {
+                boolean through = mode.variant() == run;
+                Direction levelSide = through ? uphill.rotateYClockwise() : mode.variant() == on
+                        ? uphill.getOpposite() : uphill;
+                int mask = GeorgianWallJunction.bit(levelSide);
+                int rise = GeorgianWallJunction.centreRise(mode);
+                var footing = new GeorgianWallPierFooting(mode.profile() == steep ? 1 : .5F,
+                        mode.part() == upper ? -.5F : 0, uphill, StairShape.STRAIGHT);
+                var actual = capture(ctx -> assertTrue(model.emitResolved(mode, mask, true, footing, ctx, null)));
+                var centre = capture(ctx -> pier.seatedPier(footing, rise).emit(ctx, Direction.NORTH, null, rise)).quads();
+                var outer = rise == 0 ? models.pierStub : models.levelArm(false, rise, true);
+                var incline = through ? models.throughPier(mode) : models.inclineArm(mode, mode.variant() == on);
+                var expected = new ArrayList<>(centre);
+                expected.addAll(capture(incline, uphill).quads());
+                if (GeorgianWallJunction.hasShallowLandingFiller(mode, mask)) {
+                    expected.addAll(capture(models.landingFiller, uphill).quads());
+                }
+                expected.addAll(capture(outer, levelSide).quads());
+                assertEquals(expected, actual.quads(), mode.toString());
+                assertEquals(1 + rise / 16D, centre.stream().flatMap(q -> q.vertices().stream())
+                        .mapToDouble(v -> v.y()).max().orElseThrow(), 1e-6);
+                boolean rising = through || mode.variant() == on;
+                assertEquals(seam(capture(models.forMode(mode), uphill).quads(), uphill, rising),
+                        seam(capture(incline, uphill).quads(), uphill, rising));
+                for (var quad : centre) {
+                    assertFalse(SpiralStairCtmGeometry.split(quad.face(), quad.vertices()).isEmpty());
+                }
+            }
+        }
+    }
+
+    @Test
+    void completePierSoleMeetsTheGradeUnderTheLipAndAcrossCornerCreases() throws Exception {
+        var pier = flatModel("pier");
+        for (Direction uphill : Direction.Type.HORIZONTAL) {
+            for (StairShape turn : StairShape.values()) {
+                for (var terrain : List.of(new GeorgianWallPierFooting(1, 0, uphill, turn),
+                        new GeorgianWallPierFooting(.5F, 0, uphill, turn),
+                        new GeorgianWallPierFooting(.5F, -.5F, uphill, turn))) {
+                    var surfaces = capture(pier.seatedPier(terrain, 0), Direction.NORTH).quads();
+                    for (int ix = 0; ix < 7; ix++) {
+                        for (int iz = 0; iz < 7; iz++) {
+                            float x = (2.25F + ix * 1.90F) / 16, z = (2.25F + iz * 1.90F) / 16;
+                            assertEquals(terrain.height(x, z), lowestFace(surfaces, x, z), 1e-6,
+                                    () -> "Daylight or penetration under " + terrain + " at " + x + ", " + z);
+                        }
+                    }
+                    for (var quad : surfaces) {
+                        assertFalse(SpiralStairCtmGeometry.split(quad.face(), quad.vertices()).isEmpty());
+                    }
+                }
+            }
+        }
     }
 
     private static GeorgianWallSlopeGeometry parsed(String name) throws Exception {
