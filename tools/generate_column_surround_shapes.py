@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1] / "src/main/resources/assets/erydon"
 OUTPUT = ROOT / "interaction_shapes/columns_surrounds.json"
 # Half a model unit (1/32 block). Preserve exact outer bounds and snap authoring noise at joins.
 STEP = 0.5
+DIAGONAL_SCALE = math.sqrt(0.5)
 
 
 def template_files():
@@ -52,7 +53,13 @@ def transformed(element, diagonal):
         for axis, angle in angles:
             if angle:
                 p = rotate_point(p, origin, axis, angle)
-        return rotate_point(p, (8, 8, 8), "y", -45) if diagonal else p
+        if not diagonal:
+            return p
+        # At 45 degrees sine and cosine have equal magnitudes. A shared value
+        # keeps the projection stable when platform trig functions round differently.
+        offset_x = (p[0] - 8) * DIAGONAL_SCALE
+        offset_z = (p[2] - 8) * DIAGONAL_SCALE
+        return [offset_x - offset_z + 8, p[1], offset_x + offset_z + 8]
 
     # Give the authored zero-thickness back faces an inward half-pixel for selection.
     for i, negative in enumerate(("west", "down", "north")):
