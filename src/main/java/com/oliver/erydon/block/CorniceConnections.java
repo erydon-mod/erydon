@@ -4,7 +4,6 @@ import net.minecraft.block.BlockState;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.BlockView;
-import net.minecraft.world.EmptyBlockView;
 import net.minecraft.world.World;
 
 import java.util.ArrayList;
@@ -85,6 +84,7 @@ public final class CorniceConnections {
     /** One angled item can also return along a real full wall in its own cell. */
     public static List<Segment> placedComponents(BlockView world, BlockState state, BlockPos pos) {
         if (!state.get(CorniceBlock.SHAPE).isAngled()) return nativeComponents(state);
+        world = LoadedInteractionView.of(world);
         return placedComponents(world, state, pos, world == null ? CorniceAssembly.EMPTY : sourceContents(world, state, pos));
     }
 
@@ -99,7 +99,7 @@ public final class CorniceConnections {
             // Dynamic neighbouring cornices can query their own joins while
             // calculating shapes. They are never a full supporting wall here.
             if (CorniceAssembly.isOwner(support)
-                    || !support.isSideSolidFullSquare(EmptyBlockView.INSTANCE, supportPos, wall.getOpposite())) continue;
+                    || !support.isSideSolidFullSquare(world, supportPos, wall.getOpposite())) continue;
             Segment cardinal = nativeComponents(state.with(CorniceBlock.SHAPE, CorniceBlock.CorniceShape.STRAIGHT)
                     .with(CorniceBlock.FACING, wall)).get(0);
             boolean meets = false;
@@ -133,6 +133,7 @@ public final class CorniceConnections {
 
     public static List<Segment> components(BlockView world, BlockState state, BlockPos pos) {
         if (state.get(CorniceBlock.SHAPE) == CorniceBlock.CorniceShape.OUTER_CORNER) return nativeComponents(state);
+        world = LoadedInteractionView.of(world);
         CorniceAssembly.Contents sourceContents = world == null ? CorniceAssembly.EMPTY : sourceContents(world, state, pos);
         List<Segment> nativeRuns = placedComponents(world, state, pos, sourceContents);
         if (nativeRuns.isEmpty() || world == null) return nativeRuns;
@@ -231,6 +232,7 @@ public final class CorniceConnections {
     private static CorniceAssembly.Contents sourceContents(BlockView world, BlockState state, BlockPos pos) {
         // Real World has no frozen render attachment. Inspect its actual owner
         // once, because the supplied state can be one stored assembly part.
-        return world instanceof World ? CorniceAssembly.contents(world, pos) : CorniceAssembly.contents(world, pos, state);
+        return world instanceof World || world instanceof LoadedInteractionView
+                ? CorniceAssembly.contents(world, pos) : CorniceAssembly.contents(world, pos, state);
     }
 }

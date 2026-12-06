@@ -745,7 +745,7 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
 
         boolean lightingWorker = world instanceof ServerWorld serverWorld && !serverWorld.getServer().isOnThread();
         List<CorniceConnections.Segment> components = lightingWorker
-                ? CorniceConnections.nativeComponents(state) : CorniceConnections.components(world, state, pos);
+                ? CorniceConnections.nativeComponents(state) : CorniceConnections.components(LoadedInteractionView.of(world), state, pos);
         if (shape.isAngled() || components.stream().anyMatch(component -> component.joinedStart() || component.joinedEnd())) {
             double[][] boxes = switch (profile) {
                 case GEORGIAN -> GEORGIAN_STRAIGHT_BOXES;

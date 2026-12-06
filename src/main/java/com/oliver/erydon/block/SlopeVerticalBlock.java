@@ -43,7 +43,7 @@ public class SlopeVerticalBlock extends Block implements Waterloggable {
     }
 
     static {
-        VoxelShape northShape = createNorthWedgeShape();
+        VoxelShape northShape = createNorthWedgeShape(16);
         SHAPES.put(Direction.NORTH, northShape);
         SHAPES.put(Direction.EAST, rotateShape(Direction.NORTH, Direction.EAST, northShape));
         SHAPES.put(Direction.SOUTH, rotateShape(Direction.NORTH, Direction.SOUTH, northShape));
@@ -51,7 +51,16 @@ public class SlopeVerticalBlock extends Block implements Waterloggable {
     }
 
 
-    private static VoxelShape createNorthWedgeShape() {
+    static VoxelShape[] wedgesAtHeight(int height) {
+        VoxelShape north = createNorthWedgeShape(height);
+        VoxelShape[] wedges = new VoxelShape[4];
+        for (Direction corner : Direction.Type.HORIZONTAL) {
+            wedges[corner.getHorizontal()] = rotateShape(Direction.NORTH, corner, north);
+        }
+        return wedges;
+    }
+
+    private static VoxelShape createNorthWedgeShape(int height) {
         VoxelShape shape = VoxelShapes.empty();
 
         // z: north -> south, x: west -> east
@@ -70,7 +79,7 @@ public class SlopeVerticalBlock extends Block implements Waterloggable {
                             0.0 / 16.0,      // minY
                             zMin / 16.0,     // minZ
                             xMax / 16.0,     // maxX
-                            16.0 / 16.0,     // maxY
+                            height / 16.0,   // maxY
                             zMax / 16.0      // maxZ
                     )
             );
@@ -120,10 +129,14 @@ public class SlopeVerticalBlock extends Block implements Waterloggable {
     @Nullable
     @Override
     public BlockState getPlacementState(ItemPlacementContext ctx) {
-        Direction side = ctx.getSide();
-        Direction facing;
         boolean waterlogged = ctx.getWorld().getFluidState(ctx.getBlockPos()).getFluid() == Fluids.WATER;
+        return this.getDefaultState()
+                .with(FACING, placementCorner(ctx))
+                .with(WATERLOGGED, waterlogged);
+    }
 
+    static Direction placementCorner(ItemPlacementContext ctx) {
+        Direction side = ctx.getSide();
         // Only do quadrant logic when placing on a horizontal face
         if (side == Direction.UP || side == Direction.DOWN) {
             Vec3d hit = ctx.getHitPos();
@@ -145,25 +158,21 @@ public class SlopeVerticalBlock extends Block implements Waterloggable {
             //  - FACING.WEST   -> right angle at SW
             if (!east && !south) {
                 // NW quadrant
-                facing = Direction.NORTH;
+                return Direction.NORTH;
             } else if (east && !south) {
                 // NE quadrant
-                facing = Direction.EAST;
+                return Direction.EAST;
             } else if (east && south) {
                 // SE quadrant
-                facing = Direction.SOUTH;
+                return Direction.SOUTH;
             } else {
                 // SW quadrant
-                facing = Direction.WEST;
+                return Direction.WEST;
             }
         } else {
             // Placing on a vertical face? Keep the old "away from player" logic.
-            facing = ctx.getHorizontalPlayerFacing().getOpposite();
+            return ctx.getHorizontalPlayerFacing().getOpposite();
         }
-
-        return this.getDefaultState()
-                .with(FACING, facing)
-                .with(WATERLOGGED, waterlogged);
     }
 
     @Override

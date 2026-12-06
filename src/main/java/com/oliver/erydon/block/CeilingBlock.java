@@ -1,5 +1,6 @@
 package com.oliver.erydon.block;
 
+import com.oliver.erydon.Erydon;
 import com.oliver.erydon.util.ClusterRecalcSafety;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -8,12 +9,14 @@ import net.minecraft.block.Waterloggable;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.registry.Registries;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.math.BlockPos;
@@ -46,7 +49,8 @@ public class CeilingBlock extends Block implements Waterloggable, ClusterRebuild
     private static final int OUTER_SW_MASK = 1 << 6;
     private static final int OUTER_NW_MASK = 1 << 7;
 
-    private static final VoxelShape SHAPE = makeShape();
+    private static final VoxelShape FALLBACK_SHAPE = makeShape();
+    private volatile CofferedCeilingShapes modelShapes;
 
     public CeilingBlock(Settings settings) {
         super(settings);
@@ -127,12 +131,40 @@ public class CeilingBlock extends Block implements Waterloggable, ClusterRebuild
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return SHAPE;
+        return interactionShape(state);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return SHAPE;
+        return interactionShape(state);
+    }
+
+    @Override public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        return FALLBACK_SHAPE;
+    }
+
+    public static boolean mayOverhang(BlockState state) {
+        int mask = state.get(UNUSED).mask();
+        if (mask == 0) return false;
+        CofferedCeilingShapes shapes = ((CeilingBlock) state.getBlock()).modelShapes();
+        return shapes != null && shapes.mayOverhang(mask);
+    }
+
+    private VoxelShape interactionShape(BlockState state) {
+        CofferedCeilingShapes shapes = modelShapes();
+        return shapes == null ? FALLBACK_SHAPE : shapes.shape(state.get(UNUSED).mask());
+    }
+
+    private CofferedCeilingShapes modelShapes() {
+        CofferedCeilingShapes shapes = modelShapes;
+        if (shapes == null) {
+            Identifier id = Registries.BLOCK.getId(this);
+            if (id != null && Erydon.MOD_ID.equals(id.getNamespace())) {
+                shapes = CofferedCeilingShapes.forBlockPath(id.getPath());
+                modelShapes = shapes;
+            }
+        }
+        return shapes;
     }
 
     @Override

@@ -11,9 +11,16 @@ import java.util.regex.Pattern;
 
 /** The material specialization is valid only for an audited, exact shader pair. */
 public final class OrdinaryTerrainShaders {
-    private static final String VERTEX = "0fcd3a6fb503e2debc119336641c2f7489bfcd3498c162c47cee7c4456de6a4b";
-    private static final String FRAGMENT = "90c9a87d42a9c1e7c79eca705da6fd10b7014a8f3b73d275099a1b5a53b2b9d1";
-    private static final String ORDINARY_FRAGMENT = "d6b5dec3113e9381fb00d7cb4f5edb18b374bbad136aea18d4cb6a72ed2b0bcf";
+    private record Signature(String vertex, String stock, String ordinary) {}
+
+    private static final Signature[] VERIFIED = {
+            new Signature("0fcd3a6fb503e2debc119336641c2f7489bfcd3498c162c47cee7c4456de6a4b",
+                    "90c9a87d42a9c1e7c79eca705da6fd10b7014a8f3b73d275099a1b5a53b2b9d1",
+                    "d6b5dec3113e9381fb00d7cb4f5edb18b374bbad136aea18d4cb6a72ed2b0bcf"),
+            new Signature("539bdf97586e77bb1b7fc01334610820aa2b19d59581e9e2b8759411bfd37a75",
+                    "d571380cf1fa8eb633ee3d0acc4a4ad718e1468f91431998feddc9530b9ee856",
+                    "4842ea12ef80cf2a5c74d42ea1b49d479f0dd7fb9ec1fb0c9ac9f05f22dc3d6e")
+    };
     private static final String MATERIAL = "void GetCustomMaterials(";
     private static final String RAW = "ivec4 erydonInfo = erydonMetalInfo;";
     private static final Pattern INLAY = Pattern.compile("\\berydonInlayActive\\b");
@@ -37,7 +44,7 @@ public final class OrdinaryTerrainShaders {
 
     static Candidate select(String vertex, String fragment) {
         String vertexSha = digest(vertex), fragmentSha = digest(fragment);
-        if (!vertexSha.equals(VERTEX) || !fragmentSha.equals(FRAGMENT)) {
+        if (signature(vertexSha, fragmentSha) == null) {
             TerrainRouteProfile.trace("unrecognized source pair " + vertexSha + " " + fragmentSha);
             return null;
         }
@@ -48,9 +55,16 @@ public final class OrdinaryTerrainShaders {
     static boolean matchLinked(int stock, int ordinary) {
         var original = readLinked(stock);
         var candidate = readLinked(ordinary);
-        return original != null && candidate != null && digest(original.vertex).equals(VERTEX)
-                && digest(original.fragment).equals(FRAGMENT) && original.vertex.equals(candidate.vertex)
-                && digest(candidate.fragment).equals(ORDINARY_FRAGMENT);
+        if (original == null || candidate == null || !original.vertex.equals(candidate.vertex)) return false;
+        var verified = signature(digest(original.vertex), digest(original.fragment));
+        return verified != null && verified.ordinary.equals(digest(candidate.fragment));
+    }
+
+    private static Signature signature(String vertexSha, String fragmentSha) {
+        for (Signature verified : VERIFIED) {
+            if (verified.vertex.equals(vertexSha) && verified.stock.equals(fragmentSha)) return verified;
+        }
+        return null;
     }
 
     private record Stages(String vertex, String fragment) {}

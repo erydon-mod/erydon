@@ -95,6 +95,10 @@ final class SynapheiaBlockPlan {
         if (sourceSprite != null && rules.repeatOutputTiles.contains(sourceSprite)) {
             return null;
         }
+        return authoredRepeatRule(face, sourceSprite);
+    }
+
+    SynapheiaManifest.Rule authoredRepeatRule(Direction face, Identifier sourceSprite) {
         if (rules.singleRepeatRule != null) {
             return rules.singleRepeatRule.matches(face, sourceSprite)
                     ? rules.singleRepeatRule : null;

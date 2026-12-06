@@ -47,7 +47,7 @@ public final class ErydonCuPomLookupTexture {
                     encoded.recordCount(),
                     encoded.atlasWidth(),
                     encoded.atlasHeight(),
-                    ErydonCuPomLookupLayout.RUNTIME_BYTES);
+                    encoded.lookupWidth() * encoded.lookupHeight() * 4);
         } catch (RuntimeException exception) {
             registerPlaceholder();
             Erydon.LOGGER.warn(

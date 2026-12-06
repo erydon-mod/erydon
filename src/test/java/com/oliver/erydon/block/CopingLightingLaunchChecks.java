@@ -1,24 +1,17 @@
 package com.oliver.erydon.block;
 
 import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
 import net.minecraft.block.ShapeContext;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
-import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /** Lighting must never enter a chunk lookup while resolving coping shapes. */
 final class CopingLightingLaunchChecks {
     static void run(CopingBlock coping) throws Exception {
-        var world = DoubleColumnRepairLaunchProbe.allocate(TestWorld.class);
-        world.server = DoubleColumnRepairLaunchProbe.allocate(TestServer.class);
-        world.server.owner = Thread.currentThread();
+        var world = CorniceAssemblyLaunchChecks.world();
         var worker = Executors.newSingleThreadExecutor();
         try {
             int cases = worker.submit(() -> {
@@ -57,24 +50,5 @@ final class CopingLightingLaunchChecks {
 
     private static void require(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
-    }
-
-    /** Test-only constructor bypass avoids loading a real save or starting a server. */
-    private static final class TestServer extends IntegratedServer {
-        Thread owner;
-        private TestServer() { super(null, null, null, null, null, null, null); }
-        @Override public Thread getThread() { return owner; }
-    }
-
-    private static final class TestWorld extends ServerWorld {
-        TestServer server;
-        int reads;
-        private TestWorld() { super(null, null, null, null, null, null, null, false, 0, List.of(), false, null); }
-        @Override public MinecraftServer getServer() { return server; }
-        @Override public BlockState getBlockState(BlockPos pos) {
-            require(server.isOnThread(), "Lighting attempted a synchronous chunk lookup at " + pos);
-            reads++;
-            return Blocks.AIR.getDefaultState();
-        }
     }
 }

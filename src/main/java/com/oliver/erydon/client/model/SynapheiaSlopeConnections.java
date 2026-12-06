@@ -1,5 +1,6 @@
 package com.oliver.erydon.client.model;
 
+import com.oliver.erydon.block.SlopeVerticalLayerBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.model.BakedQuad;
@@ -98,6 +99,9 @@ final class SynapheiaSlopeConnections {
     }
 
     static List<Surface> surfaces(BlockState state, ErydonSlopeModelClassifier.Family family) {
+        if (state.getBlock() instanceof SlopeVerticalLayerBlock) {
+            return SlopeVerticalLayerGeometry.of(state).surfaces;
+        }
         int facing = enumIndex(state, "facing");
         // Direction enum has vertical entries; the horizontal index is compact and stable.
         Property<?> facingProperty = state.getBlock().getStateManager().getProperty("facing");

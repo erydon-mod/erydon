@@ -10,6 +10,9 @@ import net.minecraft.util.BlockRotation;
 import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.world.RaycastContext;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.shape.VoxelShape;
@@ -24,8 +27,13 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
+import net.minecraft.block.enums.WallShape;
+import net.minecraft.state.property.Properties;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.MarkerEntity;
 
-/** Actual engine discovery must expose exactly the already-approved cached spiral outline. */
+/** Real engine collision and ray traversal of remote treads, gaps and the top landing. */
 final class SpiralStairCollisionLaunchChecks {
     private static int states, transforms, samples, diagonal, gaps;
     private static Box diagonalQuery;
@@ -40,24 +48,26 @@ final class SpiralStairCollisionLaunchChecks {
         other.getStateManager().getStates().forEach(BlockState::initShapeCache);
         for (BlockState state : block.getStateManager().getStates()) {
             VoxelShape outline = state.getOutlineShape(null, BlockPos.ORIGIN);
-            require(outline == state.getCollisionShape(null, BlockPos.ORIGIN), "Spiral collision changed the approved outline");
+            VoxelShape collision = state.getCollisionShape(null, BlockPos.ORIGIN);
+            require(state.getCullingShape(null, BlockPos.ORIGIN) == collision,
+                    "Spiral culling must retain its original walkable shape");
             require(outline == state.getRaycastShape(null, BlockPos.ORIGIN), "Spiral raycast changed the approved outline");
             BlockState material = other.getDefaultState().with(StairsSpiralLargeBlock.FACING, state.get(StairsSpiralLargeBlock.FACING))
                     .with(StairsSpiralLargeBlock.PART, state.get(StairsSpiralLargeBlock.PART)).with(StairsSpiralLargeBlock.CAP, state.get(StairsSpiralLargeBlock.CAP));
-            require(outline == material.getCollisionShape(null, BlockPos.ORIGIN), "Spiral material lost the shared cached shape");
+            require(collision == material.getCollisionShape(null, BlockPos.ORIGIN) && outline == material.getOutlineShape(null, BlockPos.ORIGIN), "Spiral material lost its shared shape");
             for (BlockRotation rotation : BlockRotation.values()) for (BlockMirror mirror : BlockMirror.values()) {
                 BlockState posed = state.rotate(rotation).mirror(mirror);
                 require(posed.get(StairsSpiralLargeBlock.PART) == state.get(StairsSpiralLargeBlock.PART)
                                 && posed.get(StairsSpiralLargeBlock.CAP) == state.get(StairsSpiralLargeBlock.CAP),
                         "Spiral transform changed published part/cap properties");
-                require(posed.getCollisionShape(null, BlockPos.ORIGIN) == posed.getOutlineShape(null, BlockPos.ORIGIN),
-                        "Rotated/mirrored collision diverged from outline");
+                require(posed.getRaycastShape(null, BlockPos.ORIGIN) == posed.getOutlineShape(null, BlockPos.ORIGIN),
+                        "Rotated/mirrored targeting diverged from outline");
                 transforms++;
             }
             for (BlockPos owner : new BlockPos[]{BlockPos.ORIGIN, new BlockPos(16, -2, 16), new BlockPos(-17, 3, -17)}) {
                 Fixture fixture = new Fixture(Map.of(owner, state));
-                VoxelShape worldShape = outline.offset(owner.getX(), owner.getY(), owner.getZ());
-                for (Box box : outline.getBoundingBoxes()) {
+                VoxelShape worldShape = collision.offset(owner.getX(), owner.getY(), owner.getZ());
+                for (Box box : collision.getBoundingBoxes()) {
                     Box query = around(owner, (box.minX + box.maxX) * .5, (box.minY + box.maxY) * .5, (box.minZ + box.maxZ) * .5);
                     requireCollision(fixture, owner, query, worldShape);
                     // The player's swept foot/body must also find the owner on an exposed tread.
@@ -76,13 +86,15 @@ final class SpiralStairCollisionLaunchChecks {
             }
             states++;
         }
+        remotePicks(block);
+        diagonalWallDiscovery();
         strictNonSpiralControl();
         ordinaryReadBudget();
         require(states == 32 && transforms == 384 && diagonal > 0 && gaps > 1000,
                 "Incomplete spiral saved-state/transform/diagonal/gap coverage");
         System.out.println("ERYDON_SPIRAL_ENGINE_COLLISION_OK states=" + states + " transforms=" + transforms
                 + " samples=" + samples + " diagonalPivotQueries=" + diagonal + " gapQueries=" + gaps
-                + " outline=unchanged cache=shared legacyParts=preserved negativeAndChunkOrigins=true nonSpiralGate=unchanged");
+                + " collision=preserved cache=shared legacyParts=preserved negativeAndChunkOrigins=true nonSpiralGate=unchanged");
     }
 
     private static void requireCollision(Fixture fixture, BlockPos owner, Box query, VoxelShape direct) {
@@ -101,6 +113,96 @@ final class SpiralStairCollisionLaunchChecks {
         }
         samples++;
     }
+
+    private static void diagonalWallDiscovery() {
+        var wall = new DiagonalWallBlock(AbstractBlock.Settings.copy(Blocks.COBBLESTONE_WALL));
+        var straight = wall.getDefaultState().with(Properties.UP, false)
+                .with(Properties.NORTH_WALL_SHAPE, WallShape.LOW);
+        var flat = new Fixture(Map.of(BlockPos.ORIGIN, straight));
+        Vec3d from = new Vec3d(-.2, .5, .25), to = new Vec3d(1.2, .5, .25);
+        require(straight.getCullingShape(flat.view, BlockPos.ORIGIN).raycast(from, to, BlockPos.ORIGIN) != null
+                        && straight.getOutlineShape(flat.view, BlockPos.ORIGIN).raycast(from, to, BlockPos.ORIGIN) == null,
+                "Opening the handrail changed its pre-existing culling geometry");
+        var states = new HashMap<BlockPos, BlockState>();
+        var wallState = wall.getDefaultState();
+        // The lower landing uses a full support. The three higher sections follow actual northbound stairs.
+        for (int i = 0; i < 4; i++) {
+            BlockPos pos = BlockPos.ORIGIN.north(i).up(i);
+            var support = i == 0 ? Blocks.STONE.getDefaultState() : Blocks.STONE_STAIRS.getDefaultState()
+                    .with(Properties.HORIZONTAL_FACING, Direction.NORTH);
+            states.put(pos.down(), support);
+            states.put(pos, wallState);
+        }
+        var fixture = new Fixture(states);
+        for (int i = 0; i < 4; i++) {
+            BlockPos pos = BlockPos.ORIGIN.north(i).up(i);
+            for (Box box : wallState.getCollisionShape(fixture.view, pos).getBoundingBoxes()) {
+                double y = outerPoint(box.minY, box.maxY), z = outerPoint(box.minZ, box.maxZ);
+                if (!Double.isFinite(y) || !Double.isFinite(z)) continue;
+                Box query = around(pos, (box.minX + box.maxX) * .5, y, z);
+                if (boundaryAxes(pos, query) != 2) continue;
+                require(owners(fixture, query).contains(pos), "Missing the rail at the edge of a Georgian stair flight");
+                return;
+            }
+        }
+        throw new AssertionError("Missing two-axis Georgian stair-flight witness");
+    }
+
+    private static double outerPoint(double low, double high) {
+        if (low < 0) return (low + Math.min(high, 0)) * .5;
+        if (high > 1) return (Math.max(low, 1) + high) * .5;
+        return Double.NaN;
+    }
+
+    private static void remotePicks(StairsSpiralLargeBlock block) {
+        var marker = new MarkerEntity(EntityType.MARKER, null);
+        BlockPos owner = new BlockPos(-16, 2, 16);
+        for (Direction facing : Direction.Type.HORIZONTAL) {
+            int turn = (facing.getHorizontal() + 3) & 3;
+            BlockState capped = block.getDefaultState().with(StairsSpiralLargeBlock.PART, StairsSpiralLargeBlock.Part.B)
+                    .with(StairsSpiralLargeBlock.FACING, facing).with(StairsSpiralLargeBlock.CAP, true);
+            // The north template's rectangular off-step fills (-0.5,-0.5) from y=12.01 to
+            // y=15.99 px. The thin, approved walking plate deliberately starts at 15.5 px.
+            Vec3d ridge = turnFromNorth(turn, -.5, 0, -.5).add(Vec3d.of(owner));
+            Vec3d start = ridge.add(0, .50, 0), end = ridge.add(0, 1.5, 0);
+            Fixture single = new Fixture(Map.of(owner, capped));
+            var pick = single.view.raycast(new RaycastContext(start, end, RaycastContext.ShapeType.OUTLINE,
+                    RaycastContext.FluidHandling.NONE, marker));
+            require(pick.getType() == HitResult.Type.BLOCK && pick.getBlockPos().equals(owner)
+                    && Math.abs(pick.getPos().y - owner.getY() - 12.01 / 16) < 1e-5, "Could not select rendered landing underside " + facing);
+            var movement = single.view.raycast(new RaycastContext(start, end, RaycastContext.ShapeType.COLLIDER,
+                    RaycastContext.FluidHandling.NONE, marker));
+            require(movement.getBlockPos().equals(owner) && Math.abs(movement.getPos().y - owner.getY() - .96875) < 1e-5,
+                    "A collider ray hit the selection surface instead of the walking plate");
+            Fixture uncapped = new Fixture(Map.of(owner, capped.with(StairsSpiralLargeBlock.CAP, false)));
+            var gap = uncapped.view.raycast(new RaycastContext(start, end, RaycastContext.ShapeType.OUTLINE,
+                    RaycastContext.FluidHandling.NONE, marker));
+            require(gap.getType() == HitResult.Type.MISS, "Uncapped pivot filled landing aperture");
+            BlockPos covering = BlockPos.ofFloored(ridge).up();
+            Fixture shielded = new Fixture(Map.of(owner, capped, covering, Blocks.STONE.getDefaultState()));
+            var shield = shielded.view.raycast(new RaycastContext(ridge.add(0, 3, 0), start, RaycastContext.ShapeType.OUTLINE,
+                    RaycastContext.FluidHandling.NONE, marker));
+            require(shield.getBlockPos().equals(covering), "Spiral target pierced solid intervening block");
+            BlockPos water = BlockPos.ofFloored(start);
+            Fixture flooded = new Fixture(Map.of(owner, capped, water, Blocks.WATER.getDefaultState()));
+            var waterHit = flooded.view.raycast(new RaycastContext(start, end, RaycastContext.ShapeType.OUTLINE,
+                    RaycastContext.FluidHandling.SOURCE_ONLY, marker));
+            require(waterHit.getBlockPos().equals(water), "Remote stair hid a nearer water source in the same cell");
+            var throughWater = flooded.view.raycast(new RaycastContext(start, end, RaycastContext.ShapeType.OUTLINE,
+                    RaycastContext.FluidHandling.NONE, marker));
+            require(throughWater.getBlockPos().equals(owner), "Ignoring fluids lost the remote stair");
+        }
+    }
+
+    private static Vec3d turnFromNorth(int turns, double x, double y, double z) {
+        for (int i = 0; i < turns; i++) {
+            double next = 1 - z;
+            z = x;
+            x = next;
+        }
+        return new Vec3d(x, y, z);
+    }
+
 
     private static void strictNonSpiralControl() {
         require(diagonalQuery != null, "Missing actual two-boundary spiral regression query");

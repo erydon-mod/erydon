@@ -28,10 +28,12 @@ import org.joml.Vector3f;
 /** Cached lower sash rails, preserving the authored fixed jamb feet and open threshold. */
 public final class WindowBottomRail {
     private static final double AREA_EPS = 1.0e-12;
+    private static final float FRAME_DEPTH_PIXELS = WindowFrenchGeorgianBlock.FRAME_DEPTH_PIXELS;
+    private static final float FRAME_DEPTH = FRAME_DEPTH_PIXELS / 16;
     // These are the existing authored sill_lh/rh leaves: the lower rails of the OPEN sash.
     private static final Box LEFT_SASH = new Box(13.032F / 16, 0, 1F / 16, 15.968F / 16, 1.5F / 16, 15F / 16);
     private static final Box RIGHT_SASH = new Box(.048F / 16, 0, 1F / 16, 2.952F / 16, 1.5F / 16, 15F / 16);
-    private static final Box CLOSED_SASH = new Box(0, 0, 0, 1, 1.5F / 16, 3F / 16);
+    private static final Box CLOSED_SASH = new Box(0, 0, 0, 1, 1.5F / 16, FRAME_DEPTH);
 
     private WindowBottomRail() { }
 
@@ -43,11 +45,11 @@ public final class WindowBottomRail {
         List<BakedQuad> stream = sourceQuads(originalAlreadyCaps, sample);
         Box sash = movingRail(stream);
         if (sash != null) return new VariantModel(originalAlreadyCaps, clipChild(stream, sash), false);
-        // A closed base pane spans X and remains in the native 3-pixel frame plane.
+        // A closed base pane spans X and remains inside the frame.
         // Its lower rail has the same height/depth as the accepted opened sash.
         if (stream.stream().anyMatch(quad -> quad.getColorIndex() == 0
                 && vertices(quad).stream().anyMatch(v -> v.coordinate(1) <= .02F / 16)
-                && vertices(quad).stream().allMatch(v -> v.coordinate(2) >= 0 && v.coordinate(2) <= 3F / 16)))
+                && vertices(quad).stream().allMatch(v -> v.coordinate(2) >= 0 && v.coordinate(2) <= FRAME_DEPTH)))
             return new VariantModel(originalAlreadyCaps, clipChild(stream, CLOSED_SASH), false, true, List.of());
         return originalAlreadyCaps;
     }
@@ -71,8 +73,10 @@ public final class WindowBottomRail {
     private static List<BakedQuad> closedRail(Sprite stone, ModelBakeSettings settings, Identifier id,
                                              WindowFrenchGeorgianBlock.Corner corner) {
         float[] xs = corner == WindowFrenchGeorgianBlock.Corner.NONE ? new float[]{0, 16}
-                : corner == WindowFrenchGeorgianBlock.Corner.LEFT ? new float[]{0, 3, 16} : new float[]{0, 13, 16};
-        float[] zs = corner == WindowFrenchGeorgianBlock.Corner.NONE ? new float[]{0, 3} : new float[]{0, 3, 16};
+                : corner == WindowFrenchGeorgianBlock.Corner.LEFT ? new float[]{0, FRAME_DEPTH_PIXELS, 16}
+                : new float[]{0, 16 - FRAME_DEPTH_PIXELS, 16};
+        float[] zs = corner == WindowFrenchGeorgianBlock.Corner.NONE ? new float[]{0, FRAME_DEPTH_PIXELS}
+                : new float[]{0, FRAME_DEPTH_PIXELS, 16};
         boolean[][] occupied = new boolean[xs.length - 1][zs.length - 1];
         for (int x = 0; x < occupied.length; x++) for (int z = 0; z < occupied[x].length; z++)
             occupied[x][z] = z == 0 || corner == WindowFrenchGeorgianBlock.Corner.LEFT && x == 0

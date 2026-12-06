@@ -182,10 +182,7 @@ class MetalShaderNumericalTest {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-            ByteBuffer bytes = BufferUtils.createByteBuffer(lookup.rgba().length);
-            bytes.put(lookup.rgba()).flip();
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, lookup.width(), lookup.height(), 0,
-                    GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, bytes);
+            uploadLookup(lookup);
 
             target = GL11.glGenTextures();
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, target);
@@ -491,6 +488,27 @@ class MetalShaderNumericalTest {
                             "The real shader must decode the signed Iris short without changing its CTM phase");
                 }
             }
+            // The 32K square puts the coverage byte offset above 2^24. Both stages
+            // must preserve its low bits when distinguishing a metal stroke from stone.
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+            for (int[] size : List.of(new int[]{32768, 16384}, new int[]{16384, 32768}, new int[]{32768, 32768})) {
+                int width = size[0], height = size[1];
+                int x = width - 128, y = height - 64;
+                var wide = MetallicLookupLayout.encode(width, height, List.of(
+                        new MetallicLookupLayout.SpriteData(x, y, 64, 64, 1, 2, 0, false, line),
+                        new MetallicLookupLayout.SpriteData(x + 64, y, 64, 64, 1, 1, 0, false, line)));
+                uploadLookup(wide);
+                float v = (y + 32.5f) / height;
+                for (int i = 0; i < 2; i++) {
+                    float stroke = (x + i * 64 + 31.5f) / width;
+                    assertArrayEquals(new float[]{1, 1, 2-i, 1}, sampleUv(program, stroke, v, 0, 0, 0, 0, 0), 0.00001f);
+                    assertArrayEquals(new float[]{0, 1, 2-i, 1}, sampleUv(program, stroke + 1f/width, v, 0, 0, 0, 0, 0), 0.00001f);
+                    assertEquals(64f / 255f, sampleUv(program, (x + i * 64 + 30f) / width, (y + 30f) / height,
+                            4, 0, 0, 4, 0)[0], 0.00001f);
+                }
+                assertArrayEquals(new float[4], sampleUv(program, (x - .5f) / width, v, 0, 0, 0, 0, 0), 0.00001f);
+            }
         } finally {
             GL20.glUseProgram(0);
             GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
@@ -525,8 +543,20 @@ class MetalShaderNumericalTest {
         return texture;
     }
 
+    private static void uploadLookup(MetallicLookupLayout.Encoded lookup) {
+        byte[] rgba = lookup.rgba();
+        ByteBuffer bytes = BufferUtils.createByteBuffer(rgba.length);
+        bytes.put(rgba).flip();
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, lookup.width(), lookup.height(), 0,
+                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, bytes);
+    }
+
     private static float[] sample(int program, float x, float y, float dxX, float dxY, float dyX, float dyY, int mode) {
-        GL20.glUniform2f(GL20.glGetUniformLocation(program, "testUv"), x / 128.0f, y / 64.0f);
+        return sampleUv(program, x / 128.0f, y / 64.0f, dxX, dxY, dyX, dyY, mode);
+    }
+
+    private static float[] sampleUv(int program, float u, float v, float dxX, float dxY, float dyX, float dyY, int mode) {
+        GL20.glUniform2f(GL20.glGetUniformLocation(program, "testUv"), u, v);
         GL20.glUniform2f(GL20.glGetUniformLocation(program, "testDx"), dxX, dxY);
         GL20.glUniform2f(GL20.glGetUniformLocation(program, "testDy"), dyX, dyY);
         GL20.glUniform1i(GL20.glGetUniformLocation(program, "testMode"), mode);

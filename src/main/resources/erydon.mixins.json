@@ -34,7 +34,6 @@
     "client.PropertyPickInvoker",
     "client.compat.conquest.ConquestFamilyPickMixin",
     "client.PropertyPickKeyboardMixin",
-    "client.PropertyPickMouseMixin",
     "client.BlockBreakParticlesMixin",
     "client.ImpermeableDripMixin",
     "client.ArchModelIdentifierMixin",

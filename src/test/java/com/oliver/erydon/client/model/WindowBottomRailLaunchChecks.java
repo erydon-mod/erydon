@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 /** Independent checks on the complete placed window stream, including both corner arms. */
 final class WindowBottomRailLaunchChecks {
     private static final double EPS = 0.000002;
+    private static final double FIXED_FRAME_DEPTH = 4.0 / 16;
     // A float quarter-turn/inverse can put an exact cell edge half an ULP inside it.
     // Normalize only true cell boundaries; keep resolvable penetrations and other coordinates exact.
     private static final double CELL_EDGE_ULP = Math.ulp(1.0F);
@@ -88,10 +89,12 @@ final class WindowBottomRailLaunchChecks {
         if (!(state.getBlock() instanceof WindowFrenchGeorgianBlock)) return List.of();
         if (!state.get(WindowFrenchGeorgianBlock.OPEN)) {
             List<Rect> result = new ArrayList<>();
-            result.add(new Rect(0, 0, 1, 3 / 16.0));
+            result.add(new Rect(0, 0, 1, FIXED_FRAME_DEPTH));
             var corner = state.get(WindowFrenchGeorgianBlock.CORNER);
-            if (corner == WindowFrenchGeorgianBlock.Corner.LEFT) result.add(new Rect(0, 3 / 16.0, 3 / 16.0, 1));
-            if (corner == WindowFrenchGeorgianBlock.Corner.RIGHT) result.add(new Rect(13 / 16.0, 3 / 16.0, 1, 1));
+            if (corner == WindowFrenchGeorgianBlock.Corner.LEFT)
+                result.add(new Rect(0, FIXED_FRAME_DEPTH, FIXED_FRAME_DEPTH, 1));
+            if (corner == WindowFrenchGeorgianBlock.Corner.RIGHT)
+                result.add(new Rect(1 - FIXED_FRAME_DEPTH, FIXED_FRAME_DEPTH, 1, 1));
             return result;
         }
         if (state.get(WindowFrenchGeorgianBlock.CORNER) != WindowFrenchGeorgianBlock.Corner.NONE) return List.of();
@@ -334,7 +337,7 @@ final class WindowBottomRailLaunchChecks {
     private static void outsideDiamondControl() {
         // Actual vanilla-baked/quarter-turned solid triangle captured by this probe.
         // Its base is authored on z=1; only float transform dust put it 2.98e-8 inside.
-        List<Rect> arm = List.of(new Rect(0, 0, 3 / 16.0, 1));
+        List<Rect> arm = List.of(new Rect(0, 0, FIXED_FRAME_DEPTH, 1));
         List<Point> captured = List.of(new Point(.13769376277923584, cellEdge(.9999999701976776)),
                 new Point(.09375, 1.0439436435699463), new Point(.049806296825408936, cellEdge(.9999999701976776)));
         require(insideArea(captured, arm) < 1e-14, "Captured outside diamond was mistaken for a buried cap");

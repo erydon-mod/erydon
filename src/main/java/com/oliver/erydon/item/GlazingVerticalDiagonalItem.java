@@ -11,9 +11,10 @@ import net.minecraft.util.math.Vec3d;
 
 /** Extend a diagonal pane through its real end, rather than into a cardinal neighbour. */
 public final class GlazingVerticalDiagonalItem extends ErydonBlockItem {
-    private static final double BOUNDARY_EPSILON = 1.0e-5;
-    // The stepped outline's two-sixteenth-wide end remains wholly inside this corner.
-    private static final double END_WIDTH = 2.0 / 16.0 + BOUNDARY_EPSILON;
+    // The end rail is one model pixel long on the diagonal. Allow one 1/128
+    // selection voxel on each horizontal coordinate of its projected footprint.
+    private static final double END_DEPTH = Math.sqrt(2) / 16 + 2.0 / 128 + 1.e-5;
+    private static final double END_WIDTH = 2.0 / 16 + 1.e-5;
 
     public GlazingVerticalDiagonalItem(Block block, Settings settings) { super(block, settings); }
 
@@ -61,10 +62,6 @@ public final class GlazingVerticalDiagonalItem extends ErydonBlockItem {
         }
 
         Vec3d hit = context.getHitPos().subtract(Vec3d.of(clicked));
-        double boundary = side.getDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0;
-        double normal = side.getAxis() == Direction.Axis.X ? hit.x : hit.z;
-        if (Math.abs(normal - boundary) > BOUNDARY_EPSILON) return context;
-
         // North/South panes run NE-SW; East/West panes run NW-SE.
         boolean falling = facing.getAxis() == Direction.Axis.Z;
         int dx, dz;
@@ -77,6 +74,7 @@ public final class GlazingVerticalDiagonalItem extends ErydonBlockItem {
         }
         double endX = dx > 0 ? 1 : 0, endZ = dz > 0 ? 1 : 0;
         if (Math.abs(hit.x - endX) > END_WIDTH || Math.abs(hit.z - endZ) > END_WIDTH) return context;
+        if (dx * (endX - hit.x) + dz * (endZ - hit.z) > END_DEPTH) return context;
         return new Placement(context, clicked, clicked.add(dx, 0, dz), facing);
     }
 }

@@ -4,8 +4,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.oliver.erydon.block.CorniceBlock;
 import com.oliver.erydon.block.CorniceAssembly;
+import com.oliver.erydon.block.LoadedInteractionView;
 import com.oliver.erydon.block.CorniceSlopePlacement;
-import com.oliver.erydon.block.WallLightBlock;
+import com.oliver.erydon.block.LightBlock;
 import com.oliver.erydon.block.SlopeVerticalBlock;
 import com.oliver.erydon.block.SlopeVerticalShallowBroadBlock;
 import com.oliver.erydon.block.SlopeVerticalShallowNarrowBlock;
@@ -57,7 +58,7 @@ public abstract class CorniceCollisionIteratorMixin<T> {
             target = "Lnet/minecraft/block/BlockState;isOf(Lnet/minecraft/block/Block;)Z"))
     private boolean erydon$admitCorniceCorners(BlockState state, Block block, Operation<Boolean> original) {
         return original.call(state, block) || block == Blocks.MOVING_PISTON
-                && (CorniceAssembly.isOwner(state) || state.getBlock() instanceof WallLightBlock);
+                && (CorniceAssembly.isOwner(state) || state.getBlock() instanceof LightBlock);
     }
 
     @WrapOperation(method = "computeNext", at = @At(value = "INVOKE",
@@ -73,8 +74,11 @@ public abstract class CorniceCollisionIteratorMixin<T> {
             if (CorniceSlopePlacement.shapeFor(support, outward) == null) continue;
             BlockPos owner = supportPos.offset(outward);
             if (erydon$insideVanillaRange(owner)) continue;
-            BlockView ownerChunk = world.getChunkAsView(ChunkSectionPos.getSectionCoord(owner.getX()),
-                    ChunkSectionPos.getSectionCoord(owner.getZ()));
+            int chunkX = ChunkSectionPos.getSectionCoord(owner.getX());
+            int chunkZ = ChunkSectionPos.getSectionCoord(owner.getZ());
+            BlockView ownerChunk = world instanceof ServerWorld server
+                    ? server.getChunkManager().getWorldChunk(chunkX, chunkZ)
+                    : world.getChunkAsView(chunkX, chunkZ);
             if (ownerChunk == null) continue;
             BlockState state = ownerChunk.getBlockState(owner);
             if (!CorniceAssembly.isOwner(state) || forEntity && !state.shouldSuffocate(ownerChunk, owner)) continue;
@@ -124,7 +128,7 @@ public abstract class CorniceCollisionIteratorMixin<T> {
         while (!erydon$corniceOwners.isEmpty()) {
             var extra = erydon$corniceOwners.removeFirst();
             BlockPos owner = extra.getKey();
-            VoxelShape shape = extra.getValue().getCollisionShape(world, owner, context)
+            VoxelShape shape = extra.getValue().getCollisionShape(LoadedInteractionView.of(world), owner, context)
                     .offset(owner.getX(), owner.getY(), owner.getZ());
             if (!shape.isEmpty() && VoxelShapes.matchesAnywhere(shape, boxShape, BooleanBiFunction.AND)) {
                 erydon$extraPos.set(owner.getX(), owner.getY(), owner.getZ());

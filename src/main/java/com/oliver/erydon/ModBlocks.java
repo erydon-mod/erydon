@@ -26516,13 +26516,37 @@ private static Block registerBlock(String name, Block block) {
                 new com.oliver.erydon.item.ErydonBlockItem(block, settings));
     }
 
-    private static void registerDoubleCircularColumns() {
-        java.util.List<Identifier> sources = Registries.BLOCK.getIds().stream()
+    private static java.util.List<Identifier> circularColumnSources() {
+        return Registries.BLOCK.getIds().stream()
                 .filter(id -> Erydon.MOD_ID.equals(id.getNamespace())
                         && id.getPath().endsWith("_column_circular")
                         && Registries.BLOCK.get(id) instanceof ColumnBlock)
                 .sorted(java.util.Comparator.comparing(Identifier::toString))
                 .toList();
+    }
+
+    private static void registerCircularPilasters() {
+        for (Identifier id : circularColumnSources()) {
+            registerBlock(id.getPath() + "_pilaster", new CircularPilasterBlock(
+                    AbstractBlock.Settings.copy(Registries.BLOCK.get(id)).nonOpaque()));
+        }
+    }
+
+    private static void registerVerticalSlopeLayers() {
+        var sources = Registries.BLOCK.getIds().stream()
+                .filter(id -> Erydon.MOD_ID.equals(id.getNamespace())
+                        && id.getPath().endsWith("_slope_vertical")
+                        && Registries.BLOCK.get(id) instanceof SlopeVerticalBlock)
+                .sorted(java.util.Comparator.comparing(Identifier::toString))
+                .toList();
+        for (Identifier id : sources) {
+            registerBlock(id.getPath() + "_layer",
+                    new SlopeVerticalLayerBlock(AbstractBlock.Settings.copy(Registries.BLOCK.get(id))));
+        }
+    }
+
+    private static void registerDoubleCircularColumns() {
+        java.util.List<Identifier> sources = circularColumnSources();
         for (Identifier sourceId : sources) {
             Block source = Registries.BLOCK.get(sourceId);
             registerBlock(sourceId.getPath() + "_double",
@@ -26531,12 +26555,7 @@ private static Block registerBlock(String name, Block block) {
     }
 
     private static void registerEktabrons() {
-        java.util.List<Identifier> sources = Registries.BLOCK.getIds().stream()
-                .filter(id -> Erydon.MOD_ID.equals(id.getNamespace())
-                        && id.getPath().endsWith("_column_circular")
-                        && Registries.BLOCK.get(id) instanceof ColumnBlock)
-                .sorted(java.util.Comparator.comparing(Identifier::toString))
-                .toList();
+        java.util.List<Identifier> sources = circularColumnSources();
         for (Identifier sourceId : sources) {
             String name = sourceId.getPath().substring(0,
                     sourceId.getPath().length() - "_column_circular".length()) + "_ektabron";
@@ -26674,5 +26693,7 @@ private static Block registerBlock(String name, Block block) {
         initTiledBlocks();
         initSlitherBlocks();
         registerCopings();
+        registerCircularPilasters();
+        registerVerticalSlopeLayers();
     }
 }

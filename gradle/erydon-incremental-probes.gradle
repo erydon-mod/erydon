@@ -1,0 +1,124 @@
+// JUnit owns standalone test classes. The headless Java entry points share the
+// remaining compiled fixtures, including two JUnit classes used as helpers.
+def testClasses = sourceSets.test.output.classesDirs
+def probeClasses = layout.buildDirectory.dir('classes/verification-probes')
+def prepareProbeClasses = tasks.register('prepareVerificationProbeClasses', Sync) {
+    dependsOn tasks.named('testClasses')
+    into probeClasses
+    from(testClasses) {
+        exclude '**/*Test.class', '**/*Test$*.class'
+    }
+    from(testClasses) {
+        include '**/SlopeNeighbourOcclusionTest.class', '**/SlopeNeighbourOcclusionTest$*.class',
+                '**/HighPolishShaderPackTest.class', '**/HighPolishShaderPackTest$*.class'
+    }
+}
+
+def plainChecks = [
+        'validateSlopeWorldUvs', 'validateSteepSlopeGeometry', 'verifyAlcoveRunPartition',
+        'verifyDiagonalWallRefresh', 'verifyFixedSlopeRotation', 'verifyGeorgianShowcaseStructure',
+        'verifyGothicArchCtmGeometry', 'verifyHorizontalUvLock', 'verifyModernArchCtmGeometry'
+]
+def fabricChecks = [
+        verifyAlcoveTransforms             : 'alcove-transform-probe',
+        verifyCollectionPackProfiles       : 'settings-probes/collection_packs',
+        verifyCopingPlacement              : 'coping-placement-probe',
+        verifyDynamicLighting              : 'settings-probes/dynamic_lighting',
+        verifyEktabron                     : 'ektabron-probe',
+        verifyLargeColumnMeshes            : 'large-column-mesh-probe',
+        verifySavePaletteBaseline          : 'save-palette-probe/baseline',
+        verifySavePaletteCandidate         : 'save-palette-probe/candidate',
+        verifyShallowStairShapes           : 'shallow-stair-shape-probe',
+        verifySlopeNeighbourOcclusion      : 'slope-occlusion-probe',
+        verifySodiumArenaUploadDisabled    : 'sodium-arena-probe-false',
+        verifySodiumArenaUploadEnabled     : 'sodium-arena-probe-true',
+        verifyWallLightLayerPlacement      : 'wall-light-layer-placement',
+        verifyWideArches                   : 'wide-arch-probe',
+        verifyWorldEditCompactStatesDisabled: 'worldedit-state-probe-false',
+        verifyWorldEditCompactStatesEnabled : 'worldedit-state-probe-true'
+]
+
+// Explicit compatibility and timing runs may use mutable external mod/pack
+// directories. Always execute the selected variant on its original classpath.
+def probeOptions = [
+        verifyAlcoveTransforms      : ['erydon.alcoveTestMods', 'erydon.alcoveOutlineTimings', 'erydon.alcoveOutlineCache'],
+        verifyCollectionPackProfiles: ['erydon.settingsProbe.relatedRoots'],
+        verifyCopingPlacement       : ['erydon.capitalCompat.legacyJar'],
+        verifyDynamicLighting       : ['erydon.settingsProbe.relatedRoots'],
+        verifyEktabron              : ['erydon.ektabron.testMods', 'erydon.ektabron.foreignInitializer'],
+        verifyShallowStairShapes    : ['erydon.shallowStairTestMods'],
+        verifyWideArches            : ['erydon.arch.testMods', 'erydon.arch.foreignInitializer', 'erydon.arch.fullStartup',
+                                       'erydon.arch.metadataSample', 'erydon.arch.sharePropertyMaps',
+                                       'erydon.perf.share_arch_shape_transforms', 'erydon.perf.verify_arch_shape_transforms']
+]
+def injectedOptions = ['JDK_JAVA_OPTIONS', 'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS']
+
+(plainChecks + fabricChecks.keySet()).each { name ->
+    tasks.named(name, JavaExec) { task ->
+        def customVariant = (probeOptions[name] ?: []).any { providers.gradleProperty(it).present }
+        // An IDE or init script can configure one JavaExec after this script.
+        // Read the child JVM's effective options when Gradle snapshots inputs.
+        def customMode = providers.provider {
+            customVariant || injectedOptions.any { !(task.environment[it] ?: '').toString().isBlank() } ||
+                    (name == 'verifyWideArches' && task.allJvmArgs.any {
+                        it.startsWith('-Derydon.raw_arch.devPackRoot=') && !it.substring(it.indexOf('=') + 1).isBlank()
+                    })
+        }
+        inputs.property('customProbeMode', customMode)
+        outputs.upToDateWhen { !customMode.get() && !task.debug }
+        // The two slope audits run entirely on the production classpath.
+        if (!customVariant && !(name in ['validateSlopeWorldUvs', 'validateSteepSlopeGeometry'])) {
+            dependsOn prepareProbeClasses
+            def fullClasspath = classpath
+            def standaloneProbeClasspath = files(probeClasses) + (fullClasspath - testClasses)
+            classpath = files(customMode.map { external -> external ? fullClasspath : standaloneProbeClasspath })
+        }
+        project.ext.recordVerificationPass(task)
+    }
+}
+
+fabricChecks.each { name, directory ->
+    tasks.named(name, JavaExec) { task ->
+        def root = layout.buildDirectory.dir(directory)
+        // Fabric and the probes create these files and sometimes update them
+        // while running. Gradle checks their final contents on the next build.
+        def generated = ['probe-mod/fabric.mod.json', 'config/sodium-mixins.properties']
+        if (name == 'verifyDynamicLighting') generated += ['config/erydon-client.properties', 'config/erydon-server.properties']
+        if (name == 'verifyLargeColumnMeshes') generated += ['config/indium-renderer.properties', 'config/fabric/indigo-renderer.properties']
+        if (name.startsWith('verifySodiumArenaUpload')) generated += 'probe-mod/erydon-sodium-chunk-probe.mixins.json'
+        generated.each { path -> outputs.file(root.map { it.file(path) }) }
+        inputs.files(fileTree(root) {
+            include 'mods/**', 'config/**', 'probe-mod/**', 'options.txt', 'resourcepacks/**', 'shaderpacks/**'
+            exclude generated
+        }).withPropertyName('additionalFixtureInputs').withPathSensitivity(PathSensitivity.RELATIVE).ignoreEmptyDirectories()
+    }
+}
+
+def remapClasspath = file('.gradle/loom-cache/remapClasspath.txt')
+['verifyCopingPlacement', 'verifyWallLightLayerPlacement', 'verifyCollectionPackProfiles', 'verifyDynamicLighting'].each { name ->
+    tasks.named(name) {
+        dependsOn tasks.named('generateRemapClasspath')
+        inputs.files(remapClasspath).withPropertyName('loomRemapList')
+        inputs.files(providers.provider {
+            remapClasspath.isFile() ? remapClasspath.getText('UTF-8').trim().tokenize(File.pathSeparator) : []
+        }).withPropertyName('loomRemapClasspath').withNormalizer(ClasspathNormalizer)
+    }
+}
+tasks.named('verifyCopingPlacement') {
+    inputs.files(configurations.viewerProbeEmi).withPropertyName('fullEmiDependency').withNormalizer(ClasspathNormalizer)
+}
+tasks.named('verifyGeorgianShowcaseStructure') {
+    inputs.file('src/main/resources/data/erydon/structures/showcase/blocktypes/georgian.nbt')
+}
+def paletteReports = ['baseline', 'candidate'].collectEntries { variant ->
+    [(variant): layout.buildDirectory.file("save-palette-probe/${variant}/palette-report.txt")]
+}
+paletteReports.each { variant, report ->
+    tasks.named("verifySavePalette${variant.capitalize()}") { outputs.file(report) }
+}
+tasks.named('verifySavePaletteCap') { task ->
+    paletteReports.each { variant, report ->
+        inputs.file(report).withPropertyName("${variant}Report").withPathSensitivity(PathSensitivity.NONE)
+    }
+    project.ext.recordVerificationPass(task)
+}

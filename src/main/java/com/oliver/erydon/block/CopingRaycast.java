@@ -14,6 +14,8 @@ public final class CopingRaycast {
     public static BlockHitResult closest(BlockView world, Vec3d start, Vec3d end, BlockPos cell,
                                           BlockState support, BlockHitResult original) {
         BlockHitResult neighbourHit=original;
+        if (original != null && support.getBlock() instanceof CopingBlock
+                && original.getBlockPos().equals(cell) && !contains(cell, original.getPos())) neighbourHit = null;
         // All finite touching fit pairs stay within two owner cells, including
         // sharp mixed-width corners. Skip this lookup above the thin cap slab.
         if(touchesCapSlab(start,end,cell,0)) for(int x=-2;x<=2;x++) for(int z=-2;z<=2;z++) if(x!=0 || z!=0) {
@@ -57,10 +59,20 @@ public final class CopingRaycast {
             if(!state.get(CopingBlock.SURFACE).flat()) return best;
         }
         var hit=state.getOutlineShape(world,owner,ShapeContext.absent()).raycast(start,end,owner);
-        // Only return the lowered cap when this DDA cell contains its hit;
-        // otherwise a nearby air cell could skip an opaque cell farther ahead.
-        if (hit!=null && state.get(CopingBlock.SURFACE)==CopingBlock.Surface.FLAT_HALF
-                && !contains(cell,hit.getPos())) return best;
+        // Stop traversal only at a surface in this cell. A nearer wall in the
+        // next cell must win even when a cap two cells away is in lookup range.
+        if (hit!=null && !contains(cell,hit.getPos())) return best;
+        if (hit != null && best != null && best.getBlockPos().equals(cell) && source.equals(cell)
+                && state.get(CopingBlock.SURFACE) == CopingBlock.Surface.FLAT_HALF) {
+            BlockState base = world.getBlockState(cell);
+            if (base.getBlock() instanceof LayerMultifaceBlock) {
+                // Its central editing handle reaches to the top of the cell. A real cap
+                // over that layer wins over the handle, but never over a nearer solid face.
+                BlockHitResult physical = base.getCollisionShape(world, cell).raycast(start, end, cell);
+                if (physical == null || hit.getPos().squaredDistanceTo(start) < physical.getPos().squaredDistanceTo(start))
+                    return hit;
+            }
+        }
         if (hit!=null && (best==null || hit.getPos().squaredDistanceTo(start)<best.getPos().squaredDistanceTo(start))) return hit;
         return best;
     }

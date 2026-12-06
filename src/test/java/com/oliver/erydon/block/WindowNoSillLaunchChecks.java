@@ -51,8 +51,8 @@ public final class WindowNoSillLaunchChecks {
             require(block.getCollisionShape(state, null, BlockPos.ORIGIN, null)
                             == block.getCollisionShape(state, null, BlockPos.ORIGIN, null),
                     "Arch sill option stopped reusing cached shapes");
-            same(block.getRaycastShape(state, null, BlockPos.ORIGIN), VoxelShapes.fullCube(),
-                    "An empty arch opening lost easy targeting");
+            require(block.getRaycastShape(state, null, BlockPos.ORIGIN).isEmpty(),
+                    "Arched window replaced the face of its frame, sill or open passage");
             for (BlockMirror mirror : BlockMirror.values()) {
                 BlockState mirrored = block.mirror(state, mirror);
                 require(mirrored.get(SILL_ENABLED) == state.get(SILL_ENABLED)

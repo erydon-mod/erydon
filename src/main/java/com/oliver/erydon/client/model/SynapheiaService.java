@@ -9,10 +9,13 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -61,7 +64,8 @@ final class SynapheiaService {
             spriteHandles = builder.build();
         }
         Snapshot published = new Snapshot(generation, Map.copyOf(byBlock), Map.copyOf(plansByBlock),
-                prepared.repeatRuleCount(), prepared.overlayRuleCount(), prepared.sourcePacks(), spriteHandles);
+                prepared.repeatRuleCount(), prepared.overlayRuleCount(), prepared.sourcePacks(), spriteHandles,
+                verticalLayerOverlayConnections(byBlock));
         SPRITES.clear();
         SynapheiaRepeatBakedModel.clearCaches();
         current = published;
@@ -85,6 +89,38 @@ final class SynapheiaService {
 
     static Snapshot current() {
         return current;
+    }
+
+    static Map<SynapheiaManifest.Rule, Set<Identifier>> verticalLayerOverlayConnections(
+            Map<Identifier, List<SynapheiaManifest.Rule>> rulesByBlock) {
+        // Matching and connection membership are separate. Old packs can replace old rules,
+        // so look up the current matching original and keep each layer rule scoped to its own blocks.
+        Map<SynapheiaManifest.Rule, Set<Identifier>> peers = new IdentityHashMap<>();
+        rulesByBlock.forEach((block, layerRules) -> {
+            String path = block.getPath();
+            if (!Erydon.MOD_ID.equals(block.getNamespace()) || !ErydonSlopeModelClassifier.isVerticalLayerPath(path)) return;
+            Identifier original = new Identifier(block.getNamespace(), path.replace("_slope_vertical_layer", "_slope_vertical"));
+            List<SynapheiaManifest.Rule> originalRules = rulesByBlock.getOrDefault(original, List.of());
+            for (SynapheiaManifest.Rule layer : layerRules) {
+                if (layer.method() != SynapheiaManifest.Method.OVERLAY_CTM
+                        || layer.overlayConnection() != SynapheiaManifest.OverlayConnection.RULE) continue;
+                for (SynapheiaManifest.Rule old : originalRules) {
+                    if (old == layer || !sameOverlayLayout(old, layer)) continue;
+                    peers.computeIfAbsent(layer, ignored -> new LinkedHashSet<>()).addAll(old.blocks());
+                    peers.computeIfAbsent(old, ignored -> new LinkedHashSet<>()).add(block);
+                }
+            }
+        });
+        peers.replaceAll((rule, blocks) -> Set.copyOf(blocks));
+        return Collections.unmodifiableMap(peers);
+    }
+
+    private static boolean sameOverlayLayout(SynapheiaManifest.Rule first, SynapheiaManifest.Rule second) {
+        return first.method() == second.method() && first.overlayConnection() == second.overlayConnection()
+                && first.overlayShape() == second.overlayShape() && first.overlayLayer() == second.overlayLayer()
+                && first.innerSeams() == second.innerSeams() && first.priority() == second.priority()
+                && first.faces().equals(second.faces()) && first.matchTiles().equals(second.matchTiles())
+                && first.tiles().equals(second.tiles());
     }
 
     static List<Sprite> sprites(Snapshot snapshot, SynapheiaManifest.Rule rule) {
@@ -161,9 +197,20 @@ final class SynapheiaService {
                     int repeatRuleCount,
                     int overlayRuleCount,
                     String sourcePacks,
-                    ReloadSpriteHandles<SynapheiaManifest.Rule, List<Sprite>> spriteHandles) {
+                    ReloadSpriteHandles<SynapheiaManifest.Rule, List<Sprite>> spriteHandles,
+                    Map<SynapheiaManifest.Rule, Set<Identifier>> overlayConnections) {
+        Snapshot(long generation, Map<Identifier, List<SynapheiaManifest.Rule>> rulesByBlock,
+                 Map<Identifier, SynapheiaBlockPlan> plansByBlock, int repeatRuleCount, int overlayRuleCount,
+                 String sourcePacks, ReloadSpriteHandles<SynapheiaManifest.Rule, List<Sprite>> spriteHandles) {
+            this(generation, rulesByBlock, plansByBlock, repeatRuleCount, overlayRuleCount, sourcePacks, spriteHandles, Map.of());
+        }
+
         static Snapshot empty() {
             return new Snapshot(0L, Map.of(), Map.of(), 0, 0, "<initial>", null);
+        }
+
+        boolean alsoConnectsOverlay(SynapheiaManifest.Rule rule, Identifier block) {
+            return overlayConnections.getOrDefault(rule, Set.of()).contains(block);
         }
 
         boolean active() {

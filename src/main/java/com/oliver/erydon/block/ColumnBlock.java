@@ -125,7 +125,7 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
                 for (int y = bottom.getY(); y <= top.getY(); y++) {
                     BlockPos p = new BlockPos(bottom.getX(), y, bottom.getZ());
                     BlockState current = world.getBlockState(p);
-                    if (current.isOf(this)) {
+                    if (stacksWith(state, current)) {
                         world.setBlockState(p, current.with(property, next), Block.NOTIFY_ALL);
                     }
                 }
@@ -150,49 +150,55 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
         if (target == ColumnToggleTarget.CAPITAL) {
             BlockState topState = world.getBlockState(top);
             CapitalStyle next = topState.get(CAPITAL).next(isCircularColumn(topState));
-            setCapitalForStack(world, bottom, top, next);
+            setCapitalForStack(state, world, bottom, top, next);
             return ActionResult.SUCCESS;
         }
         if (target == ColumnToggleTarget.BASE) {
             BaseStyle next = world.getBlockState(bottom).get(BASE).next();
-            setBaseForStack(world, bottom, top, next);
+            setBaseForStack(state, world, bottom, top, next);
             return ActionResult.SUCCESS;
         }
 
         return ActionResult.SUCCESS;
     }
 
+    protected boolean stacksWith(BlockState anchor, BlockState candidate) {
+        return candidate.isOf(this);
+    }
+
     private BlockPos findBottom(WorldAccess world, BlockPos pos) {
+        BlockState anchor = world.getBlockState(pos);
         BlockPos cur = pos;
-        while (world.getBlockState(cur.down()).isOf(this)) {
+        while (stacksWith(anchor, world.getBlockState(cur.down()))) {
             cur = cur.down();
         }
         return cur;
     }
 
     private BlockPos findTop(WorldAccess world, BlockPos pos) {
+        BlockState anchor = world.getBlockState(pos);
         BlockPos cur = pos;
-        while (world.getBlockState(cur.up()).isOf(this)) {
+        while (stacksWith(anchor, world.getBlockState(cur.up()))) {
             cur = cur.up();
         }
         return cur;
     }
 
-    private void setCapitalForStack(World world, BlockPos bottom, BlockPos top, CapitalStyle style) {
+    private void setCapitalForStack(BlockState anchor, World world, BlockPos bottom, BlockPos top, CapitalStyle style) {
         for (int y = bottom.getY(); y <= top.getY(); y++) {
             BlockPos p = new BlockPos(bottom.getX(), y, bottom.getZ());
             BlockState s = world.getBlockState(p);
-            if (s.isOf(this)) {
+            if (stacksWith(anchor, s)) {
                 world.setBlockState(p, s.with(CAPITAL, style), Block.NOTIFY_ALL);
             }
         }
     }
 
-    private void setBaseForStack(World world, BlockPos bottom, BlockPos top, BaseStyle style) {
+    private void setBaseForStack(BlockState anchor, World world, BlockPos bottom, BlockPos top, BaseStyle style) {
         for (int y = bottom.getY(); y <= top.getY(); y++) {
             BlockPos p = new BlockPos(bottom.getX(), y, bottom.getZ());
             BlockState s = world.getBlockState(p);
-            if (s.isOf(this)) {
+            if (stacksWith(anchor, s)) {
                 world.setBlockState(p, s.with(BASE, style), Block.NOTIFY_ALL);
             }
         }
@@ -204,13 +210,19 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
         World world = ctx.getWorld();
         BlockPos pos = ctx.getBlockPos();
 
-        boolean sameBelow = world.getBlockState(pos.down()).isOf(this);
-        boolean sameAbove = world.getBlockState(pos.up()).isOf(this);
+        return placementBetween(getDefaultState(), world.getBlockState(pos.down()),
+                world.getBlockState(pos.up()), false);
+    }
 
-        BlockState placement = this.getDefaultState()
+    protected final BlockState placementBetween(BlockState initial, BlockState below, BlockState above,
+                                                boolean preferAbove) {
+        boolean sameBelow = stacksWith(initial, below);
+        boolean sameAbove = stacksWith(initial, above);
+
+        BlockState placement = initial
                 .with(PART, RecalcSelection.automaticPart(sameBelow, sameAbove));
         if (sameBelow || sameAbove) {
-            BlockState neighbour = world.getBlockState(sameBelow ? pos.down() : pos.up());
+            BlockState neighbour = sameAbove && (preferAbove || !sameBelow) ? above : below;
             placement = placement.with(CAPITAL_ORIENTATION, neighbour.get(CAPITAL_ORIENTATION))
                     .with(BASE_ORIENTATION, neighbour.get(BASE_ORIENTATION));
         }
@@ -298,8 +310,8 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
             return state; // allow Debug Stick cycling to persist
         }
 
-        boolean sameBelow = world.getBlockState(pos.down()).isOf(this);
-        boolean sameAbove = world.getBlockState(pos.up()).isOf(this);
+        boolean sameBelow = stacksWith(state, world.getBlockState(pos.down()));
+        boolean sameAbove = stacksWith(state, world.getBlockState(pos.up()));
 
         return withRecalculatedPart(state, sameBelow, sameAbove);
     }
@@ -314,7 +326,7 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
                 .with(BASE, selection.base());
     }
 
-    private VoxelShape shapeFor(BlockState s) {
+    private VoxelShape cullingShapeFor(BlockState s) {
         if (isGothicColumn(s)) {
             if (s.get(PART) == ColumnPart.CAPITAL && !s.get(CAPITAL).hasCapital()) {
                 return GOTHIC_BARE_TOP_SHAPE;
@@ -349,12 +361,25 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext ctx) {
-        return shapeFor(state);
+        return authoredShape(state);
     }
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext ctx) {
-        return shapeFor(state);
+        return authoredShape(state);
+    }
+
+    @Override
+    public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        return cullingShapeFor(state);
+    }
+
+    VoxelShape authoredShape(BlockState state) {
+        return ArchitecturalInteractionShapes.column(state, ColumnComponents.family(state));
+    }
+
+    static boolean isDiagonal(BlockState state) {
+        return ColumnComponents.orientation(state) == Orientation.DIAGONAL;
     }
 
     public enum ColumnPart implements StringIdentifiable {
@@ -509,7 +534,7 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
         while (true) {
             BlockPos next = bottom.down();
             BlockState nextState = ClusterRecalcSafety.getBlockState(world, next);
-            if (!nextState.isOf(this) || isManualLocked(world, next) != locked) {
+            if (!stacksWith(seedState, nextState) || isManualLocked(world, next) != locked) {
                 break;
             }
             bottom = next;
@@ -517,7 +542,7 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
 
         for (BlockPos current = bottom; ; current = current.up()) {
             BlockState currentState = ClusterRecalcSafety.getBlockState(world, current);
-            if (!currentState.isOf(this) || isManualLocked(world, current) != locked) {
+            if (!stacksWith(seedState, currentState) || isManualLocked(world, current) != locked) {
                 break;
             }
             if (!ClusterRecalcSafety.claim(current)) {

@@ -4,6 +4,7 @@ import com.oliver.erydon.block.ShallowSlopeBlock;
 import com.oliver.erydon.block.SlopeBlock;
 import com.oliver.erydon.block.SlopeSteepBlock;
 import com.oliver.erydon.block.SlopeVerticalBlock;
+import com.oliver.erydon.block.SlopeVerticalLayerBlock;
 import com.oliver.erydon.block.SlopeVerticalShallowBroadBlock;
 import com.oliver.erydon.block.SlopeVerticalShallowNarrowBlock;
 import net.minecraft.block.BlockState;
@@ -160,6 +161,7 @@ abstract class FluidRendererMixin {
                 || blockState.getBlock() instanceof ShallowSlopeBlock
                 || blockState.getBlock() instanceof SlopeSteepBlock
                 || blockState.getBlock() instanceof SlopeVerticalBlock
+                || blockState.getBlock() instanceof SlopeVerticalLayerBlock
                 || blockState.getBlock() instanceof SlopeVerticalShallowBroadBlock
                 || blockState.getBlock() instanceof SlopeVerticalShallowNarrowBlock;
     }

@@ -305,7 +305,20 @@ def validateLanguages = { Map<String, Map> languages, Map spec, String label ->
 tasks.register('auditErydonModMenuSources') {
     group = 'verification'
     description = 'Checks Mod Menu optionality, metadata, translations, and source preview resources without launching Minecraft.'
-
+    inputs.files(fileTree('src/main/java') { include '**/*.java' },
+            file('LICENSE'), file('PRIOR-LICENSING.md'), file('src/main/resources/fabric.mod.json'),
+            fileTree('src/main/resources/assets/erydon/lang') { include '*.json' })
+    // This audit verifies that the preview files exist. Their pixels are covered by the texture checks.
+    inputs.property('missingResourceEntries', providers.provider {
+        allRequiredResourceEntries(gallerySpec()).findAll { !file("src/main/resources/${it}").isFile() }
+    })
+    inputs.property('modMenuDependencies', providers.provider {
+        ['modCompileOnly', 'modRuntimeOnly', 'modImplementation', 'include'].collectEntries { name ->
+            def dependencies = configurations.findByName(name)?.dependencies ?: []
+            [(name): dependencies.findAll { it.group == 'com.terraformersmc' && it.name == 'modmenu' }
+                    .collect { it.version }.sort()]
+        }
+    })
     doLast {
         Map spec = gallerySpec()
         File metadataFile = file('src/main/resources/fabric.mod.json')
@@ -432,12 +445,19 @@ tasks.register('auditErydonModMenuSources') {
 
         logger.lifecycle("ERYDON Mod Menu source audit: languages=${languageCodes.size()}, keys=${languages.en_us.size()}, galleryFolders=${spec.folders.size()}, galleryTiles=${galleryResourceEntries(spec).size()}")
     }
+    project.ext.recordVerificationPass(delegate)
 }
 
 tasks.register('auditErydonModMenuJar') {
     group = 'verification'
     description = 'Checks the remapped JAR contains the complete optional Mod Menu integration and no bundled Mod Menu code.'
     dependsOn tasks.named('remapJar')
+    inputs.file(tasks.named('remapJar').flatMap { it.archiveFile })
+    // The packaged language audit discovers translation keys in the Java sources.
+    inputs.files(fileTree('src/main/java') { include '**/*.java' })
+    inputs.property('languageCodes', languageCodes)
+    inputs.property('archivesName', project.base.archivesName)
+    outputs.file(layout.buildDirectory.file('reports/erydon-modmenu-audit.json'))
 
     doLast {
         Map spec = gallerySpec()

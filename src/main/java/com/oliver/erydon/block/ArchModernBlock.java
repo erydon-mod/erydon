@@ -51,7 +51,7 @@ public class ArchModernBlock extends ArchRomanesqueBlock {
         if (state.get(ARRANGEMENT).isVoid()) {
             return VoxelShapes.fullCube();
         }
-        return getModernWorldSpaceShape(state);
+        return ArchitecturalInteractionShapes.arch(state);
     }
 
     @Override
@@ -60,6 +60,20 @@ public class ArchModernBlock extends ArchRomanesqueBlock {
         if (state.get(ARRANGEMENT).isVoid()) {
             return SHAPE_EMPTY;
         }
+        return ArchitecturalInteractionShapes.arch(state);
+    }
+
+    @Override
+    public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        Arrangement arrangement = state.get(ARRANGEMENT);
+        if (arrangement.isWide()) {
+            VoxelShape original = WideArchShapes.cullingShape(state);
+            return original.isEmpty() ? VoxelShapes.fullCube() : original;
+        }
+        return arrangement.isVoid() ? VoxelShapes.fullCube() : nativeCullingShape(state);
+    }
+
+    VoxelShape nativeCullingShape(BlockState state) {
         return getModernWorldSpaceShape(state);
     }
 

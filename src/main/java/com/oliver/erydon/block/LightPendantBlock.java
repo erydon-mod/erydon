@@ -20,7 +20,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.StringIdentifiable;
-import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -45,10 +44,33 @@ public final class LightPendantBlock extends Block implements ClusterRebuildable
 
     private static final ThreadLocal<Boolean> REFLOWING = ThreadLocal.withInitial(() -> false);
 
-    private static final VoxelShape ROSE_SHAPE = Block.createCuboidShape(3.0, 14.0, 3.0, 13.0, 16.0, 13.0);
-    private static final VoxelShape ROD_SHAPE = Block.createCuboidShape(7.5, 0.0, 7.5, 8.5, 16.0, 8.5);
-    private static final VoxelShape SMALL_BODY_SHAPE = Block.createCuboidShape(2.0, 0.0, 2.0, 14.0, 13.0, 14.0);
-    private static final VoxelShape LARGE_BODY_SHAPE = Block.createCuboidShape(0.5, 0.0, 0.5, 15.5, 13.5, 15.5);
+    private static final VoxelShape ROSE_SHAPE = model("rose");
+    private static final VoxelShape ROD_SHAPE = model("rod");
+    private static final VoxelShape SMALL_BODY_SHAPE = model("small");
+    private static final VoxelShape LARGE_BODY_SHAPE = model("large");
+    private static final VoxelShape SMALL_SINGLE_SHAPE = VoxelShapes.union(ROSE_SHAPE, SMALL_BODY_SHAPE);
+    private static final VoxelShape LARGE_SINGLE_SHAPE = VoxelShapes.union(ROSE_SHAPE, LARGE_BODY_SHAPE);
+    private static final VoxelShape TOP_SHAPE = VoxelShapes.union(ROSE_SHAPE, ROD_SHAPE);
+    private static final VoxelShape[][] CULLING = cullingShapes();
+
+    private static VoxelShape[][] cullingShapes() {
+        VoxelShape rose = Block.createCuboidShape(3, 14, 3, 13, 16, 13);
+        VoxelShape rod = Block.createCuboidShape(7.5, 0, 7.5, 8.5, 16, 8.5);
+        VoxelShape[][] result = new VoxelShape[Body.values().length][Part.values().length];
+        for (Body size : Body.values()) {
+            VoxelShape body = size == Body.LARGE ? Block.createCuboidShape(.5, 0, .5, 15.5, 13.5, 15.5)
+                    : Block.createCuboidShape(2, 0, 2, 14, 13, 14);
+            result[size.ordinal()][Part.SINGLE.ordinal()] = VoxelShapes.union(rose, body);
+            result[size.ordinal()][Part.TOP.ordinal()] = VoxelShapes.union(rose, rod);
+            result[size.ordinal()][Part.ROD.ordinal()] = rod;
+            result[size.ordinal()][Part.BOTTOM.ordinal()] = body;
+        }
+        return result;
+    }
+
+    private static VoxelShape model(String component) {
+        return AuthoredModelShape.load("light/pendant/light_pendant_" + component, element -> true);
+    }
 
     public LightPendantBlock(Settings settings) {
         super(settings);
@@ -144,14 +166,21 @@ public final class LightPendantBlock extends Block implements ClusterRebuildable
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
         ItemStack held = player.getStackInHand(hand);
+        var lightItem = asItem();
+        if (hand == Hand.MAIN_HAND && held.isEmpty() && player.getStackInHand(Hand.OFF_HAND).isOf(lightItem)) {
+            return ActionResult.PASS;
+        }
+        if (held.isOf(lightItem)) {
+            if (player.shouldCancelInteraction()) return ActionResult.PASS;
+            if (!world.isClient) resizeCluster(world, pos, player);
+            return ActionResult.SUCCESS;
+        }
+
         if (held.isOf(Items.DEBUG_STICK)) {
             if (!player.isSneaking()
                     && state.get(BODY) == Body.SMALL
                     && isDebugBodySelected(held, state)
-                    && !hasRoomForLargeBody(world, findClusterBottom(world, pos))) {
-                if (!world.isClient) {
-                    player.sendMessage(Text.literal("Pendant needs empty space around the lamp body before it can become large."), false);
-                }
+                    && !checkLargeBodyClearance(world, findClusterBottom(world, pos), player)) {
                 return ActionResult.SUCCESS;
             }
             return ActionResult.PASS;
@@ -171,12 +200,12 @@ public final class LightPendantBlock extends Block implements ClusterRebuildable
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        VoxelShape body = state.get(BODY) == Body.LARGE ? LARGE_BODY_SHAPE : SMALL_BODY_SHAPE;
+        boolean large = state.get(BODY) == Body.LARGE;
         return switch (state.get(PART)) {
-            case SINGLE -> VoxelShapes.combine(ROSE_SHAPE, body, BooleanBiFunction.OR);
-            case TOP -> VoxelShapes.combine(ROSE_SHAPE, ROD_SHAPE, BooleanBiFunction.OR);
+            case SINGLE -> large ? LARGE_SINGLE_SHAPE : SMALL_SINGLE_SHAPE;
+            case TOP -> TOP_SHAPE;
             case ROD -> ROD_SHAPE;
-            case BOTTOM -> body;
+            case BOTTOM -> large ? LARGE_BODY_SHAPE : SMALL_BODY_SHAPE;
         };
     }
 
@@ -185,9 +214,8 @@ public final class LightPendantBlock extends Block implements ClusterRebuildable
         return getOutlineShape(state, world, pos, context);
     }
 
-    @Override
-    public VoxelShape getRaycastShape(BlockState state, BlockView world, BlockPos pos) {
-        return VoxelShapes.fullCube();
+    @Override public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        return CULLING[state.get(BODY).ordinal()][state.get(PART).ordinal()];
     }
 
     @Override
@@ -238,15 +266,24 @@ public final class LightPendantBlock extends Block implements ClusterRebuildable
         if (REFLOWING.get() || !source.isOf(this)) {
             return;
         }
+        reflowCluster(world, findClusterBottom(world, seed), findClusterTop(world, seed), source);
+    }
 
-        BlockPos bottom = findClusterBottom(world, seed);
-        BlockPos top = findClusterTop(world, seed);
+    private void resizeCluster(World world, BlockPos pos, PlayerEntity player) {
+        if (REFLOWING.get()) return;
+        BlockPos bottom = findClusterBottom(world, pos);
+        BlockState resized = world.getBlockState(bottom).cycle(BODY);
+        if (resized.get(BODY) == Body.LARGE && !checkLargeBodyClearance(world, bottom, player)) return;
+        reflowCluster(world, bottom, findClusterTop(world, pos), resized);
+    }
+
+    private void reflowCluster(World world, BlockPos bottom, BlockPos top, BlockState source) {
         int height = top.getY() - bottom.getY() + 1;
 
         REFLOWING.set(true);
         try {
             for (int y = bottom.getY(); y <= top.getY(); y++) {
-                BlockPos currentPos = new BlockPos(seed.getX(), y, seed.getZ());
+                BlockPos currentPos = new BlockPos(bottom.getX(), y, bottom.getZ());
                 BlockState currentState = world.getBlockState(currentPos);
                 if (!currentState.isOf(this)) {
                     continue;
@@ -375,10 +412,13 @@ public final class LightPendantBlock extends Block implements ClusterRebuildable
         return false;
     }
 
-    private static boolean hasRoomForLargeBody(WorldAccess world, BlockPos bodyPos) {
+    private static boolean checkLargeBodyClearance(World world, BlockPos bodyPos, PlayerEntity player) {
         for (BlockPos haloPos : haloPositions(bodyPos)) {
             BlockState existing = world.getBlockState(haloPos);
             if (!existing.isAir() && !existing.isReplaceable() && !existing.isOf(ModBlocks.LIGHT_PENDANT_HALO)) {
+                if (!world.isClient) {
+                    player.sendMessage(Text.literal("Pendant needs empty space around the lamp body before it can become large."), false);
+                }
                 return false;
             }
         }

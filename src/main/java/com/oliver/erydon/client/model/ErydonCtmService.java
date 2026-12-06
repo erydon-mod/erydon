@@ -15,6 +15,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -28,6 +29,7 @@ public final class ErydonCtmService {
     private static final String[] SLOPE_SUFFIXES = {
             "_slope_vertical_shallow_narrow",
             "_slope_vertical_shallow_broad",
+            "_slope_vertical_layer",
             "_slope_vertical",
             "_slope_shallow_lower",
             "_slope_shallow_upper",
@@ -137,6 +139,7 @@ public final class ErydonCtmService {
         // Slopes choose sprites before Synapheia's outer transform so their authored UVs survive.
         SynapheiaService.Snapshot snapshot = SynapheiaService.current();
         SynapheiaBlockPlan plan = snapshot.planFor(blockId);
+        boolean verticalLayer = ErydonSlopeModelClassifier.isVerticalLayerPath(blockId.getPath());
         Identifier sourceSprite = fallback.getContents().getId();
         Sprite[] spriteCache = new Sprite[SlopeQuadUtil.DIRECTION_COUNT];
         return face -> {
@@ -145,12 +148,14 @@ public final class ErydonCtmService {
             }
             Sprite cached = spriteCache[face.ordinal()];
             if (cached == null) {
-                SynapheiaManifest.Rule staggered = plan == null ? null : plan.staggeredRepeatRule(face, sourceSprite);
-                if (staggered == null) {
-                    cached = INSTANCE.resolveSlopeRepeatSprite(state, pos, face, ctmSet);
+                SynapheiaManifest.Rule repeat = plan == null ? null : verticalLayer
+                        ? plan.authoredRepeatRule(face, sourceSprite) : plan.staggeredRepeatRule(face, sourceSprite);
+                if (repeat == null) {
+                    cached = verticalLayer ? fallback : INSTANCE.resolveSlopeRepeatSprite(state, pos, face, ctmSet);
                 } else {
-                    int index = staggered.repeatSelection().tileIndex(pos.getX(), pos.getY(), pos.getZ(), face);
-                    cached = SynapheiaService.sprites(snapshot, staggered).get(index);
+                    int index = repeat.repeatSelection().tileIndex(pos.getX(), pos.getY(), pos.getZ(), face);
+                    List<Sprite> tiles = SynapheiaService.sprites(snapshot, repeat);
+                    cached = tiles == null ? fallback : tiles.get(index);
                 }
                 spriteCache[face.ordinal()] = cached;
             }

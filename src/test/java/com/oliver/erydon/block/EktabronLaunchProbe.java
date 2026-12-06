@@ -63,6 +63,7 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
             layoutsAndTransforms();
             compactTransitions();
             sharedShapes();
+            flutedEdgesAndLips();
             resizingAndLayers();
             foreignBlocksAndOwnership();
             entityClearanceAndBlockedShrink();
@@ -198,6 +199,30 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
         }
         require(!BlockModels.getModelId(Blocks.OAK_LOG.getDefaultState()).getVariant().isEmpty(),
                 "Shared identifiers leaked to an unrelated block family");
+    }
+
+    private void flutedEdgesAndLips() {
+        for (int d = EktabronLayout.MIN_DIAMETER; d <= EktabronLayout.MAX_DIAMETER; d++) {
+            // The cardinal axis runs through a full-depth flute. This point sits inside
+            // the old circular body hitbox, outside the carved stone, and underneath a lip.
+            double x = .5 + d / 2.0 - 1.0 / 16 - .007;
+            int cellX = (int) Math.floor(x);
+            int part = EktabronLayout.partIndex(d, cellX, 0);
+            double localX = x - cellX;
+            for (var section : EktabronBlock.Section.values()) {
+                var state = block.getDefaultState().with(EktabronBlock.PART, part).with(EktabronBlock.SECTION, section);
+                var shape = state.getOutlineShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN);
+                var boxes = shape.getBoundingBoxes();
+                require(boxes.stream().noneMatch(b -> b.contains(localX, .5, .504)), "Filled carved flute");
+                require(boxes.stream().anyMatch(b -> b.contains(localX - .06, .5, .504)), "Missing carved body");
+                require(boxes.stream().anyMatch(b -> b.contains(localX, .06, .504)) == section.bottom(), "Bottom lip");
+                require(boxes.stream().anyMatch(b -> b.contains(localX, .94, .504)) == section.top(), "Top lip");
+                require(shape == state.getRaycastShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN)
+                                && shape == block.getCollisionShape(state, EmptyBlockView.INSTANCE, BlockPos.ORIGIN, ShapeContext.absent()),
+                        "Picking and collision use different Ektabron profiles");
+                cases++;
+            }
+        }
     }
 
     private static boolean same(VoxelShape a, VoxelShape b) {

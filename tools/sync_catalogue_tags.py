@@ -111,10 +111,17 @@ def synchronise(check=False):
         members = resolved(blocks, name)
         stone_set = {material for material in materials if material + "_block" in members}
         extend(blocks, name, set().union(*(material_members[material] for material in stone_set)))
+    for parent in ("layer", "slope", "slope_vertical", "diagonal"):
+        for tags in (blocks, items):
+            family = tags[parent]["values"]
+            if "#erydon:slope_vertical_layer" not in family:
+                family.append("#erydon:slope_vertical_layer")
+    extend(blocks, "slope_vertical_layer", {path for path in ids if path.endswith("_slope_vertical_layer")})
+    extend(items, "slope_vertical_layer", resolved(blocks, "slope_vertical_layer"))
     for form in ("slab", "stairs", "layer", "layer_multiface", "layer_vertical", "pane",
                  "slope", "slope_shallow_lower", "slope_shallow_upper", "slope_steep_lower", "slope_steep_upper",
                  "slope_vertical", "slope_vertical_shallow_broad", "slope_vertical_shallow_narrow", "vertical_diagonal",
-                 "stairs_shallow_bottom", "stairs_shallow_top", "stairs_spiral_large", "column_square", "column_gothic",
+                 "stairs_shallow_bottom", "stairs_shallow_top", "stairs_spiral_large", "column_square", "column_gothic", "column_circular_pilaster",
                  "arch_modern", "arch_gothic", "arch_romanesque", "arch_georgian", "alcove_georgian", "alcove_gothic", "alcove_modern",
                  "chimney_circular", "window_arch", "window_french_georgian", "post", "ektabron"):
         extend(blocks, form, {path for path in ids if path.endswith("_" + form)})
@@ -162,6 +169,11 @@ def synchronise(check=False):
     if "#erydon:walls" not in vanilla_walls["values"]:
         vanilla_walls["values"].append("#erydon:walls")
     extra_tags[vanilla_walls_path] = vanilla_walls
+    pickaxe_path = RES / "data/minecraft/tags/blocks/mineable/pickaxe.json"
+    pickaxe = read(pickaxe_path)
+    if "#erydon:slope_vertical_layer" not in pickaxe["values"]:
+        pickaxe["values"].append("#erydon:slope_vertical_layer")
+    extra_tags[pickaxe_path] = pickaxe
     ornate = {path for path in ids if path.endswith("_surround_gothic_ornate")}
     # Gothic Ornate is a separate family, never an alias for plain Gothic.
     for tags in (blocks, items):

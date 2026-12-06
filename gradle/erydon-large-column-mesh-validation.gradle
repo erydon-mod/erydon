@@ -5,7 +5,7 @@ tasks.register(taskName, JavaExec) {
     description = 'Checks large-column mesh geometry, CTM, Axiom views, normal transport and section repair under Fabric.'
     dependsOn tasks.named('testClasses'), tasks.named('configureLaunch')
     def fixture = layout.buildDirectory.dir(fixtureName)
-    classpath = sourceSets.test.runtimeClasspath + files(fixture.map { new File(it.asFile, 'probe-mod') })
+    classpath = sourceSets.test.runtimeClasspath
     mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
     maxHeapSize = '3G'
@@ -13,6 +13,7 @@ tasks.register(taskName, JavaExec) {
         def root = fixture.get().asFile
         def mod = new File(root, 'probe-mod')
         mod.mkdirs()
+        classpath += files(mod)
         workingDir root
         new File(mod, 'fabric.mod.json').text = groovy.json.JsonOutput.toJson([
                 schemaVersion: 1, id: probeId, version: '1.0.0',

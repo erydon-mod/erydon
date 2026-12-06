@@ -19,18 +19,20 @@ ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "src/main/resources/assets/erydon/models/block/window/french_georgian"
 PREFIX = "window_french_georgian_"
 MODEL_ID = "erydon:block/window/french_georgian/"
+# Common depth of the fixed frame and a two-eighth vertical layer, in model units.
+FRAME_DEPTH = 4
 # Explicit authored assemblies: bars, rails, edge stiles and the swinging pane.
 # Do not infer ownership from individual baked faces: front edges of a wing can
 # occupy the same depth as a fixed fanlight.
 WINGS = {
     "single_lh": ({0, 3, 4, 5, 14, 23, 24, 33, 35, 36},
-                  "4510d3aecb435d606b6ab55f53311170a9bb3a3765184bf2594890cf0ce6dfc9"),
+                  "4471f802445fdb478e02f063181e40449e3dbc7e08acee60fcc7b622d5788701"),
     "single_rh": ({0, 10, 11, 12, 13, 23, 24, 33, 34, 36},
-                  "5589f32a9fadc9b7e74444495c5ff2a1cf0d728b3fe3bdb768a4641de028121d"),
+                  "895747e3553379eff8f34931181e8b32b595d13aa79e31c6e77aabfcf39a9579"),
     "multi_lh": ({1, 2, 3, 4, 12, 13, 14, 15, 16, 42},
-                 "a1649babb5ee17a612de0e1136014e0b3bd7dda624f4bb96b252f084038eb88e"),
+                  "f19384dec98e8ec07e1f1a16515fc16e7dd7d11fe887785ff18009d0064d473b"),
     "multi_rh": ({1, 2, 3, 4, 5, 13, 15, 16, 17, 43},
-                 "1cada61e07677d7b072b9d1951f48a79eac7748ad664c915434f4a9172eee7f3"),
+                  "0a19be872a8045bdb8539ef536ae44de73364ac20b18e60ca2d102fa4257e65a"),
 }
 
 
@@ -97,7 +99,7 @@ def outputs() -> dict[Path, dict]:
     # foot, then keep the original wide edge wings without any centre leaves.
     single = sources["single_lh"]
     jamb = single["elements"][34]
-    if jamb["from"] != [0, 0, 0] or jamb["to"] != [1.5, 14.5, 3]:
+    if jamb["from"] != [0, 0, 0] or jamb["to"] != [1.5, 14.5, FRAME_DEPTH]:
         raise ValueError("Authored fixed jamb changed; review open cluster fanlight")
     removed = WINGS["single_lh"][0] | {34}
     fanlight = [copy.deepcopy(element) for index, element in enumerate(single["elements"]) if index not in removed]
@@ -132,7 +134,7 @@ def outputs() -> dict[Path, dict]:
     result[MODELS / (post_name + ".json")] = {
         "ambientocclusion": True,
         "elements": [{
-            "from": [0, 0, 0], "to": [3, 16, 3],
+            "from": [0, 0, 0], "to": [FRAME_DEPTH, 16, FRAME_DEPTH],
             "faces": {face: {"texture": "#stone"} for face in ("north", "east", "south", "west", "up", "down")},
         }],
     }
@@ -157,9 +159,10 @@ def main():
     generated = outputs()
     mismatches = []
     for path, content in generated.items():
+        if path.is_file() and load(path) == content:
+            continue
         if args.check:
-            if not path.is_file() or load(path) != content:
-                mismatches.append(str(path.relative_to(ROOT)))
+            mismatches.append(str(path.relative_to(ROOT)))
         else:
             path.write_text(json.dumps(content, indent=2) + "\n", encoding="utf-8", newline="\n")
     if mismatches:

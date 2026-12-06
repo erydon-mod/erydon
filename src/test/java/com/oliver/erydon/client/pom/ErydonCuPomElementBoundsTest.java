@@ -105,6 +105,34 @@ class ErydonCuPomElementBoundsTest {
         }
     }
 
+    @Test void displacedSamplesCrossLookupPagesAndReachTheLast64PixelTileInBothDirections() {
+        InstalledShaderTestSupport.ensureContext();
+        try (Gpu gpu = new Gpu()) {
+            gpu.basis(BASES[0]);
+            for (int[] size : List.of(new int[]{32768, 16384}, new int[]{16384, 32768}, new int[]{32768, 32768})) {
+                int width = size[0], height = size[1];
+                int startX = width == 32768 ? 16384 - 64 : 128;
+                int startY = height == 32768 ? 16384 - 64 : 128;
+                var bounds = new ArrayList<ErydonCuPomLookupLayout.SpriteBounds>();
+                for (int i = 0; i < 36; i++) {
+                    bounds.add(new ErydonCuPomLookupLayout.SpriteBounds(startX + i % 6 * 64, startY + i / 6 * 64, 64, 64));
+                }
+                bounds.set(35, new ErydonCuPomLookupLayout.SpriteBounds(width - 64, height - 64, 64, 64));
+                gpu.setAtlasSize(width, height);
+                gpu.upload(ErydonCuPomLookupLayout.encode(width, height, List.of(bounds)).rgba());
+                // These rays cross the horizontal and vertical table boundaries, including the last quadrant.
+                for (int phase : new int[]{0, 1, 6, 7, 34, 35}) {
+                    for (int[] delta : List.of(new int[]{1, 0}, new int[]{-1, 0}, new int[]{0, 1}, new int[]{0, -1})) {
+                        float[] result = gpu.sample(bounds.get(phase), 0, FULL, .5f, .5f, delta[0], delta[1]);
+                        var expected = bounds.get(target(phase, delta[0], delta[1]));
+                        assertEquals(expected.x() + 32, result[0] * width, .01, "Neighbour tile X in atlas pixels");
+                        assertEquals(expected.y() + 32, result[1] * height, .01, "Neighbour tile Y in atlas pixels");
+                    }
+                }
+            }
+        }
+    }
+
     @Test void invalidLookupRetainsTheOriginalCroppedDomainForKnownSprites() {
         InstalledShaderTestSupport.ensureContext();
         try (Gpu gpu = new Gpu()) {
@@ -262,6 +290,7 @@ class ErydonCuPomElementBoundsTest {
 
     private static final class Gpu implements AutoCloseable {
         private final int program, vertex, fragment, vao, framebuffer, target, lookup;
+        private int atlasWidth, atlasHeight;
 
         Gpu() {
             String vertexHelper = ErydonCuPomShaderBridge.vertexSource().replace("texture2DLod(", "textureLod(");
@@ -343,7 +372,7 @@ class ErydonCuPomElementBoundsTest {
             lookup = GL11.glGenTextures();
             upload(ErydonCuPomLookupLayout.encode(ATLAS, ATLAS, List.of(BOUNDS)).rgba());
             GL20.glUniform1i(uniform("erydonCtmPomLookup"), 0);
-            GL20.glUniform2i(uniform("atlasSize"), ATLAS, ATLAS);
+            setAtlasSize(ATLAS, ATLAS);
             GL20.glUniformMatrix4fv(uniform("gbufferModelViewInverse"), false,
                     new float[]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1});
         }
@@ -355,7 +384,15 @@ class ErydonCuPomElementBoundsTest {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
             ByteBuffer bytes = BufferUtils.createByteBuffer(rgba.length);
             bytes.put(rgba).flip();
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, 1024, 1057, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, bytes);
+            int width = ErydonCuPomLookupLayout.LOOKUP_WIDTH;
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, width, rgba.length / (width * 4),
+                    0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, bytes);
+        }
+
+        void setAtlasSize(int width, int height) {
+            atlasWidth = width;
+            atlasHeight = height;
+            GL20.glUniform2i(uniform("atlasSize"), width, height);
         }
 
         void basis(float[][] value) {
@@ -371,11 +408,11 @@ class ErydonCuPomElementBoundsTest {
 
         float[] sample(ErydonCuPomLookupLayout.SpriteBounds bounds, int renderType,
                        float[] crop, float u, float v, float rayU, float rayV) {
-            GL20.glUniform4f(uniform("testCropBounds"), (bounds.x() + crop[0] * bounds.width()) / ATLAS,
-                    (bounds.y() + crop[1] * bounds.height()) / ATLAS,
-                    crop[2] * bounds.width() / ATLAS, crop[3] * bounds.height() / ATLAS);
-            GL20.glUniform2f(uniform("testAtlasUv"), (bounds.x() + u * bounds.width()) / ATLAS,
-                    (bounds.y() + v * bounds.height()) / ATLAS);
+            GL20.glUniform4f(uniform("testCropBounds"), (bounds.x() + crop[0] * bounds.width()) / atlasWidth,
+                    (bounds.y() + crop[1] * bounds.height()) / atlasHeight,
+                    crop[2] * bounds.width() / atlasWidth, crop[3] * bounds.height() / atlasHeight);
+            GL20.glUniform2f(uniform("testAtlasUv"), (bounds.x() + u * bounds.width()) / atlasWidth,
+                    (bounds.y() + v * bounds.height()) / atlasHeight);
             GL20.glUniform1f(uniform("testRenderType"), renderType);
             GL20.glUniform2f(uniform("testRayOffset"), rayU, rayV);
             GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);

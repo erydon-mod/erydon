@@ -2,6 +2,7 @@ package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.block.ShallowSlopeBlock;
 import com.oliver.erydon.block.SlopeVerticalBlock;
+import com.oliver.erydon.block.SlopeVerticalLayerBlock;
 import com.oliver.erydon.block.SlopeVerticalShallowBroadBlock;
 import com.oliver.erydon.block.SlopeVerticalShallowNarrowBlock;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadView;
@@ -36,6 +37,7 @@ final class SlopeNeighbourOcclusion {
     static int occludedNeighbourMask(BlockRenderView view, BlockState state, BlockPos pos) {
         int mask = 0;
         int matchingFaces = matchingExtrusionFaces(state);
+        boolean layeredSlope = state.getBlock() instanceof SlopeVerticalLayerBlock;
         boolean solidChecked = false;
         boolean solid = false;
         BlockPos.Mutable neighbourPos = pos.mutableCopy();
@@ -45,7 +47,10 @@ final class SlopeNeighbourOcclusion {
             int bit = 1 << face.ordinal();
             if (neighbour.isOpaqueFullCube(view, neighbourPos)) {
                 mask |= bit;
-            } else if (neighbour == state && (matchingFaces & bit) != 0) {
+            } else if ((neighbour == state && (matchingFaces & bit) != 0)
+                    || (layeredSlope && neighbour.getBlock() instanceof SlopeVerticalLayerBlock
+                    && RenderLayers.getBlockLayer(neighbour) == RenderLayer.getSolid()
+                    && layeredBoundaryCovered(state, neighbour, face))) {
                 if (!solidChecked) {
                     solid = RenderLayers.getBlockLayer(state) == RenderLayer.getSolid();
                     solidChecked = true;
@@ -54,6 +59,37 @@ final class SlopeNeighbourOcclusion {
             }
         }
         return mask;
+    }
+
+    static boolean layeredBoundaryCovered(BlockState state, BlockState neighbour, Direction face) {
+        return switch (face) {
+            case UP -> layerFootprintCovered(state, 8, neighbour, 1);
+            case DOWN -> layerFootprintCovered(state, 1, neighbour, 8);
+            default -> {
+                int height = layerSideHeight(state, face);
+                yield height > 0 && layerSideHeight(neighbour, face.getOpposite()) >= height;
+            }
+        };
+    }
+
+    private static int layerSideHeight(BlockState state, Direction face) {
+        return Math.max(SlopeVerticalLayerBlock.layersAt(state, face),
+                SlopeVerticalLayerBlock.layersAt(state, face.rotateYClockwise()));
+    }
+
+    private static boolean layerFootprintCovered(BlockState state, int height, BlockState neighbour, int coverHeight) {
+        int source = layerFootprint(state, height);
+        int covered = layerFootprint(neighbour, coverHeight);
+        // Two complementary triangles fill the square, regardless of which diagonal divides it.
+        return source != 0 && (Integer.bitCount(covered) == 2 || (source & covered) == source);
+    }
+
+    private static int layerFootprint(BlockState state, int height) {
+        Direction first = state.get(SlopeVerticalLayerBlock.DIAGONAL) == SlopeVerticalLayerBlock.Diagonal.NORTH_SOUTH
+                ? Direction.NORTH : Direction.EAST;
+        int footprint = state.get(SlopeVerticalLayerBlock.FIRST_LAYERS) >= height ? 1 << first.getHorizontal() : 0;
+        return state.get(SlopeVerticalLayerBlock.SECOND_LAYERS) >= height
+                ? footprint | 1 << first.getOpposite().getHorizontal() : footprint;
     }
 
     private static int matchingExtrusionFaces(BlockState state) {

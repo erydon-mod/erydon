@@ -2,6 +2,7 @@ package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.Erydon;
 import com.oliver.erydon.block.ColumnBlock;
+import com.oliver.erydon.block.ColumnComponents;
 import com.oliver.erydon.migration.ErydonIdMigration;
 import com.oliver.erydon.util.ErydonIdNaming;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
@@ -86,62 +87,11 @@ public final class ColumnBakedModel implements BakedModel, FabricBakedModel {
     }
 
     private static String suffixForState(BlockState state) {
-        if (isGothicColumn(state)) {
-            return switch (state.get(ColumnBlock.PART)) {
-                case PLINTH -> "plinth";
-                case PILLAR -> "pillar";
-                case BASE -> "base";
-                case CAPITAL -> gothicCapitalSuffix(state.get(ColumnBlock.CAPITAL));
-            };
-        }
-
-        return switch (state.get(ColumnBlock.PART)) {
-            case PLINTH -> "plinth";
-            case PILLAR -> "pillar";
-            case BASE -> state.get(ColumnBlock.BASE) == ColumnBlock.BaseStyle.NARROW ? "base_narrow" : "base";
-            case CAPITAL -> capitalSuffix(state.get(ColumnBlock.CAPITAL), isCircularColumn(state));
-        };
-    }
-
-    static String capitalSuffix(ColumnBlock.CapitalStyle style, boolean circular) {
-        return switch (style) {
-            case GUILLOCHE -> "capital_guilloche";
-            case NARROW -> circular ? "capital_narrow" : "capital";
-            case GEORGIAN -> "capital";
-            case NONE -> "pillar";
-        };
-    }
-
-    static String gothicCapitalSuffix(ColumnBlock.CapitalStyle style) {
-        // The published guilloche state remains the future Byzantine option.
-        // Until its Gothic model is authored, retain the existing Gothic head.
-        return style.hasCapital() ? "capital" : "pillar";
+        return ColumnComponents.suffix(state);
     }
 
     private static int orientationDegrees(BlockState state) {
-        return orientationForPart(state.get(ColumnBlock.PART), state.get(ColumnBlock.CAPITAL),
-                isGothicColumn(state), state.get(ColumnBlock.CAPITAL_ORIENTATION),
-                state.get(ColumnBlock.BASE_ORIENTATION)).degrees();
-    }
-
-    static ColumnBlock.Orientation orientationForPart(ColumnBlock.ColumnPart part,
-                                                       ColumnBlock.CapitalStyle capital,
-                                                       boolean gothic,
-                                                       ColumnBlock.Orientation capitalOrientation,
-                                                       ColumnBlock.Orientation baseOrientation) {
-        return switch (part) {
-            case PLINTH, BASE -> baseOrientation;
-            case CAPITAL -> capital.hasCapital() ? capitalOrientation : ColumnBlock.Orientation.STRAIGHT;
-            case PILLAR -> ColumnBlock.Orientation.STRAIGHT;
-        };
-    }
-
-    private static boolean isCircularColumn(BlockState state) {
-        return Registries.BLOCK.getId(state.getBlock()).getPath().contains("column_circular");
-    }
-
-    private static boolean isGothicColumn(BlockState state) {
-        return Registries.BLOCK.getId(state.getBlock()).getPath().contains("column_gothic");
+        return ColumnComponents.orientation(state).degrees();
     }
 
     private static Identifier modelId(BlockState state, String suffix) {

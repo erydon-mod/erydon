@@ -1,0 +1,102 @@
+// These independent source tests usually run outside the normal build.
+// A matching failure brings just that family's fixtures into this invocation.
+def sourceChecks = [
+        [tasks: ['verifyCatalogueTags', 'verifyReiCatalogue'], classes: ['FullBlockSearchTest'],
+         suites: ['test_impermeable_tags', 'test_model_translations_safety']],
+        [tasks: ['verifyTranslations'], classes: [], suites: ['test_model_translations_safety']],
+        [tasks: ['verifyCopingPlacement'], classes: ['CopingGeometryTest', 'GrandCopingGeometryTest', 'CopingHorizontalMitreTest'],
+         suites: ['test_model_grand_coping_safety', 'test_impermeable_tags']],
+        [tasks: ['verifyWideArches'], classes: ['ArchHorizontalReflectionTest', 'ArchComponentCacheTest', 'RomanesqueArchInteractionShapesTest'],
+         suites: ['test_model_wide_arch_safety']],
+        [tasks: ['verifyLargeColumnMeshes'], classes: ['ColumnMeshLightingTest', 'ColumnMeshProjectionTest', 'ColumnBakedModelTest'],
+         suites: ['test_model_large_column_mesh_safety']],
+        [tasks: ['verifyAlcoveTransforms', 'verifyAlcoveRunPartition'], classes: ['AlcoveVoxelShapesTest', 'AlcoveWorldUvTest'],
+         suites: ['test_model_georgian_alcove_safety', 'test_model_gothic_alcove_safety']],
+        [tasks: ['verifyEktabron'], classes: ['EktabronMeshGeometryTest'], suites: ['test_model_ektabron_safety']]
+]
+
+// Runtime failures can also be isolated by exercising the same code without Fabric.
+def jvmChecks = [
+        [tasks: ['verifySodiumArenaUploadDisabled', 'verifySodiumArenaUploadEnabled'],
+         classes: ['client.compat.sodium.SodiumArenaUploadCompatTest', 'client.compat.sodium.SodiumChunkBufferDiagnosticsTest']],
+        [tasks: ['verifyWorldEditCompactStatesDisabled', 'verifyWorldEditCompactStatesEnabled'],
+         classes: ['compat.worldedit.CompactWorldEditStateTableTest']],
+        [tasks: ['verifySlopeNeighbourOcclusion', 'verifyShallowStairShapes', 'verifyFixedSlopeRotation'],
+         classes: ['client.model.SlopeNeighbourOcclusionTest', 'client.model.SlopeBakedModelRotationTest', 'client.model.ShallowSlopePreviewTest']]
+]
+
+def failedTests = new LinkedHashSet<String>()
+def completedTests = new LinkedHashSet<String>()
+tasks.named('test', Test) { unitTest ->
+    afterSuite { descriptor, result ->
+        if (descriptor.className != null) {
+            def className = descriptor.className.tokenize('$').first()
+            if (result.failedTestCount > 0) failedTests.add(className)
+            // A completed JUnit suite can represent just one method. Gradle 8.7
+            // keeps --tests selectors separate from the filters set by build scripts.
+            def wholeClassSelected = [unitTest.filter.includePatterns, unitTest.filter.commandLineIncludePatterns].every { patterns ->
+                patterns.isEmpty() || patterns.any { pattern ->
+                    def name = Character.isUpperCase(pattern.charAt(0)) ? className.tokenize('.').last() : className
+                    name.matches(java.util.regex.Pattern.quote(pattern).replace('*', '\\E.*\\Q'))
+                }
+            }
+            def filtered = unitTest.filter.excludePatterns || unitTest.includes || unitTest.excludes ||
+                    unitTest.options.includeTags || unitTest.options.excludeTags ||
+                    unitTest.options.includeEngines || unitTest.options.excludeEngines
+            def interrupted = unitTest.failFast && (!failedTests.isEmpty() || result.skippedTestCount > 0)
+            if (descriptor.className == className && wholeClassSelected && !filtered && !interrupted && !unitTest.dryRun.get()) {
+                completedTests.add(className)
+            }
+        }
+    }
+}
+
+def failedTasks = {
+    gradle.taskGraph.allTasks.findAll { it.project == project && it.state.failure != null }*.name
+}
+def selectedSourceSuites = {
+    def failures = failedTasks()
+    def classNames = failedTests.collect { it.tokenize('.').last() }
+    sourceChecks.findAll { group ->
+        !group.tasks.disjoint(failures) || !group.classes.disjoint(classNames)
+    }.collectMany { it.suites }.unique()
+}
+def selectedJvmClasses = {
+    def failures = failedTasks()
+    jvmChecks.collectMany { group ->
+        def names = group.classes.collect { 'com.oliver.erydon.' + it }
+        !group.tasks.disjoint(failures) || !names.disjoint(failedTests) ? names : []
+    }.unique() - completedTests
+}
+
+def sourceDiagnostic = tasks.register('diagnoseValidationSources', Exec) {
+    group = 'verification'
+    description = 'Runs related source fixtures after a catalogue, translation or model validation failure.'
+    onlyIf('a check with related source fixtures failed') { !selectedSourceSuites().isEmpty() }
+    doFirst {
+        def suites = selectedSourceSuites()
+        logger.lifecycle('Related source tests after {}: {}', failedTasks(), suites)
+        commandLine([providers.gradleProperty('erydon.pythonExecutable').getOrElse('python'),
+                     '-B', '-m', 'unittest', '-v'] + suites.collect { 'tools.tests.' + it })
+    }
+}
+def jvmDiagnostic = tasks.register('diagnoseValidationRuntime', Test) {
+    group = 'verification'
+    description = 'Runs related JUnit classes that have not already run in the failing invocation.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    onlyIf('a failed check has related JUnit classes to run') { !selectedJvmClasses().isEmpty() }
+    outputs.upToDateWhen { false }
+    outputs.doNotCacheIf('diagnostics must describe this failure') { true }
+    doFirst {
+        def classes = selectedJvmClasses()
+        logger.lifecycle('Related JUnit tests after {}: {}', failedTasks(), classes)
+        classes.each { filter.includeTestsMatching(it) }
+    }
+}
+
+def sourceTriggers = sourceChecks.collectMany { it.tasks } + ['test']
+tasks.matching { it.name in sourceTriggers }.configureEach { finalizedBy(sourceDiagnostic) }
+def jvmTriggers = jvmChecks.collectMany { it.tasks } + ['test']
+tasks.matching { it.name in jvmTriggers }.configureEach { finalizedBy(jvmDiagnostic) }

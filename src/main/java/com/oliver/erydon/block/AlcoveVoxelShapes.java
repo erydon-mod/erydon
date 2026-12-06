@@ -50,6 +50,10 @@ final class AlcoveVoxelShapes {
                 : new AuthoredShape(cells, coordinates[0], coordinates[1], coordinates[2]);
     }
 
+    static VoxelShape fromGrid(VoxelSet cells, double[] x, double[] y, double[] z) {
+        return new CachedOutlineShape(cells, x, y, z);
+    }
+
     private static class AuthoredShape extends ArrayVoxelShape {
         private final List<Box> boxes;
 

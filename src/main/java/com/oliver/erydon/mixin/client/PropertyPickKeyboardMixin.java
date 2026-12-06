@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Keyboard.class)
 abstract class PropertyPickKeyboardMixin {
     @Inject(method = "onKey", at = @At("HEAD"))
-    private void erydon$observeControl(long window, int key, int scanCode, int action, int modifiers, CallbackInfo ci) {
+    private void erydon$copyConfiguredBlock(long window, int key, int scanCode, int action, int modifiers, CallbackInfo ci) {
         ErydonPropertyPickGesture.key(window, key, action, modifiers);
     }
 }

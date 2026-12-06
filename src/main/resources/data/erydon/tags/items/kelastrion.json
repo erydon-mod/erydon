@@ -291,6 +291,18 @@
     "erydon:kelastrion_tiled_stairs_shallow_bottom",
     "erydon:kelastrion_tiled_stairs_shallow_top",
     "erydon:kelastrion_aged_ektabron",
-    "erydon:kelastrion_ektabron"
+    "erydon:kelastrion_ektabron",
+    "erydon:kelastrion_aged_column_circular_pilaster",
+    "erydon:kelastrion_column_circular_pilaster",
+    "erydon:kelastrion_aged_slope_vertical_layer",
+    "erydon:kelastrion_aged_tiled_slope_vertical_layer",
+    "erydon:kelastrion_ashlar_slope_vertical_layer",
+    "erydon:kelastrion_herringbone_bronze_slope_vertical_layer",
+    "erydon:kelastrion_herringbone_grout_slope_vertical_layer",
+    "erydon:kelastrion_hewn_slope_vertical_layer",
+    "erydon:kelastrion_rock_slope_vertical_layer",
+    "erydon:kelastrion_rusticated_slope_vertical_layer",
+    "erydon:kelastrion_slope_vertical_layer",
+    "erydon:kelastrion_tiled_slope_vertical_layer"
   ]
 }

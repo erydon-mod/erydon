@@ -11,7 +11,6 @@ tasks.register('verifyShallowStairShapes', JavaExec) {
     def testMods = providers.gradleProperty('erydon.shallowStairTestMods')
     if (testMods.isPresent()) {
         dependsOn tasks.named('configureLaunch')
-        classpath += files(fixture.map { it.dir('probe-mod') })
         javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
     }
     doFirst {
@@ -28,6 +27,7 @@ tasks.register('verifyShallowStairShapes', JavaExec) {
         ])
         systemProperty 'fabric.development', 'true'
         if (testMods.isPresent()) {
+            classpath += files(mod)
             def mods = testMods.get().split(java.util.regex.Pattern.quote(File.pathSeparator))
                     .collect { file(it) }
             if (mods.any { !it.isFile() || !it.name.endsWith('.jar') }) {

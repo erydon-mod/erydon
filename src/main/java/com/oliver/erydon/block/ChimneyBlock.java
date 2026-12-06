@@ -8,7 +8,6 @@ import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.EnumProperty;
 import net.minecraft.util.StringIdentifiable;
-import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
@@ -23,9 +22,16 @@ import java.util.Set;
 public class ChimneyBlock extends Block implements ClusterRebuildableBlock {
     public static final EnumProperty<ChimneyPart> PART = EnumProperty.of("part", ChimneyPart.class);
 
-    private static final VoxelShape SMALL_SHAPE = makeSmallShape();
-    private static final VoxelShape LARGE_LOWER_SHAPE = makeLargeLowerShape();
-    private static final VoxelShape LARGE_UPPER_SHAPE = makeLargeUpperShape();
+    private static final VoxelShape SMALL_SHAPE = model("small");
+    private static final VoxelShape LARGE_LOWER_SHAPE = model("large_lower");
+    private static final VoxelShape LARGE_UPPER_SHAPE = model("large_upper");
+    // Retain the former culling envelope. A narrower interactive flue should not reveal or hide neighbour faces.
+    private static final VoxelShape UPPER_CULLING = VoxelShapes.union(
+            Block.createCuboidShape(15.75, 0, 0, 16, 16, 16), Block.createCuboidShape(0, 0, 0, .25, 16, 16),
+            Block.createCuboidShape(0, 0, 15.75, 16, 16, 16), Block.createCuboidShape(0, 0, 0, 16, 16, .25));
+    private static final VoxelShape BASE_CULLING = VoxelShapes.union(UPPER_CULLING,
+            Block.createCuboidShape(-2, 0, -2, 16, 2, .25), Block.createCuboidShape(0, 0, 15.75, 18, 2, 18),
+            Block.createCuboidShape(15.75, 0, -2, 18, 2, 16), Block.createCuboidShape(-2, 0, 0, .25, 2, 18));
 
     public ChimneyBlock(Settings settings) {
         super(settings);
@@ -86,9 +92,8 @@ public class ChimneyBlock extends Block implements ClusterRebuildableBlock {
         return shapeFor(state);
     }
 
-    @Override
-    public VoxelShape getRaycastShape(BlockState state, BlockView world, BlockPos pos) {
-        return VoxelShapes.fullCube();
+    @Override public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        return state.get(PART) == ChimneyPart.LARGE_UPPER ? UPPER_CULLING : BASE_CULLING;
     }
 
     private void updateNeighbor(World world, BlockPos pos) {
@@ -197,38 +202,7 @@ public class ChimneyBlock extends Block implements ClusterRebuildableBlock {
         }
     }
 
-    private static VoxelShape makeSmallShape() {
-        VoxelShape shape = VoxelShapes.empty();
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(-0.125, 0, -0.125, 1, 0.125, 0.015625), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0.984375, 1.125, 0.125, 1.125), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.984375, 0, -0.125, 1.125, 0.125, 1), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(-0.125, 0, 0, 0.015625, 0.125, 1.125), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.984375, 0, 0, 1, 1, 1), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 0.015625, 1, 1), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0.984375, 1, 1, 1), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 1, 1, 0.015625), BooleanBiFunction.OR);
-        return shape;
-    }
-
-    private static VoxelShape makeLargeLowerShape() {
-        VoxelShape shape = VoxelShapes.empty();
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(-0.125, 0, -0.125, 1, 0.125, 0.015625), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0.984375, 1.125, 0.125, 1.125), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.984375, 0, -0.125, 1.125, 0.125, 1), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(-0.125, 0, 0, 0.015625, 0.125, 1.125), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.984375, 0, 0, 1, 1, 1), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 0.015625, 1, 1), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0.984375, 1, 1, 1), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 1, 1, 0.015625), BooleanBiFunction.OR);
-        return shape;
-    }
-
-    private static VoxelShape makeLargeUpperShape() {
-        VoxelShape shape = VoxelShapes.empty();
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.984375, 0, 0, 1, 1, 1), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 0.015625, 1, 1), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0.984375, 1, 1, 1), BooleanBiFunction.OR);
-        shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 1, 1, 0.015625), BooleanBiFunction.OR);
-        return shape;
+    private static VoxelShape model(String part) {
+        return AuthoredModelShape.load("chimney/circular/chimney_circular_" + part, element -> true);
     }
 }

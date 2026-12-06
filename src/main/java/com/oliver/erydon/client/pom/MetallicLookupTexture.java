@@ -55,8 +55,8 @@ public final class MetallicLookupTexture {
             MetallicLookupLayout.Encoded encoded = MetallicLookupLayout.encode(result.width(), result.height(), records);
             byte[] rgba = encoded.rgba();
             install(createTexture(rgba, encoded.width(), encoded.height()));
-            Erydon.LOGGER.info("[{}] Metal lookup ready: sprites={}, masks={}, skipped={}, runtimeBytes={}; block IDs unchanged.",
-                    Erydon.MOD_ID, encoded.recordCount(), encoded.uniqueMasks(), skipped, rgba.length);
+            Erydon.LOGGER.info("[{}] Metal lookup ready: sprites={}, masks={}, skipped={}, runtimeBytes={}, atlas={}x{}.",
+                    Erydon.MOD_ID, encoded.recordCount(), encoded.uniqueMasks(), skipped, rgba.length, result.width(), result.height());
         } catch (RuntimeException exception) {
             registerPlaceholder();
             Erydon.LOGGER.warn("[{}] Metal lookup unavailable; native materials retained: {}", Erydon.MOD_ID, exception.getMessage());

@@ -1,5 +1,6 @@
 package com.oliver.erydon.client.model;
 
+import com.oliver.erydon.block.LayerVerticalBlock;
 import com.oliver.erydon.block.WindowFrenchGeorgianBlock;
 import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.model.SpriteFinder;
@@ -8,6 +9,7 @@ import net.fabricmc.fabric.impl.client.indigo.renderer.IndigoRenderer;
 import net.fabricmc.fabric.impl.client.indigo.renderer.mesh.EncodingFormat;
 import net.fabricmc.fabric.impl.client.indigo.renderer.mesh.MutableQuadViewImpl;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.block.enums.DoorHinge;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.model.BakedModel;
@@ -25,6 +27,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
+import net.minecraft.world.EmptyBlockView;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
@@ -44,6 +47,8 @@ import static com.oliver.erydon.block.WindowFrenchGeorgianBlock.*;
 
 /** Uses actual authored templates and both public model entry points, without an atlas or window. */
 public final class GeorgianWindowRenderingLaunchChecks {
+    private static final double FIXED_FRAME_DEPTH = 4.0 / 16;
+
     public static void run(WindowFrenchGeorgianBlock block) throws Exception {
         if (RendererAccess.INSTANCE.getRenderer() == null) RendererAccess.INSTANCE.registerRenderer(IndigoRenderer.INSTANCE);
         Field singleton = field(MinecraftClient.class, "instance");
@@ -107,6 +112,8 @@ public final class GeorgianWindowRenderingLaunchChecks {
                         return null;
                     });
             Map<BlockState, List<FrameQuad>> fabricFrames = new HashMap<>();
+            var alignmentLayer = new LayerVerticalBlock(net.minecraft.block.Block.Settings.copy(Blocks.STONE));
+            int alignedFrames = 0, outwardSills = 0;
             int checked = 0;
             for (BlockState state : block.getStateManager().getStates()) {
                 renderedState[0] = state;
@@ -176,24 +183,46 @@ public final class GeorgianWindowRenderingLaunchChecks {
                             require(Float.intBitsToFloat(quad.getVertexData()[vertex * 8 + 1]) >= 4.846 / 16,
                                     "An open corner retained geometry below its fixed fanlight");
                     }
-                    double x = state.get(CORNER) == Corner.LEFT ? .09375 : .90625;
-                    double[] centre = rotate(x, .09375, state.get(FACING));
+                    double halfPost = FIXED_FRAME_DEPTH / 2;
+                    double x = state.get(CORNER) == Corner.LEFT ? halfPost : 1 - halfPost;
+                    double[] centre = rotate(x, halfPost, state.get(FACING));
+                    double minX = 1, maxX = 0, minZ = 1, maxZ = 0;
                     for (BakedQuad quad : actual.subList(postStart, actual.size())) {
                         require(quad.getColorIndex() == -1, "Corner mullion retained glass or lead");
                         int[] data = quad.getVertexData();
                         for (int vertex = 0; vertex < 4; vertex++) {
                             float px = Float.intBitsToFloat(data[vertex * 8]);
                             float pz = Float.intBitsToFloat(data[vertex * 8 + 2]);
-                            require(Math.abs(px - centre[0]) <= .093751 && Math.abs(pz - centre[1]) <= .093751,
+                            require(Math.abs(px - centre[0]) <= halfPost + .000001 && Math.abs(pz - centre[1]) <= halfPost + .000001,
                                     "Corner post moved or a wing survives");
+                            minX = Math.min(minX, px); maxX = Math.max(maxX, px);
+                            minZ = Math.min(minZ, pz); maxZ = Math.max(maxZ, pz);
                         }
                     }
+                    require(Math.abs(maxX - minX - FIXED_FRAME_DEPTH) <= .000002
+                                    && Math.abs(maxZ - minZ - FIXED_FRAME_DEPTH) <= .000002,
+                            "Corner post did not fill its four-by-four-pixel square");
                 }
                 if (state.get(OPEN) && state.get(PIECE).single() == Piece.UPPER_SINGLE) {
                     fixedFrameSurfaces(state, actual, emitted);
                 }
+                if (!state.get(OPEN) && state.get(CORNER) == Corner.NONE && state.get(HINGE) == DoorHinge.LEFT
+                        && state.get(GLASS) == com.oliver.erydon.block.WindowArchBlock.Glass.NORMAL
+                        && state.get(SILL_SIDE) == SillSide.OUTWARD
+                        && (state.get(PIECE) == Piece.LOWER_SINGLE || state.get(PIECE) == Piece.UPPER_SINGLE)) {
+                    if (!state.get(SILL)) {
+                        fixedLayerPlaneAlignment(state, alignmentLayer, actual, emitted);
+                        alignedFrames++;
+                    } else if (state.get(PIECE) == Piece.LOWER_SINGLE) {
+                        outwardSillMount(state, actual, emitted);
+                        outwardSills++;
+                    }
+                }
                 checked++;
             }
+            require(alignedFrames == 8 && outwardSills == 4, "Missing Georgian layer-plane/sill facing cases");
+            System.out.println("ERYDON_GEORGIAN_FRAME_DEPTH_OK alignedFrames=" + alignedFrames
+                    + " outwardSills=" + outwardSills + " fixedDepth=4px cornerPost=4x4px Fabric+Axiom=bothPlanes");
             var arch = (com.oliver.erydon.block.WindowArchBlock) net.minecraft.registry.Registries.BLOCK.get(
                     new Identifier("erydon", "aganite_window_arch"));
             for (String suffix : WindowArchBakedModel.MODEL_SUFFIXES) {
@@ -371,13 +400,13 @@ public final class GeorgianWindowRenderingLaunchChecks {
                     int offset = vertex * 8;
                     double x = Float.intBitsToFloat(sourceQuad.getVertexData()[offset]);
                     double z = Float.intBitsToFloat(sourceQuad.getVertexData()[offset + 2]);
-                    if (path.endsWith("_sill") && state.get(SILL_SIDE) == SillSide.INWARD) { x = 1 - x; z = 3 / 16.0 - z; }
+                    if (path.endsWith("_sill") && state.get(SILL_SIDE) == SillSide.INWARD) { x = 1 - x; z = FIXED_FRAME_DEPTH - z; }
                     double[] point = rotate(x, z, facing);
                     require(Math.abs(point[0] - Float.intBitsToFloat(placed.getVertexData()[offset])) <= .000002
                                     && Math.abs(point[1] - Float.intBitsToFloat(placed.getVertexData()[offset + 2])) <= .000002
                                     && Math.abs(Float.intBitsToFloat(sourceQuad.getVertexData()[offset + 1])
                                             - Float.intBitsToFloat(placed.getVertexData()[offset + 1])) <= .000002,
-                            "Sill/cap did not reflect about the window frame's own 3/16 depth: " + state);
+                            "Sill/cap did not reflect about the window frame's four-pixel depth: " + state);
                 }
             }
         }
@@ -425,21 +454,72 @@ public final class GeorgianWindowRenderingLaunchChecks {
     /** Real emitted faces, not component IDs, must close both sides of each fixed fanlight. */
     private static void fixedFrameSurfaces(BlockState state, List<BakedQuad> actual,
                                            List<float[]> emitted) {
-        List<float[]> fallback = new ArrayList<>();
-        for (BakedQuad quad : actual) {
-            float[] positions = new float[12];
-            for (int vertex = 0; vertex < 4; vertex++) for (int axis = 0; axis < 3; axis++)
-                positions[vertex * 3 + axis] = Float.intBitsToFloat(quad.getVertexData()[vertex * 8 + axis]);
-            fallback.add(positions);
-        }
+        List<float[]> fallback = positions(actual);
         checkJambs(state, state.get(FACING), fallback, emitted);
         if (state.get(CORNER) != Corner.NONE)
             checkJambs(state, secondaryFacing(state), fallback, emitted);
     }
 
+    private static List<float[]> positions(List<BakedQuad> quads) {
+        List<float[]> fallback = new ArrayList<>();
+        for (BakedQuad quad : quads) {
+            float[] positions = new float[12];
+            for (int vertex = 0; vertex < 4; vertex++) for (int axis = 0; axis < 3; axis++)
+                positions[vertex * 3 + axis] = Float.intBitsToFloat(quad.getVertexData()[vertex * 8 + axis]);
+            fallback.add(positions);
+        }
+        return fallback;
+    }
+
+    private static void fixedLayerPlaneAlignment(BlockState state, LayerVerticalBlock layer, List<BakedQuad> actual,
+                                                 List<float[]> emitted) {
+        Direction facing = state.get(FACING);
+        var layerState = layer.getDefaultState().with(LayerVerticalBlock.FACING, facing).with(LayerVerticalBlock.LAYERS, 2);
+        var bounds = layerState.getCollisionShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN).getBoundingBox();
+        List<float[]> fallback = positions(actual);
+        for (Direction side : new Direction[]{facing, facing.getOpposite()}) {
+            double plane = switch (side) {
+                case NORTH -> bounds.minZ;
+                case SOUTH -> bounds.maxZ;
+                case EAST -> bounds.maxX;
+                case WEST -> bounds.minX;
+                default -> throw new AssertionError("An aligned layer plane must be vertical");
+            };
+            double localDepth = side == facing ? 0 : FIXED_FRAME_DEPTH;
+            for (double x : new double[]{.75, 15.25}) {
+                double[] horizontal = rotate(x / 16, localDepth, facing);
+                require(Math.abs(horizontal[facing.getAxis() == Direction.Axis.X ? 0 : 1] - plane) < .000001,
+                        "Two ordinary layers no longer occupy the expected four-pixel mounting plane");
+                double[] point = {horizontal[0], .5, horizontal[1]};
+                require(fallback.stream().anyMatch(quad -> covers(quad, point))
+                                && emitted.stream().anyMatch(quad -> covers(quad, point)),
+                        "The closed frame is not flush with a real layer plane: " + side + " " + state);
+            }
+        }
+        double[] horizontal = rotate(.75 / 16, 3.0 / 16, facing);
+        double[] oldRearPlane = {horizontal[0], .5, horizontal[1]};
+        require(fallback.stream().noneMatch(quad -> covers(quad, oldRearPlane))
+                        && emitted.stream().noneMatch(quad -> covers(quad, oldRearPlane)),
+                "The previous three-pixel rear face survived inside the closed jamb: " + state);
+    }
+
+    private static void outwardSillMount(BlockState state, List<BakedQuad> actual, List<float[]> emitted) {
+        Direction facing = state.get(FACING);
+        double[] horizontal = rotate(.5, 4.05 / 16, facing);
+        double[] point = {horizontal[0], .75 / 16, horizontal[1]};
+        require(positions(actual).stream().anyMatch(quad -> covers(quad, point))
+                        && emitted.stream().anyMatch(quad -> covers(quad, point)),
+                "The outward sill lost its flat 4.05-pixel mounting face: " + state);
+        require(actual.stream().anyMatch(quad -> {
+            for (int vertex = 0; vertex < 4; vertex++)
+                if (depth(quad, vertex, facing) < -1.0 / 16) return true;
+            return false;
+        }), "The outward sill lost its projection from the wall: " + state);
+    }
+
     private static void checkJambs(BlockState state, Direction facing, List<float[]> fallback, List<float[]> emitted) {
         for (double x : new double[]{.75, 15.25}) for (double y : new double[]{6.5, 10, 14}) {
-            double[] horizontal = rotate(x / 16, 3.0 / 16, facing);
+            double[] horizontal = rotate(x / 16, FIXED_FRAME_DEPTH, facing);
             double[] point = {horizontal[0], y / 16, horizontal[1]};
             require(emitted.stream().anyMatch(quad -> covers(quad, point)), "Fabric lost fixed fanlight jamb at "
                     + Arrays.toString(point) + " " + state);
@@ -586,7 +666,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
                         new Class<?>[]{SpriteFinder.class}, (proxy, method, args) -> sprite);
                 for (Direction facing : Direction.Type.HORIZONTAL) for (Direction face : new Direction[]{Direction.UP, Direction.DOWN}) {
                     for (boolean crossesBoundary : new boolean[]{false, true}) {
-                        double low = crossesBoundary ? .75 : .875, high = .9375;
+                        double low = crossesBoundary ? .6875 : .875, high = .9375;
                         double[][] points = face == Direction.UP
                                 ? new double[][]{{.25, high}, {.75, high}, {.75, low}, {.25, low}}
                                 : new double[][]{{.25, low}, {.75, low}, {.75, high}, {.25, high}};
@@ -594,7 +674,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
                         double[][] expected = new double[4][];
                         for (int vertex = 0; vertex < 4; vertex++) {
                             double[] before = rotate(points[vertex][0], points[vertex][1], facing);
-                            expected[vertex] = rotate(points[vertex][0], points[vertex][1] - 13 / 16.0, facing);
+                            expected[vertex] = rotate(points[vertex][0], points[vertex][1] - 12 / 16.0, facing);
                             int at = vertex * 8;
                             data[at] = Float.floatToRawIntBits((float) before[0]);
                             data[at + 1] = Float.floatToRawIntBits(.25F);

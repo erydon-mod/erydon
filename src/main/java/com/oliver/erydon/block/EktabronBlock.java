@@ -36,7 +36,7 @@ public final class EktabronBlock extends Block implements ClusterRebuildableBloc
     public static final IntProperty PART = IntProperty.of("part", 0, EktabronLayout.PART_COUNT - 1);
     public static final EnumProperty<Section> SECTION = EnumProperty.of("section", Section.class);
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    private static final VoxelShape[][] SHAPES = shapes();
+    private static final VoxelShape[][] SHAPES = EktabronShapes.build();
 
     public EktabronBlock(Settings settings) {
         super(settings.nonOpaque().pistonBehavior(PistonBehavior.BLOCK));
@@ -168,35 +168,5 @@ public final class EktabronBlock extends Block implements ClusterRebuildableBloc
         if (plan.status() == EktabronPlacement.Status.UNLOADED) return new ClusterRecalcResult(positions, RecalcStatus.UNLOADED_EDGE);
         var outcome = plan.apply(access);
         return new ClusterRecalcResult(positions, outcome.success() ? RecalcStatus.RECALCULATED : RecalcStatus.NONE);
-    }
-
-    private static VoxelShape[][] shapes() {
-        VoxelShape[][] result = new VoxelShape[EktabronLayout.PART_COUNT][Section.values().length];
-        for (int index = 0; index < result.length; index++) {
-            EktabronLayout.Part p = EktabronLayout.part(index);
-            double radius = p.diameter() / 2.0;
-            for (Section section : Section.values()) {
-                double bottom = section.bottom() ? .125 : 0, top = section.top() ? .875 : 1;
-                VoxelShape shape = disk(p, Math.max(.01, radius - 1.0 / 16), bottom, top);
-                if (section.bottom()) shape = VoxelShapes.union(shape, disk(p, radius, 0, .125));
-                if (section.top()) shape = VoxelShapes.union(shape, disk(p, radius, .875, 1));
-                result[index][section.ordinal()] = shape.simplify();
-            }
-        }
-        return result;
-    }
-
-    /** At most sixteen cached strips per radial tier; individual grooves have no hitboxes. */
-    private static VoxelShape disk(EktabronLayout.Part p, double radius, double minY, double maxY) {
-        VoxelShape result = VoxelShapes.empty();
-        for (int strip = 0; strip < 16; strip++) {
-            double x0 = strip / 16.0, x1 = (strip + 1) / 16.0;
-            double nearest = Math.max(0, Math.max(p.x() + x0 - .5, .5 - p.x() - x1));
-            if (nearest >= radius) continue;
-            double half = Math.sqrt(radius * radius - nearest * nearest);
-            double z0 = Math.max(0, .5 - p.z() - half), z1 = Math.min(1, .5 - p.z() + half);
-            if (z0 < z1) result = VoxelShapes.union(result, VoxelShapes.cuboid(x0, minY, z0, x1, maxY, z1));
-        }
-        return result;
     }
 }

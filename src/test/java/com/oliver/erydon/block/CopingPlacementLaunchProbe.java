@@ -86,6 +86,7 @@ public final class CopingPlacementLaunchProbe implements PreLaunchEntrypoint {
             String[] supports={"glacium_block","glacium_slope","glacium_slope_shallow_lower",
                     "glacium_slope_shallow_upper","glacium_slope_steep_lower","glacium_slope_steep_upper"};
             var rayEntity=new net.minecraft.entity.MarkerEntity(net.minecraft.entity.EntityType.MARKER,null);
+            InteractionRayChecks.run(coping, rayEntity);
             int cases=0;
             for (Direction facing:Direction.Type.HORIZONTAL) for (int index=0;index<supports.length;index++) {
                 BlockState support=block(supports[index]).getDefaultState();
@@ -179,6 +180,7 @@ public final class CopingPlacementLaunchProbe implements PreLaunchEntrypoint {
             com.oliver.erydon.command.CorniceAssemblySwapLaunchChecks.run();
             // Layer fixtures use real ERYDON IDs to exercise picked items, after catalogue checks have finished.
             LayerPlacementLaunchChecks.run();
+            SlopeVerticalLayerPlacementLaunchChecks.run();
             System.exit(0);
         } catch (Throwable failure) { failure.printStackTrace(); System.exit(1); }
     }

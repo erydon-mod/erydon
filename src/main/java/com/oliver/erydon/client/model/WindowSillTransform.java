@@ -1,5 +1,6 @@
 package com.oliver.erydon.client.model;
 
+import com.oliver.erydon.block.WindowFrenchGeorgianBlock;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.model.SpriteFinder;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -8,9 +9,9 @@ import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.util.math.Direction;
 
-/** Moves a reversed sill back to the window's 3/16-deep frame, rather than the opposite cell edge. */
+/** Moves a reversed sill to the inside plane of its window frame. */
 final class WindowSillTransform implements RenderContext.QuadTransform {
-    private static final float OFFSET = 13 / 16.0F;
+    private static final float OFFSET = 1 - WindowFrenchGeorgianBlock.FRAME_DEPTH_PIXELS / 16.0F;
     private final float x, z;
     private SpriteFinder spriteFinder;
 

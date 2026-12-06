@@ -1,5 +1,25 @@
 # Validation boundary
 
+## Everyday builds
+
+Run `./gradlew build` for a local build or `./gradlew check` for verification.
+Gradle reuses a check's last successful result when its declared inputs and
+outputs still match. For example, changing an existing CTM tile's pixels
+does not rerun the tile-path check, but changing a rule or removing the tile
+does. Editing a standalone JUnit test reruns the unit suite without restarting
+the headless Fabric probes. Shared runtime classes, resources and dependencies
+are inputs to those probes, so edits there can rerun several families.
+Checks that use explicitly selected external mods, packs or a live shader
+driver rerun while those options are active.
+
+On a recognised failure, Gradle also runs related fixtures. A translation
+failure runs the language regression tests. A Sodium probe failure can run
+its allocation and diagnostics unit tests. The build still reports the
+original failure. Use `./gradlew check --rerun-tasks` for a fresh run of
+every standard check. CI uses `clean build` and runs the model geometry audit.
+
+## Coverage
+
 `python tools/sync_catalogue_tags.py` fills missing catalogue/material/finish,
 geology, form and colour members, and synchronises searchable item tags with
 the block tags, including the material/style/colour namespace bridges.
@@ -32,6 +52,11 @@ names in all five languages. It uses a 24 GB heap by default, overridable with
 `-Perydon.catalogueHeap=24G`, and is separate from the standard `check` and CI
 graphs because full block-state registration needs substantially more memory
 than the small fixtures.
+
+`./gradlew verifyInteractionCatalogue -Perydon.catalogueHeap=12G` exercises outline,
+collision and ray shapes across every registered ERYDON state. The [interaction
+review](interaction-shapes.md) describes the family-specific tests and the
+disposable dedicated-server test for saved chunks and cross-border selection.
 
 The public `build` task retains the production checks that operate only on the
 current source, generated build output, or small redistributable fixtures.
@@ -71,6 +96,28 @@ The spiral-stair CTM source test always requires complete coverage in the
 bundled core resources. It also validates any optional Collection pack roots
 when those separately managed roots are present, without making them a public
 source-build prerequisite.
+
+Circular Pilasters use one native repeat rule per round-column finish. The
+rule matches only the placed stone sprite; replacing the older material rule
+does not replace the pilaster rule. The optional fixtures are rule trees, not
+images: the stack test proves rule selection and ordered sprite IDs, not the
+appearance of 32x/64x pixels.
+
+From the repo root, export `ERYDON_CTM32` and `ERYDON_CTM64` as absolute paths
+to the respective `assets/minecraft/optifine/ctm` trees. After registration and
+models land, run:
+
+```sh
+python -B tools/pilaster_metadata.py --check --integrated --packs
+./gradlew verifyCatalogueTags verifyTranslations auditErydonIdMigration verifyCtmIsolation
+./gradlew test --rerun-tasks --tests com.oliver.erydon.client.model.CircularPilasterCtmTest --tests com.oliver.erydon.migration.FullBlockSearchTest --tests com.oliver.erydon.client.PolishedStoneMaterialsTest
+./gradlew verifyReiCatalogue -Perydon.catalogueHeap=24G
+```
+
+`CircularPilasterCtmTest` mounts each supplied rule tree above native separately.
+`verifyReiCatalogue` checks the exact pilaster block/item/locale sets after real
+registration. In a client, check a fresh and an aged wall run in each pack for
+repeat alignment; inventory icons should retain the authored item model.
 
 Additional model geometry tooling remains available through:
 

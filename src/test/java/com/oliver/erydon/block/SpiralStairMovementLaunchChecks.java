@@ -13,6 +13,11 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
+import net.minecraft.fluid.FluidState;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.world.RaycastContext;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.MarkerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerEntityManager;
 import net.minecraft.server.world.ServerWorld;
@@ -69,6 +74,7 @@ public final class SpiralStairMovementLaunchChecks implements PreLaunchEntrypoin
         position.setAccessible(true);
         verifyAuthoredShaft();
         verifyDiagonalStep(block, movement, position);
+        verifyArchitecturalCorners();
         int routes = 0, tightControls = 0, ticks = 0;
         for (boolean legacy : new boolean[]{false, true}) {
             for (int rotation = 0; rotation < 4; rotation++) {
@@ -129,6 +135,65 @@ public final class SpiralStairMovementLaunchChecks implements PreLaunchEntrypoin
         System.out.println("ERYDON_SPIRAL_MOVEMENT_OK: clearRoutes=" + routes + " tightShaftControls=" + tightControls
                 + " ticks=" + ticks + " facings=4 legacyHelpers=both vanillaStepHeight=0.6 playerWidth=0.6"
                 + " noStalls=true noDescendingSteps=true");
+    }
+
+    private static void verifyArchitecturalCorners() throws Exception {
+        BlockPos owner = new BlockPos(15, 64, 15);
+        var crest = new AlcoveBlock(Block.Settings.copy(Blocks.STONE), 3, AlcoveBlock.GeometryProfile.GEORGIAN)
+                .getDefaultState().with(AlcoveBlock.PART, AlcoveBlock.AlcovePart.TOP)
+                .with(AlcoveBlock.SPAN, AlcoveBlock.AlcoveSpan.LEFT).with(AlcoveBlock.FACING, Direction.SOUTH);
+        var arch = new ArchRomanesqueBlock(Block.Settings.copy(Blocks.STONE)).getDefaultState()
+                .with(ArchRomanesqueBlock.FACING, Direction.NORTH)
+                .with(ArchRomanesqueBlock.ARRANGEMENT, ArchRomanesqueBlock.Arrangement.TRIPLE_ROW2_R_COLUMN);
+        boolean lithium = FabricLoader.getInstance().isModLoaded("lithium");
+        for (var state : List.of(crest, arch)) {
+            state.initShapeCache();
+            if (state == crest) verifyPendingCollisionCorner(owner, crest);
+            MovementWorld world = DoubleColumnRepairLaunchProbe.allocate(MovementWorld.class);
+            world.states = Map.of(owner, state);
+            world.border = new WorldBorder();
+            world.loadSections();
+            Vec3d start = (state == crest ? new Vec3d(1.003, 1.075, 1.5) : new Vec3d(1.01, -.1, 1.5)).add(Vec3d.of(owner));
+            var marker = new MarkerEntity(EntityType.MARKER, null);
+            var hit = world.raycast(new RaycastContext(start, start.add(0, 0, -.49),
+                    RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, marker));
+            require(hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(owner),
+                    "Real chunk-section ray traversal skipped " + state.getBlock().getClass().getSimpleName());
+            Box query = (state == crest ? new Box(1.002, 1.075, 1.02, 1.004, 1.08, 1.03)
+                    : new Box(1.005, -.11, 1.01, 1.012, -.09, 1.02)).offset(owner);
+            Iterable<?> results;
+            if (lithium) {
+                Class<?> type = Class.forName("me.jellysquid.mods.lithium.common.entity.movement.ChunkAwareBlockCollisionSweeper");
+                var sweeper = type.getConstructor(net.minecraft.world.World.class, Entity.class, Box.class)
+                        .newInstance(world, null, query);
+                results = (Iterable<?>) type.getMethod("collectAll").invoke(sweeper);
+            } else {
+                results = world.getBlockCollisions(null, query);
+            }
+            var iterator = results.iterator();
+            require(iterator.hasNext(), "Engine skipped the three-axis projecting " + state.getBlock().getClass().getSimpleName());
+            iterator.next();
+            require(!iterator.hasNext(), "Duplicate owner for a single projecting corner");
+        }
+        System.out.println("ERYDON_ARCHITECTURAL_3AXIS_OK lithium=" + lithium + " upperCrest=true lowerArch=true chunkCorner=true");
+    }
+
+    private static void verifyPendingCollisionCorner(BlockPos owner, BlockState crest) throws Exception {
+        var world = DoubleColumnRepairLaunchProbe.allocate(MovementWorld.class);
+        world.states = Map.of(owner, crest);
+        world.border = new WorldBorder();
+        world.loadSections();
+        world.guardCorner = true;
+        // The iterator's first possible owner is exactly at the unpublished corner, before it can cache a chunk.
+        Box query = new Box(1.002, 1.075, 1.02, 1.004, 1.08, 1.03).offset(owner);
+        ChunkPos position = new ChunkPos(owner);
+        MovementChunk pending = world.chunks.remove(position);
+        require(!world.getBlockCollisions(null, query).iterator().hasNext(), "Collision used an unpublished corner");
+        require(world.pendingCornerReads > 0, "The added corner path did not check the pending chunk");
+        world.chunks.put(position, pending);
+        require(!java.util.concurrent.CompletableFuture.supplyAsync(
+                () -> world.getBlockCollisions(null, query).iterator().hasNext()).join(), "Worker looked up the live corner");
+        System.out.println("ERYDON_PENDING_COLLISION_CORNER_OK pending=true worker=true ordinaryTraversalAllowed=true");
     }
 
     /** Walking on a diagonal tread requires support from an owner outside both player-box axes. */
@@ -263,10 +328,18 @@ public final class SpiralStairMovementLaunchChecks implements PreLaunchEntrypoin
         private static final HeightLimitView HEIGHT_LIMIT = HeightLimitView.create(-64, 384);
         Map<BlockPos, BlockState> states;
         Map<ChunkPos, MovementChunk> chunks;
+        MovementServer server;
+        MovementChunkManager manager;
         int chunkReads;
+        boolean guardCorner;
+        int pendingCornerReads;
         WorldBorder border;
         private MovementWorld() { super(null, null, null, null, null, null, null, false, 0, List.of(), false, null); }
         void loadSections() throws Exception {
+            server = DoubleColumnRepairLaunchProbe.allocate(MovementServer.class);
+            server.owner = Thread.currentThread();
+            manager = DoubleColumnRepairLaunchProbe.allocate(MovementChunkManager.class);
+            manager.world = this;
             // The walker is the only entity. Give Lithium's adjacent-entity query a real, empty cache.
             Field entityManager = ServerWorld.class.getDeclaredField("entityManager");
             entityManager.setAccessible(true);
@@ -279,6 +352,7 @@ public final class SpiralStairMovementLaunchChecks implements PreLaunchEntrypoin
                 MovementChunk chunk = chunks.get(chunkPos);
                 if (chunk == null) {
                     chunk = DoubleColumnRepairLaunchProbe.allocate(MovementChunk.class);
+                    chunk.world = this;
                     chunk.sections = new ChunkSection[countVerticalSections()];
                     Arrays.fill(chunk.sections, empty);
                     chunks.put(chunkPos, chunk);
@@ -293,7 +367,19 @@ public final class SpiralStairMovementLaunchChecks implements PreLaunchEntrypoin
                     PalettedContainer.PaletteProvider.BLOCK_STATE), null);
         }
         @Override public BlockState getBlockState(BlockPos pos) { return states.getOrDefault(pos, Blocks.AIR.getDefaultState()); }
-        @Override public BlockView getChunkAsView(int x, int z) { return this; }
+        @Override public net.minecraft.server.MinecraftServer getServer() { return server; }
+        @Override public net.minecraft.server.world.ServerChunkManager getChunkManager() { return manager; }
+        @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
+        @Override public BlockView getChunkAsView(int x, int z) {
+            if (!guardCorner) return this;
+            require(!insideAddedCorner(), "Added collision lookup reached the possibly blocking vanilla chunk accessor");
+            return chunks.get(new ChunkPos(x, z));
+        }
+
+        private static boolean insideAddedCorner() {
+            return StackWalker.getInstance().walk(frames -> frames.anyMatch(frame ->
+                    frame.getMethodName().contains("erydon$admitArchitecturalCorner")));
+        }
         @Override public Chunk getChunk(int x, int z, ChunkStatus status, boolean create) {
             chunkReads++;
             return chunks.get(new ChunkPos(x, z));
@@ -309,11 +395,34 @@ public final class SpiralStairMovementLaunchChecks implements PreLaunchEntrypoin
         @Override public int getTopSectionCoord() { return HEIGHT_LIMIT.getTopSectionCoord(); }
         @Override public boolean isOutOfHeightLimit(int y) { return HEIGHT_LIMIT.isOutOfHeightLimit(y); }
         @Override public int getSectionIndex(int y) { return HEIGHT_LIMIT.getSectionIndex(y); }
+        @Override public int sectionCoordToIndex(int sectionY) { return HEIGHT_LIMIT.sectionCoordToIndex(sectionY); }
     }
 
     private static final class MovementChunk extends WorldChunk {
         ChunkSection[] sections;
+        MovementWorld world;
         private MovementChunk() { super(null, new ChunkPos(0, 0)); }
         @Override public ChunkSection[] getSectionArray() { return sections; }
+        @Override public BlockState getBlockState(BlockPos pos) { return world.getBlockState(pos); }
+        @Override public FluidState getFluidState(BlockPos pos) { return world.getFluidState(pos); }
+        @Override public net.minecraft.block.entity.BlockEntity getBlockEntity(BlockPos pos, WorldChunk.CreationType type) { return null; }
+    }
+
+    private static final class MovementServer extends net.minecraft.server.integrated.IntegratedServer {
+        Thread owner;
+        private MovementServer() { super(null, null, null, null, null, null, null); }
+        @Override public Thread getThread() { return owner; }
+    }
+
+    private static final class MovementChunkManager extends net.minecraft.server.world.ServerChunkManager {
+        MovementWorld world;
+        private MovementChunkManager() { super(null, null, null, null, null, null, 0, 0, false, null, null, null); }
+        @Override public WorldChunk getWorldChunk(int x, int z) {
+            require(world.server.isOnThread(), "Collision fixture queried chunks off the server thread");
+            world.chunkReads++;
+            var chunk = world.chunks.get(new ChunkPos(x, z));
+            if (world.guardCorner && chunk == null && MovementWorld.insideAddedCorner()) world.pendingCornerReads++;
+            return chunk;
+        }
     }
 }

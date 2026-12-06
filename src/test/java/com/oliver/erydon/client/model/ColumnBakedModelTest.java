@@ -1,6 +1,8 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.block.ColumnBlock;
+import com.oliver.erydon.block.ColumnComponents;
+import static com.oliver.erydon.block.ColumnComponents.Family.*;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,20 +10,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ColumnBakedModelTest {
     @Test
     void capitalCanTurnWithoutTurningTheBaseOrShaft() {
-        for (boolean gothic : new boolean[]{false, true}) {
-            for (ColumnBlock.CapitalStyle style : new ColumnBlock.CapitalStyle[]{
-                    ColumnBlock.CapitalStyle.GEORGIAN, ColumnBlock.CapitalStyle.GUILLOCHE,
-                    ColumnBlock.CapitalStyle.NARROW}) {
-                assertEquals(ColumnBlock.Orientation.DIAGONAL, ColumnBakedModel.orientationForPart(
-                        ColumnBlock.ColumnPart.CAPITAL, style, gothic,
-                        ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.STRAIGHT));
-                assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnBakedModel.orientationForPart(
-                        ColumnBlock.ColumnPart.BASE, style, gothic,
-                        ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.STRAIGHT));
-                assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnBakedModel.orientationForPart(
-                        ColumnBlock.ColumnPart.PILLAR, style, gothic,
-                        ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.DIAGONAL));
-            }
+        for (ColumnBlock.CapitalStyle style : new ColumnBlock.CapitalStyle[]{
+                ColumnBlock.CapitalStyle.GEORGIAN, ColumnBlock.CapitalStyle.GUILLOCHE,
+                ColumnBlock.CapitalStyle.NARROW}) {
+            assertEquals(ColumnBlock.Orientation.DIAGONAL, ColumnComponents.orientationForPart(
+                    ColumnBlock.ColumnPart.CAPITAL, style,
+                    ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.STRAIGHT));
+            assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(
+                    ColumnBlock.ColumnPart.BASE, style,
+                    ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.STRAIGHT));
+            assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(
+                    ColumnBlock.ColumnPart.PILLAR, style,
+                    ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.DIAGONAL));
         }
     }
 
@@ -29,43 +29,43 @@ class ColumnBakedModelTest {
     void baseCanTurnIndependentlyAndNoCapitalKeepsAnUnturnedShaft() {
         for (ColumnBlock.ColumnPart part : new ColumnBlock.ColumnPart[]{
                 ColumnBlock.ColumnPart.PLINTH, ColumnBlock.ColumnPart.BASE}) {
-            assertEquals(ColumnBlock.Orientation.DIAGONAL, ColumnBakedModel.orientationForPart(
-                    part, ColumnBlock.CapitalStyle.GUILLOCHE, false,
+            assertEquals(ColumnBlock.Orientation.DIAGONAL, ColumnComponents.orientationForPart(
+                    part, ColumnBlock.CapitalStyle.GUILLOCHE,
                     ColumnBlock.Orientation.STRAIGHT, ColumnBlock.Orientation.DIAGONAL));
         }
-        assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnBakedModel.orientationForPart(
-                ColumnBlock.ColumnPart.CAPITAL, ColumnBlock.CapitalStyle.NONE, false,
+        assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(
+                ColumnBlock.ColumnPart.CAPITAL, ColumnBlock.CapitalStyle.NONE,
                 ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.DIAGONAL));
-        assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnBakedModel.orientationForPart(
-                ColumnBlock.ColumnPart.CAPITAL, ColumnBlock.CapitalStyle.NONE, true,
+        assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(
+                ColumnBlock.ColumnPart.CAPITAL, ColumnBlock.CapitalStyle.NONE,
                 ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.STRAIGHT));
     }
 
     @Test
     void noCapitalReusesTheShaftModelForBothColumnShapes() {
         assertEquals("pillar",
-                ColumnBakedModel.capitalSuffix(ColumnBlock.CapitalStyle.NONE, false));
+                ColumnComponents.capitalSuffix(ColumnBlock.CapitalStyle.NONE, SQUARE));
         assertEquals("pillar",
-                ColumnBakedModel.capitalSuffix(ColumnBlock.CapitalStyle.NONE, true));
+                ColumnComponents.capitalSuffix(ColumnBlock.CapitalStyle.NONE, CIRCULAR));
     }
 
     @Test
     void existingCapitalModelsRemainSelected() {
         assertEquals("capital",
-                ColumnBakedModel.capitalSuffix(ColumnBlock.CapitalStyle.GEORGIAN, false));
+                ColumnComponents.capitalSuffix(ColumnBlock.CapitalStyle.GEORGIAN, SQUARE));
         assertEquals("capital_guilloche",
-                ColumnBakedModel.capitalSuffix(ColumnBlock.CapitalStyle.GUILLOCHE, true));
+                ColumnComponents.capitalSuffix(ColumnBlock.CapitalStyle.GUILLOCHE, CIRCULAR));
         assertEquals("capital_narrow",
-                ColumnBakedModel.capitalSuffix(ColumnBlock.CapitalStyle.NARROW, true));
+                ColumnComponents.capitalSuffix(ColumnBlock.CapitalStyle.NARROW, CIRCULAR));
         assertEquals("capital",
-                ColumnBakedModel.capitalSuffix(ColumnBlock.CapitalStyle.NARROW, false));
+                ColumnComponents.capitalSuffix(ColumnBlock.CapitalStyle.NARROW, SQUARE));
     }
 
     @Test
     void gothicNoCapitalReusesItsExistingShaftAndByzantineKeepsTheGothicFallback() {
-        assertEquals("pillar", ColumnBakedModel.gothicCapitalSuffix(ColumnBlock.CapitalStyle.NONE));
-        assertEquals("capital", ColumnBakedModel.gothicCapitalSuffix(ColumnBlock.CapitalStyle.GEORGIAN));
-        assertEquals("capital", ColumnBakedModel.gothicCapitalSuffix(ColumnBlock.CapitalStyle.GUILLOCHE));
+        assertEquals("pillar", ColumnComponents.capitalSuffix(ColumnBlock.CapitalStyle.NONE, GOTHIC));
+        assertEquals("capital", ColumnComponents.capitalSuffix(ColumnBlock.CapitalStyle.GEORGIAN, GOTHIC));
+        assertEquals("capital", ColumnComponents.capitalSuffix(ColumnBlock.CapitalStyle.GUILLOCHE, GOTHIC));
         assertEquals("guilloche", ColumnBlock.CapitalStyle.GUILLOCHE.asString());
     }
 }

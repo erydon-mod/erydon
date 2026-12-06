@@ -37,6 +37,7 @@ public final class ErydonItemOrdering {
             Map.entry("layer", 40),
             Map.entry("layer_multiface", 41),
             Map.entry("layer_vertical", 42),
+            Map.entry("slope_vertical_layer", 43),
             Map.entry("vertical_slice", 50),
             Map.entry("horizontal_slice", 51),
             Map.entry("slice_vertical", 50),
@@ -61,6 +62,7 @@ public final class ErydonItemOrdering {
             Map.entry("alcove_modern", 86),
             Map.entry("column_square", 90),
             Map.entry("column_circular", 91),
+            Map.entry("column_circular_pilaster", 91),
             Map.entry("column_circular_double", 92),
             Map.entry("column_gothic", 93),
             Map.entry("ektabron", 94),
@@ -231,8 +233,9 @@ public final class ErydonItemOrdering {
             return weaveTextureShape(remainder);
         }
 
-        boolean aged = ErydonIdNaming.isAged(remainder);
-        String base = ErydonIdNaming.withoutAged(remainder);
+        boolean leadingAge = remainder.startsWith("aged_"); // material prefix was already removed
+        boolean aged = leadingAge || ErydonIdNaming.isAged(remainder);
+        String base = leadingAge ? remainder.substring("aged_".length()) : ErydonIdNaming.withoutAged(remainder);
         int ageOrder = aged ? 1 : 0;
 
         if (base.startsWith("ceiling_coffered_")) {

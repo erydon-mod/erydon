@@ -6,7 +6,7 @@ tasks.register('verifyEktabron', JavaExec) {
     def fixture = layout.buildDirectory.dir('ektabron-probe')
     def foreignInitializer = providers.gradleProperty('erydon.ektabron.foreignInitializer')
             .map { it.toBoolean() }.getOrElse(false)
-    classpath = sourceSets.test.runtimeClasspath + files(fixture.map { new File(it.asFile, 'probe-mod') })
+    classpath = sourceSets.test.runtimeClasspath
     mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
     maxHeapSize = '3G'
@@ -14,6 +14,7 @@ tasks.register('verifyEktabron', JavaExec) {
         def root = fixture.get().asFile
         def mod = new File(root, 'probe-mod')
         mod.mkdirs()
+        classpath += files(mod)
         workingDir root
         def metadata = [
                 schemaVersion: 1, id: 'erydon_ektabron_probe', version: '1.0.0', environment: 'client',

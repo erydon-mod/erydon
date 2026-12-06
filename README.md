@@ -51,7 +51,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-.\gradlew.bat clean build
+.\gradlew.bat build
 ```
 
 On Linux or macOS:
@@ -61,8 +61,11 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-./gradlew clean build
+./gradlew build
 ```
+
+Use `build` for everyday work. It reuses passing checks whose inputs still
+match. Use `clean build` for a from-scratch build, as CI does.
 
 The release-shaped output is written to:
 

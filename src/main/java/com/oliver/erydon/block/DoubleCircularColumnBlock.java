@@ -387,47 +387,7 @@ public final class DoubleCircularColumnBlock extends Block implements ClusterReb
     }
 
     @Override public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return switch (state.get(SECTION)) {
-            case BASE_LOWER -> VoxelShapes.union(
-                    box(state, 0, 0, 0, 2, 0.25, 2),
-                    roundShape(state, 0.12, 0.14, 0.25, 1));
-            case BASE_UPPER, SHAFT -> shaftShape(state, 0, 1);
-            case CAPITAL_LOWER -> state.get(CAPITAL) == ColumnBlock.CapitalStyle.GUILLOCHE
-                    ? VoxelShapes.union(shaftShape(state, 0, 0.5),
-                    roundShape(state, 0.04, 0.12, 0.5, 1))
-                    : shaftShape(state, 0, 1);
-            case CAPITAL_UPPER -> VoxelShapes.union(
-                    roundShape(state, 0.12, 0.14, 0, 0.5),
-                    box(state, 0, 0.5, 0, 2, 1, 2));
-        };
-    }
-
-    @Override public VoxelShape getRaycastShape(BlockState state, BlockView world, BlockPos pos) {
-        return VoxelShapes.fullCube();
-    }
-
-    private static VoxelShape shaftShape(BlockState state, double minY, double maxY) {
-        return VoxelShapes.union(
-                box(state, 0.31, minY, 0.53, 1.69, maxY, 1.47),
-                box(state, 0.43, minY, 0.36, 1.57, maxY, 1.64));
-    }
-
-    private static VoxelShape roundShape(BlockState state, double inset,
-                                         double corner, double minY, double maxY) {
-        return VoxelShapes.union(
-                box(state, inset, minY, inset + corner,
-                        2 - inset, maxY, 2 - inset - corner),
-                box(state, inset + corner, minY, inset,
-                        2 - inset - corner, maxY, 2 - inset));
-    }
-
-    private static VoxelShape box(BlockState state, double minX, double minY, double minZ,
-                                  double maxX, double maxY, double maxZ) {
-        int x = state.get(X), z = state.get(Z);
-        double x0 = Math.max(0, minX - x), x1 = Math.min(1, maxX - x);
-        double z0 = Math.max(0, minZ - z), z1 = Math.min(1, maxZ - z);
-        return x0 >= x1 || z0 >= z1 ? VoxelShapes.empty()
-                : VoxelShapes.cuboid(x0, minY, z0, x1, maxY, z1);
+        return ArchitecturalInteractionShapes.largeColumn(state);
     }
 
     @Override public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {

@@ -17,10 +17,13 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.BlockRenderView;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Supplier;
 
 /** Translate existing JSON/Continuity geometry; retain every material, UV, normal and child model. */
 public final class WallLightBakedModel implements BakedModel, FabricBakedModel {
+    private static final AtomicReferenceArray<RenderContext.QuadTransform> TRANSLATIONS =
+            new AtomicReferenceArray<>(WallLightMount.POSE_COUNT);
     private final BakedModel wrapped;
 
     public WallLightBakedModel(BakedModel wrapped) { this.wrapped = wrapped; }
@@ -31,19 +34,27 @@ public final class WallLightBakedModel implements BakedModel, FabricBakedModel {
     public void emitBlockQuads(BlockRenderView view, BlockState state, BlockPos pos,
                                Supplier<Random> randomSupplier, RenderContext context) {
         WallLightMount mount = WallLightSupport.offset(view, pos, state);
-        if (mount != WallLightMount.NONE) context.pushTransform(quad -> {
-            Direction nominal = quad.nominalFace();
-            for (int v = 0; v < 4; v++) quad.pos(v, quad.x(v) + mount.x(), quad.y(v), quad.z(v) + mount.z());
-            // Geometry has moved off the owner boundary; neighbouring blocks must not cull it.
-            quad.cullFace(null);
-            quad.nominalFace(nominal);
-            return true;
-        });
+        if (mount != WallLightMount.NONE) context.pushTransform(translation(mount));
         try {
             wrapped.emitBlockQuads(view, state, pos, randomSupplier, context);
         } finally {
             if (mount != WallLightMount.NONE) context.popTransform();
         }
+    }
+
+    private static RenderContext.QuadTransform translation(WallLightMount mount) {
+        int index = mount.cacheIndex();
+        RenderContext.QuadTransform cached = TRANSLATIONS.get(index);
+        if (cached != null) return cached;
+        RenderContext.QuadTransform transform = quad -> {
+            Direction nominal = quad.nominalFace();
+            for (int v = 0; v < 4; v++) quad.pos(v, quad.x(v) + mount.x(), quad.y(v), quad.z(v) + mount.z());
+            // The translated face may extend past the owner boundary.
+            quad.cullFace(null);
+            quad.nominalFace(nominal);
+            return true;
+        };
+        return TRANSLATIONS.compareAndSet(index, null, transform) ? transform : TRANSLATIONS.get(index);
     }
 
     @Override

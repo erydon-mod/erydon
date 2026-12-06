@@ -215,6 +215,7 @@ public final class CopingBlock extends HorizontalFacingBlock implements Waterlog
             return (state.get(OFFSET) ? shapes.offset : shapes.outline)
                     [surface.ordinal()][state.get(FACING).getHorizontal()];
         }
+        world = LoadedInteractionView.of(world);
         if(world!=null && (surface.aligned() || (surface==Surface.FLAT && CopingConnections.hasAlignedNeighbour(world,state,pos)))) {
             Direction facing=CopingConnections.facing(world,state,pos);
             var joins=CopingConnections.resolve(world,state,pos,facing);

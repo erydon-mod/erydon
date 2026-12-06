@@ -6,9 +6,6 @@ tasks.register('verifyCopingPlacement', JavaExec) {
     dependsOn tasks.named('configureLaunch')
     def fixture = layout.buildDirectory.dir('coping-placement-probe')
     classpath = sourceSets.test.runtimeClasspath
-    // The named probe is a directory, so discover it on the classpath without
-    // attempting the intermediary-to-named JAR remap used for companion mods.
-    classpath += files(fixture.map { new File(it.asFile, 'probe-mod') })
     // Optional compatibility proof against an existing companion JAR; never packages or installs one.
     def legacyCapitalJar = providers.gradleProperty('erydon.capitalCompat.legacyJar')
     mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
@@ -20,6 +17,8 @@ tasks.register('verifyCopingPlacement', JavaExec) {
         workingDir root
         def mod = new File(root, 'probe-mod')
         mod.mkdirs()
+        // This generated, named mod needs no intermediary remap.
+        classpath += files(mod)
         new File(mod, 'fabric.mod.json').text = groovy.json.JsonOutput.toJson([
                 schemaVersion: 1, id: 'erydon_coping_placement_probe', version: '1.0.0',
                 environment: 'client', entrypoints: [preLaunch: ['com.oliver.erydon.block.CopingPlacementLaunchProbe']]

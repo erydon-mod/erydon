@@ -14,7 +14,10 @@ public final class MetallicLookupLayout {
     public static final int MAX_HEIGHT = 8192;
     public static final int MAX_BYTES = WIDTH * MAX_HEIGHT * 4;
     public static final int QUANTUM = 16;
-    public static final int MAX_ATLAS_SIZE = 16384;
+    // The shader reads each atlas dimension as an unsigned pair of bytes.
+    // A 32K-square atlas uses 16 MiB of the 32 MiB budget for its cell directory.
+    public static final int MAX_ATLAS_SIZE = 32768;
+    private static final int MAX_SPRITE_SIZE = 16384;
     public static final int HEADER_TEXELS = 4;
     public static final int RECORD_TEXELS = 5;
     public static final int UNIFORM = 1;
@@ -28,8 +31,8 @@ public final class MetallicLookupLayout {
                     alloy == 1 ? 0xff1da0e5 : 0xffe6e6e6);
         }
         public SpriteData {
-            if (x < 0 || y < 0 || width < QUANTUM || height < QUANTUM || width > MAX_ATLAS_SIZE
-                    || height > MAX_ATLAS_SIZE || x % QUANTUM != 0 || y % QUANTUM != 0
+            if (x < 0 || y < 0 || width < QUANTUM || height < QUANTUM || width > MAX_SPRITE_SIZE
+                    || height > MAX_SPRITE_SIZE || x % QUANTUM != 0 || y % QUANTUM != 0
                     || width % QUANTUM != 0 || height % QUANTUM != 0
                     || Integer.bitCount(width) != 1 || Integer.bitCount(height) != 1) {
                 throw new IllegalArgumentException("Metal sprite must have power-of-two, 16-aligned atlas bounds");
@@ -63,7 +66,8 @@ public final class MetallicLookupLayout {
 
     public static Encoded encode(int atlasWidth, int atlasHeight, List<SpriteData> sprites) {
         if (atlasWidth <= 0 || atlasHeight <= 0 || atlasWidth > MAX_ATLAS_SIZE || atlasHeight > MAX_ATLAS_SIZE) {
-            throw new IllegalArgumentException("Metal lookup atlas size exceeds 16384");
+            throw new IllegalArgumentException("Unsupported metal lookup atlas " + atlasWidth + "x" + atlasHeight
+                    + "; each axis must be between 1 and " + MAX_ATLAS_SIZE);
         }
         int columns = (atlasWidth + QUANTUM - 1) / QUANTUM;
         int rows = (atlasHeight + QUANTUM - 1) / QUANTUM;

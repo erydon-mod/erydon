@@ -300,13 +300,42 @@ public class StairsSpiralLargeBlock extends HorizontalFacingBlock implements Clu
     }
 
     @Override
+    public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        return collisionShape(state);
+    }
+
+    @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return getCollisionShape(state, world, pos, context);
+        return selectionShape(state);
     }
 
     @Override
     public VoxelShape getRaycastShape(BlockState state, BlockView world, BlockPos pos) {
-        return collisionShape(state);
+        return selectionShape(state);
+    }
+
+    private static VoxelShape selectionShape(BlockState state) {
+        // The legacy satellite parts retain their local shapes. A current pivot owns the whole rendered section.
+        if (state.get(PART) != Part.B) return collisionShape(state);
+        return Selection.SHAPES[state.get(CAP) ? 1 : 0][(state.get(FACING).getHorizontal() + 3) & 3];
+    }
+
+    private static final class Selection {
+        private static final VoxelShape[][] SHAPES = create();
+
+        private static VoxelShape[][] create() {
+            var components = HorizontalModelShape.readFamily("stairs/spiral/stairs_spiral_large",
+                    "stairs/spiral/stairs_spiral_large_offstep");
+            var tread = components[0];
+            var landing = components[1];
+            VoxelShape[][] shapes = new VoxelShape[2][4];
+            for (int quarter = 0; quarter < 4; quarter++) {
+                shapes[0][quarter] = tread[quarter].bake();
+                tread[quarter].add(landing[quarter]);
+                shapes[1][quarter] = tread[quarter].bake();
+            }
+            return shapes;
+        }
     }
 
     @Override

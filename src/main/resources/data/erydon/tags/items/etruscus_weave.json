@@ -84,6 +84,10 @@
     "erydon:gelastrum_etruscus_weave_bronze_wall_georgian",
     "erydon:gelastrum_etruscus_weave_grout_wall_georgian",
     "erydon:solistra_etruscus_weave_bronze_wall_georgian",
-    "erydon:solistra_etruscus_weave_grout_wall_georgian"
+    "erydon:solistra_etruscus_weave_grout_wall_georgian",
+    "erydon:gelastrum_etruscus_weave_bronze_slope_vertical_layer",
+    "erydon:gelastrum_etruscus_weave_grout_slope_vertical_layer",
+    "erydon:solistra_etruscus_weave_bronze_slope_vertical_layer",
+    "erydon:solistra_etruscus_weave_grout_slope_vertical_layer"
   ]
 }

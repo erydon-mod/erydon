@@ -93,6 +93,7 @@ public final class CorniceAssemblyLaunchChecks {
         oldCoverPlane();
         externalCoverRemoval();
         rejectedReconciliation();
+        unavailableSupportReconciliation();
         localRecalc();
         paidItemPaths();
         ordinaryItemExtension();
@@ -456,6 +457,66 @@ public final class CorniceAssemblyLaunchChecks {
         System.out.println("ERYDON_CORNICE_ASSEMBLY_REJECTED_WRITE_OK: rejected support reconciliation keeps paid contents and emits no drop; successful retry emits one source item");
     }
 
+    private static void unavailableSupportReconciliation() {
+        for (boolean ticketed : List.of(false, true)) {
+            MemoryWorld world = world();
+            BlockPos owner = new BlockPos(7, 0, 8), remote = new BlockPos(16, 1, 8);
+            var dependency = new net.minecraft.util.math.ChunkPos(remote);
+            BlockState moulding = cornice("modern").getDefaultState();
+            Block support = new Block(Block.Settings.copy(Blocks.STONE).dynamicBounds()) {
+                @Override public VoxelShape getCollisionShape(BlockState state, BlockView view, BlockPos pos, ShapeContext context) {
+                    return view.getBlockState(remote).isOf(Blocks.STONE) ? VoxelShapes.fullCube() : VoxelShapes.empty();
+                }
+            };
+            world.states.put(owner.north(), Blocks.STONE.getDefaultState());
+            world.states.put(owner.up(), support.getDefaultState());
+            world.states.put(remote, Blocks.STONE.getDefaultState());
+            add(world, owner, moulding);
+            add(world, owner, ceiling());
+            BlockState host = world.getBlockState(owner);
+            var paid = CorniceAssembly.contents(world, owner);
+            var unavailable = ticketed ? world.pendingChunks : world.unloadedChunks;
+            unavailable.add(dependency.toLong());
+            require(world.isChunkLoaded(remote) == ticketed, "Fixture lost the distinction between ticket and ready data");
+            require(CorniceAssembly.supported(world, owner, moulding), "An unrelated missing chunk invalidated a solid support");
+            world.writes.clear();
+            carrier.scheduledTick(host, world, owner, net.minecraft.util.math.random.Random.create(0));
+            require(carrier.recalcCluster(world, owner).status() == ClusterRebuildableBlock.RecalcStatus.UNLOADED_EDGE
+                    && CorniceAssembly.contents(world, owner).equals(paid) && world.writes.isEmpty() && world.spawnedItems == 0,
+                    "Incomplete dynamic cover support changed or dropped paid parts");
+            require(world.blockTicks.getTickCount() == 1 && world.blockTicks.isQueued(owner, carrier),
+                    "Repeated missing support checks did not coalesce into one vanilla recovery tick");
+            var tick = world.blockTicks.pollNextTick();
+            require(tick.triggerTick() >= 100 && tick.triggerTick() < 140, "A pending support was scheduled on every tick");
+            // The first attempt can run before a ticketed chunk is published.
+            carrier.scheduledTick(host, world, owner, net.minecraft.util.math.random.Random.create(0));
+            require(world.blockTicks.getTickCount() == 1 && world.spawnedItems == 0 && world.writes.isEmpty(),
+                    "A premature retry lost the pending reconciliation");
+            unavailable.clear();
+            world.blockTicks.pollNextTick();
+            carrier.scheduledTick(host, world, owner, net.minecraft.util.math.random.Random.create(0));
+            require(CorniceAssembly.contents(world, owner).equals(paid) && world.spawnedItems == 0 && world.blockTicks.getTickCount() == 0,
+                    "Ready solid dynamic support lost its paid cover");
+
+            unavailable.add(dependency.toLong());
+            carrier.scheduledTick(host, world, owner, net.minecraft.util.math.random.Random.create(0));
+            var saved = world.blockTicks.toNbt(0, block -> Registries.BLOCK.getId(block).toString());
+            world.blockTicks = net.minecraft.world.tick.ChunkTickScheduler.create(saved,
+                    id -> Registries.BLOCK.getOrEmpty(new Identifier(id)), new net.minecraft.util.math.ChunkPos(owner));
+            world.blockTicks.disable(500);
+            var restored = world.blockTicks.pollNextTick();
+            require(restored != null && restored.type() == carrier && restored.pos().equals(owner) && restored.triggerTick() >= 600,
+                    "Recovery tick was lost across vanilla chunk save and restore");
+            world.states.remove(remote);
+            unavailable.clear();
+            carrier.scheduledTick(host, world, restored.pos(), net.minecraft.util.math.random.Random.create(0));
+            require(world.getBlockState(owner).isOf(moulding.getBlock()) && world.spawnedItems == 1
+                    && world.lastSpawnedStack.isOf(cover.asItem()) && world.blockTicks.getTickCount() == 0,
+                    "Ready air did not remove and return exactly the paid cover");
+        }
+        System.out.println("ERYDON_CORNICE_ASSEMBLY_PENDING_SUPPORT_OK missing+ticketed=true coalesced=true restoredSolid=retained restoredAir=oneDrop vanillaTickSaveReload=true");
+    }
+
     private static void externalCoverRemoval() {
         MemoryWorld world = world(); world.lifecycle = true; BlockPos pos = BlockPos.ORIGIN, west = pos.west(), diagonal = west.north();
         world.states.put(pos.north(), Blocks.STONE.getDefaultState());
@@ -662,10 +723,11 @@ public final class CorniceAssemblyLaunchChecks {
             world.server = DoubleColumnRepairLaunchProbe.allocate(MemoryServer.class); world.server.owner = Thread.currentThread();
             world.states = new HashMap<>(); world.entities = new HashMap<>(); world.writes = new LinkedHashSet<>(); world.border = new WorldBorder(); world.placementAllowed = true; world.loaded = true; world.modificationAllowed = true; world.writeAllowed = true;
             world.unloadedChunks = new java.util.HashSet<>();
+            world.pendingChunks = new java.util.HashSet<>();
+            world.blockTicks = new net.minecraft.world.tick.ChunkTickScheduler<>();
             world.chunkManager = DoubleColumnRepairLaunchProbe.allocate(MemoryChunkManager.class);
             world.chunkManager.world = world;
-            world.chunkManager.chunk = DoubleColumnRepairLaunchProbe.allocate(MemoryChunk.class);
-            world.chunkManager.chunk.world = world;
+            world.chunkManager.chunks = new HashMap<>();
             world.rules = new net.minecraft.world.GameRules();
             var random = net.minecraft.world.World.class.getDeclaredField("random"); random.setAccessible(true);
             random.set(world, net.minecraft.util.math.random.Random.create(0));
@@ -682,20 +744,37 @@ public final class CorniceAssemblyLaunchChecks {
         MemoryServer server;
         MemoryChunkManager chunkManager;
         Map<BlockPos, BlockState> states; Map<BlockPos, BlockEntity> entities; Set<BlockPos> writes; WorldBorder border;
-        Set<Long> unloadedChunks;
+        Set<Long> unloadedChunks, pendingChunks;
+        net.minecraft.world.tick.ChunkTickScheduler<Block> blockTicks;
         int reads, entityReads, sounds, events, breakEvents, lastBreakRawId, spawnedItems;
         ItemStack lastSpawnedStack; net.minecraft.world.GameRules rules;
         boolean lifecycle, placementAllowed, loaded, modificationAllowed, writeAllowed;
         private MemoryWorld() { super(null, null, null, null, null, null, null, false, 0, List.of(), false, null); }
         @Override public MinecraftServer getServer() { return server; }
         @Override public net.minecraft.server.world.ServerChunkManager getChunkManager() { return chunkManager; }
-        @Override public BlockState getBlockState(BlockPos pos) { require(server.isOnThread(), "Background assembly performed a world read"); require(!unloadedChunks.contains(net.minecraft.util.math.ChunkPos.toLong(pos)), "Assembly read an unloaded dependency"); reads++; return states.getOrDefault(pos, Blocks.AIR.getDefaultState()); }
-        @Override public BlockEntity getBlockEntity(BlockPos pos) { require(server.isOnThread(), "Background assembly performed an entity read"); require(!unloadedChunks.contains(net.minecraft.util.math.ChunkPos.toLong(pos)), "Assembly read an unloaded entity dependency"); entityReads++; return entities.get(pos); }
-        @Override public BlockView getChunkAsView(int x, int z) { return this; }
+        private boolean available(BlockPos pos) {
+            long key = net.minecraft.util.math.ChunkPos.toLong(pos);
+            return !unloadedChunks.contains(key) && !pendingChunks.contains(key);
+        }
+        @Override public BlockState getBlockState(BlockPos pos) { require(server.isOnThread(), "Background assembly performed a world read"); require(available(pos), "Assembly read an unavailable dependency"); reads++; return states.getOrDefault(pos, Blocks.AIR.getDefaultState()); }
+        @Override public BlockEntity getBlockEntity(BlockPos pos) { require(server.isOnThread(), "Background assembly performed an entity read"); require(available(pos), "Assembly read an unavailable entity dependency"); entityReads++; return entities.get(pos); }
+        boolean guardSupplementalChunkReads;
+        @Override public BlockView getChunkAsView(int x, int z) {
+            if (!guardSupplementalChunkReads) return this;
+            // Vanilla's normal iterator can use this accessor. Additional server-side
+            // cornice checks must use getWorldChunk, even for a currently ready owner.
+            boolean supplemental = StackWalker.getInstance().walk(frames -> frames.anyMatch(
+                    frame -> frame.getMethodName().contains("erydon$discoverAttachedOwners")));
+            require(!supplemental, "Supplemental cornice used the waiting chunk accessor");
+            return chunkManager.getWorldChunk(x, z);
+        }
         @Override public boolean isChunkLoaded(BlockPos pos) { return loaded && !unloadedChunks.contains(net.minecraft.util.math.ChunkPos.toLong(pos)); }
+        @Override public void scheduleBlockTick(BlockPos pos, Block block, int delay) {
+            blockTicks.scheduleTick(new net.minecraft.world.tick.OrderedTick<>(block, pos.toImmutable(), delay, 0L));
+        }
         @Override public FluidState getFluidState(BlockPos pos) { return states.getOrDefault(pos, Blocks.AIR.getDefaultState()).getFluidState(); }
         @Override public boolean setBlockState(BlockPos pos, BlockState state, int flags) {
-            require(!unloadedChunks.contains(net.minecraft.util.math.ChunkPos.toLong(pos)), "Assembly wrote an unloaded dependency");
+            require(available(pos), "Assembly wrote an unavailable dependency");
             if (!writeAllowed) return false;
             BlockPos fixed = pos.toImmutable(); BlockState old = states.getOrDefault(pos, Blocks.AIR.getDefaultState());
             writes.add(fixed); states.put(fixed, state);
@@ -738,13 +817,21 @@ public final class CorniceAssemblyLaunchChecks {
     /** Models the non-loading get-now path separately from forbidden chunk loads. */
     private static final class MemoryChunkManager extends net.minecraft.server.world.ServerChunkManager {
         MemoryWorld world;
-        MemoryChunk chunk;
+        Map<Long, MemoryChunk> chunks;
         private MemoryChunkManager() { super(null, null, null, null, null, null, 0, 0, false, null, null, null); }
         @Override public net.minecraft.world.chunk.WorldChunk getWorldChunk(int x, int z) {
             require(world.server.isOnThread(), "Worker queried the server chunk manager");
-            chunk.x = x; chunk.z = z;
-            return world.loaded && !world.unloadedChunks.contains(net.minecraft.util.math.ChunkPos.toLong(x, z))
-                    ? chunk : null;
+            long key = net.minecraft.util.math.ChunkPos.toLong(x, z);
+            if (!world.loaded || world.unloadedChunks.contains(key) || world.pendingChunks.contains(key)) return null;
+            return chunks.computeIfAbsent(key, ignored -> {
+                try {
+                    MemoryChunk ready = DoubleColumnRepairLaunchProbe.allocate(MemoryChunk.class);
+                    ready.world = world;
+                    ready.x = x;
+                    ready.z = z;
+                    return ready;
+                } catch (Exception failure) { throw new AssertionError(failure); }
+            });
         }
         @Override public net.minecraft.world.chunk.Chunk getChunk(int x, int z,
                 net.minecraft.world.chunk.ChunkStatus status, boolean create) {
@@ -756,6 +843,11 @@ public final class CorniceAssemblyLaunchChecks {
         MemoryWorld world;
         int x, z;
         private MemoryChunk() { super(null, new net.minecraft.util.math.ChunkPos(0, 0)); }
+        @Override public BlockEntity getBlockEntity(BlockPos pos, CreationType creation) {
+            require(creation == CreationType.CHECK, "Shape tried to create a block entity");
+            return world.getBlockEntity(pos);
+        }
+        @Override public FluidState getFluidState(BlockPos pos) { return world.getFluidState(pos); }
         @Override public BlockState getBlockState(BlockPos pos) {
             require(pos.getX() >> 4 == x && pos.getZ() >> 4 == z, "Shape used the owner's chunk for its neighbour");
             return world.getBlockState(pos);

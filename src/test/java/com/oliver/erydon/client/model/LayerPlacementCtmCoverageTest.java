@@ -38,7 +38,8 @@ class LayerPlacementCtmCoverageTest {
         try (var paths = Files.list(ASSETS.resolve("erydon/blockstates"))) {
             for (Path path : paths.filter(p -> p.getFileName().toString().endsWith(".json")).toList()) {
                 String block = path.getFileName().toString().replaceFirst("\\.json$", "");
-                if (!block.startsWith("glazing_") && FORMS.matcher(block).matches())
+                if (!block.startsWith("glazing_") && !ErydonSlopeModelClassifier.isVerticalLayerPath(block)
+                        && FORMS.matcher(block).matches())
                     required.add(new Identifier("erydon", block));
             }
         }

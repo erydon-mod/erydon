@@ -154,7 +154,15 @@ public final class CorniceCollisionLaunchChecks {
         requireOwner(fixture, origin, query);
         require(owners(fixture, query, true).isEmpty(), "Supplemental nonopaque cornice became a suffocation collision");
         extendedOwnerRaycasts(states, origin, source);
-        if (border) require(fixture.chunkRequests.contains(ChunkPos.toLong(1, 1)), "Supplemental owner across chunk border was never read");
+        if (border) {
+            require(fixture.chunkRequests.contains(ChunkPos.toLong(1, 1)), "Supplemental owner across chunk border was never read");
+            var server = CorniceAssemblyLaunchChecks.world();
+            server.states.putAll(states);
+            server.guardSupplementalChunkReads = true;
+            require(owners(server, query, false).contains(origin), "Loaded server lost the supplemental cornice");
+            server.unloadedChunks.add(ChunkPos.toLong(origin));
+            require(!owners(server, query, false).contains(origin), "Server queried the unpublished cornice");
+        }
     }
 
     private static void extendedOwnerRaycasts(Map<BlockPos, BlockState> states, BlockPos origin, BlockState source) {
@@ -296,6 +304,10 @@ public final class CorniceCollisionLaunchChecks {
                     "Off-thread collision discovery queried a supplemental owner or synchronous world state");
         } finally { worker.shutdownNow(); }
         System.out.println("ERYDON_CORNICE_COLLISION_THREAD_OK: off-thread ServerWorld traversal makes no supplemental owner or direct world lookup");
+    }
+
+    static List<BlockPos> collisionOwners(Map<BlockPos, BlockState> states, Box query) {
+        return owners(new Fixture(states).view, query, false);
     }
 
     private static List<BlockPos> owners(CollisionView view, Box query, boolean suffocating) {

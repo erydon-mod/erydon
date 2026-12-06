@@ -22,6 +22,8 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
 
+import static com.oliver.erydon.block.FramedGlazingShapes.bit;
+
 @SuppressWarnings("deprecation")
 public class GlazingFramedBlock extends Block implements Waterloggable {
 
@@ -39,10 +41,8 @@ public class GlazingFramedBlock extends Block implements Waterloggable {
     private static final VoxelShape EAST_SHAPE = Block.createCuboidShape(15, 0, 0, 16, 16, 16);
     private static final VoxelShape TOP_SHAPE = Block.createCuboidShape(0, 15, 0, 16, 16, 16);
     private static final VoxelShape BOTTOM_SHAPE = Block.createCuboidShape(0, 0, 0, 16, 1, 16);
-    private static final VoxelShape[] SHAPES = new VoxelShape[64];
+    private static final VoxelShape[] CULLING = new VoxelShape[64];
 
-    // Keeps the block easy to target when adding another face to the same block.
-    private static final VoxelShape TARGET_POST = Block.createCuboidShape(6, 0, 6, 10, 16, 10);
     private static final double FACE_EPS = 1.0e-2;
 
     static {
@@ -56,7 +56,7 @@ public class GlazingFramedBlock extends Block implements Waterloggable {
             if ((mask & bit(Direction.UP)) != 0) shape = VoxelShapes.union(shape, TOP_SHAPE);
             if ((mask & bit(Direction.DOWN)) != 0) shape = VoxelShapes.union(shape, BOTTOM_SHAPE);
 
-            SHAPES[mask] = shape;
+            CULLING[mask] = VoxelShapes.union(shape, FramedGlazingShapes.TARGET_POST);
         }
     }
 
@@ -84,17 +84,17 @@ public class GlazingFramedBlock extends Block implements Waterloggable {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return VoxelShapes.union(shapeFor(state), TARGET_POST);
+        return FramedGlazingShapes.flat(faceMask(state), true);
     }
 
     @Override
     public VoxelShape getRaycastShape(BlockState state, BlockView world, BlockPos pos) {
-        return VoxelShapes.union(shapeFor(state), TARGET_POST);
+        return FramedGlazingShapes.flat(faceMask(state), true);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return shapeFor(state);
+        return FramedGlazingShapes.flat(faceMask(state), false);
     }
 
     @Override
@@ -171,8 +171,13 @@ public class GlazingFramedBlock extends Block implements Waterloggable {
         return super.getStateForNeighborUpdate(state, dir, neighbour, world, pos, neighbourPos);
     }
 
-    private static VoxelShape shapeFor(BlockState state) {
-        return SHAPES[faceMask(state)];
+    @Override
+    public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        return CULLING[faceMask(state)];
+    }
+
+    public static boolean mayOverhang(BlockState state) {
+        return faceMask(state) != 0;
     }
 
     private static int faceMask(BlockState state) {
@@ -197,17 +202,6 @@ public class GlazingFramedBlock extends Block implements Waterloggable {
         return count;
     }
 
-    private static int bit(Direction direction) {
-        return switch (direction) {
-            case NORTH -> 1;
-            case SOUTH -> 2;
-            case EAST -> 4;
-            case WEST -> 8;
-            case UP -> 16;
-            case DOWN -> 32;
-            default -> 0;
-        };
-    }
 
     private static BooleanProperty prop(Direction direction) {
         return switch (direction) {

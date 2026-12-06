@@ -39,6 +39,7 @@ public final class ErydonTooltipRegistry {
             family("stairs_shallow_top", "_stairs_shallow_top"),
             family("slope_vertical_shallow_broad", "_slope_vertical_shallow_broad"),
             family("slope_vertical_shallow_narrow", "_slope_vertical_shallow_narrow"),
+            family("slope_vertical_layer", "_slope_vertical_layer"),
             family("slope_vertical", "_slope_vertical"),
             family("slope_steep_lower", "_slope_steep_lower"),
             family("slope_steep_upper", "_slope_steep_upper"),
@@ -53,6 +54,7 @@ public final class ErydonTooltipRegistry {
             family("alcove_georgian", "_alcove_georgian"),
             family("alcove_gothic", "_alcove_gothic"),
             family("alcove_modern", "_alcove_modern"),
+            family("column_circular_pilaster", "_column_circular_pilaster"),
             family("column_circular", "_column_circular_double"),
             family("ektabron", "_ektabron"),
             family("column_circular", "_column_circular"),
@@ -70,6 +72,7 @@ public final class ErydonTooltipRegistry {
             family("surround_modern", "_surround_modern"),
             familyContains("ceiling_coffered", "ceiling_coffered"),
             family("light_wall", "_light_wall"),
+            family("light_pendant", "_light_pendant"),
             family("light_modern", "_light_modern"),
             family("layer", "_layer"),
             family("slope", "_slope")

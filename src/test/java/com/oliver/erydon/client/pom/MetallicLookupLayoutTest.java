@@ -165,10 +165,11 @@ class MetallicLookupLayoutTest {
         assertThrows(IllegalArgumentException.class, () -> sprite(1, 0, 16, 16, full, 1, false));
         assertThrows(IllegalArgumentException.class, () -> sprite(0, 0, 8, 32, full, 1, false));
         assertThrows(IllegalArgumentException.class, () -> sprite(0, 0, 48, 16, new byte[48 * 16], 1, false));
-        assertThrows(IllegalArgumentException.class, () -> MetallicLookupLayout.encode(32768, 16, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> MetallicLookupLayout.encode(32769, 16, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> MetallicLookupLayout.encode(16, 32769, List.of()));
     }
 
-    @Test void largestAtlasOccupancyFitsItsBoundedBudgetAndArraysAreDefensive() {
+    @Test void legacyAtlasOccupancyFitsItsBoundedBudgetAndArraysAreDefensive() {
         byte[] mask = new byte[256]; mask[0] = (byte) 255;
         var data = sprite(16368, 16368, 16, 16, mask, 1, false);
         mask[0] = 0;
@@ -178,6 +179,53 @@ class MetallicLookupLayoutTest {
         assertTrue(encoded.rgba().length < MetallicLookupLayout.MAX_BYTES);
         byte[] first = encoded.rgba(); first[0] = 0;
         assertEquals(16384 | (16384 << 16), MetallicLookupLayout.getU32(encoded.rgba(), 0));
+    }
+
+    @Test void wideAtlasesPreserveFarEdgeTrimRecordsAndCoverageWithinTheExistingBudget() {
+        byte[] trim = new byte[64 * 64];
+        for (int y = 0; y < 64; y++) trim[y * 64 + 31] = (byte) 255;
+        byte[] expectedPyramid = MetallicLookupLayout.pyramid(trim, 64, 64);
+        for (int[] dimensions : List.of(new int[]{32768, 16384}, new int[]{16384, 32768}, new int[]{32768, 32768})) {
+            int w = dimensions[0], h = dimensions[1];
+            int left = w - 128, top = h - 64;
+            var alloys = List.of(MetallicMaterials.SILVER, MetallicMaterials.BRONZE);
+            var sprites = List.of(
+                    new MetallicLookupLayout.SpriteData(left, top, 64, 64, MetallicMaterials.OVERLAY, alloys.get(0), 0, false, trim),
+                    new MetallicLookupLayout.SpriteData(left + 64, top, 64, 64, MetallicMaterials.OVERLAY, alloys.get(1), 0, false, trim));
+            var encoded = MetallicLookupLayout.encode(w, h, sprites);
+            byte[] pixels = encoded.rgba();
+            assertEquals(w, MetallicLookupLayout.getU32(pixels, 0) & 0xffff);
+            assertEquals(h, MetallicLookupLayout.getU32(pixels, 0) >>> 16);
+            int columns = w / 16;
+            int records = 4 + columns * (h / 16);
+            assertEquals(records, MetallicLookupLayout.getU32(pixels, 2));
+            assertEquals(2, encoded.recordCount());
+            assertEquals(1, encoded.uniqueMasks());
+            int mask = (records + 2 * MetallicLookupLayout.RECORD_TEXELS) * 4;
+            int lastCell = records - 1;
+            for (int i = 0; i < 2; i++) {
+                int record = records + i * MetallicLookupLayout.RECORD_TEXELS;
+                int x = left + i * 64;
+                assertEquals(record, MetallicLookupLayout.getU32(pixels, 4 + top / 16 * columns + x / 16));
+                assertEquals(record, MetallicLookupLayout.getU32(pixels, lastCell - (1 - i) * 4));
+                assertEquals(x | (top << 16), MetallicLookupLayout.getU32(pixels, record));
+                assertEquals(64 | (64 << 16), MetallicLookupLayout.getU32(pixels, record + 1));
+                assertEquals(MetallicMaterials.OVERLAY | (alloys.get(i) << 8), MetallicLookupLayout.getU32(pixels, record + 2));
+                assertEquals(mask, MetallicLookupLayout.getU32(pixels, record + 3));
+            }
+            assertEquals(0, MetallicLookupLayout.getU32(pixels, lastCell - 8));
+            assertArrayEquals(expectedPyramid, Arrays.copyOfRange(pixels, mask, mask + expectedPyramid.length));
+            assertTrue(pixels.length <= MetallicLookupLayout.MAX_BYTES);
+        }
+    }
+
+    @Test void wideAtlasStillRejectsAnOversizedMaskBeforeBuildingItsPyramid() {
+        byte[] skin = new byte[4096 * 4096];
+        skin[0] = (byte) 255;
+        var metal = sprite(0, 0, 4096, 4096, skin, MetallicMaterials.SILVER, false);
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> MetallicLookupLayout.encode(32768, 32768, List.of(metal)));
+        assertTrue(error.getMessage().contains("32 MiB"));
     }
 
     private static MetallicLookupLayout.SpriteData sprite(int x, int y, int width, int height,

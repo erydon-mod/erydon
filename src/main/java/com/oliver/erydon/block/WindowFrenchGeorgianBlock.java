@@ -47,6 +47,8 @@ import java.util.Set;
 
 public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildableBlock {
 
+    public static final int FRAME_DEPTH_PIXELS = 4;
+    private static final double FRAME_DEPTH = FRAME_DEPTH_PIXELS / 16.0;
     private static final String MANUAL_LOCK_SCOPE = ClusterManualLockState.WINDOW_FRENCH_GEORGIAN_SCOPE;
 
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
@@ -88,8 +90,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
 
 
     private enum ShapeKey {
-        CLOSED_LOWER_SINGLE,
-        CLOSED_UPPER_SINGLE,
+        CLOSED_FRAME,
 
         OPEN_LOWER_SINGLE_LH,
         OPEN_LOWER_SINGLE_RH,
@@ -105,7 +106,6 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         OPEN_UPPER_MULTI_RH,
 
         SILL,
-        SILL_INWARD,
         MOVING_RAIL_LH,
         MOVING_RAIL_RH,
         CLOSED_BOTTOM_RAIL,
@@ -114,14 +114,13 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
     }
 
     private static final EnumMap<ShapeKey, VoxelShape[]> SHAPES = new EnumMap<>(ShapeKey.class);
-    private static final VoxelShape[] OPEN_CORNER_SHAPES = new VoxelShape[64];
+    private static final VoxelShape[] OPEN_CORNER_SHAPES = new VoxelShape[32];
     // Material-independent, immutable shapes are populated once as vanilla initializes states.
-    private static final VoxelShape[] SASH_BOTTOM_SHAPES = new VoxelShape[192];
+    private static final VoxelShape[] SASH_BOTTOM_SHAPES = new VoxelShape[128];
     private static final VoxelShape[] CLOSED_BOTTOM_SHAPES = new VoxelShape[96];
 
     static {
-        register(ShapeKey.CLOSED_LOWER_SINGLE, makeClosedLowerSingleShape());
-        register(ShapeKey.CLOSED_UPPER_SINGLE, makeClosedUpperSingleShape());
+        register(ShapeKey.CLOSED_FRAME, VoxelShapes.cuboid(0, 0, 0, 1, 1, FRAME_DEPTH));
 
         register(ShapeKey.OPEN_LOWER_SINGLE_LH, makeOpenLowerSingleLhShape());
         register(ShapeKey.OPEN_LOWER_SINGLE_RH, makeOpenLowerSingleRhShape());
@@ -136,27 +135,19 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         register(ShapeKey.OPEN_UPPER_MULTI_MID, makeOpenUpperMultiMidShape());
         register(ShapeKey.OPEN_UPPER_MULTI_RH, makeOpenUpperMultiRhShape());
 
-        register(ShapeKey.SILL, makeSillShape());
+        register(ShapeKey.SILL, VoxelShapes.cuboid(0, 0, 0, 1, 1 / 32.0, FRAME_DEPTH));
         register(ShapeKey.MOVING_RAIL_LH, VoxelShapes.cuboid(13.032 / 16, 0, 1 / 16.0, 15.968 / 16, 1.5 / 16, 15 / 16.0));
         register(ShapeKey.MOVING_RAIL_RH, VoxelShapes.cuboid(.048 / 16, 0, 1 / 16.0, 2.952 / 16, 1.5 / 16, 15 / 16.0));
-        register(ShapeKey.CLOSED_BOTTOM_RAIL, VoxelShapes.cuboid(0, 0, 0, 1, 1.5 / 16, 3 / 16.0));
-        VoxelShape outwardSill = makeSillShape();
-        VoxelShape[] inwardSill = {VoxelShapes.empty()};
-        outwardSill.forEachBox((x0, y0, z0, x1, y1, z1) -> inwardSill[0] = VoxelShapes.combine(
-                inwardSill[0], VoxelShapes.cuboid(1 - x1, y0, 3 / 16.0 - z1,
-                        1 - x0, y1, 3 / 16.0 - z0), BooleanBiFunction.OR));
-        register(ShapeKey.SILL_INWARD, inwardSill[0]);
-        register(ShapeKey.CORNER_POST, VoxelShapes.cuboid(0, 0, 0, 3 / 16.0, 1, 3 / 16.0));
-        VoxelShape fanlight = VoxelShapes.cuboid(0, 4.846 / 16, 0, 1, 1, 3 / 16.0);
+        register(ShapeKey.CLOSED_BOTTOM_RAIL, VoxelShapes.cuboid(0, 0, 0, 1, 1.5 / 16, FRAME_DEPTH));
+        register(ShapeKey.CORNER_POST, VoxelShapes.cuboid(0, 0, 0, FRAME_DEPTH, 1, FRAME_DEPTH));
+        VoxelShape fanlight = VoxelShapes.cuboid(0, 4.846 / 16, 0, 1, 1, FRAME_DEPTH);
         register(ShapeKey.CORNER_FANLIGHT, fanlight);
         for (boolean upper : new boolean[]{false, true}) {
             for (Direction facing : Direction.Type.HORIZONTAL) {
                 for (Corner corner : new Corner[]{Corner.LEFT, Corner.RIGHT}) {
                     for (boolean sill : new boolean[]{false, true}) {
-                        for (SillSide side : new SillSide[]{SillSide.OUTWARD, SillSide.INWARD}) {
-                            OPEN_CORNER_SHAPES[openCornerShapeIndex(upper, facing, corner, sill, side)] =
-                                    makeOpenCornerShape(upper, facing, corner, sill, side);
-                        }
+                        OPEN_CORNER_SHAPES[openCornerShapeIndex(upper, facing, corner, sill)] =
+                                makeOpenCornerShape(upper, facing, corner, sill);
                     }
                 }
             }
@@ -243,16 +234,20 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
             return corner == Corner.NONE ? null : existing.with(CORNER, corner);
         }
 
-        // A supporting wall selects its own face; floor placement follows the player.
-        Direction facing = ctx.getSide().getAxis().isHorizontal()
-                ? ctx.getSide() : ctx.getHorizontalPlayerFacing().getOpposite();
+        Direction clickedSide = ctx.getSide();
+        BlockState clicked = world.getBlockState(pos.offset(clickedSide.getOpposite()));
+        Direction facing = clickedSide.getAxis().isHorizontal()
+                ? clickedSide : ctx.getHorizontalPlayerFacing().getOpposite();
+        Direction layerFace = StackableLayer.singleVerticalFace(clicked);
+        if (layerFace != null && clickedSide.getAxis() != layerFace.getAxis()
+                && clicked.get(LayerVerticalBlock.LAYERS) * 2 == FRAME_DEPTH_PIXELS) {
+            facing = layerFace;
+        }
         boolean open = world.isReceivingRedstonePower(pos);
         DoorHinge hinge = getDoorLikeHinge(ctx, facing);
         BlockState inherit = null;
-        BlockPos clickedPos = pos.offset(ctx.getSide().getOpposite());
-        BlockState clicked = world.getBlockState(clickedPos);
         if (clicked.isOf(this)) {
-            Direction connected = facingForPlacement(clicked, ctx.getSide(), facing);
+            Direction connected = facingForPlacement(clicked, clickedSide, facing);
             if (connected != null) {
                 facing = connected;
                 inherit = clicked;
@@ -473,19 +468,17 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        int idx = facingIndex(state.get(FACING));
-        VoxelShape outline = SHAPES.get(ShapeKey.CLOSED_UPPER_SINGLE)[idx];
-        Direction secondary = secondaryFacing(state);
-        if (secondary != null) {
-            outline = VoxelShapes.combine(outline,
-                    SHAPES.get(ShapeKey.CLOSED_UPPER_SINGLE)[facingIndex(secondary)], BooleanBiFunction.OR);
-        }
-        return outline;
+        VoxelShape shape = getWindowShape(state);
+        // A completely empty centre sash still provides its original selection plane for closing the window.
+        return shape.isEmpty() ? getCullingShape(state, world, pos) : shape;
     }
 
     @Override
-    public VoxelShape getRaycastShape(BlockState state, BlockView world, BlockPos pos) {
-        return VoxelShapes.fullCube(); // keep targeting easy (incl. openings)
+    public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        VoxelShape primary = SHAPES.get(ShapeKey.CLOSED_FRAME)[facingIndex(state.get(FACING))];
+        Direction secondary = secondaryFacing(state);
+        return secondary == null ? primary : VoxelShapes.combine(primary,
+                SHAPES.get(ShapeKey.CLOSED_FRAME)[facingIndex(secondary)], BooleanBiFunction.OR);
     }
 
     private VoxelShape getWindowShape(BlockState state) {
@@ -505,8 +498,8 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
             return cached;
         }
         if (!state.get(SILL) || !state.get(OPEN) || state.get(CORNER) != Corner.NONE) return windowBaseShape(state);
-        int index = ((state.get(PIECE).ordinal() * 2 + state.get(HINGE).ordinal()) * 3
-                + state.get(SILL_SIDE).ordinal()) * 4 + facingIndex(state.get(FACING));
+        int index = ((state.get(PIECE).ordinal() * 2 + state.get(HINGE).ordinal()) * 2
+                + (hasSill(state) ? 1 : 0)) * 4 + facingIndex(state.get(FACING));
         VoxelShape cached = SASH_BOTTOM_SHAPES[index];
         if (cached != null) return cached;
         synchronized (SASH_BOTTOM_SHAPES) {
@@ -530,8 +523,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
     private VoxelShape windowBaseShape(BlockState state) {
         if (state.get(OPEN) && state.get(CORNER) != Corner.NONE) {
             boolean upper = state.get(PIECE).single() == Piece.UPPER_SINGLE;
-            return OPEN_CORNER_SHAPES[openCornerShapeIndex(upper, state.get(FACING), state.get(CORNER),
-                    hasSill(state), state.get(SILL_SIDE))];
+            return OPEN_CORNER_SHAPES[openCornerShapeIndex(upper, state.get(FACING), state.get(CORNER), hasSill(state))];
         }
         VoxelShape shape = getWindowFaceShape(state, state.get(FACING), primaryPiece(state),
                 state.get(HINGE), hasSill(state));
@@ -548,12 +540,12 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         return state.get(SILL) && state.get(SILL_SIDE) != SillSide.NONE;
     }
 
-    private static int openCornerShapeIndex(boolean upper, Direction facing, Corner corner, boolean sill, SillSide side) {
-        return (((((upper ? 4 : 0) + facingIndex(facing)) * 2 + (corner == Corner.RIGHT ? 1 : 0)) * 2)
-                + (sill ? 1 : 0)) * 2 + (side == SillSide.INWARD ? 1 : 0);
+    private static int openCornerShapeIndex(boolean upper, Direction facing, Corner corner, boolean sill) {
+        return (((upper ? 4 : 0) + facingIndex(facing)) * 2 + (corner == Corner.RIGHT ? 1 : 0)) * 2
+                + (sill ? 1 : 0);
     }
 
-    private static VoxelShape makeOpenCornerShape(boolean upper, Direction facing, Corner corner, boolean sill, SillSide side) {
+    private static VoxelShape makeOpenCornerShape(boolean upper, Direction facing, Corner corner, boolean sill) {
         Direction secondary = corner.secondaryFacing(facing);
         Direction postFacing = corner == Corner.RIGHT ? facing.rotateYClockwise() : facing;
         VoxelShape shape = SHAPES.get(ShapeKey.CORNER_POST)[facingIndex(postFacing)];
@@ -563,7 +555,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
             shape = VoxelShapes.combine(shape, fanlights[facingIndex(secondary)], BooleanBiFunction.OR);
         }
         if (sill) {
-            VoxelShape[] sills = SHAPES.get(side == SillSide.INWARD ? ShapeKey.SILL_INWARD : ShapeKey.SILL);
+            VoxelShape[] sills = SHAPES.get(ShapeKey.SILL);
             shape = VoxelShapes.combine(shape, sills[facingIndex(facing)], BooleanBiFunction.OR);
             shape = VoxelShapes.combine(shape, sills[facingIndex(secondary)], BooleanBiFunction.OR);
         }
@@ -583,8 +575,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
 
         if (sill) {
             // Avoid simplify-heavy unions while Minecraft rebuilds the global shape cache.
-            base = VoxelShapes.combine(base, SHAPES.get(state.get(SILL_SIDE) == SillSide.INWARD
-                    ? ShapeKey.SILL_INWARD : ShapeKey.SILL)[idx], BooleanBiFunction.OR);
+            base = VoxelShapes.combine(base, SHAPES.get(ShapeKey.SILL)[idx], BooleanBiFunction.OR);
         }
 
         return base;
@@ -593,7 +584,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
     private ShapeKey shapeKeyForState(boolean open, Piece piece, DoorHinge hinge) {
 
         if (!open) {
-            return piece.single() == Piece.UPPER_SINGLE ? ShapeKey.CLOSED_UPPER_SINGLE : ShapeKey.CLOSED_LOWER_SINGLE;
+            return ShapeKey.CLOSED_FRAME;
         }
 
         return switch (piece) {
@@ -1046,21 +1037,9 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         }
     }
 
-    private static VoxelShape makeClosedLowerSingleShape() {
-        VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 1, 1, 0.125), BooleanBiFunction.OR);
-        return shape;
-    }
-
-    private static VoxelShape makeClosedUpperSingleShape() {
-        VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, -7.152557435219364e-9, 1, 1, 0.12499999284744256), BooleanBiFunction.OR);
-        return shape;
-    }
-
     private static VoxelShape makeOpenLowerSingleLhShape() {
         VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 0.03125, 1, 0.125), BooleanBiFunction.OR);
+            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 0.03125, 1, FRAME_DEPTH), BooleanBiFunction.OR);
             shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.875, 0, 0, 0.9999999999999999, 1, 1), BooleanBiFunction.OR);
         return shape;
     }
@@ -1068,20 +1047,20 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
     private static VoxelShape makeOpenLowerSingleRhShape() {
         VoxelShape shape = VoxelShapes.empty();
             shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 0.12499999999999989, 0.96875, 1), BooleanBiFunction.OR);
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.96875, 0, 0, 1, 1, 0.125), BooleanBiFunction.OR);
+            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.96875, 0, 0, 1, 1, FRAME_DEPTH), BooleanBiFunction.OR);
         return shape;
     }
 
     private static VoxelShape makeOpenUpperSingleLhShape() {
         VoxelShape shape = VoxelShapes.empty();
             shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.8753747009594354, 0, 0.125, 1.0003747009594353, 0.5, 1), BooleanBiFunction.OR);
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, -7.152557435219364e-9, 1, 1, 0.12499999284744256), BooleanBiFunction.OR);
+            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 1, 1, FRAME_DEPTH), BooleanBiFunction.OR);
         return shape;
     }
 
     private static VoxelShape makeOpenUpperSingleRhShape() {
         VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, -7.152557435219364e-9, 1, 1, 0.12499999284744256), BooleanBiFunction.OR);
+            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 1, 1, FRAME_DEPTH), BooleanBiFunction.OR);
             shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.0003747009594353701, 0, 0.125, 0.12537470095943526, 0.5, 1), BooleanBiFunction.OR);
         return shape;
     }
@@ -1100,27 +1079,21 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
 
     private static VoxelShape makeOpenUpperMultiLhShape() {
         VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, -7.152557435219364e-9, 1, 1, 0.12499999284744256), BooleanBiFunction.OR);
+            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 1, 1, FRAME_DEPTH), BooleanBiFunction.OR);
             shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0.8753747009594354, 0, 0, 1.0003747009594353, 0.5, 1), BooleanBiFunction.OR);
         return shape;
     }
 
     private static VoxelShape makeOpenUpperMultiMidShape() {
         VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0.46875, -7.152557435219364e-9, 1, 1, 0.12499999284744256), BooleanBiFunction.OR);
+            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0.46875, 0, 1, 1, FRAME_DEPTH), BooleanBiFunction.OR);
         return shape;
     }
 
     private static VoxelShape makeOpenUpperMultiRhShape() {
         VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, -7.152557435219364e-9, 1, 1, 0.12499999284744256), BooleanBiFunction.OR);
+            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 1, 1, FRAME_DEPTH), BooleanBiFunction.OR);
             shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(-0.0003747009594353701, 0, 0, 0.12462529904056463, 0.5, 1), BooleanBiFunction.OR);
-        return shape;
-    }
-
-    private static VoxelShape makeSillShape() {
-        VoxelShape shape = VoxelShapes.empty();
-            shape = VoxelShapes.combine(shape, VoxelShapes.cuboid(0, 0, 0, 1, 0.03125, 0.125), BooleanBiFunction.OR);
         return shape;
     }
 

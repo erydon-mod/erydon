@@ -1,0 +1,13 @@
+// Optional classpath export for the external compatibility fixture.
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    project.tasks.register('exportConquestFixtureClasspath') {
+        dependsOn project.tasks.named('classes'), project.tasks.named('configureLaunch')
+        def remap = project.tasks.findByName('generateRemapClasspath')
+        if (remap != null) dependsOn remap
+        doLast {
+            def output = project.layout.buildDirectory.file('conquest-fixture-classpath.txt').get().asFile
+            output.setText(project.sourceSets.test.runtimeClasspath.files.collect { it.absolutePath }.join(System.lineSeparator()), 'UTF-8')
+        }
+    }
+}

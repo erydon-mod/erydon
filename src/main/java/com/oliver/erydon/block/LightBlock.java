@@ -33,6 +33,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 public class LightBlock extends Block implements ClusterRebuildableBlock, ConfigurableLuminance {
 
@@ -216,7 +217,7 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
     }
 
     public LightBlock(Settings settings, Layout layout) {
-        super(settings);
+        super(settings.dynamicBounds());
         this.layout = layout;
         BlockState defaultState = this.getStateManager().getDefaultState()
                 .with(FACING, Direction.NORTH)
@@ -366,7 +367,8 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
         Direction supportDir = state.get(FACING);
         BlockPos supportPos = pos.offset(supportDir);
         BlockState support = world.getBlockState(supportPos);
-        return support.isSideSolidFullSquare(world, supportPos, supportDir.getOpposite());
+        return StackableLayer.singleVerticalFace(support) != null
+                || support.isSideSolidFullSquare(world, supportPos, supportDir.getOpposite());
     }
 
     @Override
@@ -378,6 +380,17 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
         }
 
         return state;
+    }
+
+    @Override
+    public void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock,
+                               BlockPos sourcePos, boolean notify) {
+        if (layout != Layout.MODERN || world.isClient || !sourcePos.equals(pos.offset(state.get(FACING)))
+                || !(WallLightSupport.isLayer(sourceBlock) || WallLightSupport.isLayer(world.getBlockState(sourcePos).getBlock()))) return;
+        // The support can move the middle of a run onto or off the mounting plane of either neighbour.
+        reflowCluster(world, pos.up());
+        reflowCluster(world, pos);
+        reflowCluster(world, pos.down());
     }
 
     @Override
@@ -405,6 +418,21 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        WallLightMount mount = WallLightSupport.offset(world, pos, state);
+        if (mount == WallLightMount.NONE) return ordinaryShape(state);
+
+        boolean wall = layout == Layout.WALL;
+        int variant = wall ? state.get(STYLE).ordinal()
+                : state.get(PART).ordinal() * MountedShapes.BRACKET_COUNT + state.get(BRACKET).ordinal();
+        var cache = wall ? MountedShapes.WALL : MountedShapes.MODERN;
+        int index = variant * WallLightMount.POSE_COUNT + mount.cacheIndex();
+        VoxelShape cached = cache.get(index);
+        if (cached != null) return cached;
+        VoxelShape shape = ordinaryShape(state).offset(mount.x(), 0, mount.z());
+        return cache.compareAndSet(index, null, shape) ? shape : cache.get(index);
+    }
+
+    private VoxelShape ordinaryShape(BlockState state) {
         if (layout == Layout.WALL) {
             Direction facing = state.get(FACING);
             return switch (state.get(STYLE)) {
@@ -420,7 +448,14 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
                 : makeModernShape(facing, part, bracket);
     }
 
-    /** Wall mounting keeps its separate support-sensitive shape path. */
+    private static final class MountedShapes {
+        private static final int BRACKET_COUNT = Bracket.values().length;
+        private static final AtomicReferenceArray<VoxelShape> WALL =
+                new AtomicReferenceArray<>(Style.values().length * WallLightMount.POSE_COUNT);
+        private static final AtomicReferenceArray<VoxelShape> MODERN =
+                new AtomicReferenceArray<>(Part.values().length * BRACKET_COUNT * WallLightMount.POSE_COUNT);
+    }
+
     private static final class ModernShapes {
         private static final VoxelShape[][][] SHAPES = makeShapes();
 
@@ -472,6 +507,17 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
     }
 
     @Override
+    public int getOpacity(BlockState state, BlockView world, BlockPos pos) {
+        // Lighting workers do not need the shape of a non-opaque fixture.
+        return 0;
+    }
+
+    @Override
+    public boolean isTransparent(BlockState state, BlockView world, BlockPos pos) {
+        return true;
+    }
+
+    @Override
     public BlockRenderType getRenderType(BlockState state) {
         return BlockRenderType.MODEL;
     }
@@ -486,10 +532,12 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
         return rotate(state, mirror.getRotation(state.get(FACING)));
     }
 
-    private boolean isClusterCompatible(BlockState a, BlockState b) {
-        return b.isOf(this)
-                && a.get(FACING) == b.get(FACING)
-                && a.get(FRAME) == b.get(FRAME);
+    private boolean isClusterCompatible(BlockView world, BlockState anchor, WallLightMount mount,
+                                        BlockPos pos, BlockState candidate) {
+        if (!hasSameClusterKey(anchor, candidate)) return false;
+        if (layout == Layout.WALL) return true;
+        WallLightMount other = WallLightSupport.offset(world, pos, candidate);
+        return mount.x() == other.x() && mount.z() == other.z();
     }
 
     private boolean hasSameClusterKey(BlockState a, BlockState b) {
@@ -534,13 +582,15 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
             return;
         }
 
-        BlockPos bottom = findClusterBottom(world, seed, anchor);
-        BlockPos top = findClusterTop(world, seed, anchor);
+        WallLightMount mount = layout == Layout.MODERN ? WallLightSupport.offset(world, seed, anchor) : WallLightMount.NONE;
+        BlockPos bottom = findClusterEnd(world, seed, anchor, mount, Direction.DOWN);
+        BlockPos top = findClusterEnd(world, seed, anchor, mount, Direction.UP);
 
         for (int y = bottom.getY(); y <= top.getY(); y++) {
             BlockPos currentPos = new BlockPos(seed.getX(), y, seed.getZ());
             BlockState currentState = world.getBlockState(currentPos);
-            if (!isClusterCompatible(anchor, currentState) || currentState.get(LIT) == lit) {
+            if (!currentState.isOf(this) || currentState.get(LIT) == lit
+                    || !isClusterCompatible(world, anchor, mount, currentPos, currentState)) {
                 continue;
             }
             world.setBlockState(currentPos, currentState.with(LIT, lit), Block.NOTIFY_ALL);
@@ -557,8 +607,9 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
             return;
         }
 
-        BlockPos bottom = findClusterBottom(world, seed, anchor);
-        BlockPos top = findClusterTop(world, seed, anchor);
+        WallLightMount mount = WallLightSupport.offset(world, seed, anchor);
+        BlockPos bottom = findClusterEnd(world, seed, anchor, mount, Direction.DOWN);
+        BlockPos top = findClusterEnd(world, seed, anchor, mount, Direction.UP);
         int height = top.getY() - bottom.getY() + 1;
 
         REFLOWING.set(true);
@@ -567,7 +618,7 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
                 int indexFromBottom = y - bottom.getY();
                 BlockPos currentPos = new BlockPos(seed.getX(), y, seed.getZ());
                 BlockState currentState = world.getBlockState(currentPos);
-                if (!isClusterCompatible(anchor, currentState)) {
+                if (!isClusterCompatible(world, anchor, mount, currentPos, currentState)) {
                     continue;
                 }
 
@@ -595,8 +646,9 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
             return ClusterRecalcResult.none();
         }
 
-        BlockPos bottom = findClusterBottom(world, seed, anchor);
-        BlockPos top = findClusterTop(world, seed, anchor);
+        WallLightMount mount = WallLightSupport.offset(world, seed, anchor);
+        BlockPos bottom = findClusterEnd(world, seed, anchor, mount, Direction.DOWN);
+        BlockPos top = findClusterEnd(world, seed, anchor, mount, Direction.UP);
         Set<BlockPos> positions = new LinkedHashSet<>();
 
         for (int y = bottom.getY(); y <= top.getY(); y++) {
@@ -616,18 +668,13 @@ public class LightBlock extends Block implements ClusterRebuildableBlock, Config
         return new ClusterRecalcResult(positions, true);
     }
 
-    private BlockPos findClusterBottom(WorldAccess world, BlockPos seed, BlockState anchor) {
+    private BlockPos findClusterEnd(WorldAccess world, BlockPos seed, BlockState anchor,
+                                    WallLightMount mount, Direction direction) {
         BlockPos current = seed;
-        while (isClusterCompatible(anchor, world.getBlockState(current.down()))) {
-            current = current.down();
-        }
-        return current;
-    }
-
-    private BlockPos findClusterTop(WorldAccess world, BlockPos seed, BlockState anchor) {
-        BlockPos current = seed;
-        while (isClusterCompatible(anchor, world.getBlockState(current.up()))) {
-            current = current.up();
+        BlockPos next = current.offset(direction);
+        while (isClusterCompatible(world, anchor, mount, next, world.getBlockState(next))) {
+            current = next;
+            next = current.offset(direction);
         }
         return current;
     }

@@ -126,6 +126,12 @@
     "erydon:chalstrom_calacattum_weave_bronze_wall_georgian",
     "erydon:chalstrom_calacattum_weave_grout_wall_georgian",
     "erydon:laurentium_calacattum_weave_bronze_wall_georgian",
-    "erydon:laurentium_calacattum_weave_grout_wall_georgian"
+    "erydon:laurentium_calacattum_weave_grout_wall_georgian",
+    "erydon:calacattum_portorium_weave_bronze_slope_vertical_layer",
+    "erydon:calacattum_portorium_weave_grout_slope_vertical_layer",
+    "erydon:chalstrom_calacattum_weave_bronze_slope_vertical_layer",
+    "erydon:chalstrom_calacattum_weave_grout_slope_vertical_layer",
+    "erydon:laurentium_calacattum_weave_bronze_slope_vertical_layer",
+    "erydon:laurentium_calacattum_weave_grout_slope_vertical_layer"
   ]
 }

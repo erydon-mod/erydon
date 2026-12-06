@@ -1,7 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.block.DoubleCircularColumnBlock;
-import com.oliver.erydon.block.ColumnBlock;
+import com.oliver.erydon.block.ColumnComponents;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.model.SpriteFinder;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -36,13 +36,7 @@ public final class DoubleCircularColumnBakedModel implements BakedModel, FabricB
 
     private static String suffix(BlockState state) {
         if (!(state.getBlock() instanceof DoubleCircularColumnBlock)) return null;
-        return switch (state.get(DoubleCircularColumnBlock.SECTION)) {
-            case BASE_LOWER, BASE_UPPER -> state.get(DoubleCircularColumnBlock.BASE) == ColumnBlock.BaseStyle.NARROW
-                    ? "base_narrow" : "base";
-            case SHAFT -> "pillar";
-            case CAPITAL_LOWER, CAPITAL_UPPER -> ColumnBakedModel.capitalSuffix(
-                    state.get(DoubleCircularColumnBlock.CAPITAL), true);
-        };
+        return ColumnComponents.largeSuffix(state);
     }
 
     private static BakedModel child(BlockState state, String suffix) {

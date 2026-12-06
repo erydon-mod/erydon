@@ -35,7 +35,8 @@ public final class ReiSearchLaunchChecks {
         var language=JsonParser.parseReader(new InputStreamReader(
                 ReiSearchLaunchChecks.class.getResourceAsStream("/assets/erydon/lang/en_us.json"),
                 StandardCharsets.UTF_8)).getAsJsonObject();
-        int full=0,copings=0,standard=0,checked=0,georgianArches=0,tiled=0,ektabrons=0;
+        int full=0,copings=0,standard=0,checked=0,georgianArches=0,tiled=0,ektabrons=0,pilasters=0;
+        int slopeLayers=0,standardSlopeLayers=0,tiledSlopeLayers=0;
         var copingDesigns=new java.util.EnumMap<CopingDesign,Integer>(CopingDesign.class);
         for(var name:language.entrySet()) {
             if(!name.getKey().startsWith("block.erydon.")) continue;
@@ -73,20 +74,46 @@ public final class ReiSearchLaunchChecks {
             if(standardFinish) standard++;
             if(path.endsWith("_arch_georgian")) georgianArches++;
             if(path.endsWith("_ektabron")) ektabrons++;
+            if(path.endsWith("_slope_vertical_layer")) {
+                String sourceKey=name.getKey().substring(0,name.getKey().length()-"_layer".length());
+                if(!language.has(sourceKey) || !ErydonBlockCategories.isLayer(path) || !ErydonBlockCategories.isSlope(path)
+                        || !indexed.contains("vertical slope layer") || !indexed.contains("diagonal layer")
+                        || indexed.contains("full block"))
+                    throw new AssertionError("Wrong Vertical Slope Layer search classification: "+path);
+                if(standardFinish) standardSlopeLayers++;
+                if(path.contains("_tiled_")) tiledSlopeLayers++;
+                slopeLayers++;
+            }
             if(path.contains("_tiled_")) {
                 if(!indexed.contains("tiled") || !indexed.contains("grout"))
                     throw new AssertionError("REI misses Tiled search terms: "+path);
                 tiled++;
             }
+            if(path.contains("pilaster")) {
+                if(!indexed.contains("pilaster") && !indexed.contains("half-round") && !indexed.contains("half round"))
+                    throw new AssertionError("REI misses Circular Pilaster search terms: "+path);
+                pilasters++;
+            }
             checked++;
         }
-        int expectedTiled = 54 * 19;
+        int expectedStockTiled = 54 * 19;
         // Ektabron adds one plain and one aged pedestal for every stone material.
         int expectedEktabrons = 54;
-        if(full!=440+54 || copings!=270 || standard!=1440+27+27+27 || checked!=9698+162+135+expectedTiled+expectedEktabrons || georgianArches!=162 || tiled!=expectedTiled || ektabrons!=expectedEktabrons
+        int expectedPilasters = 54; // 27 standard, 27 aged
+        int expectedSlopeLayers = 486;
+        int expectedStandardSlopeLayers = 27;
+        int expectedTiledSlopeLayers = 54;
+        if(full!=440+54 || copings!=270 || standard!=1440+27+27+27+27+expectedStandardSlopeLayers
+                || checked!=9698+162+135+expectedStockTiled+expectedEktabrons+expectedPilasters+expectedSlopeLayers
+                || georgianArches!=162 || tiled!=expectedStockTiled+expectedTiledSlopeLayers
+                || ektabrons!=expectedEktabrons || pilasters!=expectedPilasters
+                || slopeLayers!=expectedSlopeLayers || standardSlopeLayers!=expectedStandardSlopeLayers
+                || tiledSlopeLayers!=expectedTiledSlopeLayers
                 || java.util.Arrays.stream(CopingDesign.values()).anyMatch(design -> !Integer.valueOf(135).equals(copingDesigns.get(design))))
             throw new AssertionError("Incomplete REI catalogue check: full="+full+" coping="+copings+" standard="+standard
-                    +" catalogue="+checked+" georgianArches="+georgianArches+" tiled="+tiled+" ektabrons="+ektabrons+" copingDesigns="+copingDesigns);
+                    +" catalogue="+checked+" georgianArches="+georgianArches+" tiled="+tiled+" ektabrons="+ektabrons
+                    +" pilasters="+pilasters+" slopeLayers="+slopeLayers+" standardSlopeLayers="+standardSlopeLayers
+                    +" tiledSlopeLayers="+tiledSlopeLayers+" copingDesigns="+copingDesigns);
         System.out.println("ERYDON_REI_SEARCH_OK: "+checked+" catalogue items, "+full+" full blocks, "+copings
                 +" copings, "+standard+" standard-finish items through actual REI cacheData");
         ReiFullBlockSearchLaunchChecks.run();

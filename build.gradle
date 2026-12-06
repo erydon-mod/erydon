@@ -3,9 +3,47 @@ plugins {
     id 'maven-publish'
 }
 
+// For read-only checks with declared inputs and no report of their own.
+// Gradle records successful execution history; a failed run must be retried.
+ext.recordVerificationPass = { Task checkTask ->
+    def marker = layout.buildDirectory.file("verification-passes/${checkTask.name}.txt")
+    checkTask.outputs.file(marker)
+    checkTask.doFirst {
+        java.nio.file.Files.deleteIfExists(marker.get().asFile.toPath())
+    }
+    checkTask.doLast {
+        def result = marker.get().asFile
+        result.parentFile.mkdirs()
+        result.setText('passed\n', 'UTF-8')
+    }
+}
+
+// The executable name alone cannot detect switching virtual environments or
+// upgrading Python or the packages pinned in requirements.txt.
+def pythonToolchains = [:]
+ext.verificationPython = { String executable ->
+    pythonToolchains.computeIfAbsent(executable) {
+        providers.exec {
+            commandLine executable, '-B', '-c',
+                    "import importlib.metadata as m, sys; print(sys.executable, sys.version, " +
+                    "sorted((d.name.lower(), d.version) for d in m.distributions() " +
+                    "if (d.name or '').lower() in ('pillow', 'shapely')))"
+        }.standardOutput.asText
+    }
+}
+
 tasks.register('verifyCatalogueTags', Exec) {
     group = 'verification'
     description = 'Checks complete block/item tag coverage for the player catalogue.'
+    inputs.files('tools/sync_catalogue_tags.py', 'src/main/java/com/oliver/erydon/item/ErydonMaterialSources.java',
+            'src/main/resources/assets/erydon/lang/en_us.json', 'src/main/resources/data/erydon/id_migration.tsv')
+    inputs.files(fileTree('src/main/resources/data') { include '*/tags/**/*.json' })
+    // Only the placed IDs enter the catalogue calculation.
+    inputs.property('placedBlockIds', providers.provider {
+        fileTree('src/main/resources/assets/erydon/blockstates') { include '*.json' }.files*.name.sort()
+    })
+    inputs.property('python', project.ext.verificationPython('python'))
+    project.ext.recordVerificationPass(delegate)
     commandLine 'python', 'tools/sync_catalogue_tags.py', '--check'
 }
 tasks.named('check') { dependsOn tasks.named('verifyCatalogueTags') }
@@ -13,6 +51,10 @@ tasks.named('check') { dependsOn tasks.named('verifyCatalogueTags') }
 tasks.register('verifyTranslations', Exec) {
     group = 'verification'
     description = 'Checks all five locales and deterministic French/Japanese catalogue names.'
+    inputs.file('tools/sync_extra_languages.py')
+    inputs.files(fileTree('src/main/resources/assets/erydon/lang') { include '*.json' })
+    inputs.property('python', project.ext.verificationPython('python'))
+    project.ext.recordVerificationPass(delegate)
     commandLine 'python', '-B', 'tools/sync_extra_languages.py', '--check'
 }
 tasks.named('check') { dependsOn tasks.named('verifyTranslations') }
@@ -232,7 +274,7 @@ tasks.register('verifyWallLightLayerPlacement', JavaExec) {
     dependsOn tasks.named('testClasses')
     def probeRoot = layout.buildDirectory.dir('wall-light-layer-placement')
     def probeMod = probeRoot.map { it.dir('probe-mod') }
-    classpath = sourceSets.test.runtimeClasspath + files(probeMod)
+    classpath = sourceSets.test.runtimeClasspath
     mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
     maxHeapSize = '1G'
@@ -244,6 +286,7 @@ tasks.register('verifyWallLightLayerPlacement', JavaExec) {
         root.mkdirs()
         workingDir = root
         def metadata = probeMod.get().file('fabric.mod.json').asFile
+        classpath += files(metadata.parentFile)
         metadata.parentFile.mkdirs()
         metadata.text = groovy.json.JsonOutput.toJson([
                 schemaVersion: 1, id: 'erydon_wall_light_placement_probe', version: '1.0.0', environment: 'client',
@@ -310,6 +353,8 @@ tasks.register('testTextureDedupeTool', Exec) {
     group = 'verification'
     description = 'Runs deterministic tests for inventory, planning, application, validation and comparison.'
     inputs.files(textureDedupeTool, textureDedupeTests)
+    inputs.property('python', project.ext.verificationPython(textureDedupePython))
+    project.ext.recordVerificationPass(delegate)
     commandLine textureDedupePython,
             '-m', 'unittest', 'tools/test_texture_dedupe.py', '-v'
 }
@@ -438,6 +483,16 @@ tasks.register('auditErydonJar') {
     group = 'verification'
     description = 'Verifies release metadata, Synapheia CTM ownership, and smooth slope checks.'
     dependsOn tasks.named('remapJar')
+    inputs.file(tasks.named('remapJar').flatMap { it.archiveFile })
+    inputs.properties(archiveName: base.archivesName.get(), modVersion: project.version.toString(),
+            minecraftVersion: minecraft_version, compatibilityGeneration: familyCompatibilityGeneration,
+            textureDedupe: textureDedupeEnabled)
+    inputs.files(fileTree('src/main/java') { include '**/*.java' })
+    inputs.files(fileTree('src/main/resources') { include '**/*.properties', 'erydon.mixins.json' })
+    inputs.property('sourcePngCount', providers.provider {
+        fileTree('src/main/resources') { include 'assets/**/*.png' }.files.size()
+    })
+    outputs.file(layout.buildDirectory.file('reports/erydon-jar-audit.txt'))
 
     doLast {
         def jarFile = tasks.named('remapJar').get().archiveFile.get().asFile
@@ -898,3 +953,11 @@ if (providers.gradleProperty('erydon.frameRecorder').getOrElse('false') == 'true
 }
 
 apply from: 'gradle/branding-validation.gradle'
+tasks.named('testBranding', Exec) {
+    inputs.files('tools/test_branding.py', 'tools/audit_branding.py')
+    inputs.property('python', project.ext.verificationPython(executable))
+    project.ext.recordVerificationPass(delegate)
+}
+apply from: 'gradle/erydon-incremental-probes.gradle'
+apply from: 'gradle/erydon-unit-test-inputs.gradle'
+apply from: 'gradle/erydon-failure-diagnostics.gradle'

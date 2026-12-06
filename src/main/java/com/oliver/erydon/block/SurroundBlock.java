@@ -648,17 +648,39 @@ public class SurroundBlock extends HorizontalFacingBlock implements ClusterRebui
                                       BlockPos pos, ShapeContext context) {
         // Even an "empty" surround cell should still be targetable so we can
         // interact with it (debug stick, F3, etc). Collision is handled separately.
-        if (isEmptyState(state)) {
+        if (isEmptyState(state) || invisibleGeorgianSection(state)) {
             return VoxelShapes.fullCube();
         }
 
-        return getWorldSpaceShape(state);
+        return interactionShape(state);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world,
                                         BlockPos pos, ShapeContext context) {
-        return getWorldSpaceShape(state);
+        if (invisibleGeorgianSection(state)) return SHAPE_EMPTY;
+        return interactionShape(state);
+    }
+
+    private boolean invisibleGeorgianSection(BlockState state) {
+        if (this instanceof HandedSurroundBlock) return false;
+        // The Georgian renderer has no handed outer components and skips the entire section.
+        return switch (state.get(SECTION).outerPiece) {
+            case CORBEL_LH, CORBEL_RH, SHAFT_LH, SHAFT_RH,
+                    PLINTH_LH, PLINTH_RH, SHORT_JAMB_LH, SHORT_JAMB_RH -> true;
+            default -> false;
+        };
+    }
+
+    protected VoxelShape interactionShape(BlockState state) {
+        if (this instanceof ModernSurroundBlock) return getWorldSpaceShape(state);
+        return ArchitecturalInteractionShapes.surround(state, ArchitecturalInteractionShapes.SurroundStyle.GEORGIAN);
+    }
+
+    @Override
+    public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        // Keep render occlusion independent of fine selection and movement geometry.
+        return isEmptyState(state) ? VoxelShapes.fullCube() : getWorldSpaceShape(state);
     }
     private VoxelShape getWorldSpaceShape(BlockState state) {
         if (isEmptyState(state)) {

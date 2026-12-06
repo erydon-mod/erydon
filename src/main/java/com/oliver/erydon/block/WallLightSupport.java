@@ -1,20 +1,24 @@
 package com.oliver.erydon.block;
 
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Block;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.world.BlockView;
+import net.minecraft.world.EmptyBlockView;
 
 /** Single-cuboid vertical layers have one unambiguous mounting plane for every horizontal face. */
 public final class WallLightSupport {
     private WallLightSupport() { }
 
-    public static boolean isVerticalLayer(BlockState state) {
-        return state.getBlock() instanceof LayerVerticalBlock
-                || state.getBlock() instanceof LayerVerticalTranslucentBlock;
+    static boolean isLayer(Block block) {
+        return block instanceof LayerVerticalBlock || block instanceof LayerVerticalTranslucentBlock
+                || block instanceof LayerMultifaceBlock;
     }
 
     public static WallLightMount offset(BlockView world, BlockPos owner, BlockState light) {
+        if (world == EmptyBlockView.INSTANCE) return WallLightMount.NONE;
         var facing = light.get(LightBlock.FACING);
         BlockPos supportPos = owner.offset(facing);
         BlockState support;
@@ -31,7 +35,8 @@ public final class WallLightSupport {
             // Client chunk snapshots and bounded BlockViews do not load chunks.
             support = world.getBlockState(supportPos);
         }
-        if (!isVerticalLayer(support)) return WallLightMount.NONE;
-        return WallLightMount.forLayer(facing, support.get(LayerVerticalBlock.FACING), support.get(LayerVerticalBlock.LAYERS));
+        Direction layerFacing = StackableLayer.singleVerticalFace(support);
+        return layerFacing == null ? WallLightMount.NONE
+                : WallLightMount.forLayer(facing, layerFacing, support.get(LayerVerticalBlock.LAYERS));
     }
 }

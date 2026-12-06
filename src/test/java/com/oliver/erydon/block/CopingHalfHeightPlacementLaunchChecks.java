@@ -169,7 +169,9 @@ final class CopingHalfHeightPlacementLaunchChecks {
                 var hit = view.raycast(new RaycastContext(ray[0], ray[1], RaycastContext.ShapeType.OUTLINE,
                         RaycastContext.FluidHandling.NONE, entity));
                 require(hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(owner),
-                        "Half-height cap or its overhang cannot be selected at its owning cell");
+                        "Half-height cap or its overhang cannot be selected at its owning cell: support=" + support
+                                + ", facing=" + facing + ", ray=" + ray[0] + " to " + ray[1] + ", hit=" + hit.getBlockPos()
+                                + " at " + hit.getPos());
                 checked++;
             }
         }

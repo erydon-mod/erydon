@@ -14,7 +14,8 @@ public final class ErydonCuPomLookupLayout {
     public static final int LOOKUP_HEIGHT = 1057;
     public static final int RUNTIME_BYTES = LOOKUP_WIDTH * LOOKUP_HEIGHT * 4;
     public static final int ATLAS_QUANTUM = 16;
-    public static final int MAX_ATLAS_DIMENSION = LOOKUP_WIDTH * ATLAS_QUANTUM;
+    private static final int PAGE_PIXELS = LOOKUP_WIDTH * ATLAS_QUANTUM;
+    public static final int MAX_ATLAS_DIMENSION = 2 * PAGE_PIXELS;
     public static final int HEADER_TEXELS = LOOKUP_WIDTH;
     public static final int OCCUPANCY_START = HEADER_TEXELS;
     public static final int OCCUPANCY_WIDTH = 1024;
@@ -116,17 +117,20 @@ public final class ErydonCuPomLookupLayout {
             throw new IllegalArgumentException("Too many CTM phase records: " + flat.size());
         }
 
-        byte[] rgba = new byte[RUNTIME_BYTES];
+        int pageColumns = pageCount(atlasWidth);
+        int lookupHeight = lookupHeight(atlasWidth, atlasHeight);
+        byte[] rgba = new byte[LOOKUP_WIDTH * lookupHeight * 4];
         putBytes(rgba, 0, 69, 67, 80, PROTOCOL_VERSION); // ECP protocol
         putU16Pair(rgba, 1, atlasWidth, atlasHeight);
         putU16Pair(rgba, 2, flat.size(), families.size());
-        putU16Pair(rgba, 3, LOOKUP_WIDTH, LOOKUP_HEIGHT);
+        putU16Pair(rgba, 3, LOOKUP_WIDTH, lookupHeight);
         putU16Pair(rgba, 4, ATLAS_QUANTUM, PHASES_PER_FAMILY);
 
         for (int record = 0; record < flat.size(); record++) {
             SpriteBounds bounds = flat.get(record);
             // Isolated grout sprites carry exact bounds without participating in any repeat grid.
-            occupy(rgba, bounds, record, record >= familyRecords || tileLocalFamilies.get(record / PHASES_PER_FAMILY));
+            occupy(rgba, bounds, record, record >= familyRecords || tileLocalFamilies.get(record / PHASES_PER_FAMILY),
+                    pageColumns);
             int recordTexel = RECORD_START + record * RECORD_TEXELS;
             putU16Pair(rgba, recordTexel, bounds.x(), bounds.y());
             putU16Pair(rgba, recordTexel + 1, bounds.width(), bounds.height());
@@ -135,7 +139,7 @@ public final class ErydonCuPomLookupLayout {
                 atlasWidth,
                 atlasHeight,
                 LOOKUP_WIDTH,
-                LOOKUP_HEIGHT,
+                lookupHeight,
                 families.size(),
                 flat.size(),
                 rgba);
@@ -143,14 +147,13 @@ public final class ErydonCuPomLookupLayout {
 
     static int findRecord(byte[] rgba, int atlasX, int atlasY) {
         Objects.requireNonNull(rgba, "rgba");
-        if (rgba.length != RUNTIME_BYTES
-                || atlasX < 0 || atlasX >= MAX_ATLAS_DIMENSION
-                || atlasY < 0 || atlasY >= MAX_ATLAS_DIMENSION) {
+        if (!validImage(rgba) || atlasX < 0 || atlasX >= readU16(rgba, 1, 0)
+                || atlasY < 0 || atlasY >= readU16(rgba, 1, 2)) {
             return -1;
         }
         int cellX = atlasX / ATLAS_QUANTUM;
         int cellY = atlasY / ATLAS_QUANTUM;
-        int occupancyTexel = OCCUPANCY_START + cellY * OCCUPANCY_WIDTH + cellX;
+        int occupancyTexel = occupancyTexel(cellX, cellY, pageCount(readU16(rgba, 1, 0)));
         int encodedRecord = readU16(rgba, occupancyTexel, 0);
         int record = encodedRecord - 1;
         return encodedRecord > 0 && record < readU16(rgba, 2, 0) ? record : -1;
@@ -158,7 +161,7 @@ public final class ErydonCuPomLookupLayout {
 
     static SpriteBounds readBounds(byte[] rgba, int record) {
         Objects.requireNonNull(rgba, "rgba");
-        if (rgba.length != RUNTIME_BYTES || record < 0 || record >= readU16(rgba, 2, 0)) {
+        if (!validImage(rgba) || record < 0 || record >= readU16(rgba, 2, 0)) {
             throw new IllegalArgumentException("Invalid CTM phase record: " + record);
         }
         int recordTexel = RECORD_START + record * RECORD_TEXELS;
@@ -184,14 +187,42 @@ public final class ErydonCuPomLookupLayout {
         }
     }
 
-    private static void occupy(byte[] rgba, SpriteBounds bounds, int record, boolean tileLocal) {
+    private static int pageCount(int atlasPixels) {
+        return (atlasPixels + PAGE_PIXELS - 1) / PAGE_PIXELS;
+    }
+
+    private static int lookupHeight(int atlasWidth, int atlasHeight) {
+        int extraPages = pageCount(atlasWidth) * pageCount(atlasHeight) - 1;
+        return LOOKUP_HEIGHT + extraPages * OCCUPANCY_HEIGHT;
+    }
+
+    private static boolean validImage(byte[] rgba) {
+        if (rgba.length < 20 || readU16(rgba, 0, 0) != (69 | 67 << 8)
+                || readU16(rgba, 0, 2) != (80 | PROTOCOL_VERSION << 8)) return false;
+        int width = readU16(rgba, 1, 0);
+        int height = readU16(rgba, 1, 2);
+        return width > 0 && width <= MAX_ATLAS_DIMENSION && height > 0 && height <= MAX_ATLAS_DIMENSION
+                && readU16(rgba, 2, 0) <= MAX_RECORDS
+                && readU16(rgba, 3, 0) == LOOKUP_WIDTH && readU16(rgba, 3, 2) == lookupHeight(width, height)
+                && rgba.length == LOOKUP_WIDTH * lookupHeight(width, height) * 4;
+    }
+
+    // The base page and all bounds records keep their original offsets. Extra pages follow the records.
+    private static int occupancyTexel(int cellX, int cellY, int pageColumns) {
+        int page = cellY / OCCUPANCY_HEIGHT * pageColumns + cellX / OCCUPANCY_WIDTH;
+        int start = OCCUPANCY_START + page * OCCUPANCY_WIDTH * OCCUPANCY_HEIGHT;
+        if (page > 0) start += MAX_RECORDS * RECORD_TEXELS;
+        return start + cellY % OCCUPANCY_HEIGHT * OCCUPANCY_WIDTH + cellX % OCCUPANCY_WIDTH;
+    }
+
+    private static void occupy(byte[] rgba, SpriteBounds bounds, int record, boolean tileLocal, int pageColumns) {
         int minCellX = bounds.x() / ATLAS_QUANTUM;
         int minCellY = bounds.y() / ATLAS_QUANTUM;
         int cellWidth = bounds.width() / ATLAS_QUANTUM;
         int cellHeight = bounds.height() / ATLAS_QUANTUM;
         for (int cellY = minCellY; cellY < minCellY + cellHeight; cellY++) {
             for (int cellX = minCellX; cellX < minCellX + cellWidth; cellX++) {
-                int occupancyTexel = OCCUPANCY_START + cellY * OCCUPANCY_WIDTH + cellX;
+                int occupancyTexel = occupancyTexel(cellX, cellY, pageColumns);
                 if (readU16(rgba, occupancyTexel, 0) != 0) {
                     throw new IllegalArgumentException("Stitched sprite bounds overlap at atlas cell "
                             + cellX + "," + cellY);

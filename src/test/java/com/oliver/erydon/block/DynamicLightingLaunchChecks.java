@@ -25,6 +25,42 @@ public final class DynamicLightingLaunchChecks {
 
     private DynamicLightingLaunchChecks() { }
 
+    private static void verifyFireVessels(BlockState brazier, BlockState burner) {
+        var world = EmptyBlockView.INSTANCE;
+        var pos = BlockPos.ORIGIN;
+        var body = brazier.getCollisionShape(world, pos);
+        var outline = brazier.getOutlineShape(world, pos);
+        // The north foot supports the vessel. Its four corners are open below the bowl.
+        assertPixel(body, 8, .25, 1.5, true);
+        assertPixel(body, 1.5, .25, 1.5, false);
+        assertPixel(outline, 1.5, .25, 1.5, false);
+        for (var state : List.of(brazier, burner)) {
+            VoxelShape target = state.getOutlineShape(world, pos);
+            // The diagonal flame card crosses (11,11). The space between the cards is empty.
+            assertPixel(target, 11, 12, 11, true);
+            assertPixel(target, 13, 12, 6, false);
+            assertPixel(state.getCollisionShape(world, pos), 11, 12, 11, false);
+        }
+        double x = 8, z = -4.8;
+        for (var facing : List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)) {
+            var shifted = burner.with(OilBurnerBlock.OFFSET, true).with(OilBurnerBlock.FACING, facing);
+            assertPixel(shifted.getOutlineShape(world, pos), x, 7, z, true);
+            assertPixel(shifted.getOutlineShape(world, pos), 8, 7, 8, false);
+            assertPixel(shifted.getCollisionShape(world, pos), x, 7, z, false);
+            double nextX = 16 - z;
+            z = x;
+            x = nextX;
+        }
+    }
+
+    private static void assertPixel(VoxelShape shape, double x, double y, double z, boolean expected) {
+        double epsilon = .001;
+        VoxelShape sample = Block.createCuboidShape(x - epsilon, y - epsilon, z - epsilon,
+                x + epsilon, y + epsilon, z + epsilon);
+        if (VoxelShapes.matchesAnywhere(shape, sample, BooleanBiFunction.AND) != expected)
+            throw new AssertionError("Unexpected fire vessel occupancy at " + x + "," + y + "," + z);
+    }
+
     public static void run() throws ReflectiveOperationException {
         var snapshot = ErydonConfig.serverSettings();
         boolean mirrored = ErydonConfig.hasServerSettingsMirror();
@@ -36,6 +72,7 @@ public final class DynamicLightingLaunchChecks {
         var halo = register("halo", new LightPendantHaloBlock(settings().luminance(LightPendantHaloBlock::luminance)));
         var brazier = register("brazier", new BrazierBlock(settings().luminance(BrazierBlock::luminance)));
         var burner = register("burner", new OilBurnerBlock(settings().luminance(OilBurnerBlock::luminance)));
+        verifyFireVessels(brazier.getDefaultState(), burner.getDefaultState());
         var ceiling = register("ceiling", new CeilingBlock(settings().luminance(CeilingBlock::luminance)));
         var cover = register("cover", new CoverBlock(settings().luminance(CoverBlock::luminance)));
         var assembly = register("assembly", new CorniceAssemblyBlock(settings()));

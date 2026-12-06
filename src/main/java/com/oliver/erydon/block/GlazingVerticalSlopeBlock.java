@@ -31,14 +31,14 @@ public class GlazingVerticalSlopeBlock extends Block implements Waterloggable {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
 
-    private static final Map<Direction, VoxelShape> SHAPES = new EnumMap<>(Direction.class);
+    private static final Map<Direction, VoxelShape> CULLING = new EnumMap<>(Direction.class);
 
     static {
         VoxelShape northShape = createNorthDiagonalFrameShape();
-        SHAPES.put(Direction.NORTH, northShape);
-        SHAPES.put(Direction.EAST, rotateShape(Direction.NORTH, Direction.EAST, northShape));
-        SHAPES.put(Direction.SOUTH, rotateShape(Direction.NORTH, Direction.SOUTH, northShape));
-        SHAPES.put(Direction.WEST, rotateShape(Direction.NORTH, Direction.WEST, northShape));
+        CULLING.put(Direction.NORTH, northShape);
+        CULLING.put(Direction.EAST, rotateShape(Direction.NORTH, Direction.EAST, northShape));
+        CULLING.put(Direction.SOUTH, rotateShape(Direction.NORTH, Direction.SOUTH, northShape));
+        CULLING.put(Direction.WEST, rotateShape(Direction.NORTH, Direction.WEST, northShape));
     }
 
     public GlazingVerticalSlopeBlock(AbstractBlock.Settings settings) {
@@ -108,12 +108,17 @@ public class GlazingVerticalSlopeBlock extends Block implements Waterloggable {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return SHAPES.getOrDefault(state.get(FACING), VoxelShapes.fullCube());
+        return FramedGlazingShapes.vertical(state.get(FACING));
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         return getOutlineShape(state, world, pos, context);
+    }
+
+    @Override
+    public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        return CULLING.get(state.get(FACING));
     }
 
     @Override

@@ -56,12 +56,55 @@ public final class WindowFrenchGeorgianLaunchProbe implements PreLaunchEntrypoin
         int states = states(block);
         int layouts = layouts(block);
         cornerAttachment(block);
+        layerAlignment(block);
         WindowDebugControlsLaunchChecks.run(block);
         sillInheritance(block);
         WindowNoSillLaunchChecks.run();
         GeorgianWindowRenderingLaunchChecks.run(block);
         System.out.println("ERYDON_GEORGIAN_WINDOWS_OK states=" + states + " layouts=" + layouts
                 + " oldStateKeys=preserved closedStraightCollision=single openClusterCentres=clear cornerOpenings=clear clusterSync=preserved cornerAttachment=runEnds sillSide=legacyDefault+clusterSync+placementInheritance+none");
+    }
+
+    private static void layerAlignment(WindowFrenchGeorgianBlock block) throws Exception {
+        BlockState vertical = new LayerVerticalBlock(AbstractBlock.Settings.copy(Blocks.STONE)).getDefaultState();
+        BlockState translucent = new LayerVerticalTranslucentBlock(AbstractBlock.Settings.copy(Blocks.GLASS)).getDefaultState();
+        BlockState multiface = new LayerMultifaceBlock(AbstractBlock.Settings.copy(Blocks.STONE)).getDefaultState();
+        BlockPos support = new BlockPos(15, 64, 15);
+        int placements = 0;
+        for (Direction facing : Direction.Type.HORIZONTAL) {
+            var face = switch (facing) {
+                case NORTH -> LayerMultifaceBlock.NORTH;
+                case SOUTH -> LayerMultifaceBlock.SOUTH;
+                case EAST -> LayerMultifaceBlock.EAST;
+                default -> LayerMultifaceBlock.WEST;
+            };
+            BlockState[] layers = {
+                    vertical.with(LayerVerticalBlock.FACING, facing),
+                    translucent.with(LayerVerticalBlock.FACING, facing),
+                    multiface.with(face, true)
+            };
+            for (BlockState base : layers) for (Direction side : Direction.values()) {
+                if (side.getAxis() == facing.getAxis()) continue;
+                TestWorld world = world();
+                BlockState layer = base.with(LayerVerticalBlock.LAYERS, 2);
+                world.states.put(support, layer);
+                BlockPos owner = support.offset(side);
+                var context = new AutomaticItemPlacementContext(world, owner, side.getOpposite(),
+                        new ItemStack(Items.STONE), side);
+                BlockState placed = block.getPlacementState(context);
+                require(placed != null && placed.get(FACING) == facing, "Window did not inherit its 2/8 layer plane");
+                var layerShape = layer.getCollisionShape(world, support);
+                same(layerShape, collision(block, placed), "Closed window and 2/8 layer collision planes differ");
+                same(layerShape, block.getCullingShape(placed, world, owner), "Culling plane extends past the adjoining layer");
+                if (side.getAxis().isHorizontal()) {
+                    world.states.put(support, base.with(LayerVerticalBlock.LAYERS, 3));
+                    require(block.getPlacementState(context).get(FACING) == side,
+                            "A different layer thickness changed ordinary face placement");
+                }
+                placements++;
+            }
+        }
+        System.out.println("ERYDON_GEORGIAN_WINDOW_LAYER_ALIGNMENT_OK placements=" + placements + " depth=2/8 facings=4");
     }
 
     private static void cornerAttachment(WindowFrenchGeorgianBlock block) throws Exception {
@@ -109,17 +152,17 @@ public final class WindowFrenchGeorgianLaunchProbe implements PreLaunchEntrypoin
             require(primaryPiece(state) == expected, "Wrong effective primary piece");
             require(hasSill(state) == expectedSillVisible(state), "Sill visibility ignored the saved none/row controls");
             VoxelShape shape = collision(block, state);
-            same(block.getOutlineShape(state, null, BlockPos.ORIGIN, null),
-                    block.getOutlineShape(state.with(SILL_SIDE, SillSide.OUTWARD), null, BlockPos.ORIGIN, null),
-                    "No-sill selection changed the deliberate easy-targeting outline");
-            same(block.getRaycastShape(state, null, BlockPos.ORIGIN), VoxelShapes.fullCube(),
-                    "No-sill opening lost its easy raycast target");
+            VoxelShape selection = block.getOutlineShape(state, null, BlockPos.ORIGIN, null);
+            if (shape.isEmpty()) require(!selection.isEmpty(), "Empty French sash lost its closing target");
+            else same(selection, shape, "French sash targeting missed its open leaves, rails or sill");
+            require(block.getRaycastShape(state, null, BlockPos.ORIGIN).isEmpty(),
+                    "French sash added a redundant ray-face override");
             VoxelShape frameOnly = collision(block, state.with(SILL, false).with(SILL_SIDE, SillSide.OUTWARD));
             VoxelShape expectedShape = frameOnly;
             if (expectedSillVisible(state)) {
-                expectedShape = VoxelShapes.combine(expectedShape, expectedSill(state.get(FACING), state.get(SILL_SIDE)), BooleanBiFunction.OR);
+                expectedShape = VoxelShapes.combine(expectedShape, expectedSill(state.get(FACING)), BooleanBiFunction.OR);
                 if (secondaryFacing(state) != null) expectedShape = VoxelShapes.combine(expectedShape,
-                        expectedSill(secondaryFacing(state), state.get(SILL_SIDE)), BooleanBiFunction.OR);
+                        expectedSill(secondaryFacing(state)), BooleanBiFunction.OR);
             }
             expectedShape = VoxelShapes.combine(expectedShape, expectedRail(state), BooleanBiFunction.OR);
             same(expectedShape, shape, "Changing sill side changed collision outside the sill/rail or lost a corner arm");
@@ -149,7 +192,7 @@ public final class WindowFrenchGeorgianLaunchProbe implements PreLaunchEntrypoin
                             "Closed straight collision differs from the authored one-wide window");
                 } else {
                     // A wide cluster opens only at the ends. Its centre must be traversable,
-                    // even though easy targeting deliberately keeps a full outline/raycast.
+                    // even when the wholly empty centre retains a selection plane.
                     Piece piece = state.get(PIECE);
                     Direction facing = state.get(FACING);
                     if (piece == Piece.LOWER_MULTI_MID) {
@@ -183,15 +226,15 @@ public final class WindowFrenchGeorgianLaunchProbe implements PreLaunchEntrypoin
                 double[] front = rotate(.5, .125, .0625, facing);
                 double[] side = rotate(state.get(CORNER) == Corner.LEFT ? .0625 : .9375, .125, .5, facing);
                 require(!contains(shape, front) && !contains(shape, side), "An invisible hinged leaf blocks a corner opening");
-                double[] post = rotate(state.get(CORNER) == Corner.LEFT ? .09375 : .90625, .5, .09375, facing);
+                double[] post = rotate(state.get(CORNER) == Corner.LEFT ? .125 : .875, .5, .125, facing);
                 require(contains(shape, post), "Fixed corner mullion has no collision");
                 if (state.get(PIECE).single() == Piece.UPPER_SINGLE) {
                     require(contains(shape, rotate(.5, .9, .0625, facing)), "Fixed upper fanlight lost collision");
                     for (Direction arm : new Direction[]{facing, secondaryFacing(state)}) {
                         for (double x : new double[]{.05, .95}) {
                             double[] point = rotate(x, .2, .0625, arm);
-                            boolean insidePost = Math.abs(point[0] - post[0]) < .09375
-                                    && Math.abs(point[2] - post[2]) < .09375;
+                            boolean insidePost = Math.abs(point[0] - post[0]) < .125
+                                    && Math.abs(point[2] - post[2]) < .125;
                             require(contains(shape, point) == insidePost, "Open corner retained an invisible outer jamb");
                         }
                     }
@@ -429,15 +472,13 @@ public final class WindowFrenchGeorgianLaunchProbe implements PreLaunchEntrypoin
     }
 
     private static VoxelShape closedRail(Direction facing) {
-        double[] first = rotate(0, 0, 0, facing), second = rotate(1, 1.5 / 16.0, 3 / 16.0, facing);
+        double[] first = rotate(0, 0, 0, facing), second = rotate(1, 1.5 / 16.0, 4 / 16.0, facing);
         return VoxelShapes.cuboid(Math.min(first[0], second[0]), 0, Math.min(first[2], second[2]),
                 Math.max(first[0], second[0]), 1.5 / 16.0, Math.max(first[2], second[2]));
     }
 
-    private static VoxelShape expectedSill(Direction facing, SillSide side) {
-        double z0 = side == SillSide.INWARD ? 1 / 16.0 : 0;
-        double z1 = side == SillSide.INWARD ? 3 / 16.0 : 1 / 8.0;
-        double[] first = rotate(0, 0, z0, facing), second = rotate(1, 1 / 32.0, z1, facing);
+    private static VoxelShape expectedSill(Direction facing) {
+        double[] first = rotate(0, 0, 0, facing), second = rotate(1, 1 / 32.0, 4 / 16.0, facing);
         return VoxelShapes.cuboid(Math.min(first[0], second[0]), 0, Math.min(first[2], second[2]),
                 Math.max(first[0], second[0]), 1 / 32.0, Math.max(first[2], second[2]));
     }

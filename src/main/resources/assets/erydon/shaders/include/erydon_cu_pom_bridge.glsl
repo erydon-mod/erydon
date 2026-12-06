@@ -8,10 +8,7 @@
 
 uniform sampler2D erydonCtmPomLookup;
 
-const vec2 ERYDON_CTM_POM_LUT_SIZE = vec2(1024.0, 1057.0);
-const float ERYDON_CTM_POM_OCCUPANCY_START = 1024.0;
-const float ERYDON_CTM_POM_OCCUPANCY_WIDTH = 1024.0;
-const float ERYDON_CTM_POM_OCCUPANCY_HEIGHT = 1024.0;
+const int ERYDON_CTM_POM_PAGE_SIDE = 1024;
 const float ERYDON_CTM_POM_RECORD_START = 1049600.0;
 const float ERYDON_CTM_POM_RECORD_TEXELS = 2.0;
 const float ERYDON_CTM_POM_ATLAS_QUANTUM = 16.0;
@@ -20,25 +17,9 @@ const float ERYDON_CTM_POM_GRID_WIDTH = 6.0;
 // Records use at most 14 bits. The flag rides with the flat vertex record.
 const int ERYDON_CTM_POM_TILE_LOCAL = 16384;
 
-vec2 erydonCtmPomTexelUv(float linearIndex) {
-    float y = floor(linearIndex / ERYDON_CTM_POM_LUT_SIZE.x);
-    float x = linearIndex - y * ERYDON_CTM_POM_LUT_SIZE.x;
-    return (vec2(x, y) + 0.5) / ERYDON_CTM_POM_LUT_SIZE;
-}
-
 vec4 erydonCtmPomReadBytes(float linearIndex) {
-#ifdef ERYDON_CTM_POM_VERTEX_STAGE
-    vec4 sampleValue = texture2DLod(
-        erydonCtmPomLookup,
-        erydonCtmPomTexelUv(linearIndex),
-        0.0
-    );
-#else
-    vec4 sampleValue = texture2D(
-        erydonCtmPomLookup,
-        erydonCtmPomTexelUv(linearIndex)
-    );
-#endif
+    int index = int(linearIndex);
+    vec4 sampleValue = texelFetch(erydonCtmPomLookup, ivec2(index % 1024, index / 1024), 0);
     return floor(sampleValue * 255.0 + 0.5);
 }
 
@@ -47,6 +28,12 @@ float erydonCtmPomDecodeU16(vec2 bytes) {
 }
 
 bool erydonCtmPomHeaderValid(vec2 currentAtlasSize) {
+    if (any(lessThanEqual(currentAtlasSize, vec2(0.0))) ||
+        any(greaterThan(currentAtlasSize, vec2(32768.0)))) return false;
+    ivec2 pages = ivec2(ceil(currentAtlasSize / 16384.0));
+    ivec2 lookupSize = ivec2(1024, 1057 + (pages.x * pages.y - 1) * ERYDON_CTM_POM_PAGE_SIDE);
+    // Reject the one-pixel placeholder before reading any other header texel.
+    if (any(notEqual(textureSize(erydonCtmPomLookup, 0), lookupSize))) return false;
     vec4 magic = erydonCtmPomReadBytes(0.0);
     if (abs(magic.x - 69.0) > 0.5 ||
         abs(magic.y - 67.0) > 0.5 ||
@@ -67,7 +54,7 @@ bool erydonCtmPomHeaderValid(vec2 currentAtlasSize) {
     );
     vec4 layoutBytes = erydonCtmPomReadBytes(4.0);
     return all(lessThan(abs(encodedAtlasSize - currentAtlasSize), vec2(0.5))) &&
-        all(lessThan(abs(encodedLookupSize - ERYDON_CTM_POM_LUT_SIZE), vec2(0.5))) &&
+        all(lessThan(abs(encodedLookupSize - vec2(lookupSize)), vec2(0.5))) &&
         abs(erydonCtmPomDecodeU16(layoutBytes.xy) - ERYDON_CTM_POM_ATLAS_QUANTUM) < 0.5 &&
         abs(erydonCtmPomDecodeU16(layoutBytes.zw) - ERYDON_CTM_POM_PHASES_PER_FAMILY) < 0.5;
 }
@@ -115,16 +102,14 @@ int erydonCtmPomFindRecord(vec2 interiorUv, vec2 currentAtlasSize) {
         any(greaterThanEqual(atlasPx, currentAtlasSize))) {
         return -1;
     }
-    vec2 cell = floor(atlasPx / ERYDON_CTM_POM_ATLAS_QUANTUM);
-    if (any(lessThan(cell, vec2(0.0))) ||
-        cell.x >= ERYDON_CTM_POM_OCCUPANCY_WIDTH ||
-        cell.y >= ERYDON_CTM_POM_OCCUPANCY_HEIGHT) {
-        return -1;
-    }
-
-    float occupancy = ERYDON_CTM_POM_OCCUPANCY_START +
-        cell.y * ERYDON_CTM_POM_OCCUPANCY_WIDTH + cell.x;
-    vec4 entry = erydonCtmPomReadBytes(occupancy);
+    ivec2 cell = ivec2(atlasPx / ERYDON_CTM_POM_ATLAS_QUANTUM);
+    ivec2 page = cell / ERYDON_CTM_POM_PAGE_SIDE;
+    int pageIndex = page.y * int(ceil(currentAtlasSize.x / 16384.0)) + page.x;
+    ivec2 within = cell % ERYDON_CTM_POM_PAGE_SIDE;
+    // All records stay after page zero. The remaining quadrant pages follow the record table.
+    int occupancy = 1024 + pageIndex * (1024 * 1024) + within.y * 1024 + within.x;
+    if (pageIndex > 0) occupancy += 2 * ERYDON_CTM_POM_TILE_LOCAL;
+    vec4 entry = erydonCtmPomReadBytes(float(occupancy));
     float encodedRecord = erydonCtmPomDecodeU16(entry.xy);
     float record = encodedRecord - 1.0;
     if (encodedRecord < 0.5 || record >= erydonCtmPomRecordCount()) return -1;

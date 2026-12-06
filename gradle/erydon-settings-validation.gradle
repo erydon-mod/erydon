@@ -12,7 +12,7 @@ def settingsProbe = { String taskName, String probeName, String entrypoint ->
         dependsOn tasks.named('testClasses')
         def fixture = layout.buildDirectory.dir("settings-probes/${probeName}")
         def probeMod = fixture.map { it.dir('probe-mod') }
-        classpath = sourceSets.test.runtimeClasspath + files(probeMod)
+        classpath = sourceSets.test.runtimeClasspath
         mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
         javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
         maxHeapSize = '1G'
@@ -27,6 +27,7 @@ def settingsProbe = { String taskName, String probeName, String entrypoint ->
             root.mkdirs()
             workingDir root
             def metadata = probeMod.get().file('fabric.mod.json').asFile
+            classpath += files(metadata.parentFile)
             metadata.parentFile.mkdirs()
             metadata.text = JsonOutput.toJson([
                     schemaVersion: 1, id: "erydon_${probeName}_probe", version: '1.0.0',

@@ -271,34 +271,33 @@ tasks.register('validateCtmTilePaths') {
     group = 'verification'
     description = 'Validates source CTM tile paths using Continuity 3.0.0+1.20.1 path semantics.'
 
-    doLast {
-        File resourcesRoot = file('src/main/resources')
-        def allResources = fileTree(resourcesRoot).files.findAll { it.isFile() }
-        Set<String> resourcePaths = allResources.collect { file ->
-            resourcesRoot.toPath().relativize(file.toPath()).toString().replace(File.separator, '/')
-        }.toSet()
-        def properties = allResources.findAll { file ->
-            String relative = resourcesRoot.toPath().relativize(file.toPath()).toString().replace(File.separator, '/')
-            file.name.endsWith('.properties')
-                    && (relative.contains('/optifine/ctm/') || relative.contains('/mcpatcher/ctm/'))
-        }.collect { file ->
-            [
-                    entry: resourcesRoot.toPath().relativize(file.toPath()).toString().replace(File.separator, '/'),
-                    bytes: file.bytes
-            ]
-        }
+    def resourcesRoot = file('src/main/resources')
+    def tiles = fileTree(resourcesRoot) { include '**/*.png' }
+    def rules = fileTree(resourcesRoot) {
+        include '**/optifine/ctm/**/*.properties', '**/mcpatcher/ctm/**/*.properties'
+    }
+    def atlasFile = file('src/main/resources/assets/minecraft/atlases/blocks.json')
+    def relativePath = { File entry -> resourcesRoot.toPath().relativize(entry.toPath()).toString().replace(File.separator, '/') }
+    def allowMissing = providers.gradleProperty('erydon.ctmPathAudit.allowMissing').map { it.toBoolean() }.orElse(false)
+    def output = providers.gradleProperty('erydon.ctmPathAudit.sourceOutput').map { file(it) }
+            .orElse(layout.buildDirectory.file('reports/ctm-path-audit/source.json').map { it.asFile })
+    // Tile lookup uses filenames only. Repainting a tile does not change where a rule resolves.
+    def tilePaths = providers.provider { tiles.files.collect(relativePath).sort() }
+    inputs.property('tilePaths', tilePaths)
+    inputs.files(rules).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(atlasFile)
+    inputs.property('allowMissing', allowMissing)
+    outputs.file(output)
 
-        File atlasFile = file('src/main/resources/assets/minecraft/atlases/blocks.json')
+    doLast {
+        def properties = rules.files.collect { rule ->
+            [entry: relativePath(rule), bytes: rule.bytes]
+        }
         Set<String> atlasDirectorySources = readAtlasDirectorySources(atlasFile.bytes, atlasFile.path)
-        Map report = ctmPathAudit(properties, resourcePaths, 'source', atlasDirectorySources)
-        File output = providers.gradleProperty('erydon.ctmPathAudit.sourceOutput')
-                .map { file(it) }
-                .getOrElse(layout.buildDirectory.file('reports/ctm-path-audit/source.json').get().asFile)
-        writeCtmPathReport(output, report)
+        Map report = ctmPathAudit(properties, tilePaths.get().toSet(), 'source', atlasDirectorySources)
+        writeCtmPathReport(output.get(), report)
         logger.lifecycle("ERYDON source CTM path audit: files=${report.summary.propertyFiles}, refs=${report.summary.tileReferences}, missing=${report.summary.missingReferences}, missingAtlasDirs=${report.summary.missingAtlasDirectories}, repairCandidates=${report.summary.repairCandidateReferences}")
-        assertCtmPathReport(report,
-                providers.gradleProperty('erydon.ctmPathAudit.allowMissing').map { it.toBoolean() }.getOrElse(false),
-                output)
+        assertCtmPathReport(report, allowMissing.get(), output.get())
     }
 }
 
@@ -306,9 +305,16 @@ tasks.register('auditCtmTilePathsJar') {
     group = 'verification'
     description = 'Validates CTM tile paths in the remapped ERYDON JAR using Continuity 3.0.0+1.20.1 path semantics.'
     dependsOn tasks.named('remapJar')
+    def archive = tasks.named('remapJar').flatMap { it.archiveFile }
+    def allowMissing = providers.gradleProperty('erydon.ctmPathAudit.allowMissing').map { it.toBoolean() }.orElse(false)
+    def output = providers.gradleProperty('erydon.ctmPathAudit.jarOutput').map { file(it) }
+            .orElse(layout.buildDirectory.file('reports/ctm-path-audit/jar.json').map { it.asFile })
+    inputs.file(archive)
+    inputs.property('allowMissing', allowMissing)
+    outputs.file(output)
 
     doLast {
-        File jarFile = tasks.named('remapJar').get().archiveFile.get().asFile
+        File jarFile = archive.get().asFile
         ZipFile zip = new ZipFile(jarFile)
         try {
             def entries = zip.entries().toList().findAll { !it.directory }
@@ -328,14 +334,9 @@ tasks.register('auditCtmTilePathsJar') {
                     zip.getInputStream(atlasEntry).withCloseable { it.bytes },
                     atlasEntry.name)
             Map report = ctmPathAudit(properties, resourcePaths, 'jar', atlasDirectorySources)
-            File output = providers.gradleProperty('erydon.ctmPathAudit.jarOutput')
-                    .map { file(it) }
-                    .getOrElse(layout.buildDirectory.file('reports/ctm-path-audit/jar.json').get().asFile)
-            writeCtmPathReport(output, report)
+            writeCtmPathReport(output.get(), report)
             logger.lifecycle("ERYDON JAR CTM path audit: files=${report.summary.propertyFiles}, refs=${report.summary.tileReferences}, missing=${report.summary.missingReferences}, missingAtlasDirs=${report.summary.missingAtlasDirectories}, repairCandidates=${report.summary.repairCandidateReferences}")
-            assertCtmPathReport(report,
-                    providers.gradleProperty('erydon.ctmPathAudit.allowMissing').map { it.toBoolean() }.getOrElse(false),
-                    output)
+            assertCtmPathReport(report, allowMissing.get(), output.get())
         } finally {
             zip.close()
         }

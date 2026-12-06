@@ -67,6 +67,7 @@ public final class SynapheiaModelLoadingPlugin
     public void onInitializeModelLoader(SynapheiaManifest.Prepared prepared,
                                         ModelLoadingPlugin.Context pluginContext) {
         SynapheiaService.Snapshot snapshot = SynapheiaService.publish(prepared);
+        DynamicBakedModelCache verticalLayerModels = new DynamicBakedModelCache();
         pluginContext.modifyModelAfterBake().addPhaseOrdering(
                 ErydonSlopeModelLoadingPlugin.MINI_CTM_PHASE, CTM_PHASE);
         pluginContext.modifyModelAfterBake().addPhaseOrdering(
@@ -86,6 +87,11 @@ public final class SynapheiaModelLoadingPlugin
             if ("inventory".equals(modelId.getVariant())) {
                 SynapheiaManifest.Rule groutRule = plan.previewGroutRule();
                 return groutRule == null ? model : new SynapheiaGroutPreviewModel(model, groutRule);
+            }
+            if (ErydonSlopeModelClassifier.isVerticalLayerPath(blockId.getPath())) {
+                // The layered model reads its geometry, waterlogging and connectivity from the render state.
+                return verticalLayerModels.wrap(modelId, model,
+                        wrapped -> new SynapheiaRepeatBakedModel(wrapped, modelId, plan, snapshot));
             }
             return new SynapheiaRepeatBakedModel(model, modelId, plan, snapshot);
         });

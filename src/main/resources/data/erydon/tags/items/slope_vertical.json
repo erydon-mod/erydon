@@ -490,6 +490,7 @@
     "erydon:solistra_aged_tiled_slope_vertical",
     "erydon:solistra_tiled_slope_vertical",
     "erydon:striatus_aged_tiled_slope_vertical",
-    "erydon:striatus_tiled_slope_vertical"
+    "erydon:striatus_tiled_slope_vertical",
+    "#erydon:slope_vertical_layer"
   ]
 }

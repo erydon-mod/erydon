@@ -21,7 +21,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.ChunkStatus;
 import net.minecraft.world.chunk.WorldChunk;
 
 import java.util.HashMap;
@@ -108,7 +107,8 @@ public final class ErydonLightUpdateQueue {
         WorldWork work = work(world);
         int chunksScanned = 0;
         int staleChunks = 0;
-        while (chunksScanned < CHUNKS_SCANNED_PER_TICK
+        int chunksAtStart = work.pendingChunks.size();
+        while (chunksAtStart-- > 0 && chunksScanned < CHUNKS_SCANNED_PER_TICK
                 // A dense chunk can contribute more than the per-tick relight budget.
                 // Drain that work before scanning another; queued chunk masks remain intact.
                 && work.pendingLights.size() < MAX_PENDING_LIGHTS_BEFORE_SCAN
@@ -125,6 +125,9 @@ public final class ErydonLightUpdateQueue {
             int chunkZ = ChunkPos.getPackedZ(chunkKey);
             WorldChunk chunk = loadedChunk(world, chunkX, chunkZ);
             if (chunk == null) {
+                // The load event can precede publication of the completed chunk.
+                // Keep its light refresh for a later tick without waiting or spinning.
+                if (work.loadedChunks.contains(chunkKey)) work.queueChunk(chunkKey, familyMask);
                 staleChunks++;
                 continue;
             }
@@ -223,8 +226,7 @@ public final class ErydonLightUpdateQueue {
     }
 
     private static WorldChunk loadedChunk(ServerWorld world, int chunkX, int chunkZ) {
-        var chunk = world.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
-        return chunk instanceof WorldChunk worldChunk ? worldChunk : null;
+        return world.getChunkManager().getWorldChunk(chunkX, chunkZ);
     }
 
     private static WorldWork work(ServerWorld world) {

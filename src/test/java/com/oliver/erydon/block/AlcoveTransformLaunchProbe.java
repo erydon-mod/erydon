@@ -114,7 +114,15 @@ public final class AlcoveTransformLaunchProbe implements PreLaunchEntrypoint {
                     "Four quarter-turns did not restore state");
         }
         Box correctBounds = transformBounds(sourceBounds, mirror, rotation, rotateFirst);
-        require(actualBounds.equals(correctBounds), "Transformed cluster extends beyond its intended width: "
+        // Opposite authored Modern crown halves differ by 0.0000026 model units.
+        double tolerance = 0.0000002;
+        require(Math.abs(actualBounds.minX - correctBounds.minX) < tolerance
+                        && Math.abs(actualBounds.minY - correctBounds.minY) < tolerance
+                        && Math.abs(actualBounds.minZ - correctBounds.minZ) < tolerance
+                        && Math.abs(actualBounds.maxX - correctBounds.maxX) < tolerance
+                        && Math.abs(actualBounds.maxY - correctBounds.maxY) < tolerance
+                        && Math.abs(actualBounds.maxZ - correctBounds.maxZ) < tolerance,
+                "Transformed cluster extends beyond its intended width: "
                 + actualBounds + " != " + correctBounds);
         cases++;
     }

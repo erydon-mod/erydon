@@ -5,6 +5,28 @@ tasks.register('auditErydonModelPerformance') {
     group = 'verification'
     description = 'Writes ERYDON model performance counters to JSON and CSV reports.'
     dependsOn tasks.named('verifyCtmIsolation')
+    def assets = file('src/main/resources/assets')
+    def models = fileTree(new File(assets, 'erydon/models')) { include '**/*.json' }
+    inputs.property('modelPaths', providers.provider {
+        models.files.collect { assets.toPath().relativize(it.toPath()).toString() }.sort()
+    })
+    inputs.files(fileTree(new File(assets, 'erydon/blockstates')) { include '**/*.json' },
+            file('src/main/java/com/oliver/erydon/ErydonClient.java'), file('run-dev/options.txt'),
+            layout.buildDirectory.file('reports/erydon-ctm-isolation.json'),
+            layout.buildDirectory.file('reports/erydon-model-performance-runtime.json'),
+            fileTree('build') { include 'runclient-model-performance*.out' }).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property('clientHeap', providers.gradleProperty('erydon.client.maxHeap').orElse('24G'))
+    inputs.property('runLabel', providers.gradleProperty('erydon.modelPerformance.runLabel').orElse('baseline'))
+    inputs.property('versions', [System.getProperty('java.version'), gradle.gradleVersion,
+            project.minecraft_version, project.yarn_mappings, project.loader_version, project.fabric_api_version])
+    outputs.files(['erydon-model-performance.json', 'erydon-model-performance.csv', 'erydon-model-performance-history.jsonl']
+            .collect { layout.buildDirectory.file("reports/${it}") })
+    // Explicit measurement requests still take a fresh timing sample, including repeated runs with a label.
+    outputs.upToDateWhen {
+        gradle.taskGraph.hasTask(tasks.named('check').get()) &&
+                !providers.gradleProperty('erydon.modelPerformance.runLabel').isPresent() &&
+                !gradle.startParameter.taskNames.any { it.tokenize(':').last() == name }
+    }
 
     doLast {
         def projectRoot = project.projectDir

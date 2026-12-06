@@ -165,10 +165,13 @@ public final class ShallowStairShapeLaunchProbe implements PreLaunchEntrypoint {
                     }
                     BlockState other = otherMaterial.getDefaultState().with(StairsSpiralLargeBlock.FACING, facing)
                             .with(StairsSpiralLargeBlock.PART, part).with(StairsSpiralLargeBlock.CAP, cap);
+                    VoxelShape selection = block.getOutlineShape(state, null, BlockPos.ORIGIN, null);
                     for (int repeated = 0; repeated < 10; repeated++) {
                         if (actual != block.getCollisionShape(state, null, BlockPos.ORIGIN, null)
-                                || actual != block.getOutlineShape(state, null, BlockPos.ORIGIN, null)
-                                || actual != block.getRaycastShape(state, null, BlockPos.ORIGIN)
+                                || selection != block.getOutlineShape(state, null, BlockPos.ORIGIN, null)
+                                || selection != block.getRaycastShape(state, null, BlockPos.ORIGIN)
+                                || selection != otherMaterial.getOutlineShape(other, null, BlockPos.ORIGIN, null)
+                                || actual != block.getCullingShape(state, null, BlockPos.ORIGIN)
                                 || actual != otherMaterial.getCollisionShape(other, null, BlockPos.ORIGIN, null)) {
                             throw new AssertionError("Spiral shape was rebuilt instead of shared: " + state);
                         }

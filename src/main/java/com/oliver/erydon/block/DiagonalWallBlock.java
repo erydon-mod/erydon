@@ -212,19 +212,25 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         ClusterRecalcSafety.run(world, () -> rebuildComponent(world, pos, pierSpacing(world, pos), false));
     }
 
+    /** Preserve the previous occlusion used by face culling and lighting. */
+    @Override
+    public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        return interactionShape(state, world, pos, true);
+    }
+
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return interactionShape(state, world, pos);
+        return interactionShape(state, world, pos, false);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return interactionShape(state, world, pos);
+        return interactionShape(state, world, pos, false);
     }
 
     @Override
     public VoxelShape getRaycastShape(BlockState state, BlockView world, BlockPos pos) {
-        return interactionShape(state, world, pos);
+        return interactionShape(state, world, pos, false);
     }
 
     @Override
@@ -517,7 +523,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         };
     }
 
-    private static VoxelShape interactionShape(BlockState state, BlockView world, BlockPos pos) {
+    private static VoxelShape interactionShape(BlockState state, BlockView world, BlockPos pos, boolean culling) {
         GeorgianWallSlopeResolver.Mode mode = GeorgianWallSlopeResolver.resolve(world, state, pos);
         if (mode.isSlope()) {
             int arms = GeorgianWallJunction.levelArms(world, pos, state, mode);
@@ -525,7 +531,8 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             return GeorgianWallInteractionShapes.shapeFor(mode, arms, pier,
                     pier ? GeorgianWallPierFooting.at(world, pos, mode) : GeorgianWallPierFooting.FLAT);
         }
-        return cachedShape(state);
+        return culling ? cachedShape(state)
+                : GeorgianWallFlatShapes.get(isPierSection(state), showsPost(state), cardinalMask(state), diagonalMask(state));
     }
 
     private static VoxelShape createShape(BlockState state) {
@@ -551,7 +558,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
     static VoxelShape jointPierShape(int arms) {
         // Flat multipart components are indexed clockwise from north; junction arms start at south.
         int cardinals = ((arms & 3) << 2) | ((arms >> 2) & 3);
-        return addPierStubs(PIER_SHAPE, cardinals);
+        return GeorgianWallFlatShapes.get(true, false, cardinals, 0);
     }
 
     private static VoxelShape addPierStubs(VoxelShape shape, int cardinals) {

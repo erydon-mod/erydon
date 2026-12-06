@@ -4,7 +4,10 @@ tasks.register('verifyErydonOverlayPbr', Exec) {
     workingDir project.projectDir
     inputs.files(file('tools/generate_overlay_pbr.py'), file('tools/tests/test_overlay_pbr.py'))
     inputs.dir(file('src/main/resources/assets/minecraft/textures/optifine/ctm/overlay'))
-    commandLine providers.gradleProperty('erydon.pythonExecutable').getOrElse('python'),
+    def python = providers.gradleProperty('erydon.pythonExecutable').getOrElse('python')
+    inputs.property('pythonRuntime', project.ext.verificationPython(python))
+    project.ext.recordVerificationPass(delegate)
+    commandLine python,
             '-m', 'unittest', 'tools.tests.test_overlay_pbr', '-v'
 }
 tasks.named('check') { dependsOn tasks.named('verifyErydonOverlayPbr') }

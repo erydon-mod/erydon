@@ -232,7 +232,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
 
     static Direction repeatProjectionFace(Identifier id, Direction lightingFace, Direction authoredFace,int tag) {
         if (id != null && Erydon.MOD_ID.equals(id.getNamespace())
-                && (id.getPath().endsWith("_column_circular_double") || id.getPath().endsWith("_ektabron"))) {
+                && (id.getPath().endsWith("_column_circular_double") || com.oliver.erydon.block.ColumnComponents.pilaster(id.getPath()) || id.getPath().endsWith("_ektabron"))) {
             Direction columnPlane = ColumnMeshNormalTransport.projectionFace(tag);
             if (columnPlane != null) return columnPlane;
         }
@@ -1293,6 +1293,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         }
         return rule.overlayConnection() == SynapheiaManifest.OverlayConnection.RULE
                 ? rule.blocks().contains(neighbourBlockId)
+                    || SynapheiaService.current().alsoConnectsOverlay(rule, neighbourBlockId)
                 : sourceBlockId.equals(neighbourBlockId);
     }
 

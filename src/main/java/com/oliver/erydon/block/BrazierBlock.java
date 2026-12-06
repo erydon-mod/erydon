@@ -7,16 +7,12 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 
 public final class BrazierBlock extends Block implements ConfigurableLuminance {
 
-    private static final VoxelShape BASE_SHAPE = Block.createCuboidShape(0.5, 0.0, 0.5, 15.5, 6.0, 15.5);
-    private static final VoxelShape OUTLINE_SHAPE = VoxelShapes.union(
-            BASE_SHAPE,
-            Block.createCuboidShape(0.5, 3.5, 0.5, 15.5, 18.5, 15.5)
-    );
+    private static final FireVesselShapes SHAPES = FireVesselShapes.load("brazier");
+    private static final VoxelShape CULLING = Block.createCuboidShape(.5, 0, .5, 15.5, 18.5, 15.5);
 
     public BrazierBlock(Settings settings) {
         super(settings);
@@ -33,12 +29,16 @@ public final class BrazierBlock extends Block implements ConfigurableLuminance {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return OUTLINE_SHAPE;
+        return SHAPES.outline();
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return BASE_SHAPE;
+        return SHAPES.body();
+    }
+
+    @Override public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        return CULLING;
     }
 
     @Override

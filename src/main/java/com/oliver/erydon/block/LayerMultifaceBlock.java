@@ -195,6 +195,16 @@ public class LayerMultifaceBlock extends Block implements StackableLayer {
         return m;
     }
 
+    static Direction singleVerticalFace(BlockState state) {
+        return switch (faceMask(state)) {
+            case 1 -> Direction.NORTH;
+            case 2 -> Direction.SOUTH;
+            case 4 -> Direction.EAST;
+            case 8 -> Direction.WEST;
+            default -> null;
+        };
+    }
+
     /**
      * Returns the boundary face of THIS block position if the hit is on a boundary plane.
      * Otherwise returns null.

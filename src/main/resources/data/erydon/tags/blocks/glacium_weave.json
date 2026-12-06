@@ -168,6 +168,14 @@
     "erydon:hesperion_glacium_weave_bronze_wall_georgian",
     "erydon:hesperion_glacium_weave_grout_wall_georgian",
     "erydon:kylorion_glacium_weave_bronze_wall_georgian",
-    "erydon:kylorion_glacium_weave_grout_wall_georgian"
+    "erydon:kylorion_glacium_weave_grout_wall_georgian",
+    "erydon:chrysonyx_glacium_weave_bronze_slope_vertical_layer",
+    "erydon:chrysonyx_glacium_weave_grout_slope_vertical_layer",
+    "erydon:glacium_nerium_weave_bronze_slope_vertical_layer",
+    "erydon:glacium_nerium_weave_grout_slope_vertical_layer",
+    "erydon:hesperion_glacium_weave_bronze_slope_vertical_layer",
+    "erydon:hesperion_glacium_weave_grout_slope_vertical_layer",
+    "erydon:kylorion_glacium_weave_bronze_slope_vertical_layer",
+    "erydon:kylorion_glacium_weave_grout_slope_vertical_layer"
   ]
 }

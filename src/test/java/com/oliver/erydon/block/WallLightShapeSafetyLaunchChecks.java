@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit;
 public final class WallLightShapeSafetyLaunchChecks {
     private WallLightShapeSafetyLaunchChecks() { }
 
-    static void run(WallLightBlock light, Block[] layers) {
+    static void run(LightBlock light, Block[] layers) {
         BlockView forbiddenReads = (BlockView) Proxy.newProxyInstance(
                 BlockView.class.getClassLoader(), new Class<?>[]{BlockView.class},
                 (proxy, method, args) -> { throw new AssertionError("Lighting read the world: " + method.getName()); });
@@ -25,12 +25,14 @@ public final class WallLightShapeSafetyLaunchChecks {
         for (BlockState state : light.getStateManager().getStates()) {
             require(state.getOpacity(forbiddenReads, owner) == 0, "Fixture gained light-blocking opacity");
             require(state.isTransparent(forbiddenReads, owner), "Fixture lost transparent light propagation");
+            // The Modern body, brackets, frame and lit properties share the same support query.
+            if (!(light instanceof WallLightBlock) && state != light.getDefaultState().with(LightBlock.FACING, state.get(LightBlock.FACING)))
+                continue;
             BlockPos supportPos = owner.offset(state.get(LightBlock.FACING));
             for (Block layer : layers) for (Direction facing : Direction.Type.HORIZONTAL)
                 for (int depth = 1; depth <= 8; depth++) {
                     var world = CorniceAssemblyLaunchChecks.world();
-                    world.states.put(supportPos, layer.getDefaultState()
-                            .with(LayerVerticalBlock.FACING, facing).with(LayerVerticalBlock.LAYERS, depth));
+                    world.states.put(supportPos, WallLightPlacementLaunchChecks.singleFace(layer, facing, depth));
                     WallLightMount expected = WallLightMount.forLayer(state.get(LightBlock.FACING), facing, depth);
                     require(WallLightSupport.offset(world, owner, state) == expected,
                             "Loaded support lost its measured layer mount");
@@ -66,7 +68,7 @@ public final class WallLightShapeSafetyLaunchChecks {
             require(world.reads == 0, "Worker shape query read server-owned state");
             workers++;
         }
-        System.out.println("ERYDON_WALL_LIGHT_ASYNC_SHAPES_OK mounted=" + mounted
+        System.out.println("ERYDON_WALL_LIGHT_ASYNC_SHAPES_OK light=" + light + " mounted=" + mounted
                 + " unavailable=" + absent + " workers=" + workers
                 + " blockingChunkLoads=0 opacity=0 transparent=true");
     }

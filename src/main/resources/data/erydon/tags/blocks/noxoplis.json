@@ -401,6 +401,26 @@
     "erydon:noxoplis_tiled_stairs_shallow_bottom",
     "erydon:noxoplis_tiled_stairs_shallow_top",
     "erydon:noxoplis_aged_ektabron",
-    "erydon:noxoplis_ektabron"
+    "erydon:noxoplis_ektabron",
+    "erydon:noxoplis_aged_column_circular_pilaster",
+    "erydon:noxoplis_column_circular_pilaster",
+    "erydon:noxoplis_aged_slope_vertical_layer",
+    "erydon:noxoplis_aged_tiled_slope_vertical_layer",
+    "erydon:noxoplis_ashlar_slope_vertical_layer",
+    "erydon:noxoplis_guilloche_bronze_slope_vertical_layer",
+    "erydon:noxoplis_guilloche_silver_slope_vertical_layer",
+    "erydon:noxoplis_herringbone_bronze_slope_vertical_layer",
+    "erydon:noxoplis_herringbone_grout_slope_vertical_layer",
+    "erydon:noxoplis_hewn_slope_vertical_layer",
+    "erydon:noxoplis_quatrefoil_bronze_slope_vertical_layer",
+    "erydon:noxoplis_quatrefoil_silver_slope_vertical_layer",
+    "erydon:noxoplis_rock_slope_vertical_layer",
+    "erydon:noxoplis_rosette_bronze_slope_vertical_layer",
+    "erydon:noxoplis_rosette_silver_slope_vertical_layer",
+    "erydon:noxoplis_rusticated_slope_vertical_layer",
+    "erydon:noxoplis_slope_vertical_layer",
+    "erydon:noxoplis_tiled_slope_vertical_layer",
+    "erydon:noxoplis_trim_bronze_slope_vertical_layer",
+    "erydon:noxoplis_trim_silver_slope_vertical_layer"
   ]
 }

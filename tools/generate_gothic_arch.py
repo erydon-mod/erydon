@@ -360,12 +360,9 @@ def _gothic_block_java(models: dict[str, dict]) -> str:
     return f"""package com.oliver.erydon.block;
 
 import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockView;
 
 public class ArchGothicBlock extends ArchModernBlock {{
     private static final VoxelShape SHAPE_EMPTY = VoxelShapes.empty();
@@ -384,23 +381,7 @@ public class ArchGothicBlock extends ArchModernBlock {{
     }}
 
     @Override
-    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {{
-        if (state.get(ARRANGEMENT).isWide()) {{
-            VoxelShape shape = WideArchShapes.shape(state);
-            return shape.isEmpty() ? VoxelShapes.fullCube() : shape;
-        }}
-        if (state.get(ARRANGEMENT).isVoid()) {{
-            return VoxelShapes.fullCube();
-        }}
-        return getGothicWorldSpaceShape(state);
-    }}
-
-    @Override
-    public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {{
-        if (state.get(ARRANGEMENT).isWide()) return WideArchShapes.shape(state);
-        if (state.get(ARRANGEMENT).isVoid()) {{
-            return SHAPE_EMPTY;
-        }}
+    VoxelShape nativeCullingShape(BlockState state) {{
         return getGothicWorldSpaceShape(state);
     }}
 

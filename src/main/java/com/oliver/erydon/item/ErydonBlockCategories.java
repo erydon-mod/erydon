@@ -192,6 +192,10 @@ public final class ErydonBlockCategories {
         if (isLayer(path)) {
             addAll(terms, "thin", "cladding", "panel");
         }
+        if (path.endsWith("_slope_vertical_layer")) {
+            addAll(terms, "vertical slope layer", "diagonal layer", "diagonal wall", "diagonal cladding", "eighth");
+            terms.add(Text.translatable("search.erydon.slope_vertical_layer").getString());
+        }
         if (isSliceOrPost(path)) {
             addAll(terms, "thin", "slice", "eighth");
             if (ErydonIdNaming.withoutAged(path).endsWith("_post")) {
@@ -216,6 +220,10 @@ public final class ErydonBlockCategories {
         }
         if (isLight(path)) {
             addAll(terms, "lamp", "glow");
+        }
+        if (path.endsWith("_column_circular_pilaster")) {
+            addAll(terms, "pilaster", "circular pilaster", "half-round column", "attached column", "engaged column");
+            terms.add(Text.translatable("search.erydon.column_circular_pilaster").getString());
         }
         if (isColumn(path)) {
             addAll(terms, "pillar", "support", "capital", "column capital",

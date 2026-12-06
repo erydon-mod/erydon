@@ -148,17 +148,15 @@ tasks.register('verifyGeorgianWallPierAssets', Exec) {
     workingDir project.projectDir
 
     inputs.file(file('tools/generate_georgian_wall_pier.py'))
+    inputs.property('pythonRuntime', project.ext.verificationPython(modelGeometryPython.get()))
     inputs.file(file('src/main/resources/data/erydon/id_migration.tsv'))
-    inputs.file(file('src/main/resources/assets/erydon/models/block/wall/georgian/wall_georgian_pier.json'))
-    inputs.file(file('src/main/resources/assets/erydon/models/block/wall/georgian/wall_georgian_pier_stub.json'))
     inputs.files(fileTree('src/main/resources/assets/erydon/models/block/wall/georgian') {
-        include '*_wall_georgian.json'
-        include '*_wall_georgian_pier.json'
-        include '*_wall_georgian_pier_stub.json'
+        include '*.json'
     })
     inputs.files(fileTree('src/main/resources/assets/erydon/blockstates') {
-        include '*_wall_georgian.json'
+        include '*_wall_georgian.json', '*_wall_georgian_aged.json'
     })
+    project.ext.recordVerificationPass(delegate)
 
     commandLine(
             modelGeometryPython.get(),

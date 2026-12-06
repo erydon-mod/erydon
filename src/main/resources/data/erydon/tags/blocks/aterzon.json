@@ -401,6 +401,26 @@
     "erydon:aterzon_tiled_stairs_shallow_bottom",
     "erydon:aterzon_tiled_stairs_shallow_top",
     "erydon:aterzon_aged_ektabron",
-    "erydon:aterzon_ektabron"
+    "erydon:aterzon_ektabron",
+    "erydon:aterzon_aged_column_circular_pilaster",
+    "erydon:aterzon_column_circular_pilaster",
+    "erydon:aterzon_aged_slope_vertical_layer",
+    "erydon:aterzon_aged_tiled_slope_vertical_layer",
+    "erydon:aterzon_ashlar_slope_vertical_layer",
+    "erydon:aterzon_guilloche_bronze_slope_vertical_layer",
+    "erydon:aterzon_guilloche_silver_slope_vertical_layer",
+    "erydon:aterzon_herringbone_bronze_slope_vertical_layer",
+    "erydon:aterzon_herringbone_grout_slope_vertical_layer",
+    "erydon:aterzon_hewn_slope_vertical_layer",
+    "erydon:aterzon_quatrefoil_bronze_slope_vertical_layer",
+    "erydon:aterzon_quatrefoil_silver_slope_vertical_layer",
+    "erydon:aterzon_rock_slope_vertical_layer",
+    "erydon:aterzon_rosette_bronze_slope_vertical_layer",
+    "erydon:aterzon_rosette_silver_slope_vertical_layer",
+    "erydon:aterzon_rusticated_slope_vertical_layer",
+    "erydon:aterzon_slope_vertical_layer",
+    "erydon:aterzon_tiled_slope_vertical_layer",
+    "erydon:aterzon_trim_bronze_slope_vertical_layer",
+    "erydon:aterzon_trim_silver_slope_vertical_layer"
   ]
 }

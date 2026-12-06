@@ -1,7 +1,8 @@
 package com.oliver.erydon.client.model;
 
-import com.oliver.erydon.block.LightBlock;
+import com.oliver.erydon.block.LayerMultifaceBlock;
 import com.oliver.erydon.block.LayerVerticalBlock;
+import com.oliver.erydon.block.LightBlock;
 import com.oliver.erydon.block.WallLightBlock;
 import com.oliver.erydon.block.WallLightMount;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -15,6 +16,7 @@ import net.minecraft.client.render.model.json.ModelOverrideList;
 import net.minecraft.client.render.model.json.ModelTransformation;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.item.ItemStack;
+import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
@@ -30,8 +32,11 @@ public final class WallLightRenderLaunchChecks {
     private WallLightRenderLaunchChecks() { }
 
     public static void run() {
-        WallLightBlock light = new WallLightBlock(Block.Settings.copy(Blocks.STONE));
+        LightBlock[] lights = {new WallLightBlock(Block.Settings.copy(Blocks.STONE)),
+                new LightBlock(Block.Settings.copy(Blocks.STONE))};
         LayerVerticalBlock layer = new LayerVerticalBlock(Block.Settings.copy(Blocks.STONE));
+        BlockState multiface = new LayerMultifaceBlock(Block.Settings.copy(Blocks.STONE)).getDefaultState()
+                .with(LayerMultifaceBlock.DOWN, false);
         List<RenderContext.QuadTransform> transforms = new ArrayList<>();
         RenderContext context = (RenderContext) Proxy.newProxyInstance(RenderContext.class.getClassLoader(),
                 new Class[]{RenderContext.class}, (proxy, method, args) -> switch (method.getName()) {
@@ -40,39 +45,89 @@ public final class WallLightRenderLaunchChecks {
                     case "hasTransform" -> !transforms.isEmpty();
                     default -> throw new AssertionError("Unexpected renderer fallback: " + method);
                 });
-        Source child = new Source(transforms);
-        WallLightBakedModel model = new WallLightBakedModel(child);
-        int cases = 0;
-        for (Direction facing : Direction.Type.HORIZONTAL) for (Direction layerFacing : Direction.Type.HORIZONTAL)
-            for (int depth = 1; depth <= 8; depth++) {
-                BlockState support = layer.getDefaultState().with(LayerVerticalBlock.FACING, layerFacing)
-                        .with(LayerVerticalBlock.LAYERS, depth);
-                BlockPos sourcePos = BlockPos.ORIGIN.offset(facing);
-                BlockRenderView view = (BlockRenderView) Proxy.newProxyInstance(BlockRenderView.class.getClassLoader(),
-                        new Class[]{BlockRenderView.class}, (proxy, method, args) -> {
-                            if (method.getName().equals("getBlockState")) return sourcePos.equals(args[0]) ? support : Blocks.AIR.getDefaultState();
-                            throw new AssertionError("Unexpected render world read: " + method);
-                        });
-                child.expected = WallLightMount.forLayer(facing, layerFacing, depth);
-                model.emitBlockQuads(view, light.getDefaultState().with(LightBlock.FACING, facing), BlockPos.ORIGIN,
-                        () -> Random.create(0), context);
-                require(transforms.isEmpty(), "Wall fixture leaked a renderer transform");
-                cases++;
+        var observedByPose = new RenderContext.QuadTransform[WallLightMount.POSE_COUNT];
+        int totalCases = 0;
+        for (LightBlock light : lights) for (LightBlock.Frame frame : LightBlock.Frame.values()) {
+            Source child = new Source(transforms, observedByPose);
+            WallLightBakedModel model = new WallLightBakedModel(child);
+            int cases = 0;
+            for (Direction facing : Direction.Type.HORIZONTAL) {
+                BlockState lightState = light.getDefaultState().with(LightBlock.FACING, facing).with(LightBlock.FRAME, frame);
+                for (Direction layerFacing : Direction.Type.HORIZONTAL) for (int depth = 1; depth <= 8; depth++) {
+                    WallLightMount expected = WallLightMount.forLayer(facing, layerFacing, depth);
+                    BlockState vertical = layer.getDefaultState().with(LayerVerticalBlock.FACING, layerFacing)
+                            .with(LayerVerticalBlock.LAYERS, depth);
+                    BlockState singleFace = multiface.with(verticalFace(layerFacing), true)
+                            .with(LayerMultifaceBlock.LAYERS, depth);
+                    checkEmission(lightState, vertical, expected, model, child, context);
+                    checkEmission(lightState, singleFace, expected, model, child, context);
+                    cases += 2;
+                }
+                for (BlockState ordinary : List.of(Blocks.STONE.getDefaultState(),
+                        multiface.with(LayerMultifaceBlock.DOWN, true),
+                        multiface.with(LayerMultifaceBlock.EAST, true).with(LayerMultifaceBlock.DOWN, true),
+                        multiface.with(LayerMultifaceBlock.EAST, true).with(LayerMultifaceBlock.NORTH, true))) {
+                    checkEmission(lightState, ordinary, WallLightMount.NONE, model, child, context);
+                    cases++;
+                }
             }
-        model.emitItemQuads(ItemStack.EMPTY, () -> Random.create(0), context);
-        require(child.calls == cases && child.itemCalls == 1, "World/item emission bypassed the existing Fabric child model");
-        System.out.println("ERYDON_WALL_LIGHT_RENDER_OK cases=" + cases
-                + " uv+normal+color+light+material+tag=unchanged childFabricChain=preserved inventory=ordinary");
+            model.emitItemQuads(ItemStack.EMPTY, () -> Random.create(0), context);
+            require(child.calls == cases && child.itemCalls == 1, "World/item emission bypassed the existing Fabric child model");
+            totalCases += cases;
+        }
+        System.out.println("ERYDON_WALL_LIGHT_RENDER_OK cases=" + totalCases
+                + " uv+normal+color+light+material+tag=unchanged childFabricChain=preserved inventory=ordinary"
+                + " supportReadsPerEmission=1 sharedTransforms=true");
+    }
+
+    private static BooleanProperty verticalFace(Direction facing) {
+        return switch (facing) {
+            case NORTH -> LayerMultifaceBlock.NORTH;
+            case SOUTH -> LayerMultifaceBlock.SOUTH;
+            case EAST -> LayerMultifaceBlock.EAST;
+            case WEST -> LayerMultifaceBlock.WEST;
+            default -> throw new IllegalArgumentException("Expected a vertical face");
+        };
+    }
+
+    private static void checkEmission(BlockState light, BlockState support, WallLightMount expected,
+                                      WallLightBakedModel model, Source child, RenderContext context) {
+        BlockPos sourcePos = BlockPos.ORIGIN.offset(light.get(LightBlock.FACING));
+        int[] supportReads = {0};
+        BlockRenderView view = (BlockRenderView) Proxy.newProxyInstance(BlockRenderView.class.getClassLoader(),
+                new Class[]{BlockRenderView.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("getBlockState")) {
+                        require(sourcePos.equals(args[0]), "Light renderer read a block other than its support");
+                        supportReads[0]++;
+                        return support;
+                    }
+                    throw new AssertionError("Unexpected render world read: " + method);
+                });
+        child.expected = expected;
+        model.emitBlockQuads(view, light, BlockPos.ORIGIN, () -> Random.create(0), context);
+        require(supportReads[0] == 1, "Light renderer must read its support once");
+        require(!context.hasTransform(), "Wall-mounted fixture leaked a renderer transform");
     }
 
     private static final class Source implements BakedModel {
         private final List<RenderContext.QuadTransform> transforms;
+        private final RenderContext.QuadTransform[] observedByPose;
         private WallLightMount expected;
         private int calls, itemCalls;
-        private Source(List<RenderContext.QuadTransform> transforms) { this.transforms = transforms; }
+        private Source(List<RenderContext.QuadTransform> transforms, RenderContext.QuadTransform[] observedByPose) {
+            this.transforms = transforms;
+            this.observedByPose = observedByPose;
+        }
         @Override public boolean isVanillaAdapter() { return false; }
         @Override public void emitBlockQuads(BlockRenderView view, BlockState state, BlockPos pos,
                                              Supplier<Random> random, RenderContext context) {
+            if (expected != WallLightMount.NONE) {
+                require(transforms.size() == 1, "A translated fixture must apply exactly one transform");
+                int pose = expected.cacheIndex();
+                RenderContext.QuadTransform current = transforms.get(0);
+                if (observedByPose[pose] == null) observedByPose[pose] = current;
+                require(observedByPose[pose] == current, "A matching layer pose recreated its quad transform");
+            }
             var q = IndigoRenderer.INSTANCE.meshBuilder().getEmitter();
             q.square(Direction.NORTH, .1F, .2F, .8F, .9F, 0);
             q.cullFace(Direction.NORTH); q.nominalFace(Direction.NORTH); q.tag(319);

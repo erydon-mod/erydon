@@ -291,6 +291,18 @@
     "erydon:psamatheon_tiled_stairs_shallow_bottom",
     "erydon:psamatheon_tiled_stairs_shallow_top",
     "erydon:psamatheon_aged_ektabron",
-    "erydon:psamatheon_ektabron"
+    "erydon:psamatheon_ektabron",
+    "erydon:psamatheon_aged_column_circular_pilaster",
+    "erydon:psamatheon_column_circular_pilaster",
+    "erydon:psamatheon_aged_slope_vertical_layer",
+    "erydon:psamatheon_aged_tiled_slope_vertical_layer",
+    "erydon:psamatheon_ashlar_slope_vertical_layer",
+    "erydon:psamatheon_herringbone_bronze_slope_vertical_layer",
+    "erydon:psamatheon_herringbone_grout_slope_vertical_layer",
+    "erydon:psamatheon_hewn_slope_vertical_layer",
+    "erydon:psamatheon_rock_slope_vertical_layer",
+    "erydon:psamatheon_rusticated_slope_vertical_layer",
+    "erydon:psamatheon_slope_vertical_layer",
+    "erydon:psamatheon_tiled_slope_vertical_layer"
   ]
 }

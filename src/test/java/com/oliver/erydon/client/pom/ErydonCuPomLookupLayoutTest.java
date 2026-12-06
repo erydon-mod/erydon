@@ -91,6 +91,40 @@ class ErydonCuPomLookupLayoutTest {
     }
 
     @Test
+    void crossingSpriteAndFarCornerResolveOnWideTallAndSquareAtlases() {
+        for (int[] dimensions : List.of(new int[]{32768, 16384}, new int[]{16384, 32768}, new int[]{32768, 32768})) {
+            int width = dimensions[0], height = dimensions[1];
+            int edgeX = width == 32768 ? 16368 : 16;
+            int edgeY = height == 32768 ? 16368 : 16;
+            List<ErydonCuPomLookupPlan.SpritePhase> phases = new ArrayList<>();
+            phases.add(new ErydonCuPomLookupPlan.SpritePhase(width, height, edgeX, edgeY, 32, 32));
+            phases.add(new ErydonCuPomLookupPlan.SpritePhase(width, height, width - 32, height - 32, 32, 32));
+            for (int i = 2; i < 36; i++) {
+                phases.add(new ErydonCuPomLookupPlan.SpritePhase(width, height, i * 32, 1024, 32, 32));
+            }
+            var grout = new ErydonCuPomLookupPlan.SpritePhase(width, height, width - 16, 0, 16, 16);
+            var encoded = ErydonCuPomLookupPlan.buildFamilies(
+                    List.of(new ErydonCuPomLookupPlan.SpriteFamily("stone", phases)), List.of(grout));
+            assertEquals(width == 32768 && height == 32768 ? 4129 : 2081, encoded.lookupHeight());
+            byte[] rgba = encoded.rgba();
+            for (int dx : List.of(0, 31)) for (int dy : List.of(0, 31)) {
+                assertEquals(0, ErydonCuPomLookupLayout.findRecord(rgba, edgeX + dx, edgeY + dy));
+            }
+            int neighbour = ErydonCuPomLookupLayout.targetRecord(0, 1, 0);
+            assertEquals(neighbour, ErydonCuPomLookupLayout.findRecord(rgba, width - 1, height - 1));
+            assertEquals(phases.get(1).bounds(), ErydonCuPomLookupLayout.readBounds(rgba, neighbour));
+            assertEquals(36, ErydonCuPomLookupLayout.findRecord(rgba, width - 1, 0));
+            int groutTexel = width == 32768 ? 1024 * 1057 + 1023 : 1024 + 1023;
+            assertEquals(1, rgba[groutTexel * 4 + 2], "Isolated grout retains the tile-local flag");
+            assertEquals(-1, ErydonCuPomLookupLayout.findRecord(rgba, width - 1, height - 33));
+            assertEquals(-1, ErydonCuPomLookupLayout.findRecord(rgba, width, height - 1));
+            rgba[12] ^= 1; // Header no longer describes the physical lookup texture.
+            assertEquals(-1, ErydonCuPomLookupLayout.findRecord(rgba, edgeX, edgeY));
+            assertThrows(IllegalArgumentException.class, () -> ErydonCuPomLookupLayout.readBounds(rgba, 0));
+        }
+    }
+
+    @Test
     void rejectsIncompleteDuplicateMixedSizeAndAtlasMismatchInputs() {
         List<ErydonCuPomLookupPlan.SpritePhase> phases = standardPhases();
         assertThrows(IllegalArgumentException.class,
@@ -121,7 +155,7 @@ class ErydonCuPomLookupLayoutTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new ErydonCuPomLookupPlan.SpritePhase(4096, 4096, 4096, 0, 16, 16));
         assertThrows(IllegalArgumentException.class,
-                () -> new ErydonCuPomLookupPlan.SpritePhase(32768, 4096, 0, 0, 16, 16));
+                () -> new ErydonCuPomLookupPlan.SpritePhase(32769, 4096, 0, 0, 16, 16));
 
         List<ErydonCuPomLookupPlan.SpritePhase> overlapping = new ArrayList<>(36);
         for (int phase = 0; phase < 36; phase++) {

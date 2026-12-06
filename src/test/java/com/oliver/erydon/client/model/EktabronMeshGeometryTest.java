@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.block.EktabronLayout;
+import com.oliver.erydon.block.EktabronProfile;
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.Test;
 
@@ -64,14 +65,14 @@ class EktabronMeshGeometryTest {
     @Test void carvedRecessesStayBelowUncutLandsAndWithinTheLips() {
         for (int part = 0; part < EktabronLayout.PART_COUNT; part++) {
             var layout = EktabronLayout.part(part);
-            double land = layout.diameter() / 2.0 - EktabronMeshGeometry.BODY_SETBACK;
+            double land = layout.diameter() / 2.0 - EktabronProfile.BODY_SETBACK;
             for (var face : GEOMETRY.faces(part, EktabronMeshGeometry.Role.MIDDLE).shell()) {
                 assertNotEquals(Direction.UP, face.projection());
                 assertNotEquals(Direction.DOWN, face.projection());
                 for (var vertex : face.vertices()) {
                     double radius = Math.hypot(vertex.x() + layout.x() - .5, vertex.z() + layout.z() - .5);
                     assertTrue(radius <= land + .000001, "A carved flute became a raised rib");
-                    assertTrue(radius >= land - EktabronMeshGeometry.GROOVE_DEPTH - .001,
+                    assertTrue(radius >= land - EktabronProfile.GROOVE_DEPTH - .001,
                             "A body face cut farther inward than the authored scoop");
                 }
             }

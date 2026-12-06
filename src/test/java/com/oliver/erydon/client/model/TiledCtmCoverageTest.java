@@ -72,6 +72,7 @@ final class TiledCtmCoverageTest {
                     "Baked Tiled textures must be absent from this stack");
             verifySharedGrout(resources);
             int blocks = 0;
+            int slopeLayers = 0;
             for (Identifier state : resources.findResources("blockstates",
                     id -> id.getNamespace().equals("erydon") && id.getPath().contains("_tiled_")
                             && id.getPath().endsWith(".json")).keySet()) {
@@ -104,9 +105,11 @@ final class TiledCtmCoverageTest {
                         }
                     }
                 }
+                if (block.getPath().endsWith("_slope_vertical_layer")) slopeLayers++;
                 blocks++;
             }
-            assertEquals(54 * 19, blocks);
+            assertEquals(54, slopeLayers);
+            assertEquals(54 * 20, blocks);
             assertEquals(54 * 36, validatedTiles.size());
             if (stitchAtlas) {
                 verifyAtlasStitch(resources, resolution);

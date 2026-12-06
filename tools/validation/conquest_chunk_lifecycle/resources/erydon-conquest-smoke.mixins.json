@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "smoke.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": ["AbsentChunkGuard"],
+  "injectors": {"defaultRequire": 1}
+}

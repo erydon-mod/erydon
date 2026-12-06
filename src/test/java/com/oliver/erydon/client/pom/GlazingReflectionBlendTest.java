@@ -35,7 +35,8 @@ class GlazingReflectionBlendTest {
             float pow3(float x) { return x * x * x; }
             float min1(float x) { return min(x, 1.0); }
             float GetCustomEmission(vec4 specularMap, vec2 uv) { return 0.0; }
-            void GetCustomMaterials(inout vec4 color, out float smoothnessD, inout float materialMask) {
+            void GetCustomMaterials(inout vec4 color, inout float smoothnessG, out float smoothnessD,
+                                    inout float highlightMult, inout float materialMask) {
                 vec4 specularMap = testSpecular;
                 smoothnessD = pow2(specularMap.r);
                 float emission;
@@ -46,9 +47,9 @@ class GlazingReflectionBlendTest {
                 vec4 color = vec4(1.0, 0.0, 0.0, testAlpha);
                 float fresnel = testFresnel;
                 float fresnelM = pow3(fresnel);
-                float smoothnessD, materialMaskPh = 0.0;
+                float smoothnessG = 0.0, smoothnessD, highlightMult = 1.0, materialMaskPh = 0.0;
                 float reflectMult = 0.0;
-                GetCustomMaterials(color, smoothnessD, materialMaskPh);
+                GetCustomMaterials(color, smoothnessG, smoothnessD, highlightMult, materialMaskPh);
                 reflectMult = smoothnessD;
                 float lViewPos = 0.0, far = 256.0;
                 vec4 translucentMult = vec4(mix(vec3(0.666), color.rgb * (1.0 - pow2(pow2(color.a))), color.a), 1.0);
@@ -115,7 +116,7 @@ class GlazingReflectionBlendTest {
     }
 
     @Test @EnabledIf("driverConfigured")
-    void holesOpaqueFramesRoughPixelsAndOtherMaterialsKeepTheirNativeBlend() {
+    void glazingBaselineAppliesOnlyToTranslucentDielectricPanePixels() {
         InstalledShaderTestSupport.ensureContext();
         try (var gpu = new PixelGpu()) {
             int program = gpu.program(adapted());
@@ -123,7 +124,7 @@ class GlazingReflectionBlendTest {
                     new NativeSample("transparent edge", HighPolishShaderAdapter.GLAZING_ID, 0, 1),
                     new NativeSample("opaque smooth frame", HighPolishShaderAdapter.MIRROR_NORMAL_FRAME_ID, 1, 1),
                     new NativeSample("opaque lead", HighPolishShaderAdapter.GLAZING_ID, 1, 0),
-                    new NativeSample("rough translucent frame", HighPolishShaderAdapter.MIRROR_NORMAL_FRAME_ID, .5f, .5f),
+                    new NativeSample("rough opaque frame", HighPolishShaderAdapter.MIRROR_NORMAL_FRAME_ID, 1, .5f),
                     new NativeSample("unmapped glass", 32008, 20.0f / 255, 1),
                     new NativeSample("water", 32000, .4f, 1))) {
                 gpu.inputs(program, sample.material(), sample.alpha(), 0, sample.smoothnessRed(), 0);
@@ -134,6 +135,9 @@ class GlazingReflectionBlendTest {
                 assertEquals(sample.alpha(), diagnostic[1], 0.000003, sample.name() + ": original alpha");
                 assertEquals(originalTintProxy(sample.alpha()), diagnostic[3], 0.000003, sample.name());
             }
+            // Supported CU glazing supplies the pane finish even when its specular texture is rough.
+            gpu.inputs(program, HighPolishShaderAdapter.MIRROR_NORMAL_FRAME_ID, .5f, 0, .5f, 0);
+            assertEnergy(gpu.draw(program, 0, true), .25, .5, .25, "rough translucent pane");
             // The metallic outward coating remains its separate pre-existing 90% response.
             gpu.inputs(program, HighPolishShaderAdapter.MIRROR_POLISHED_FRAME_ID, .5f, 0, 1, 230.0f / 255);
             assertEnergy(gpu.draw(program, 0, true), .05, .45, .5, "two-way metallic coating");

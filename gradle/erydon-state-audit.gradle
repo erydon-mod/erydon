@@ -199,6 +199,7 @@ tasks.register('auditErydonHighStateBlocks') {
                 lightPart: enumCount('block/LightBlock.java', 'Part', 4),
                 lightBracket: enumCount('block/LightBlock.java', 'Bracket', 4),
                 lightStyle: enumCount('block/LightBlock.java', 'Style', 2),
+                slopeLayerDiagonal: enumCount('block/SlopeVerticalLayerBlock.java', 'Diagonal', 2),
                 pendantBody: enumCount('block/LightPendantBlock.java', 'Body', 2),
                 pendantPart: enumCount('block/LightPendantBlock.java', 'Part', 4),
                 columnPart: enumCount('block/ColumnBlock.java', 'ColumnPart', 4),
@@ -304,6 +305,7 @@ tasks.register('auditErydonHighStateBlocks') {
             if (base.endsWith('_glazing_slope_vertical')) return 'GlazingVerticalSlopeBlock'
             if (base.endsWith('_slope_vertical_shallow_broad')) return 'SlopeVerticalShallowBroadBlock'
             if (base.endsWith('_slope_vertical_shallow_narrow')) return 'SlopeVerticalShallowNarrowBlock'
+            if (base.endsWith('_slope_vertical_layer')) return 'SlopeVerticalLayerBlock'
             if (base.endsWith('_slope_vertical')) return 'SlopeVerticalBlock'
             if (base.endsWith('_slope_shallow_lower') || base.endsWith('_slope_shallow_upper')) return 'ShallowSlopeBlock'
             if (base.endsWith('_slope_steep_lower') || base.endsWith('_slope_steep_upper')) return 'SlopeSteepBlock'
@@ -336,6 +338,9 @@ tasks.register('auditErydonHighStateBlocks') {
                 case 'LayerMultifaceBlock':
                     return [states: 8 * 2 * 2 * 2 * 2 * 2 * 2 * 2,
                             properties: 'layers(8) * waterlogged(2) * six covered faces(2^6)']
+                case 'SlopeVerticalLayerBlock':
+                    return [states: counts.slopeLayerDiagonal * 9 * 9 * 2,
+                            properties: "diagonal(${counts.slopeLayerDiagonal}) * first_layers(9) * second_layers(9) * waterlogged(2)"]
                 case 'LightBlock':
                     return [states: 4 * counts.lightFrame * counts.lightPart * counts.lightBracket * counts.lightStyle * 2,
                             properties: "facing(4) * frame(${counts.lightFrame}) * part(${counts.lightPart}) * bracket(${counts.lightBracket}) * style(${counts.lightStyle}) * lit(2)"]

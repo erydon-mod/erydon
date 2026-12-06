@@ -467,7 +467,22 @@ public class AlcoveBlock extends HorizontalFacingBlock implements Waterloggable,
         return AlcoveSpan.fromStoredValue(ClusterManualLockState.getInt(world, SPAN_OVERRIDE_SCOPE, pos));
     }
 
-    private VoxelShape getShape(BlockState state) {
+    VoxelShape getShape(BlockState state) {
+        return ArchitecturalInteractionShapes.alcove(state, geometryProfile);
+    }
+
+    boolean mayProjectDiagonally() {
+        return geometryProfile == GeometryProfile.GEORGIAN || geometryProfile == GeometryProfile.GOTHIC;
+    }
+
+    boolean hasGeorgianCrest(BlockState state) {
+        return geometryProfile == GeometryProfile.GEORGIAN
+                && (state.get(PART) == AlcovePart.SINGLE || state.get(PART) == AlcovePart.TOP);
+    }
+
+    @Override
+    public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        // Preserve the established rendering occlusion separately from player interaction.
         AlcovePart part = state.get(PART);
         AlcoveSpan span = state.get(SPAN);
         int turns = turnsFromSouth(state.get(FACING));

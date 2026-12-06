@@ -113,6 +113,7 @@ final class ErydonModelFamilyIndex {
     }
 
     static boolean isColumnBlock(String path) {
+        if (com.oliver.erydon.block.ColumnComponents.pilaster(path)) return false;
         path = ErydonIdMigration.legacyResourcePath(path);
         return !path.endsWith("_column_circular_double") && (path.contains("column_circular")
                 || path.contains("column_gothic")

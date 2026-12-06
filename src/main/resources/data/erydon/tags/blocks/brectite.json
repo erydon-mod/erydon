@@ -401,6 +401,26 @@
     "erydon:brectite_tiled_stairs_shallow_bottom",
     "erydon:brectite_tiled_stairs_shallow_top",
     "erydon:brectite_aged_ektabron",
-    "erydon:brectite_ektabron"
+    "erydon:brectite_ektabron",
+    "erydon:brectite_aged_column_circular_pilaster",
+    "erydon:brectite_column_circular_pilaster",
+    "erydon:brectite_aged_slope_vertical_layer",
+    "erydon:brectite_aged_tiled_slope_vertical_layer",
+    "erydon:brectite_ashlar_slope_vertical_layer",
+    "erydon:brectite_guilloche_bronze_slope_vertical_layer",
+    "erydon:brectite_guilloche_silver_slope_vertical_layer",
+    "erydon:brectite_herringbone_bronze_slope_vertical_layer",
+    "erydon:brectite_herringbone_grout_slope_vertical_layer",
+    "erydon:brectite_hewn_slope_vertical_layer",
+    "erydon:brectite_quatrefoil_bronze_slope_vertical_layer",
+    "erydon:brectite_quatrefoil_silver_slope_vertical_layer",
+    "erydon:brectite_rock_slope_vertical_layer",
+    "erydon:brectite_rosette_bronze_slope_vertical_layer",
+    "erydon:brectite_rosette_silver_slope_vertical_layer",
+    "erydon:brectite_rusticated_slope_vertical_layer",
+    "erydon:brectite_slope_vertical_layer",
+    "erydon:brectite_tiled_slope_vertical_layer",
+    "erydon:brectite_trim_bronze_slope_vertical_layer",
+    "erydon:brectite_trim_silver_slope_vertical_layer"
   ]
 }

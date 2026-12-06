@@ -135,9 +135,9 @@ public final class VerticalSlopeGeometryLaunchChecks {
                     } else {
                         for (double y : new double[]{.01, .5, .99}) for (int iz = 0; iz < 32; iz++) {
                             double z = (iz + .5) / 32;
-                            // The existing 2/16-wide vertical frame staircase overreaches the thin
-                            // authored pane by up to .098327; this review preserves that baseline.
-                            compare(bounds(mesh, 0, y, z), bounds(shape.getBoundingBoxes(), 0, y, z), .1,
+                            // On a 45-degree face, a horizontal ray may cross one 1/128 cell
+                            // of rounding on each horizontal axis.
+                            compare(bounds(mesh, 0, y, z), bounds(shape.getBoundingBoxes(), 0, y, z), .016,
                                     "Vertical glass render/outline mismatch: " + id + " " + state);
                         }
                     }

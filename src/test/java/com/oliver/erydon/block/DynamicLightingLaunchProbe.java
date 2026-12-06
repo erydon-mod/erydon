@@ -12,6 +12,7 @@ public final class DynamicLightingLaunchProbe implements PreLaunchEntrypoint {
             Bootstrap.initialize();
             DynamicLightingLaunchChecks.run();
             PendantLightingLaunchChecks.run();
+            LightItemInteractionLaunchChecks.run();
             com.oliver.erydon.ErydonConfigPersistenceLaunchChecks.run();
             System.exit(0);
         } catch (Throwable failure) {

@@ -1,0 +1,52 @@
+tasks.named('test', Test) { unitTest ->
+    // These tests inspect the spelling of methods and mappings in the Java source.
+    // An edit can change their result while producing identical .class files.
+    inputs.files(fileTree('src/main/java/com/oliver/erydon') {
+        include 'block/WindowArchBlock.java', 'block/GeorgianWallSlopeResolver.java',
+                'block/DiagonalWallBlock.java', 'block/VerticalSliceBlock.java',
+                'block/HorizontalSliceBlock.java', 'mixin/client/compat/axiom/SliceFlipMixin.java'
+    }).withPropertyName('sourceMappings').withPathSensitivity(PathSensitivity.RELATIVE)
+
+    // The normal runtime classpath already tracks models, authoring models and
+    // test resources. Raw CTM bytes and canonical texture files are also examined.
+    // Read source inputs directly so a targeted test can exclude processResources.
+    inputs.files(fileTree('src/main/resources') {
+        include 'assets/*/optifine/ctm/**/*.properties', 'assets/*/mcpatcher/ctm/**/*.properties',
+                'assets/*/textures/**/*.png', 'assets/*/textures/**/*.png.mcmeta',
+                'resourcepacks/high_polish_glazing/assets/erydon/textures/block/*.png',
+                'resourcepacks/high_polish_glazing/pack.mcmeta'
+    }).withPropertyName('rawNativeAssets').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree('run-dev/resourcepacks') { include 'ERYDON-Collection-*-compat*-v*.zip' })
+            .withPropertyName('installedCollectionPacks').withPathSensitivity(PathSensitivity.RELATIVE)
+
+    // Explicit fixtures can be live checkouts, unpacked packs, a shader directory
+    // or a driver-backed shader test. Recheck them while selected, including when
+    // a file changes in place. Record only the selection, never external paths.
+    def fixtureVariables = [
+            'ERYDON_AXIOM_TEST_JARS', 'ERYDON_BLISS_TEST_SHADER',
+            'ERYDON_CTM32', 'ERYDON_CTM64', 'ERYDON_CU_TEST_SHADER',
+            'ERYDON_CU_TEST_SHADER_DIR', 'ERYDON_CU_TEST_SHADER_LIST',
+            'ERYDON_SWAP_DAEDALON_ROOT', 'ERYDON_SWAP_THEMELIOS_ROOT', 'ERYDON_SWAP_THEMELIOS_MODERN_ROOT',
+            'ERYDON_TILED_32X_PACK', 'ERYDON_TILED_64X_PACK', 'ERYDON_TILED_OLDER_PACK'
+    ]
+    def activeFixtures = providers.provider {
+        def environment = unitTest.environment
+        fixtureVariables.findAll { environment[it]?.toString()?.trim() }
+    }
+    inputs.property('selectedExternalFixtures', activeFixtures)
+    inputs.property('tiledStitchAtlas', providers.provider {
+        Boolean.parseBoolean(unitTest.environment['ERYDON_TILED_STITCH_ATLAS']?.toString())
+    })
+    def driverValidation = providers.provider {
+        unitTest.environment['ERYDON_CU_GL_VALIDATE']?.toString()?.toLowerCase(Locale.ROOT) in ['true', '1']
+    }
+    def injectedJvmOptions = providers.provider {
+        def environment = unitTest.environment
+        ['JDK_JAVA_OPTIONS', 'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS'].any { environment[it]?.toString()?.trim() }
+    }
+    inputs.property('shaderDriverValidation', driverValidation)
+    inputs.property('hasInjectedJvmOptions', injectedJvmOptions)
+    def needsLiveRun = { !activeFixtures.get().isEmpty() || driverValidation.get() || injectedJvmOptions.get() }
+    outputs.upToDateWhen { !needsLiveRun() }
+    outputs.doNotCacheIf('local fixtures, graphics driver or injected JVM options require a live test', needsLiveRun)
+}

@@ -20,7 +20,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.BlockView;
-import net.minecraft.world.EmptyBlockView;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -78,7 +77,8 @@ public final class CorniceAssembly {
     /** Reuse a caller's cached state; a part-render proxy can still expose its shared immutable attachment. */
     public static Contents contents(BlockView world, BlockPos pos, BlockState state) {
         if ((state.getBlock() instanceof CorniceAssemblyBlock || state.getBlock() instanceof CorniceBlock || state.getBlock() instanceof CoverBlock)
-                && !(world instanceof World) && world instanceof RenderAttachedBlockView attached) {
+                && !(world instanceof World) && !(world instanceof LoadedInteractionView)
+                && world instanceof RenderAttachedBlockView attached) {
             Object attachment = attached.getBlockEntityRenderAttachment(pos);
             if (attachment instanceof Contents snapshot) return snapshot;
             // A render snapshot may contain the carrier state before its entity
@@ -148,12 +148,13 @@ public final class CorniceAssembly {
     }
 
     public static boolean supported(BlockView world, BlockPos pos, BlockState part) {
+        world = LoadedInteractionView.of(world);
         if (part.getBlock() instanceof CorniceBlock cornice) return cornice.isSupported(part, world, pos);
         if (part.getBlock() instanceof CoverBlock) {
             Direction attach = part.get(CoverBlock.ATTACH);
             BlockPos support = pos.offset(attach);
             BlockState state = world.getBlockState(support);
-            return !isOwner(state) && state.isSideSolidFullSquare(EmptyBlockView.INSTANCE, support, attach.getOpposite());
+            return !isOwner(state) && state.isSideSolidFullSquare(world, support, attach.getOpposite());
         }
         return false;
     }

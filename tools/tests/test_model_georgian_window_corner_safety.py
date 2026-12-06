@@ -66,7 +66,7 @@ def fixed_frame_geometry(model):
             element["from"][0] = max(1.5, element["from"][0])
             element["to"][0] = min(14.5, element["to"][0])
         # The old outer leaf's top only reaches Y5.856. It is not fixed stone.
-        if max(point[2] for point in vertices) > 3.001:
+        if max(point[2] for point in vertices) > 4.001:
             continue
         result.append(corners(element))
     return result
@@ -105,6 +105,41 @@ def uncovered_stone_faces(model):
 
 
 class GeorgianWindowCornerSafetyTest(unittest.TestCase):
+    def test_fixed_jambs_fit_two_eighths_in_every_facing(self):
+        closed_and_open_jambs = {
+            "closed_lower_single": .75,
+            "closed_upper_single": .75,
+            "open_lower_single_lh": .75,
+            "open_lower_single_rh": 15.25,
+            "open_upper_single_lh": .75,
+            "open_upper_single_rh": 15.25,
+            "open_upper_single_mid": .75,
+            "open_upper_single_edge_lh": .75,
+            "open_upper_single_edge_rh": .75,
+            "open_corner_upper_single_lh": .75,
+            "open_corner_upper_single_rh": 15.25,
+        }
+        for suffix, x in closed_and_open_jambs.items():
+            model = generator.load(generator.MODELS / f"window_french_georgian_{suffix}.json")
+            jambs = [element for element in model["elements"]
+                     if all(face["texture"] == "#stone" for face in element["faces"].values())
+                     and inside((x, 10, 0), element) and inside((x, 10, 4), element)]
+            self.assertEqual(1, len(jambs), suffix)
+            vertices = corners(jambs[0])
+            for axis, planes in ((2, (0, 4)), (0, (12, 16)), (2, (12, 16)), (0, (0, 4))):
+                self.assertEqual(planes, (min(point[axis] for point in vertices), max(point[axis] for point in vertices)),
+                                 suffix)
+                vertices = [(16 - z, y, x) for x, y, z in vertices]
+
+    def test_sill_retains_its_outward_profile_while_its_bed_reaches_the_frame(self):
+        sill = generator.load(generator.MODELS / "window_french_georgian_sill.json")["elements"]
+        self.assertAlmostEqual(-2.26821686, min(point[2] for element in sill for point in corners(element)))
+        bed = sill[1]
+        self.assertEqual((0, 4.05), (bed["from"][2], bed["to"][2]))
+        for suffix in ("lh", "rh"):
+            rail = generator.load(generator.MODELS / f"window_french_georgian_sill_{suffix}.json")["elements"][0]
+            self.assertEqual((1, 15), (rail["from"][2], rail["to"][2]))
+
     def test_generated_outputs_are_current_and_bounded(self):
         outputs = generator.outputs()
         self.assertEqual(656, len(outputs))  # Eight shared shapes and 81 material bindings each.
@@ -120,7 +155,7 @@ class GeorgianWindowCornerSafetyTest(unittest.TestCase):
                                 for face in element["faces"].values()), path.name)
             # Every cropped rail end remains covered by the original solid jamb.
             for x in (.25, .75, 1.25, 2, 14, 14.75, 15.25, 15.75):
-                for y, z in itertools.product((4.86, 5.35, 5.84), (.01, 1.5, 2.99)):
+                for y, z in itertools.product((4.86, 5.35, 5.84), (.01, 1.5, 3.99)):
                     self.assertTrue(any(inside((x, y, z), solid) for solid in model["elements"]),
                                     (path.name, x, y, z))
         for suffix, (removed, _) in generator.WINGS.items():
@@ -141,7 +176,7 @@ class GeorgianWindowCornerSafetyTest(unittest.TestCase):
         self.assertEqual(1, len(post["elements"]))
         element = post["elements"][0]
         self.assertEqual([0, 0, 0], element["from"])
-        self.assertEqual([3, 16, 3], element["to"])
+        self.assertEqual([4, 16, 4], element["to"])
         self.assertEqual({"north", "east", "south", "west", "up", "down"}, set(element["faces"]))
         self.assertTrue(all(face == {"texture": "#stone"} for face in element["faces"].values()))
 

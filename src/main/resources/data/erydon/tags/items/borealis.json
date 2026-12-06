@@ -535,6 +535,26 @@
     "erydon:borealis_tiled_stairs_shallow_bottom",
     "erydon:borealis_tiled_stairs_shallow_top",
     "erydon:borealis_aged_ektabron",
-    "erydon:borealis_ektabron"
+    "erydon:borealis_ektabron",
+    "erydon:borealis_aged_column_circular_pilaster",
+    "erydon:borealis_column_circular_pilaster",
+    "erydon:borealis_aged_slope_vertical_layer",
+    "erydon:borealis_aged_tiled_slope_vertical_layer",
+    "erydon:borealis_ashlar_slope_vertical_layer",
+    "erydon:borealis_guilloche_bronze_slope_vertical_layer",
+    "erydon:borealis_guilloche_silver_slope_vertical_layer",
+    "erydon:borealis_herringbone_bronze_slope_vertical_layer",
+    "erydon:borealis_herringbone_grout_slope_vertical_layer",
+    "erydon:borealis_hewn_slope_vertical_layer",
+    "erydon:borealis_quatrefoil_bronze_slope_vertical_layer",
+    "erydon:borealis_quatrefoil_silver_slope_vertical_layer",
+    "erydon:borealis_rock_slope_vertical_layer",
+    "erydon:borealis_rosette_bronze_slope_vertical_layer",
+    "erydon:borealis_rosette_silver_slope_vertical_layer",
+    "erydon:borealis_rusticated_slope_vertical_layer",
+    "erydon:borealis_slope_vertical_layer",
+    "erydon:borealis_tiled_slope_vertical_layer",
+    "erydon:borealis_trim_bronze_slope_vertical_layer",
+    "erydon:borealis_trim_silver_slope_vertical_layer"
   ]
 }

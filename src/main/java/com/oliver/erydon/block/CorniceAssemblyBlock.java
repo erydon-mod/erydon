@@ -92,6 +92,7 @@ public final class CorniceAssemblyBlock extends Block implements BlockEntityProv
 
     @Override public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         if (world instanceof ServerWorld server && !server.getServer().isOnThread()) return VoxelShapes.empty();
+        world = LoadedInteractionView.of(world);
         List<VoxelShape> shapes = new ArrayList<>();
         for (BlockState part : CorniceAssembly.contents(world, pos).parts()) {
             shapes.add(part.getOutlineShape(world, pos, context));
@@ -101,6 +102,7 @@ public final class CorniceAssemblyBlock extends Block implements BlockEntityProv
 
     @Override public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         if (world instanceof ServerWorld server && !server.getServer().isOnThread()) return VoxelShapes.empty();
+        world = LoadedInteractionView.of(world);
         List<VoxelShape> shapes = new ArrayList<>();
         for (BlockState part : CorniceAssembly.contents(world, pos).cornices()) {
             shapes.add(part.getCollisionShape(world, pos, context));
@@ -200,8 +202,13 @@ public final class CorniceAssemblyBlock extends Block implements BlockEntityProv
         reconcile(world, pos);
     }
 
-    private static void reconcile(World world, BlockPos pos) {
-        CorniceAssembly.Contents contents = CorniceAssembly.contents(world, pos);
+    private static boolean reconcile(ServerWorld world, BlockPos pos) {
+        LoadedInteractionView view = LoadedInteractionView.tracking(world);
+        if (!(view.getBlockState(pos).getBlock() instanceof CorniceAssemblyBlock carrier)) return false;
+        if (!(view.getBlockEntity(pos) instanceof CorniceAssemblyBlockEntity entity)) {
+            return retryWhenReady(world, pos, carrier);
+        }
+        CorniceAssembly.Contents contents = entity.worldContents(entity.getCachedState());
         List<BlockState> retained = new ArrayList<>();
         List<BlockState> removed = new ArrayList<>();
         BlockState cover = contents.cover();
@@ -210,18 +217,32 @@ public final class CorniceAssemblyBlock extends Block implements BlockEntityProv
             // Multiple paid mouldings keep their independent saved attachments;
             // combining them into inferred inner corners would duplicate arms.
             BlockState resolved = contents.cornices().size() == 1
-                    ? ((CorniceBlock) part.getBlock()).resolveState(part, world, pos, part.get(CorniceBlock.FACING))
+                    ? ((CorniceBlock) part.getBlock()).resolveState(part, view, pos, part.get(CorniceBlock.FACING))
                     : part;
-            if (CorniceAssembly.supported(world, pos, resolved)) retained.add(resolved);
+            if (CorniceAssembly.supported(view, pos, resolved)) retained.add(resolved);
             else removed.add(part);
         }
-        if (cover != null && !CorniceAssembly.supported(world, pos, cover)) {
+        if (cover != null && !CorniceAssembly.supported(view, pos, cover)) {
             removed.add(cover);
             cover = null;
         }
         CorniceAssembly.Contents remaining = new CorniceAssembly.Contents(retained, cover);
-        boolean ordinary = remaining.size() == 1 && (remaining.cover() != null || !world.getFluidState(pos).isOf(Fluids.WATER));
-        if (remaining.isEmpty() || ordinary || !remaining.equals(contents)) {
+        boolean ordinary = remaining.size() == 1 && (remaining.cover() != null || !view.getFluidState(pos).isOf(Fluids.WATER));
+        boolean change = remaining.isEmpty() || ordinary || !remaining.equals(contents);
+        // A support's own side-solid test can itself read additional blocks.
+        // Only a mutation or an explicit reciprocal redraw needs the full write perimeter.
+        if (!view.incomplete()) {
+            for (int x = (pos.getX() - 5) >> 4; x <= (pos.getX() + 5) >> 4; x++) {
+                for (int z = (pos.getZ() - 5) >> 4; z <= (pos.getZ() + 5) >> 4; z++) {
+                    if (!view.ready(x, z)) break;
+                }
+                if (view.incomplete()) break;
+            }
+        }
+        if (view.incomplete()) {
+            return retryWhenReady(world, pos, carrier);
+        }
+        if (change) {
             if (CorniceAssembly.replace(world, pos, remaining)) {
                 for (BlockState part : removed) dropStack(world, pos, new ItemStack(part.getBlock()));
             }
@@ -230,32 +251,30 @@ public final class CorniceAssemblyBlock extends Block implements BlockEntityProv
             CorniceAssembly.refreshCover(world, pos, contents.cover());
             CorniceAssembly.redraw(world, pos);
         }
+        return true;
+    }
+
+    private static boolean retryWhenReady(ServerWorld world, BlockPos pos, CorniceAssemblyBlock carrier) {
+        // Minecraft coalesces this with other ticks for the same carrier and saves it with its chunk.
+        // Spread a large connected run across two seconds, with at most one recovery attempt per five seconds.
+        world.scheduleBlockTick(pos, carrier, 100 + Math.floorMod(pos.hashCode(), 40));
+        return false;
     }
 
     @Override public ClusterRecalcResult recalcCluster(World world, BlockPos seed) {
-        if (world.isClient || world.getBlockState(seed).getBlock() != this) return ClusterRecalcResult.none();
+        if (!(world instanceof ServerWorld server) || !server.getServer().isOnThread()) return ClusterRecalcResult.none();
         Set<BlockPos> affected = Set.of(seed.toImmutable());
+        var ready = LoadedInteractionView.tracking(server);
+        BlockState owner = ready.getBlockState(seed);
+        if (ready.incomplete()) return new ClusterRecalcResult(affected, RecalcStatus.UNLOADED_EDGE);
+        if (owner.getBlock() != this) return ClusterRecalcResult.none();
         if (!ClusterRecalcSafety.claim(seed)) {
             ClusterRecalcResult unsafe = ClusterRecalcSafety.unsafeResult(affected);
             return unsafe == null ? ClusterRecalcResult.none() : unsafe;
         }
         ClusterRecalcResult unsafe = ClusterRecalcSafety.unsafeResult(affected);
         if (unsafe != null) return unsafe;
-        // The cell is the only assembly member. Its bounded redraw/reciprocity
-        // dependencies must also be loaded before any paid part is changed.
-        if (world instanceof ServerWorld server) {
-            // Cover topology can update one neighbouring carrier, whose
-            // reciprocal redraw reaches four more cells. The shared guard
-            // prevents that neighbour from starting another cover cascade.
-            for (int x = Math.floorDiv(seed.getX() - 5, 16); x <= Math.floorDiv(seed.getX() + 5, 16); x++) {
-                for (int z = Math.floorDiv(seed.getZ() - 5, 16); z <= Math.floorDiv(seed.getZ() + 5, 16); z++) {
-                    if (!server.isChunkLoaded(new BlockPos(x << 4, seed.getY(), z << 4))) {
-                        return new ClusterRecalcResult(affected, RecalcStatus.UNLOADED_EDGE);
-                    }
-                }
-            }
-        }
-        reconcile(world, seed);
+        if (!reconcile(server, seed)) return new ClusterRecalcResult(affected, RecalcStatus.UNLOADED_EDGE);
         CorniceBlock.refreshAroundAssembly(world, seed);
         return new ClusterRecalcResult(affected, true);
     }

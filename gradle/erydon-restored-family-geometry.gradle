@@ -6,6 +6,17 @@ import java.security.MessageDigest
 tasks.register('auditErydonRestoredFamilyGeometry') {
     group = 'verification'
     description = 'Checks representative restored ERYDON custom-model families against compact legacy multipart fixtures.'
+    // A component can inherit a model from any namespace; include its whole parent search space.
+    inputs.files(fileTree('src/main/resources/assets') {
+        include '*/models/**/*.json', 'erydon/blockstates/*.json'
+    }).withPropertyName('currentModels').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree('src/test/resources/restored-family-geometry/legacy-assets'))
+            .withPropertyName('legacyModels').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree('src/main/resources') { include '**/*.properties' })
+            .withPropertyName('nativeRules').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree('run-dev/resourcepacks') { include '**/*.properties' })
+            .withPropertyName('localRules').withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(layout.buildDirectory.file('reports/erydon-restored-family-geometry.json'))
 
     doLast {
         def projectRoot = project.projectDir

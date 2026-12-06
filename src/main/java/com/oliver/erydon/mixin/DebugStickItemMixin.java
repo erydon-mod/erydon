@@ -88,6 +88,13 @@ public abstract class DebugStickItemMixin {
         return property != null && erydon$isHidden(state.getBlock(), property) ? null : property;
     }
 
+    @org.spongepowered.asm.mixin.injection.ModifyArg(method = "use", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/WorldAccess;setBlockState(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;I)Z"), index = 2)
+    private int erydon$pilasterUpdateFlags(BlockPos pos, BlockState edited, int flags) {
+        return edited.getBlock() instanceof com.oliver.erydon.block.CircularPilasterBlock
+                ? (flags & ~Block.FORCE_STATE) | Block.NOTIFY_ALL : flags;
+    }
+
     private static boolean erydon$isHidden(Block block, Property<?> property) {
         if (block instanceof EktabronBlock) return true;
         if (block instanceof CeilingBlock) return property == CeilingBlock.UNUSED;

@@ -24,6 +24,7 @@ public final class ItemOrderingLaunchChecks implements PreLaunchEntrypoint {
             SharedConstants.createGameVersion();
             Bootstrap.initialize();
             com.oliver.erydon.ModBlocks.registerModBlocks();
+            checkCircularPilasters();
             com.oliver.erydon.client.StoneFinishLabelsLaunchChecks.run();
             run();
             com.oliver.erydon.compat.rei.ReiRegistrationLaunchChecks.run();
@@ -32,6 +33,49 @@ public final class ItemOrderingLaunchChecks implements PreLaunchEntrypoint {
         } catch (Throwable failure) {
             failure.printStackTrace();
             System.exit(1);
+        }
+    }
+
+    private static void checkCircularPilasters() throws java.io.IOException {
+        String suffix = "_column_circular_pilaster";
+        var expected = new java.util.TreeSet<String>();
+        for (var id : Registries.BLOCK.getIds()) {
+            if (id.getNamespace().equals("erydon") && id.getPath().endsWith("_column_circular")) {
+                expected.add(id.getPath() + "_pilaster");
+            }
+        }
+        require(expected.size() == 54, "Circular column source registry changed");
+        for (var ids : List.of(Registries.BLOCK.getIds(), Registries.ITEM.getIds())) {
+            var found = new java.util.TreeSet<String>();
+            for (var id : ids) if (id.getNamespace().equals("erydon") && id.getPath().contains(suffix)) {
+                found.add(id.getPath());
+            }
+            require(found.equals(expected), "Pilaster registry mismatch: " + found);
+        }
+        for (var path : expected) {
+            var id = new net.minecraft.util.Identifier("erydon", path);
+            var item = Registries.ITEM.get(id);
+            var block = Registries.BLOCK.get(id);
+            require(item instanceof net.minecraft.item.BlockItem bi && bi.getBlock() == block
+                    && block.asItem() == item, "Wrong drop/item: " + id);
+            var key = ErydonItemOrdering.sortKey(item);
+            require(key.shapeName().equals("column_circular_pilaster") && key.shapeOrder() == 91
+                    && key.ageOrder() == (path.contains("_aged_") ? 1 : 0), "Wrong sort key: " + id);
+            require(ErydonBlockCategories.isArchitecture(path) && ErydonBlockCategories.isColumn(path)
+                    && !ErydonBlockCategories.isFullBlock(path)
+                    && ErydonBlockCategories.searchTerms(path).containsAll(
+                        List.of("half-round column", "attached column", "engaged column")), "Catalogue: " + id);
+        }
+        for (String lang : List.of("en_us", "de_de", "es_es", "fr_fr", "ja_jp")) {
+            try (var in = ItemOrderingLaunchChecks.class.getResourceAsStream("/assets/erydon/lang/" + lang + ".json")) {
+                require(in != null, lang);
+                var reader = new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8);
+                var found = new java.util.TreeSet<String>();
+                for (String k : com.google.gson.JsonParser.parseReader(reader).getAsJsonObject().keySet()) {
+                    if (k.startsWith("block.erydon.") && k.contains(suffix)) found.add(k.substring("block.erydon.".length()));
+                }
+                require(found.equals(expected), "Registered pilasters vs " + lang);
+            }
         }
     }
 

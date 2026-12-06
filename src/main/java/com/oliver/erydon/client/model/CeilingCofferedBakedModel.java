@@ -2,6 +2,7 @@ package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.Erydon;
 import com.oliver.erydon.block.CeilingBlock;
+import com.oliver.erydon.block.CofferedCeilingStyle;
 import com.oliver.erydon.migration.ErydonIdMigration;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
@@ -71,7 +72,7 @@ public final class CeilingCofferedBakedModel implements BakedModel, FabricBakedM
             return;
         }
 
-        Style style = styleForBlockPath(blockId.getPath());
+        CofferedCeilingStyle style = CofferedCeilingStyle.fromBlockPath(blockId.getPath());
         if (style == null) {
             context.fallbackConsumer().accept(wrapped);
             return;
@@ -134,7 +135,7 @@ public final class CeilingCofferedBakedModel implements BakedModel, FabricBakedM
 
     public static List<Identifier> modelIdsForBlock(String blockPath) {
         List<Identifier> ids = new ArrayList<>();
-        Style style = styleForBlockPath(blockPath);
+        CofferedCeilingStyle style = CofferedCeilingStyle.fromBlockPath(blockPath);
         if (style == null) {
             return ids;
         }
@@ -157,57 +158,33 @@ public final class CeilingCofferedBakedModel implements BakedModel, FabricBakedM
 
     public static Identifier panelModelId(String blockPath, String finish) {
         String resourcePath = ErydonIdMigration.legacyResourcePath(blockPath);
-        Style style = styleForBlockPath(resourcePath);
-        return new Identifier(Erydon.MOD_ID, MODEL_ROOT + style.path + "/" + resourcePath + "_" + finish);
+        CofferedCeilingStyle style = CofferedCeilingStyle.fromBlockPath(resourcePath);
+        return new Identifier(Erydon.MOD_ID, MODEL_ROOT + style.path() + "/" + resourcePath + "_" + finish);
     }
 
     private static Identifier stemModelId(String blockPath, String finish, boolean outer) {
         String resourcePath = ErydonIdMigration.legacyResourcePath(blockPath);
-        Style style = styleForBlockPath(resourcePath);
+        CofferedCeilingStyle style = CofferedCeilingStyle.fromBlockPath(resourcePath);
         String genericPath = genericCeilingPath(resourcePath);
         return new Identifier(Erydon.MOD_ID,
-                MODEL_ROOT + style.path + "/" + genericPath + "_" + finish + (outer ? "_stem_outer" : "_stem"));
+                MODEL_ROOT + style.path() + "/" + genericPath + "_" + finish + (outer ? "_stem_outer" : "_stem"));
     }
 
     private static Identifier corniceModelId(String blockPath, boolean outer) {
         String resourcePath = ErydonIdMigration.legacyResourcePath(blockPath);
-        Style style = styleForBlockPath(resourcePath);
-        String prefix = materialPrefix(resourcePath);
+        CofferedCeilingStyle style = CofferedCeilingStyle.fromBlockPath(resourcePath);
+        String prefix = CofferedCeilingStyle.materialPrefix(resourcePath);
         if (style == null || prefix.isEmpty()) {
             return null;
         }
 
         return new Identifier(Erydon.MOD_ID,
-                CORNICE_ROOT + style.path + "/" + prefix + "_cornice_" + style.path + "_" + style.corniceSuffix(outer));
-    }
-
-    private static Style styleForBlockPath(String blockPath) {
-        blockPath = ErydonIdMigration.legacyResourcePath(blockPath);
-        if (blockPath.contains("ceiling_coffered_georgian_")) {
-            return Style.GEORGIAN;
-        }
-        if (blockPath.contains("ceiling_coffered_guilloche_")) {
-            return Style.GUILLOCHE;
-        }
-        if (blockPath.contains("ceiling_coffered_modern_")) {
-            return Style.MODERN;
-        }
-        return null;
+                CORNICE_ROOT + style.path() + "/" + prefix + "_cornice_" + style.path() + "_" + style.corniceSuffix(outer));
     }
 
     private static String genericCeilingPath(String blockPath) {
         int index = blockPath.indexOf("ceiling_coffered_");
         return index >= 0 ? blockPath.substring(index) : blockPath;
-    }
-
-    private static String materialPrefix(String blockPath) {
-        int index = blockPath.indexOf("ceiling_coffered_");
-        if (index <= 0) {
-            return "";
-        }
-
-        String prefix = blockPath.substring(0, index);
-        return prefix.endsWith("_") ? prefix.substring(0, prefix.length() - 1) : prefix;
     }
 
     private static void emitTransformed(RenderContext context, BakedModel model, int degrees) {
@@ -222,30 +199,6 @@ public final class CeilingCofferedBakedModel implements BakedModel, FabricBakedM
             SharedGeometryChildModel.emit(context, model);
         } finally {
             context.popTransform();
-        }
-    }
-
-    private enum Style {
-        GEORGIAN("georgian", "outer_corner", 0),
-        GUILLOCHE("guilloche", "outer_corner", 0),
-        MODERN("modern", "outer", 90);
-
-        private final String path;
-        private final String outerSuffix;
-        private final int outerRotationOffset;
-
-        Style(String path, String outerSuffix, int outerRotationOffset) {
-            this.path = path;
-            this.outerSuffix = outerSuffix;
-            this.outerRotationOffset = outerRotationOffset;
-        }
-
-        private String corniceSuffix(boolean outer) {
-            return outer ? outerSuffix : "straight";
-        }
-
-        private int outerCornerRotation(int baseRotation) {
-            return Math.floorMod(baseRotation + outerRotationOffset, 360);
         }
     }
 
@@ -340,7 +293,7 @@ public final class CeilingCofferedBakedModel implements BakedModel, FabricBakedM
             return wrapped.getQuads(state, face, random);
         }
 
-        Style style = styleForBlockPath(blockId.getPath());
+        CofferedCeilingStyle style = CofferedCeilingStyle.fromBlockPath(blockId.getPath());
         if (style == null) {
             return wrapped.getQuads(state, face, random);
         }

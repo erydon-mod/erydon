@@ -401,6 +401,26 @@
     "erydon:porphyros_tiled_stairs_shallow_bottom",
     "erydon:porphyros_tiled_stairs_shallow_top",
     "erydon:porphyros_aged_ektabron",
-    "erydon:porphyros_ektabron"
+    "erydon:porphyros_ektabron",
+    "erydon:porphyros_aged_column_circular_pilaster",
+    "erydon:porphyros_column_circular_pilaster",
+    "erydon:porphyros_aged_slope_vertical_layer",
+    "erydon:porphyros_aged_tiled_slope_vertical_layer",
+    "erydon:porphyros_ashlar_slope_vertical_layer",
+    "erydon:porphyros_guilloche_bronze_slope_vertical_layer",
+    "erydon:porphyros_guilloche_silver_slope_vertical_layer",
+    "erydon:porphyros_herringbone_bronze_slope_vertical_layer",
+    "erydon:porphyros_herringbone_grout_slope_vertical_layer",
+    "erydon:porphyros_hewn_slope_vertical_layer",
+    "erydon:porphyros_quatrefoil_bronze_slope_vertical_layer",
+    "erydon:porphyros_quatrefoil_silver_slope_vertical_layer",
+    "erydon:porphyros_rock_slope_vertical_layer",
+    "erydon:porphyros_rosette_bronze_slope_vertical_layer",
+    "erydon:porphyros_rosette_silver_slope_vertical_layer",
+    "erydon:porphyros_rusticated_slope_vertical_layer",
+    "erydon:porphyros_slope_vertical_layer",
+    "erydon:porphyros_tiled_slope_vertical_layer",
+    "erydon:porphyros_trim_bronze_slope_vertical_layer",
+    "erydon:porphyros_trim_silver_slope_vertical_layer"
   ]
 }

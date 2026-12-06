@@ -58,6 +58,10 @@ public final class ErydonSlopeModelClassifier {
         return familyForId(id) != Family.NONE;
     }
 
+    static boolean isVerticalLayerPath(String path) {
+        return path.endsWith("_slope_vertical_layer") || path.endsWith("_slope_vertical_layer_aged");
+    }
+
     public static boolean isOldSteppedSlopeModelPath(String path) {
         return path != null && path.startsWith("block/slope/");
     }

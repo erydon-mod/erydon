@@ -10,6 +10,7 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
@@ -70,19 +71,43 @@ class InlaySubstrateProjectionTest {
                         "test", properties, blocks));
             }
         }
-        int overlays = 0;
+        var rulesByBlock = new HashMap<Identifier, List<SynapheiaManifest.Rule>>();
+        var rulesByResource = new HashMap<Identifier, SynapheiaManifest.Rule>();
+        for (var rule : rules) {
+            rulesByResource.put(rule.resourceId(), rule);
+            for (var block : rule.blocks()) {
+                rulesByBlock.computeIfAbsent(block, ignored -> new ArrayList<>()).add(rule);
+            }
+        }
+        var connectionPeers = SynapheiaService.verticalLayerOverlayConnections(rulesByBlock);
+        int sharedOverlays = 0;
+        int verticalLayerOverlays = 0;
         for (var overlay : rules) {
             if (overlay.method() != SynapheiaManifest.Method.OVERLAY_CTM) continue;
-            overlays++;
+            String path = overlay.resourceId().getPath();
+            if (path.contains("/z_slope_vertical_layer_")) {
+                verticalLayerOverlays++;
+                Identifier existingId = new Identifier(overlay.resourceId().getNamespace(),
+                        path.replace("/z_slope_vertical_layer_", "/"));
+                var existing = rulesByResource.get(existingId);
+                assertNotNull(existing, "Missing original overlay for " + path);
+                assertTrue(connectionPeers.getOrDefault(overlay, Set.of()).containsAll(existing.blocks()),
+                        "Layer rule layout no longer connects to " + existingId);
+                assertTrue(connectionPeers.getOrDefault(existing, Set.of()).containsAll(overlay.blocks()),
+                        "Original rule layout no longer connects to " + path);
+            } else {
+                sharedOverlays++;
+            }
             assertEquals(SynapheiaManifest.OverlayShape.SOURCE, overlay.overlayShape());
             for (var block : overlay.blocks()) {
-                var plan = SynapheiaBlockPlan.compile(block, rules.stream().filter(r -> r.blocks().contains(block)).toList());
+                var plan = SynapheiaBlockPlan.compile(block, rulesByBlock.get(block));
                 for (var face : overlay.faces()) for (var source : overlay.matchTiles()) {
                     assertNotNull(plan.repeatRule(face, source), block + " " + face + " " + source);
                 }
             }
         }
-        assertEquals(192, overlays, "Audit all current shared inlay overlay rules");
+        assertEquals(192, sharedOverlays, "Audit the existing shared inlay overlay rules");
+        assertEquals(192, verticalLayerOverlays, "Audit the matching Vertical Diagonal Layer overlay rules");
     }
 
     @Test void flatPartialSlopedAndGhostTriangleCoordinatesShareTheBaseProjectionOnEveryFace() {

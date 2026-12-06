@@ -96,10 +96,10 @@ class ComplementaryUnboundDev5SourceTransformerTest {
                 .anyMatch(line -> line.stripLeading().startsWith("#")));
         assertFalse(result.fragmentText().lines()
                 .anyMatch(line -> line.stripLeading().startsWith("#")));
-        assertTrue(result.vertexText().contains("texture2DLod("));
+        assertTrue(result.vertexText().contains("texelFetch(erydonCtmPomLookup,"));
         assertFalse(result.vertexText().contains("int erydonPomFragmentRecord = -2;"));
         assertTrue(result.fragmentText().contains("int erydonPomFragmentRecord = -2;"));
-        assertFalse(result.fragmentText().contains("texture2DLod("));
+        assertTrue(result.fragmentText().contains("texelFetch(erydonCtmPomLookup,"));
     }
 
     @Test

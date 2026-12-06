@@ -1,6 +1,8 @@
 package com.oliver.erydon.block;
 
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import org.junit.jupiter.api.Test;
@@ -167,6 +169,43 @@ class GeorgianWallInteractionShapesTest {
             }
         }
     }
+
+    @Test
+    void flatRailAperturesCapsPiersAndDiagonalArmsFollowTheMultipartSelection() {
+        for (int turn = 0; turn < 4; turn++) {
+            int bit = 1 << turn;
+            VoxelShape side = GeorgianWallFlatShapes.get(false, false, bit, 0);
+            assertFalse(ray(side, turn, -2, 8, 4, 18, 8, 4), "open gap between upright balusters");
+            assertTrue(ray(side, turn, -2, 14.75, 4, 18, 14.75, 4), "thin handrail above the old box");
+            assertTrue(ray(side, turn, -2, .75, 4, 18, .75, 4), "bottom rail");
+            assertTrue(ray(side, turn, -2, 8, 8, 18, 8, 8), "centre baluster");
+            VoxelShape diagonal = GeorgianWallFlatShapes.get(false, false, 0, bit);
+            assertFalse(ray(diagonal, turn, 7, 8, -1, 17, 8, 9), "diagonal open gap");
+            assertTrue(ray(diagonal, turn, 7, 14.75, -1, 17, 14.75, 9), "diagonal handrail");
+            VoxelShape joined = GeorgianWallFlatShapes.get(false, true, bit, bit);
+            assertTrue(ray(joined, turn, 7, 14.75, -1, 17, 14.75, 9));
+            assertTrue(ray(joined, turn, -2, 8, 8, 18, 8, 8));
+            VoxelShape pier = GeorgianWallFlatShapes.get(true, false, bit, 0);
+            assertTrue(ray(pier, turn, -2, 8, 8, 18, 8, 8), "pier shaft");
+            assertFalse(ray(pier, turn, 2.25, 8, -2, 2.25, 8, 18), "air outside the fluted shaft");
+            assertSame(pier, GeorgianWallFlatShapes.get(true, false, bit, 0));
+        }
+    }
+
+    private static boolean ray(VoxelShape shape, int quarter, double x0, double y0, double z0,
+                               double x1, double y1, double z1) {
+        return shape.raycast(turn(quarter, x0, y0, z0), turn(quarter, x1, y1, z1), BlockPos.ORIGIN) != null;
+    }
+
+    private static Vec3d turn(int quarter, double x, double y, double z) {
+        for (int i = 0; i < quarter; i++) {
+            double next = 16 - z;
+            z = x;
+            x = next;
+        }
+        return new Vec3d(x / 16, y / 16, z / 16);
+    }
+
 
     private static boolean borderPostAt(VoxelShape shape, Direction direction, int grade) {
         double x = 0.5 + 0.47 * direction.getOffsetX();

@@ -17,16 +17,16 @@ class ErydonCuPomShaderBridgeTest {
         assertFalse(fragment.lines().anyMatch(line -> line.stripLeading().startsWith("#")));
 
         assertTrue(vertex.contains("uniform sampler2D erydonCtmPomLookup;"));
-        assertTrue(vertex.contains("ERYDON_CTM_POM_LUT_SIZE = vec2(1024.0, 1057.0)"));
-        assertTrue(vertex.contains("ERYDON_CTM_POM_OCCUPANCY_START = 1024.0"));
+        assertTrue(vertex.contains("textureSize(erydonCtmPomLookup, 0)"));
+        assertTrue(vertex.contains("ERYDON_CTM_POM_PAGE_SIDE = 1024"));
         assertTrue(vertex.contains("ERYDON_CTM_POM_RECORD_START = 1049600.0"));
         assertTrue(vertex.contains("abs(magic.w - 4.0)"));
-        assertTrue(vertex.contains("texture2DLod("));
+        assertTrue(vertex.contains("texelFetch(erydonCtmPomLookup,"));
         assertTrue(vertex.contains("void erydonCtmPomApplyExactBounds("));
         assertFalse(vertex.contains("int erydonPomFragmentRecord = -2;"));
 
         assertTrue(fragment.contains("uniform sampler2D erydonCtmPomLookup;"));
-        assertTrue(fragment.contains("texture2D("));
+        assertTrue(fragment.contains("texelFetch(erydonCtmPomLookup,"));
         assertFalse(fragment.contains("texture2DLod("));
         assertFalse(fragment.contains("void erydonCtmPomApplyExactBounds("));
         assertTrue(fragment.contains("vec2 ordinaryUv"));

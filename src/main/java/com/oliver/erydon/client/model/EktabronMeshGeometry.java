@@ -1,6 +1,10 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.block.EktabronLayout;
+import com.oliver.erydon.block.EktabronProfile;
+import com.oliver.erydon.block.EktabronProfile.Contour;
+import com.oliver.erydon.block.EktabronProfile.Point;
+import static com.oliver.erydon.block.EktabronProfile.LIP_HEIGHT;
 import com.oliver.erydon.client.pom.ColumnMeshNormalTransport;
 import net.fabricmc.fabric.api.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
@@ -17,15 +21,10 @@ import java.util.List;
 
 /** Material-independent, cell-owned carved geometry, prepared once per resource reload. */
 final class EktabronMeshGeometry {
-    static final double LIP_HEIGHT = 2.0 / 16;
-    static final double BODY_SETBACK = 1.0 / 16;
-    static final double GROOVE_DEPTH = 1.0 / 32;
     private static final double EPSILON = 1.e-10;
     private static final double AREA_EPSILON = 1.e-22;
     private static final double SMOOTH_DOT = Math.cos(Math.toRadians(40));
     static final int ROLE_COUNT = 4;
-    // Six circular-arc facets inside a scoop, with narrow uncut lands either side.
-    private static final double[] SCOOP_PHASES = {0, .1, .15358983848622454, .3, .5, .7, .8464101615137755, .9};
     private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
 
     enum Role {
@@ -56,15 +55,12 @@ final class EktabronMeshGeometry {
     }
     record Cell(Mesh shell, Mesh[] cuts) { }
     record Prepared(Cell[] cells) { Cell cell(int part, Role role) { return cells[key(part, role)]; } }
-    private record Point(double x, double z) { }
-    private record Contour(List<Point> outer, List<Point> body) { }
-
     private final Faces[] faces = new Faces[EktabronLayout.PART_COUNT * ROLE_COUNT];
     private volatile Prepared prepared;
 
     EktabronMeshGeometry() {
         for (int diameter = 1; diameter <= 8; diameter++) {
-            Contour contour = contour(diameter);
+            Contour contour = EktabronProfile.contour(diameter);
             for (EktabronLayout.Part part : EktabronLayout.parts(diameter)) {
                 int index = EktabronLayout.partIndex(diameter, part.x(), part.z());
                 for (Role role : Role.values()) faces[key(index, role)] = build(part, role, contour);
@@ -137,48 +133,27 @@ final class EktabronMeshGeometry {
         return builder.build();
     }
 
-    private static Contour contour(int diameter) {
-        int grooves = Math.max(12, (int) Math.round(Math.PI * diameter) * 4);
-        double radius = diameter / 2.0;
-        List<Point> outer = new ArrayList<>(grooves * SCOOP_PHASES.length);
-        List<Point> body = new ArrayList<>(grooves * SCOOP_PHASES.length);
-        for (int groove = 0; groove < grooves; groove++) for (double phase : SCOOP_PHASES) {
-            // Cardinal axes land in scoop centres. The half-pitch offset also
-            // retains real body lands inside D6's very small diagonal cells.
-            double angle = Math.PI * 2 * (groove + phase - .5) / grooves;
-            double scoop = 0;
-            if (phase >= .1 && phase <= .9) {
-                double t = (phase - .5) / .4;
-                scoop = GROOVE_DEPTH * Math.sqrt(Math.max(0, 1 - t * t));
-            }
-            outer.add(new Point(.5 + radius * Math.cos(angle), .5 + radius * Math.sin(angle)));
-            double bodyRadius = radius - BODY_SETBACK - scoop;
-            body.add(new Point(.5 + bodyRadius * Math.cos(angle), .5 + bodyRadius * Math.sin(angle)));
-        }
-        return new Contour(List.copyOf(outer), List.copyOf(body));
-    }
-
     private static Faces build(EktabronLayout.Part part, Role role, Contour contour) {
         List<Face> shell = new ArrayList<>();
         double bottom = role.bottom ? LIP_HEIGHT : 0;
         double top = role.top ? 1 - LIP_HEIGHT : 1;
-        vertical(shell, contour.body, bottom, top, part, true);
+        vertical(shell, contour.body(), bottom, top, part, true);
         if (role.bottom) {
-            vertical(shell, contour.outer, 0, LIP_HEIGHT, part, true);
-            ledge(shell, contour.outer, contour.body, LIP_HEIGHT, part, true);
-            cap(shell, contour.outer, 0, part, false);
+            vertical(shell, contour.outer(), 0, LIP_HEIGHT, part, true);
+            ledge(shell, contour.outer(), contour.body(), LIP_HEIGHT, part, true);
+            cap(shell, contour.outer(), 0, part, false);
         }
         if (role.top) {
-            vertical(shell, contour.outer, 1 - LIP_HEIGHT, 1, part, true);
-            ledge(shell, contour.body, contour.outer, 1 - LIP_HEIGHT, part, false);
-            cap(shell, contour.outer, 1, part, true);
+            vertical(shell, contour.outer(), 1 - LIP_HEIGHT, 1, part, true);
+            ledge(shell, contour.body(), contour.outer(), 1 - LIP_HEIGHT, part, false);
+            cap(shell, contour.outer(), 1, part, true);
         }
         List<List<Face>> cuts = new ArrayList<>(4);
         for (Direction face : HORIZONTAL) {
             List<Face> cut = new ArrayList<>();
-            cut(cut, contour.body, bottom, top, part, face);
-            if (role.bottom) cut(cut, contour.outer, 0, LIP_HEIGHT, part, face);
-            if (role.top) cut(cut, contour.outer, 1 - LIP_HEIGHT, 1, part, face);
+            cut(cut, contour.body(), bottom, top, part, face);
+            if (role.bottom) cut(cut, contour.outer(), 0, LIP_HEIGHT, part, face);
+            if (role.top) cut(cut, contour.outer(), 1 - LIP_HEIGHT, 1, part, face);
             cuts.add(cut);
         }
         return new Faces(shell, cuts);
@@ -190,13 +165,13 @@ final class EktabronMeshGeometry {
         double[][] normals = new double[count][];
         for (int i = 0; i < count; i++) {
             Point a = contour.get(i), b = contour.get((i + 1) % count);
-            normals[i] = unit(b.z - a.z, 0, a.x - b.x);
+            normals[i] = unit(b.z() - a.z(), 0, a.x() - b.x());
         }
         for (int i = 0; i < count; i++) {
             int next = (i + 1) % count;
             Point a = contour.get(i), b = contour.get(next);
-            if (Math.max(a.x, b.x) < part.x() - EPSILON || Math.min(a.x, b.x) > part.x() + 1 + EPSILON
-                    || Math.max(a.z, b.z) < part.z() - EPSILON || Math.min(a.z, b.z) > part.z() + 1 + EPSILON) continue;
+            if (Math.max(a.x(), b.x()) < part.x() - EPSILON || Math.min(a.x(), b.x()) > part.x() + 1 + EPSILON
+                    || Math.max(a.z(), b.z()) < part.z() - EPSILON || Math.min(a.z(), b.z()) > part.z() + 1 + EPSILON) continue;
             double[] n0 = smooth ? smooth(normals[(i + count - 1) % count], normals[i]) : normals[i];
             double[] n1 = smooth ? smooth(normals[next], normals[i]) : normals[i];
             List<Vertex> vertices = List.of(vertex(a, y0, n0), vertex(a, y1, n0),
@@ -243,11 +218,11 @@ final class EktabronMeshGeometry {
         List<Double> intersections = new ArrayList<>();
         for (int i = 0; i < contour.size(); i++) {
             Point a = contour.get(i), b = contour.get((i + 1) % contour.size());
-            double av = xPlane ? a.x : a.z, bv = xPlane ? b.x : b.z;
+            double av = xPlane ? a.x() : a.z(), bv = xPlane ? b.x() : b.z();
             // Half-open edge membership handles exact vertices without duplicate crossings.
             if ((av <= plane && bv > plane) || (bv <= plane && av > plane)) {
                 double t = (plane - av) / (bv - av);
-                intersections.add((xPlane ? a.z : a.x) + t * ((xPlane ? b.z : b.x) - (xPlane ? a.z : a.x)));
+                intersections.add((xPlane ? a.z() : a.x()) + t * ((xPlane ? b.z() : b.x()) - (xPlane ? a.z() : a.x())));
             }
         }
         intersections.sort(Comparator.naturalOrder());
@@ -266,7 +241,7 @@ final class EktabronMeshGeometry {
     }
 
     private static Vertex vertex(Point point, double y, double[] normal) {
-        return new Vertex(point.x, y, point.z, normal[0], normal[1], normal[2]);
+        return new Vertex(point.x(), y, point.z(), normal[0], normal[1], normal[2]);
     }
 
     private static void addClipped(List<Face> output, List<Vertex> vertices, EktabronLayout.Part part,

@@ -629,6 +629,10 @@ final class SynapheiaPrototypeTest {
         int ruleConnectedOverlays = 0;
         int cutoutOverlays = 0;
         int cutoutMippedOverlays = 0;
+        int verticalLayerRepeats = 0;
+        int verticalLayerStaggeredRepeats = 0;
+        int verticalLayerCutoutOverlays = 0;
+        int verticalLayerCutoutMippedOverlays = 0;
         Set<Identifier> georgianArches = new java.util.HashSet<>();
         Set<Identifier> grandCopings = new java.util.HashSet<>();
         try (var paths = Files.walk(namespaceRoot.resolve("optifine/ctm"))) {
@@ -644,6 +648,31 @@ final class SynapheiaPrototypeTest {
                 String relative = namespaceRoot.relativize(path).toString().replace('\\', '/');
                 SynapheiaManifest.Rule rule = SynapheiaManifest.parseRule(
                         new Identifier("minecraft", relative), "production-test", properties, blocks);
+                if (relative.contains("/z_slope_vertical_layer_")) {
+                    assertTrue(blocks.stream().allMatch(block ->
+                            ErydonSlopeModelClassifier.isVerticalLayerPath(block.getPath())), relative);
+                    if (rule.method() == SynapheiaManifest.Method.REPEAT) {
+                        assertEquals(36, rule.tiles().size(), relative);
+                        if (rule.repeatSelection() == SynapheiaRepeatSelection.STAGGERED_RANDOM) {
+                            verticalLayerStaggeredRepeats++;
+                            assertTrue(blocks.stream().allMatch(block -> block.getPath().contains("_tiled_")), relative);
+                        } else {
+                            verticalLayerRepeats++;
+                        }
+                    } else {
+                        assertEquals(1, rule.blocks().size(), relative);
+                        assertEquals(47, rule.tiles().size(), relative);
+                        assertEquals(SynapheiaManifest.OverlayShape.SOURCE, rule.overlayShape(), relative);
+                        assertEquals(SynapheiaManifest.OverlayConnection.RULE, rule.overlayConnection(), relative);
+                        if (rule.overlayLayer() == SynapheiaManifest.OverlayLayer.CUTOUT) {
+                            verticalLayerCutoutOverlays++;
+                        } else {
+                            assertEquals(SynapheiaManifest.OverlayLayer.CUTOUT_MIPPED, rule.overlayLayer(), relative);
+                            verticalLayerCutoutMippedOverlays++;
+                        }
+                    }
+                    continue;
+                }
                 if (relative.startsWith("optifine/ctm/arch_georgian/")) {
                     assertEquals(SynapheiaManifest.Method.REPEAT, rule.method(), relative);
                     assertEquals(1, blocks.size(), relative);
@@ -689,13 +718,17 @@ final class SynapheiaPrototypeTest {
         }
         assertEquals(27 * 6, georgianArches.size(), "Every Georgian material and finish needs its own native rule");
         assertEquals(27 * 5, grandCopings.size(), "Every Grand Coping material and finish needs its own native rule");
-        assertEquals(1322 + 27 * 6 + 27 * 5 + 268 + 54, repeatRules); // Includes the isolated Ektabron rules for every stone and Aged finish.
+        assertEquals(1322 + 27 * 6 + 27 * 5 + 268 + 54 + 27 * 2, repeatRules); // Includes isolated Ektabron rules and one rule per fresh or aged circular pilaster.
         assertEquals(27 * 2 * 2, staggeredRepeatRules); // Tiled materials and their dedicated layer/slice/post contracts.
         assertEquals(192, overlayRules);
         assertEquals(192, sourceOverlayRules);
         assertEquals(192, ruleConnectedOverlays);
         assertEquals(96, cutoutOverlays);
         assertEquals(96, cutoutMippedOverlays);
+        assertEquals(264, verticalLayerRepeats);
+        assertEquals(54, verticalLayerStaggeredRepeats);
+        assertEquals(96, verticalLayerCutoutOverlays);
+        assertEquals(96, verticalLayerCutoutMippedOverlays);
     }
 
     private static boolean isCanonicalConnectionMask(int mask) {

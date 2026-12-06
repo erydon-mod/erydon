@@ -8,6 +8,26 @@ tasks.register('verifyCtmIsolation') {
     group = 'verification'
     description = 'Verifies ERYDON CTM/model isolation and writes build/reports/erydon-ctm-isolation.json.'
     dependsOn tasks.named('classes')
+    def assets = file('src/main/resources/assets')
+    def foreignModels = fileTree(assets) {
+        include '*/models/**/*.json'
+        exclude 'erydon/**'
+    }
+    def blockstates = fileTree(new File(assets, 'erydon/blockstates')) { include '**/*.json' }
+    inputs.property('foreignModelPaths', providers.provider {
+        foreignModels.files.collect { assets.toPath().relativize(it.toPath()).toString() }.sort()
+    })
+    inputs.property('blockstateNames', providers.provider { blockstates.files*.name.sort() })
+    inputs.files(fileTree('src/main/java') { include '**/*.java' },
+            file('src/main/resources/erydon.mixins.json'), fileTree('src/test/resources/ctm-isolation'),
+            fileTree('run-dev/mods') { include '**/*.jar' },
+            fileTree('build') {
+                include 'runclient-ctm-smoke-clean.out', 'runclient-baseline-noerydon-gradle.out',
+                        'runclient-baseline-noerydon-gradle.err', 'runclient-erydon-enabled-48g.out',
+                        'runclient-erydon-enabled-48g.err', 'runclient-erydon-enabled-gradle.out',
+                        'runclient-erydon-enabled-gradle.err'
+            }).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(layout.buildDirectory.file('reports/erydon-ctm-isolation.json'))
 
     doLast {
         def projectRoot = project.projectDir
@@ -65,14 +85,6 @@ tasks.register('verifyCtmIsolation') {
             syntheticForeignModelIds << "${syntheticNamespace}:high_state_ctm_block#variant=${index}"
         }
 
-        def resourceModelFiles = filesUnder(file('src/main/resources/assets')) { file ->
-            file.name.endsWith('.json') && relPath(file).contains('/models/')
-        }
-        def nonErydonResourceModels = resourceModelFiles.collect { file ->
-            def rel = relPath(file)
-            def matcher = rel =~ /src\/main\/resources\/assets\/([^\/]+)\/models\/(.+)\.json/
-            matcher.find() ? "${matcher.group(1)}:${matcher.group(2)}" : null
-        }.findAll { it != null && !it.startsWith('erydon:') }.sort()
         def liveModJars = filesUnder(file('run-dev/mods')) { it.name.endsWith('.jar') }
         def liveForeignModelIds = new TreeSet<String>()
         def liveConquestAssets = [
@@ -120,7 +132,7 @@ tasks.register('verifyCtmIsolation') {
             }
         }
 
-        def blockstateFiles = filesUnder(file('src/main/resources/assets/erydon/blockstates')) { it.name.endsWith('.json') }
+        def blockstateFiles = blockstates.files
         def handledSlopeBlockIds = blockstateFiles.collect { it.name.substring(0, it.name.length() - '.json'.length()) }
                 .findAll { id ->
                     !id.startsWith('glazing_') && (
@@ -430,10 +442,10 @@ tasks.register('verifyCtmIsolation') {
                         ]
                 ],
                 counts: [
-                        nonErydonResourceModelIds: nonErydonResourceModels.size(),
+                        nonErydonResourceModelIds: foreignModels.files.size(),
                         liveRunDevForeignModelIds: liveForeignModelIds.size(),
                         syntheticForeignModelIds: syntheticForeignModelIds.size(),
-                        nonErydonModelIdsInspected: nonErydonResourceModels.size() + liveForeignModelIds.size() + syntheticForeignModelIds.size(),
+                        nonErydonModelIdsInspected: foreignModels.files.size() + liveForeignModelIds.size() + syntheticForeignModelIds.size(),
                         foreignModelIdsAlteredOrSkippedByErydon: foreignAlterationViolations.size(),
                         erydonSlopeIdsDeliberatelyHandled: handledSlopeBlockIds.size()
                 ],

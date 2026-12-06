@@ -83,7 +83,10 @@ public final class ErydonSlopeModelLoadingPlugin implements ModelLoadingPlugin {
                     cache.wrap(id, model, wrapped -> new ShallowSlopeBakedModel(wrapped, family), observer);
             case STEEP_LOWER, STEEP_UPPER ->
                     cache.wrap(id, model, wrapped -> new SlopeSteepBakedModel(wrapped, family), observer);
-            case VERTICAL, VERTICAL_SHALLOW_BROAD, VERTICAL_SHALLOW_NARROW ->
+            case VERTICAL -> ErydonSlopeModelClassifier.isVerticalLayerPath(id.getPath())
+                    ? cache.wrap(id, model, SlopeVerticalLayerBakedModel::new, observer)
+                    : cache.wrap(id, model, wrapped -> new SlopeVerticalBakedModel(wrapped, family), observer);
+            case VERTICAL_SHALLOW_BROAD, VERTICAL_SHALLOW_NARROW ->
                     cache.wrap(id, model, wrapped -> new SlopeVerticalBakedModel(wrapped, family), observer);
             case NONE -> model;
         };

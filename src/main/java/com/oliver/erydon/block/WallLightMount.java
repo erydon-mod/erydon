@@ -4,6 +4,7 @@ import net.minecraft.util.math.Direction;
 
 /** Finite, shared translations from the ordinary wall plane to a vertical layer's actual face. */
 public record WallLightMount(int cacheIndex, float x, float z) {
+    public static final int POSE_COUNT = 4 * 4 * 8;
     public static final WallLightMount NONE = new WallLightMount(-1, 0, 0);
     private static final WallLightMount[] LAYERS = createLayers();
 
@@ -14,7 +15,7 @@ public record WallLightMount(int cacheIndex, float x, float z) {
     }
 
     private static WallLightMount[] createLayers() {
-        WallLightMount[] mounts = new WallLightMount[128];
+        WallLightMount[] mounts = new WallLightMount[POSE_COUNT];
         for (Direction support : Direction.Type.HORIZONTAL) for (Direction layer : Direction.Type.HORIZONTAL)
             for (int layers = 1; layers <= 8; layers++) {
                 float thickness = layers / 8.0F;

@@ -196,6 +196,9 @@ public final class GeorgianWallSlopeResolver {
             return Part.NONE;
         }
 
+        // A loaded support can have its own shape hook that reads across a chunk edge.
+        // Give that hook the same ready-chunk boundary as the original support lookup.
+        world = LoadedInteractionView.of(world);
         VoxelShape outline = support.getOutlineShape(world, supportPos, ShapeContext.absent());
         if (isLowerHalfLayer(outline)) {
             return Part.UPPER;
