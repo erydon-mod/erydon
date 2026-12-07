@@ -26477,11 +26477,13 @@ public final class ModBlocks {
 
     private static Block registerBlockWithoutItem(String name, Block block) {
         String canonicalName = ErydonIdMigration.canonicalPath(name);
+        StoneLightOcclusion.register(canonicalName, block);
         return Registry.register(Registries.BLOCK, new Identifier(Erydon.MOD_ID, canonicalName), block);
     }
 
-private static Block registerBlock(String name, Block block) {
+    private static Block registerBlock(String name, Block block) {
         String canonicalName = ErydonIdMigration.canonicalPath(name);
+        StoneLightOcclusion.register(canonicalName, block);
         registerBlockItem(canonicalName, block);
         return Registry.register(Registries.BLOCK, new Identifier(Erydon.MOD_ID, canonicalName), block);
     }

@@ -61,7 +61,7 @@ public final class EktabronBakedModel implements BakedModel, FabricBakedModel {
         EktabronMeshGeometry.Cell cell = meshes.cell(part, role);
         EktabronMeshGeometry.Faces faces = geometry.faces(part, role);
         BlockPos.Mutable cursor = view == null || pos == null ? null : NEIGHBOUR_CURSOR.get();
-        int lighting = ColumnMeshLighting.push(view, pos);
+        int lighting = ColumnMeshLighting.pushPlinth(view, pos);
         context.pushTransform(texture);
         try {
             cell.shell().outputTo(context.getEmitter());

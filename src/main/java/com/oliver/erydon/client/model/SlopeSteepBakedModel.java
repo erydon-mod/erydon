@@ -70,8 +70,10 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
         }
 
         boolean occlusion = SlopeNeighbourOcclusion.push(view, state, pos, context);
+        BlockHalf half = state.get(SlopeSteepBlock.HALF);
+        int lighting = ColumnMeshLighting.pushRoof(view, pos, half);
         try {
-            int xDegrees = state.get(SlopeSteepBlock.HALF) == BlockHalf.TOP ? 180 : 0;
+            int xDegrees = half == BlockHalf.TOP ? 180 : 0;
             int yDegrees = state.get(SlopeSteepBlock.SHAPE) == SlopeSteepBlock.SlopeShape.STRAIGHT
                     ? rotationForFacing(state.get(SlopeSteepBlock.FACING))
                     : normalRotationForState(state);
@@ -84,6 +86,7 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
                 emitNativeStraightSlope(context, sprites, transform, upperVariant);
             }
         } finally {
+            ColumnMeshLighting.restore(lighting);
             if (occlusion) context.popTransform();
         }
     }

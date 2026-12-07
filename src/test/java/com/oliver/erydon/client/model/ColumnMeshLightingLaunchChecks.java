@@ -3,6 +3,11 @@ package com.oliver.erydon.client.model;
 import com.google.gson.JsonParser;
 import com.oliver.erydon.block.ColumnBlock;
 import com.oliver.erydon.block.DoubleCircularColumnBlock;
+import com.oliver.erydon.block.EktabronBlock;
+import com.oliver.erydon.block.EktabronLayout;
+import com.oliver.erydon.block.LayerVerticalBlock;
+import com.oliver.erydon.block.ShallowSlopeBlock;
+import com.oliver.erydon.block.StoneLightOcclusion;
 import link.infra.indium.renderer.IndiumRenderer;
 import link.infra.indium.renderer.aocalc.AoCalculator;
 import link.infra.indium.renderer.mesh.EncodingFormat;
@@ -17,6 +22,7 @@ import net.fabricmc.fabric.impl.client.indigo.renderer.IndigoRenderer;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.enums.BlockHalf;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -106,6 +112,9 @@ public final class ColumnMeshLightingLaunchChecks {
         require(uniformProblems[2]>0&&uniformProblems[3]>0,"Forced-AO negative control stopped exposing the pinned renderer quantization seam");
         require(maximum-minimum>=16,"Chosen production lighting lost its real sky/block-light variation");
         continuousWorldFields();
+        plinthCapsUseExteriorLight();
+        plinthCapsRespectExteriorObstructions();
+        roofSurfacesUseExteriorLight();
         System.out.println("ERYDON_COLUMN_LIGHTING_OK shared="+shared+" variableFieldFlatStepsObserved="+flatSteps+" rejectedForcedAoVariableSteps="+smoothSteps
                 +" chosenFlatUniformSteps="+uniformProblems[1]+" rejectedForcedAoUniformSteps="+uniformProblems[3]
                 +" actualIndiumShadeQuad=true lightCache=actualBlockStates voxelOwnership=cell meshArchitecture=unchanged");
@@ -113,7 +122,155 @@ public final class ColumnMeshLightingLaunchChecks {
 
     private static int difference(int a,int b) {return Math.max(Math.abs((a&255)-(b&255)),Math.abs(((a>>>16)&255)-((b>>>16)&255)));}
 
-    private enum Field { STEP, AFFINE, FULL_SKY, DARK, TORCH_ROOF, EMISSIVE_STATE }
+    private enum Field { STEP, AFFINE, FULL_SKY, DARK, TORCH_ROOF, EMISSIVE_STATE, PLINTH_CAPS,
+        PLINTH_OPEN, PLINTH_VENEER, PLINTH_PILLAR, ROOF_SEALED, ROOF_OPEN, COVERED_RAMP }
+
+    private static void roofSurfacesUseExteriorLight() throws Exception {
+        BlockPos owner = new BlockPos(15, 5, -17);
+        BlockState replayedRoof = new ShallowSlopeBlock(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque(),
+                ShallowSlopeBlock.Variant.UPPER).getDefaultState();
+        int cases = 0;
+        int oldInteriorSamples = 0;
+        for (Field field : new Field[]{Field.ROOF_SEALED, Field.ROOF_OPEN, Field.COVERED_RAMP}) {
+            Fixture fixture = new Fixture("pillar", true, field, owner);
+            LightContext context = new LightContext(fixture.world, new Cache(fixture.world));
+            for (BlockHalf half : BlockHalf.values()) {
+                Direction outside = half == BlockHalf.BOTTOM ? Direction.UP : Direction.DOWN;
+                boolean covered = field == Field.COVERED_RAMP && outside == Direction.UP;
+                int expected = fixture.world.getLightLevel(LightType.BLOCK, owner.offset(outside)) * 16;
+                for (boolean smooth : new boolean[]{false, true}) {
+                    for (float rise : new float[]{.5f, 1}) {
+                        RealQuad plane = new RealQuad();
+                        float high = outside == Direction.UP ? rise : 1 - rise;
+                        float low = outside == Direction.UP ? 0 : 1;
+                        float front = outside == Direction.UP ? 0 : 1;
+                        float back = 1 - front;
+                        plane.pos(0, 0, high, front).pos(1, 0, high, back)
+                                .pos(2, 1, low, back).pos(3, 1, low, front)
+                                .cullFace(null).nominalFace(outside.getOpposite());
+                        RealQuad originalBack = context.shade(plane, owner, smooth);
+                        plane.nominalFace(outside);
+                        RealQuad original = context.shade(plane, owner, smooth);
+                        int scope = smooth
+                                ? SynapheiaRepeatBakedModel.pushReplayLighting(fixture.world,
+                                        replayedRoof.with(ShallowSlopeBlock.HALF, half), owner)
+                                : ColumnMeshLighting.pushRoof(fixture.world, owner, half);
+                        try {
+                            RealQuad exterior = context.shade(plane, owner, smooth);
+                            RealQuad authored = context.shade(plane, owner, smooth, false, 0, 240, false);
+                            RealQuad emissive = context.shade(plane, owner, smooth, false, 0, 0, true);
+                            for (int vertex = 0; vertex < 4; vertex++) {
+                                int oldLight = original.lightmap(vertex);
+                                if (expected == 0 && (oldLight & 255) > 0) oldInteriorSamples++;
+                                int expectedLight = covered ? oldLight : (oldLight & ~255) | expected;
+                                require(exterior.lightmap(vertex) == expectedLight,
+                                        "The roof face mixed indoor block light or changed its native skylight");
+                                require(exterior.color(vertex) == original.color(vertex), "Roof sampling changed AO or diffuse shading");
+                                require((authored.lightmap(vertex) & 255) == 240, "Roof sampling discarded authored light");
+                                require(emissive.lightmap(vertex) == 0x00F000F0, "Roof sampling dimmed an emissive quad");
+                            }
+                            plane.nominalFace(outside.getOpposite());
+                            RealQuad backFace = context.shade(plane, owner, smooth);
+                            for (int vertex = 0; vertex < 4; vertex++) {
+                                require(backFace.lightmap(vertex) == originalBack.lightmap(vertex), "Roof sampling affected the underside");
+                            }
+                        } finally {
+                            ColumnMeshLighting.restore(scope);
+                        }
+                        cases++;
+                    }
+                }
+            }
+        }
+        require(oldInteriorSamples > 0, "The roof fixture did not reproduce indoor light on a dark exterior");
+        System.out.println("ERYDON_ROOF_EXTERIOR_LIGHT_OK cases=" + cases + " oldIndoorSamples=" + oldInteriorSamples
+                + " synapheiaReplay=true");
+    }
+
+    private static void plinthCapsUseExteriorLight() throws Exception {
+        BlockPos owner = new BlockPos(15, 0, -17);
+        Fixture fixture = new Fixture("pillar", true, Field.PLINTH_CAPS, owner);
+        LightContext context = new LightContext(fixture.world, new Cache(fixture.world));
+        EktabronMeshGeometry.Prepared geometry = new EktabronMeshGeometry().prepare(IndigoRenderer.INSTANCE);
+        int[] counts = new int[2];
+        for (int diameter : new int[]{1, 8}) {
+            for (EktabronLayout.Part part : EktabronLayout.parts(diameter)) {
+                int index = EktabronLayout.partIndex(diameter, part.x(), part.z());
+                geometry.cell(index, EktabronMeshGeometry.Role.SINGLE).shell().forEach(face -> {
+                    Direction exterior = face.cullFace();
+                    if (exterior != Direction.UP && exterior != Direction.DOWN) return;
+                    int flat = context.shade(face, owner, false).lightmap(0);
+                    require(flat == (exterior == Direction.UP ? 0x007000C0 : 0x00000050),
+                            "Native flat light did not use the exposed face's light");
+                    int oldScope = ColumnMeshLighting.push(fixture.world, owner);
+                    try {
+                        if (context.chosen(face, owner).lightmap(0) != flat) counts[1]++;
+                    } finally {
+                        ColumnMeshLighting.restore(oldScope);
+                    }
+                    int plinthScope = ColumnMeshLighting.pushPlinth(fixture.world, owner);
+                    try {
+                        RealQuad cap = context.chosen(face, owner);
+                        for (int vertex = 0; vertex < 4; vertex++) {
+                            require(cap.lightmap(vertex) == flat, "Plinth cap acquired light from the stone interior");
+                        }
+                    } finally {
+                        ColumnMeshLighting.restore(plinthScope);
+                    }
+                    counts[0]++;
+                });
+            }
+        }
+        require(counts[0] > 100 && counts[0] == counts[1], "Plinth exterior-light fixture missed the original cap mismatch");
+        System.out.println("ERYDON_EKTABRON_CAP_LIGHT_OK caps=" + counts[0] + " oldMismatches=" + counts[1]);
+    }
+
+    private static void plinthCapsRespectExteriorObstructions() throws Exception {
+        BlockPos origin = new BlockPos(15, 5, -17);
+        BlockState replayedPlinth = new EktabronBlock(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque()).getDefaultState();
+        EktabronMeshGeometry.Prepared geometry = new EktabronMeshGeometry().prepare(IndigoRenderer.INSTANCE);
+        for (Field field : new Field[]{Field.PLINTH_OPEN, Field.PLINTH_VENEER, Field.PLINTH_PILLAR}) {
+            Fixture fixture = new Fixture("pillar", true, field, origin);
+            LightContext context = new LightContext(fixture.world, new Cache(fixture.world));
+            int west = plinthTopCorner(context, fixture.world, geometry, origin, 0, 0, 1, 1, null);
+            int east = plinthTopCorner(context, fixture.world, geometry, origin, 1, 1, 0, 0, replayedPlinth);
+            switch (field) {
+                case PLINTH_OPEN -> require(west == east && west == 0x00700080,
+                        "The open corner must blend both light fields equally from either cap owner");
+                case PLINTH_VENEER -> require(west == 0x00B00040 && east == 0x003000C0,
+                        "The light behind a thin west-facing stone wall affected the other side's cap");
+                case PLINTH_PILLAR -> require(west == east && west == 0x0085006B,
+                        "A solid cell darkened the open corner or made its cap seam lose continuity");
+                default -> throw new AssertionError(field);
+            }
+        }
+        System.out.println("ERYDON_EKTABRON_CAP_BOUNDARIES_OK openSeam+directionalWall+opaqueCorner=true bothLightChannels=true");
+    }
+
+    private static int plinthTopCorner(LightContext context, BlockRenderView world, EktabronMeshGeometry.Prepared geometry,
+                                      BlockPos origin, int cellX, int cellZ, int x, int z, BlockState replayedState) {
+        BlockPos owner = origin.add(cellX, 0, cellZ);
+        int part = EktabronLayout.partIndex(8, cellX, cellZ);
+        int[] result = {-1};
+        int scope = replayedState == null ? ColumnMeshLighting.pushPlinth(world, owner)
+                : SynapheiaRepeatBakedModel.pushReplayLighting(world, replayedState, owner);
+        try {
+            geometry.cell(part, EktabronMeshGeometry.Role.SINGLE).shell().forEach(face -> {
+                if (face.cullFace() != Direction.UP) return;
+                RealQuad shaded = context.chosen(face, owner);
+                for (int i = 0; i < 4; i++) {
+                    if (face.x(i) != x || face.z(i) != z) continue;
+                    int light = shaded.lightmap(i);
+                    require(result[0] == -1 || result[0] == light, "Clipped faces disagree at their shared cap vertex");
+                    result[0] = light;
+                }
+            });
+        } finally {
+            ColumnMeshLighting.restore(scope);
+        }
+        require(result[0] != -1, "Plinth cap fixture missed a shared corner");
+        return result[0];
+    }
 
     /** Closed-form fields are independent of the production interpolator's grid/weight implementation. */
     private static int expected(Field field,double x,double y,double z) {
@@ -253,11 +410,24 @@ public final class ColumnMeshLightingLaunchChecks {
             var settings=AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque();
             if(field==Field.EMISSIVE_STATE)settings.emissiveLighting((state,view,pos)->true);
             DoubleCircularColumnBlock block=new DoubleCircularColumnBlock(settings);
+            BlockState veneer;
+            if (field == Field.PLINTH_VENEER) {
+                LayerVerticalBlock divider = new LayerVerticalBlock(AbstractBlock.Settings.copy(Blocks.STONE));
+                StoneLightOcclusion.register("test_vertical_divider", divider);
+                veneer = divider.getDefaultState().with(LayerVerticalBlock.FACING, Direction.WEST);
+            } else veneer = Blocks.AIR.getDefaultState();
             world=(BlockRenderView)Proxy.newProxyInstance(BlockRenderView.class.getClassLoader(),new Class<?>[]{BlockRenderView.class},
                     (proxy,method,args)->switch(method.getName()) {
                         case "getBlockState" -> {
                             BlockPos pos=(BlockPos)args[0];
                             pos=pos.subtract(origin);
+                            if (field == Field.COVERED_RAMP && pos.getY() == 1) yield Blocks.STONE.getDefaultState();
+                            if(field==Field.PLINTH_CAPS && pos.getY()!=0)yield Blocks.AIR.getDefaultState();
+                            if (pos.getY() == 1) {
+                                if (field == Field.PLINTH_VENEER) yield pos.getX() == 1 ? veneer : Blocks.AIR.getDefaultState();
+                                if (field == Field.PLINTH_PILLAR && pos.getX() == 1 && pos.getZ() == 0) yield Blocks.STONE.getDefaultState();
+                                if (field == Field.PLINTH_OPEN || field == Field.PLINTH_PILLAR) yield Blocks.AIR.getDefaultState();
+                            }
                             if(field==Field.TORCH_ROOF&&pos.getY()>=4)yield Blocks.STONE.getDefaultState();
                             if(field==Field.TORCH_ROOF&&pos.equals(new BlockPos(-1,1,1)))yield Blocks.TORCH.getDefaultState();
                             if(pos.getX()<0||pos.getX()>1||pos.getZ()<0||pos.getZ()>1||pos.getY()<0||pos.getY()>2)yield Blocks.AIR.getDefaultState();
@@ -282,6 +452,14 @@ public final class ColumnMeshLightingLaunchChecks {
                                 case AFFINE->args[0]==LightType.SKY?8+p.getX()+p.getY()-p.getZ():5+p.getX()-p.getY();
                                 case TORCH_ROOF->args[0]==LightType.SKY?0:14-Math.abs(p.getX()+1)-Math.abs(p.getY()-1)-Math.abs(p.getZ()-1);
                                 case STEP->args[0]==LightType.SKY?11+p.getY()-p.getZ()+(p.getX()>0?2:0):4+p.getX()+p.getY();
+                                case PLINTH_CAPS -> args[0] == LightType.SKY ? (p.getY() > 0 ? 7 : 0)
+                                        : p.getY() > 0 ? 12 : p.getY() == 0 ? 2 : 5;
+                                case PLINTH_OPEN, PLINTH_VENEER, PLINTH_PILLAR -> {
+                                    if (p.getY() != 1 || field == Field.PLINTH_PILLAR && p.getX() == 1 && p.getZ() == 0) yield 0;
+                                    yield args[0] == LightType.SKY ? (p.getX() > 0 ? 3 : 11) : (p.getX() > 0 ? 12 : 4);
+                                }
+                                case ROOF_SEALED, ROOF_OPEN, COVERED_RAMP -> args[0] == LightType.SKY ? 8 + p.getY()
+                                        : p.getY() > 0 ? (field == Field.ROOF_OPEN ? 4 : 0) : p.getY() == 0 ? 4 : 14;
                             };
                             yield Math.max(0,Math.min(15,level));
                         }

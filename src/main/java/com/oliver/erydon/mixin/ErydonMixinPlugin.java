@@ -51,6 +51,12 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains(".compat.continuity.")) {
             return FabricLoader.getInstance().isModLoaded("continuity");
         }
+        if (mixinClassName.contains(".compat.starlight.")) {
+            return FabricLoader.getInstance().getModContainer("starlight")
+                    .map(mod -> mod.getMetadata().getVersion().getFriendlyString()
+                            .equals("1.1.3-1.20.1+fabric.981937a"))
+                    .orElse(false);
+        }
         if (mixinClassName.equals("com.oliver.erydon.mixin.compat.lithium.CollisionCallbackLookupMixin")) {
             return FabricLoader.getInstance().isModLoaded("lithium")
                     && !Boolean.getBoolean("erydon.debug.disableLithiumCollisionLookupCache")

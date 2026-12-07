@@ -11,6 +11,7 @@ public final class DynamicLightingLaunchProbe implements PreLaunchEntrypoint {
             SharedConstants.createGameVersion();
             Bootstrap.initialize();
             DynamicLightingLaunchChecks.run();
+            StoneLightOcclusionLaunchChecks.run();
             PendantLightingLaunchChecks.run();
             LightItemInteractionLaunchChecks.run();
             com.oliver.erydon.ErydonConfigPersistenceLaunchChecks.run();

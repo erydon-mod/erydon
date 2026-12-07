@@ -2,6 +2,7 @@ package com.oliver.erydon.mixin.client.compat.iris;
 
 import com.oliver.erydon.Erydon;
 import com.oliver.erydon.client.pom.ComplementaryUnboundDev5SourceTransformer;
+import com.oliver.erydon.client.pom.ComplementaryStoneLightVoxels;
 import com.oliver.erydon.client.pom.ErydonCuPomShaderBridge;
 import com.oliver.erydon.client.pom.ErydonCuPomRuntimeState;
 import com.oliver.erydon.client.pom.ErydonIrisShaderPropertiesExtension;
@@ -31,6 +32,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
     private static final AtomicBoolean ERYDON$FAILURE_LOGGED = new AtomicBoolean();
     @Unique private boolean erydon$metalEligible;
     @Unique private boolean erydon$highPolishEligible;
+    @Unique private boolean erydon$stoneLightEligible;
 
     @Inject(method = "<init>", at = @At(value = "INVOKE", target = "Ljava/lang/Object;<init>()V",
             shift = At.Shift.AFTER), remap = false, require = 1)
@@ -38,6 +40,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
                                               Function<AbsolutePackPath, String> sourceProvider,
                                               ShaderProperties properties, ShaderPack pack, CallbackInfo ci) {
         if (HighPolishShaderAdapter.profile() != HighPolishShaderAdapter.Profile.COMPLEMENTARY) return;
+        erydon$stoneLightEligible = ComplementaryStoneLightVoxels.ready();
         boolean pom = ((ErydonIrisShaderPropertiesExtension) (Object) properties).erydon$isCuPomEligible();
         var polishPreflight = HighPolishShaderAdapter.preflight(program -> {
             String vertex = sourceProvider.apply(root.resolve(program + ".vsh"));
@@ -81,6 +84,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
 
     @Override public boolean erydon$isMetalEligible() { return erydon$metalEligible; }
     @Override public boolean erydon$isHighPolishEligible() { return erydon$highPolishEligible; }
+    @Override public boolean erydon$isStoneLightEligible() { return erydon$stoneLightEligible; }
 
     @ModifyArgs(
             method = "readProgramSource(Lnet/irisshaders/iris/shaderpack/include/AbsolutePackPath;Ljava/util/function/Function;Ljava/lang/String;Lnet/irisshaders/iris/shaderpack/programs/ProgramSet;Lnet/irisshaders/iris/shaderpack/properties/ShaderProperties;Lnet/irisshaders/iris/gl/blending/BlendModeOverride;Z)Lnet/irisshaders/iris/shaderpack/programs/ProgramSource;",
@@ -102,6 +106,11 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
         String programName = args.get(0);
         String vertexSource = args.get(1);
         String fragmentSource = args.get(5);
+        var programSet = (ErydonMetalProgramSetExtension) args.get(6);
+        if (programSet.erydon$isStoneLightEligible()) {
+            vertexSource = ComplementaryStoneLightVoxels.adaptVertex(programName, vertexSource);
+            args.set(1, vertexSource);
+        }
         ComplementaryUnboundDev5SourceTransformer.ProgramResult result =
                 ComplementaryUnboundDev5SourceTransformer.transformProgram(
                         programName,
@@ -128,7 +137,6 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
             Erydon.LOGGER.warn("[{}] CU CTM-POM source adapter failed closed: {} {}",
                     Erydon.MOD_ID, result.status(), result.counts());
         }
-        var programSet = (ErydonMetalProgramSetExtension) args.get(6);
         var polish = HighPolishShaderAdapter.adaptProgramFragment(programName, args.get(5), programSet.erydon$isHighPolishEligible());
         if (polish.changed()) {
             args.set(5, polish.text());

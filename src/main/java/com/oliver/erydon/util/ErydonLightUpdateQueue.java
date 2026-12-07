@@ -10,8 +10,10 @@ import com.oliver.erydon.block.LightBlock;
 import com.oliver.erydon.block.LightPendantBlock;
 import com.oliver.erydon.block.LightPendantHaloBlock;
 import com.oliver.erydon.block.OilBurnerBlock;
+import com.oliver.erydon.block.StoneLightOcclusion;
 import com.oliver.erydon.block.WallLightBlock;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -21,6 +23,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.world.chunk.WorldChunk;
 
 import java.util.HashMap;
@@ -29,7 +32,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Rechecks dynamic ERYDON light sources without producing one long server tick.
+ * Rechecks dynamic light sources and saved light around stone barriers in bounded batches.
  * Chunk palette filtering avoids visiting individual cells in sections that do
  * not contain a configured light family.
  */
@@ -41,6 +44,8 @@ public final class ErydonLightUpdateQueue {
     private static final int OIL_BURNERS = 1 << 4;
     private static final int CEILINGS_AND_COVERS = 1 << 5;
     private static final int ALL_LIGHT_FAMILIES = (1 << 6) - 1;
+    private static final int STONE_BARRIERS = 1 << 6;
+    private static final Direction[] FACES = Direction.values();
     private static final int CHUNKS_SCANNED_PER_TICK = 2;
     private static final int LIGHTS_CHECKED_PER_TICK = 512;
     private static final int MAX_PENDING_LIGHTS_BEFORE_SCAN = 8_192;
@@ -62,10 +67,7 @@ public final class ErydonLightUpdateQueue {
             WorldWork work = work(world);
             long chunkKey = chunk.getPos().toLong();
             work.loadedChunks.add(chunkKey);
-            // Saved light arrays may reflect an older server-config value.
-            // The palette-filtered scan is cheap for chunks without ERYDON
-            // lights and guarantees newly loaded chunks converge.
-            work.queueChunk(chunkKey, ALL_LIGHT_FAMILIES);
+            work.queueChunk(chunkKey, ALL_LIGHT_FAMILIES | STONE_BARRIERS);
         });
         ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> {
             WorldWork work = work(world);
@@ -132,9 +134,20 @@ public final class ErydonLightUpdateQueue {
                 continue;
             }
             chunksScanned++;
+            boolean recheckStone = (familyMask & STONE_BARRIERS) != 0;
             chunk.forEachBlockMatchingPredicate(
-                    state -> isConfiguredLight(state, familyMask),
-                    (pos, state) -> work.pendingLights.enqueue(pos.asLong())
+                    state -> isConfiguredLight(state, familyMask) || recheckStone && StoneLightOcclusion.canOcclude(state),
+                    (pos, state) -> {
+                        work.queueLight(pos.asLong());
+                        if (!recheckStone) return;
+                        int faces = StoneLightOcclusion.blockedFaces(state);
+                        // A stale value can survive on the far side of a newly sealed light link.
+                        for (Direction face : FACES) {
+                            if ((faces & (1 << face.ordinal())) != 0) {
+                                work.queueLight(BlockPos.offset(pos.asLong(), face));
+                            }
+                        }
+                    }
             );
         }
 
@@ -143,8 +156,10 @@ public final class ErydonLightUpdateQueue {
         while (lightsChecked < LIGHTS_CHECKED_PER_TICK
                 && staleLights < STALE_LIGHTS_DISCARDED_PER_TICK
                 && !work.pendingLights.isEmpty()) {
-            BlockPos pos = BlockPos.fromLong(work.pendingLights.dequeueLong());
-            if (world.isChunkLoaded(pos)) {
+            long packed = work.pendingLights.dequeueLong();
+            work.queuedLights.remove(packed);
+            BlockPos pos = BlockPos.fromLong(packed);
+            if (!world.isOutOfHeightLimit(pos) && world.isChunkLoaded(pos)) {
                 world.getChunkManager().getLightingProvider().checkBlock(pos);
                 lightsChecked++;
             } else {
@@ -238,7 +253,12 @@ public final class ErydonLightUpdateQueue {
         private final Map<Long, Integer> queuedChunkMasks = new HashMap<>();
         private final LongArrayFIFOQueue pendingChunks = new LongArrayFIFOQueue();
         private final LongArrayFIFOQueue pendingLights = new LongArrayFIFOQueue();
+        private final LongOpenHashSet queuedLights = new LongOpenHashSet();
         private boolean announceCompletion;
+
+        private void queueLight(long pos) {
+            if (queuedLights.add(pos)) pendingLights.enqueue(pos);
+        }
 
         private boolean queueChunk(long chunkKey, int familyMask) {
             Integer queuedMask = queuedChunkMasks.get(chunkKey);

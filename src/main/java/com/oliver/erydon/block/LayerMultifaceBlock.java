@@ -195,6 +195,24 @@ public class LayerMultifaceBlock extends Block implements StackableLayer {
         return m;
     }
 
+    static int lightBlockedFaces(BlockState state) {
+        int mask = faceMask(state);
+        if (mask == 0) return 0;
+        int layers = state.get(LAYERS);
+        // Two opposing veneers at half thickness or more fill the entire cell.
+        if (layers == 8 || (layers >= 4 && ((mask & 3) == 3 || (mask & 12) == 12 || (mask & 48) == 48))) {
+            return StoneLightOcclusion.ALL_FACES;
+        }
+        int result = 0;
+        if ((mask & bit(Direction.NORTH)) != 0) result |= StoneLightOcclusion.bit(Direction.NORTH);
+        if ((mask & bit(Direction.SOUTH)) != 0) result |= StoneLightOcclusion.bit(Direction.SOUTH);
+        if ((mask & bit(Direction.WEST)) != 0) result |= StoneLightOcclusion.bit(Direction.WEST);
+        if ((mask & bit(Direction.EAST)) != 0) result |= StoneLightOcclusion.bit(Direction.EAST);
+        if ((mask & bit(Direction.UP)) != 0) result |= StoneLightOcclusion.bit(Direction.UP);
+        if ((mask & bit(Direction.DOWN)) != 0) result |= StoneLightOcclusion.bit(Direction.DOWN);
+        return result;
+    }
+
     static Direction singleVerticalFace(BlockState state) {
         return switch (faceMask(state)) {
             case 1 -> Direction.NORTH;

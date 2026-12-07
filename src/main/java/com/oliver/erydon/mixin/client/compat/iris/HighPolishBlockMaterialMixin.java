@@ -3,6 +3,7 @@ package com.oliver.erydon.mixin.client.compat.iris;
 import com.oliver.erydon.Erydon;
 import com.oliver.erydon.client.ErydonHighPolish;
 import com.oliver.erydon.client.PolishedStoneMaterials;
+import com.oliver.erydon.client.pom.ComplementaryStoneLightVoxels;
 import com.oliver.erydon.client.pom.HighPolishShaderAdapter;
 import com.oliver.erydon.util.ErydonLightUpdateQueue;
 import com.oliver.erydon.block.CoverBlock;
@@ -15,6 +16,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.EmptyBlockView;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -25,6 +27,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class HighPolishBlockMaterialMixin {
     @Inject(method = "createBlockStateIdMap", at = @At("RETURN"), remap = false, require = 1)
     private static void erydon$assignOpaquePolish(CallbackInfoReturnable<Object2IntMap<BlockState>> cir) {
+        Object2IntMap<BlockState> ids = cir.getReturnValue();
+        erydon$assignPolish(ids);
+        int voxels = ComplementaryStoneLightVoxels.classifyUnmappedStone(ids);
+        if (voxels > 0) Erydon.LOGGER.info("[erydon] Complementary coloured light now occludes {} unmapped stone states.", voxels);
+    }
+
+    @Unique
+    private static void erydon$assignPolish(Object2IntMap<BlockState> ids) {
         if (!HighPolishShaderAdapter.ready()) {
             if (HighPolishShaderAdapter.requested()) {
                 Erydon.LOGGER.warn("[erydon] High polish skipped because shader preparation is incomplete: {}",
@@ -32,7 +42,6 @@ abstract class HighPolishBlockMaterialMixin {
             }
             return;
         }
-        Object2IntMap<BlockState> ids = cir.getReturnValue();
         // Refuse a colliding shader mapping rather than changing another mod's material.
         var mappedIds = ids.values().iterator();
         while (mappedIds.hasNext()) {
@@ -71,6 +80,7 @@ abstract class HighPolishBlockMaterialMixin {
                     && PolishedStoneMaterials.isReflectionColumn(id.getPath());
             if (!stone && !mirror && !column && !glazing) continue;
             boolean spiral = erydon && id.getPath().endsWith("_stairs_spiral_large");
+            boolean fillable = erydon && ComplementaryStoneLightVoxels.canFillCell(block);
             for (BlockState state : block.getStateManager().getStates()) {
                 // Preserve specialised light-source shader classifications.
                 // Preserve the saved light mode even when its configured maximum is currently zero.
@@ -95,8 +105,12 @@ abstract class HighPolishBlockMaterialMixin {
                     continue;
                 }
                 if (!stone) continue;
-                ids.put(state, HighPolishShaderAdapter.materialId(level,
-                        state.isOpaqueFullCube(EmptyBlockView.INSTANCE, BlockPos.ORIGIN), spiral));
+                int material = HighPolishShaderAdapter.materialId(level,
+                        state.isOpaqueFullCube(EmptyBlockView.INSTANCE, BlockPos.ORIGIN), spiral);
+                if (fillable && !ids.containsKey(state)) {
+                    material = ComplementaryStoneLightVoxels.withFilledShapeBarrier(state, material);
+                }
+                ids.put(state, material);
                 count++;
             }
         }

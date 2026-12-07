@@ -27,6 +27,6 @@ abstract class ColumnMeshLightingMixin {
     @Inject(method = "shadeQuad", at = @At("RETURN"), remap = false, require = 0)
     private void erydon$endColumnLight(MutableQuadViewImpl quad, boolean vanillaModel, boolean useAo,
                                       boolean emissive, CallbackInfo ci) {
-        ColumnMeshLighting.endQuad(quad);
+        ColumnMeshLighting.finishQuad(quad, emissive);
     }
 }

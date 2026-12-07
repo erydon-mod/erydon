@@ -4,4 +4,5 @@ package com.oliver.erydon.client.pom;
 public interface ErydonMetalProgramSetExtension {
     boolean erydon$isMetalEligible();
     boolean erydon$isHighPolishEligible();
+    boolean erydon$isStoneLightEligible();
 }

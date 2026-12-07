@@ -1,7 +1,11 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.Erydon;
+import com.oliver.erydon.block.EktabronBlock;
 import com.oliver.erydon.block.LayerMultifaceBlock;
+import com.oliver.erydon.block.ShallowSlopeBlock;
+import com.oliver.erydon.block.SlopeBlock;
+import com.oliver.erydon.block.SlopeSteepBlock;
 import com.oliver.erydon.client.pom.ColumnMeshNormalTransport;
 import com.oliver.erydon.client.pom.ErydonCuPomRuntimeState;
 import com.oliver.erydon.client.pom.InlaySubstrateTransport;
@@ -25,6 +29,7 @@ import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.util.ModelIdentifier;
 import net.minecraft.registry.Registries;
 import net.minecraft.screen.PlayerScreenHandler;
+import net.minecraft.state.property.Properties;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -177,21 +182,27 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                 renderCall.overlayCount() > 0, view, pos);
         Map<OverlayKey, OverlayTile> selectedOverlays = renderCall.overlayCount() == 0
                 ? Map.of() : new LinkedHashMap<>(6);
-        for (CapturedQuad quad : renderCall.crossCellQuads()) {
-            emitted += emitRepeat(emitter, quad, quad.repeatRule(), state, pos, geometryPomFallback, transportTiled);
-        }
-        for (GroutQuad grout : renderCall.groutQuads()) {
-            CapturedQuad quad = grout.source();
-            Direction face = quad.nominalFace() == null ? quad.lightFace() : quad.nominalFace();
-            emitted += emitGrout(emitter, quad, quad.cullFace(), face, quad.vertices(), grout.sprite(), transportTiled);
-        }
-        for (Map.Entry<OverlayKey, SynapheiaManifest.Rule> entry : renderCall.overlayEntries()) {
-            emitOverlay(emitter, neighbourCache, selectedOverlays, state, pos,
-                    entry.getKey().face(), entry.getValue());
-            emitted++;
-        }
-        for (SourceOverlay overlay : renderCall.sourceOverlays()) {
-            emitted += emitSourceOverlay(emitter, neighbourCache, selectedOverlays, state, pos, overlay);
+        // Repeats, grout and overlays replay after the wrapped model releases its lighting scope.
+        int lighting = renderCall.hasDeferredQuads() ? pushReplayLighting(view, state, pos) : -1;
+        try {
+            for (CapturedQuad quad : renderCall.crossCellQuads()) {
+                emitted += emitRepeat(emitter, quad, quad.repeatRule(), state, pos, geometryPomFallback, transportTiled);
+            }
+            for (GroutQuad grout : renderCall.groutQuads()) {
+                CapturedQuad quad = grout.source();
+                Direction face = quad.nominalFace() == null ? quad.lightFace() : quad.nominalFace();
+                emitted += emitGrout(emitter, quad, quad.cullFace(), face, quad.vertices(), grout.sprite(), transportTiled);
+            }
+            for (Map.Entry<OverlayKey, SynapheiaManifest.Rule> entry : renderCall.overlayEntries()) {
+                emitOverlay(emitter, neighbourCache, selectedOverlays, state, pos,
+                        entry.getKey().face(), entry.getValue());
+                emitted++;
+            }
+            for (SourceOverlay overlay : renderCall.sourceOverlays()) {
+                emitted += emitSourceOverlay(emitter, neighbourCache, selectedOverlays, state, pos, overlay);
+            }
+        } finally {
+            ColumnMeshLighting.restore(lighting);
         }
 
         if (metricsEnabled) {
@@ -205,6 +216,15 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                             "model_identifier", modelId.toString(), "block_id", blockId.toString()
                     ));
         }
+    }
+
+    static int pushReplayLighting(BlockRenderView view, BlockState state, BlockPos pos) {
+        var block = state.getBlock();
+        if (block instanceof EktabronBlock) return ColumnMeshLighting.pushPlinth(view, pos);
+        if (block instanceof SlopeBlock || block instanceof ShallowSlopeBlock || block instanceof SlopeSteepBlock) {
+            return ColumnMeshLighting.pushRoof(view, pos, state.get(Properties.BLOCK_HALF));
+        }
+        return -1;
     }
 
     static RepeatDisposition repeatDisposition(SynapheiaManifest.Rule repeatRule,
@@ -1546,6 +1566,10 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
 
         boolean hasOverlayBookkeeping() {
             return overlays != null || sourceOverlays != null;
+        }
+
+        private boolean hasDeferredQuads() {
+            return crossCellQuads != null || groutQuads != null || hasOverlayBookkeeping();
         }
 
         int overlayCount() {

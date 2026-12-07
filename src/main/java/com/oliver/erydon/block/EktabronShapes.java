@@ -1,6 +1,7 @@
 package com.oliver.erydon.block;
 
 import com.oliver.erydon.block.EktabronProfile.Point;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.BitSetVoxelSet;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
@@ -15,8 +16,57 @@ final class EktabronShapes {
     private static final int GRID = 64;
     private static final double EPS = 1e-8;
     private static final double[] COORDINATES = IntStream.rangeClosed(0, GRID).mapToDouble(i -> i / (double) GRID).toArray();
+    private static final int[] FULL_LIGHT_FACES = buildLightFaces();
 
     private EktabronShapes() {}
+
+    static int lightBlockedFaces(int part, EktabronBlock.Section section) {
+        int faces = FULL_LIGHT_FACES[part];
+        if (faces == StoneLightOcclusion.ALL_FACES) return faces;
+        int caps = (section.top() ? StoneLightOcclusion.bit(Direction.UP) : 0)
+                | (section.bottom() ? StoneLightOcclusion.bit(Direction.DOWN) : 0);
+        return faces & caps;
+    }
+
+    private static int[] buildLightFaces() {
+        int[] faces = new int[EktabronLayout.PART_COUNT];
+        for (int diameter = EktabronLayout.MIN_DIAMETER; diameter <= EktabronLayout.MAX_DIAMETER; diameter++) {
+            var contour = EktabronProfile.contour(diameter);
+            double bodyRadiusSquared = innerRadiusSquared(contour.body());
+            double lipRadiusSquared = innerRadiusSquared(contour.outer());
+            for (var part : EktabronLayout.parts(diameter)) {
+                double x = Math.abs(part.x()) + .5;
+                double z = Math.abs(part.z()) + .5;
+                double cornerRadiusSquared = x * x + z * z;
+                int index = EktabronLayout.partIndex(diameter, part.x(), part.z());
+                if (cornerRadiusSquared <= bodyRadiusSquared + EPS) {
+                    faces[index] = StoneLightOcclusion.ALL_FACES;
+                } else if (cornerRadiusSquared <= lipRadiusSquared + EPS) {
+                    faces[index] = StoneLightOcclusion.bit(Direction.UP) | StoneLightOcclusion.bit(Direction.DOWN);
+                }
+            }
+        }
+        return faces;
+    }
+
+    // The largest circle inside the authored polygon establishes which square cells it fills.
+    // The conservative interaction raster can touch a corner that the stone mesh leaves empty.
+    private static double innerRadiusSquared(List<Point> polygon) {
+        double radiusSquared = Double.POSITIVE_INFINITY;
+        Point previous = polygon.get(polygon.size() - 1);
+        for (Point next : polygon) {
+            double x = previous.x() - .5;
+            double z = previous.z() - .5;
+            double dx = next.x() - previous.x();
+            double dz = next.z() - previous.z();
+            double t = Math.max(0, Math.min(1, -(x * dx + z * dz) / (dx * dx + dz * dz)));
+            double nearestX = x + t * dx;
+            double nearestZ = z + t * dz;
+            radiusSquared = Math.min(radiusSquared, nearestX * nearestX + nearestZ * nearestZ);
+            previous = next;
+        }
+        return radiusSquared;
+    }
 
     static VoxelShape[][] build() {
         var sections = EktabronBlock.Section.values();

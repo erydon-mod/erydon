@@ -23,6 +23,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ShaderPropertiesMixin implements ErydonIrisShaderPropertiesExtension {
     @Unique
     private boolean erydon$cuPomEligible;
+    @Unique
+    private boolean erydon$complementary;
 
     @ModifyVariable(
             method = "<init>(Ljava/lang/String;Lnet/irisshaders/iris/shaderpack/option/ShaderPackOptions;Ljava/lang/Iterable;)V",
@@ -47,6 +49,8 @@ public abstract class ShaderPropertiesMixin implements ErydonIrisShaderPropertie
                 com.oliver.erydon.client.pom.HighPolishShaderAdapter.profileForProperties(contents),
                 true, // CU also supplies the common Honed baseline when the master is off.
                 com.oliver.erydon.client.ErydonHighPolish.activeSettings().glazingEnabled());
+        erydon$complementary = com.oliver.erydon.client.pom.HighPolishShaderAdapter.profile()
+                == com.oliver.erydon.client.pom.HighPolishShaderAdapter.Profile.COMPLEMENTARY;
         Erydon.LOGGER.info("[erydon] High polish/glazing shader profile: {}",
                 com.oliver.erydon.client.pom.ComplementaryShaderProfiles.diagnostic(contents));
         ErydonCuPomRuntimeState.beginShaderLoad(result.eligible());
@@ -86,5 +90,10 @@ public abstract class ShaderPropertiesMixin implements ErydonIrisShaderPropertie
     @Override
     public boolean erydon$isCuPomEligible() {
         return erydon$cuPomEligible;
+    }
+
+    @Override
+    public boolean erydon$isComplementary() {
+        return erydon$complementary;
     }
 }
