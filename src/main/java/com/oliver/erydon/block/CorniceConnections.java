@@ -92,6 +92,8 @@ public final class CorniceConnections {
         List<Segment> nativeRuns = nativeComponents(state);
         if (world == null || !state.get(CorniceBlock.SHAPE).isAngled()) return nativeRuns;
         CorniceRun angled = nativeRuns.get(0).run;
+        CorniceRun midpoint = supportedMidpointReturn(world, state, pos);
+        Segment halfArm = midpoint == null ? null : new Segment(midpoint, START, END, false, false, true);
         Segment returnArm = null;
         for (Direction wall : Direction.Type.HORIZONTAL) {
             BlockPos supportPos = pos.offset(wall);
@@ -119,10 +121,24 @@ public final class CorniceConnections {
             if (explicit) continue;
             // A third supported arm has no unique two-piece corner profile;
             // preserve the saved angled edge instead of guessing ownership.
-            if (returnArm != null) return nativeRuns;
+            if (returnArm != null) return halfArm == null ? nativeRuns : List.of(nativeRuns.get(0), halfArm);
             returnArm = state.get(CorniceBlock.SHAPE).isHalfSupport() ? cardinal.cropped() : cardinal;
         }
+        if (halfArm != null) return returnArm == null ? List.of(nativeRuns.get(0), halfArm)
+                : List.of(nativeRuns.get(0), returnArm, halfArm);
         return returnArm == null ? nativeRuns : List.of(nativeRuns.get(0), returnArm);
+    }
+
+    static CorniceRun supportedMidpointReturn(BlockView world, BlockState state, BlockPos owner) {
+        if (!state.get(CorniceBlock.SHAPE).isNarrowSlope()) return null;
+        BlockPos slopePos = CorniceSlopePlacement.supportPos(state, owner);
+        BlockState slope = world.getBlockState(slopePos);
+        Direction side = CorniceSlopePlacement.narrowWideSide(slope);
+        if (side == null || !CorniceSlopePlacement.matches(slope, state)) return null;
+        BlockPos wallPos = slopePos.offset(side);
+        BlockState wall = world.getBlockState(wallPos);
+        return !CorniceAssembly.isOwner(wall) && wall.isSideSolidFullSquare(world, wallPos, side.getOpposite())
+                ? CorniceSlopePlacement.midpointReturn(state) : null;
     }
 
     public static boolean usesAngledGeometry(BlockView world, BlockState state, BlockPos pos) {
@@ -151,8 +167,7 @@ public final class CorniceConnections {
             CorniceRun.Cut startCut = start == null ? START : start.join.sourceCut();
             CorniceRun.Cut endCut = end == null ? END : end.join.sourceCut();
             boolean cropped = nativeRuns.get(index).cropProfile
-                    || start != null && start.placed.state.get(CorniceBlock.SHAPE).isHalfSupport()
-                    || end != null && end.placed.state.get(CorniceBlock.SHAPE).isHalfSupport();
+                    || cropsPeer(start) || cropsPeer(end);
             result.add(new Segment(run, startCut, endCut, start != null, end != null, cropped));
         }
         return List.copyOf(result);
@@ -183,7 +198,8 @@ public final class CorniceConnections {
             if (owner.equals(pos) && parts.isEmpty()) parts = List.of(state);
             for (int part = 0; part < parts.size(); part++) {
                 BlockState other = parts.get(part);
-                if (!other.isOf(state.getBlock())) continue;
+                if (!other.isOf(state.getBlock()) && !state.get(CorniceBlock.SHAPE).isNarrowSlope()
+                        && !other.get(CorniceBlock.SHAPE).isNarrowSlope()) continue;
                 List<Segment> otherRuns = placedComponents(world, other, owner, contents);
                 for (int index = 0; index < otherRuns.size(); index++) {
                     placed.add(new Placed(owner, other, part, index,
@@ -198,15 +214,39 @@ public final class CorniceConnections {
         Candidate result = null;
         for (Placed target : placed) {
             if (same(source, target)) continue;
+            int targetEnd = -sourceEnd;
+            if (!source.state.isOf(target.state.getBlock())
+                    && !midpointContinuation(source.state, source.run, sourceEnd, target.state, target.run)) continue;
             if (!source.state.get(CorniceBlock.SHAPE).isAngled() && !target.state.get(CorniceBlock.SHAPE).isAngled()
                     && !(source.owner.equals(target.owner) && source.part != target.part)) continue;
-            int targetEnd = -sourceEnd;
             CorniceRun.Join join = CorniceRun.join(source.run, sourceEnd, target.run, targetEnd);
             if (join == null || !safe(join, sourceEnd, targetEnd, source.run, target.run)) continue;
             if (result != null) return null;
             result = new Candidate(target, targetEnd, join);
         }
         return result;
+    }
+
+    private static boolean cropsPeer(Candidate peer) {
+        return peer != null && (peer.placed.state.get(CorniceBlock.SHAPE).isHalfSupport()
+                || isMidpointReturn(peer.placed.state, peer.placed.run));
+    }
+
+    private static boolean isMidpointReturn(BlockState state, CorniceRun run) {
+        // A narrow slope's only half-length run is the cardinal return.
+        return state.get(CorniceBlock.SHAPE).isNarrowSlope() && run.length() == .5;
+    }
+
+    private static boolean midpointFarEnd(BlockState state, CorniceRun run, int end) {
+        return isMidpointReturn(state, run) && end == switch (state.get(CorniceBlock.SHAPE)) {
+            case NARROW_LEFT_PRIMARY, NARROW_LEFT_SECONDARY -> -1;
+            default -> 1;
+        };
+    }
+
+    static boolean midpointContinuation(BlockState source, CorniceRun sourceRun, int end, BlockState target, CorniceRun targetRun) {
+        return (midpointFarEnd(source, sourceRun, end) || midpointFarEnd(target, targetRun, -end))
+                && CorniceBlock.sameProfile(source, target);
     }
 
     private static boolean safe(CorniceRun.Join join, int sourceEnd, int targetEnd, CorniceRun sourceRun, CorniceRun targetRun) {

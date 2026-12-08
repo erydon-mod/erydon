@@ -47,21 +47,31 @@ final class GeorgianWallConnectionPolicy {
                 && (tallCardinalMask & 15) == cardinals;
     }
 
-    static boolean shouldUsePeriodicPier(int zeroBasedStraightIndex, int interval,
-                                         boolean adjacentToActualPier) {
-        return zeroBasedStraightIndex >= 0
-                && interval > 0
-                && !adjacentToActualPier
-                && (zeroBasedStraightIndex + 1) % interval == 0;
-    }
-
-    static int anchoredRunIndex(int zeroBasedDistance, int runLength,
-                                boolean beginsAtPier, boolean endsAtPier) {
-        if (zeroBasedDistance < 0 || zeroBasedDistance >= runLength) {
-            return -1;
+    static int periodicPierStart(boolean[] blocked, int interval, boolean anchored) {
+        // An anchor is just before the run, so its next pier is interval - 1.
+        int preferred = anchored ? interval - 1 : 0;
+        int bestStart = preferred;
+        int bestCount = -1;
+        int bestEnds = -1;
+        for (int offset = 0; offset < interval; offset++) {
+            int first = (preferred + offset) % interval;
+            int count = 0;
+            int ends = 0;
+            for (int index = first; index < blocked.length; index += interval) {
+                if (!blocked[index]) {
+                    count++;
+                    if (index == 0 || index == blocked.length - 1) {
+                        ends++;
+                    }
+                }
+            }
+            boolean betterEnds = count == bestCount && ends > bestEnds && (!anchored || bestStart != preferred);
+            if (count > bestCount || betterEnds) {
+                bestStart = first;
+                bestCount = count;
+                bestEnds = ends;
+            }
         }
-        return !beginsAtPier && endsAtPier
-                ? runLength - 1 - zeroBasedDistance
-                : zeroBasedDistance;
+        return bestStart;
     }
 }

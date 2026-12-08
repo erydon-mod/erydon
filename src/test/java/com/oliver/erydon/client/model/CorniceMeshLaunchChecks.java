@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.oliver.erydon.block.CorniceBlock;
 import com.oliver.erydon.block.CorniceConnections;
 import com.oliver.erydon.migration.ErydonIdMigration;
+import com.oliver.erydon.util.ErydonIdNaming;
 import net.fabricmc.fabric.impl.client.indigo.renderer.IndigoRenderer;
 import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -39,7 +40,7 @@ public final class CorniceMeshLaunchChecks {
 
     public static void verify(BlockView world, BlockState state, BlockPos owner) throws Exception {
         Identifier block = Registries.BLOCK.getId(state.getBlock());
-        String legacy = ErydonIdMigration.legacyResourcePath(block.getPath());
+        String legacy = ErydonIdNaming.withoutAged(ErydonIdMigration.legacyResourcePath(block.getPath()));
         String style = legacy.substring(legacy.indexOf("_cornice_") + 9);
         String path = "block/cornice/" + style + "/cornice_" + style + "_straight";
         var stream = CorniceMeshLaunchChecks.class.getClassLoader().getResourceAsStream("assets/erydon/models/" + path + ".json");
@@ -65,7 +66,8 @@ public final class CorniceMeshLaunchChecks {
             require(shape == state.getCollisionShape(world, owner), "Cornice outline/collision differ");
             var builder = IndigoRenderer.INSTANCE.meshBuilder();
             var emitter = builder.getEmitter();
-            for (var segment : CorniceConnections.components(world, state, owner)) {
+            var components = CorniceConnections.components(world, state, owner);
+            for (var segment : components) {
                 for (BakedQuad quad : CorniceAngledGeometry.fit(source, volumes, segment)) {
                     for (int vertex = 0; vertex < 4; vertex++) {
                         int offset = vertex * 8;
@@ -87,7 +89,10 @@ public final class CorniceMeshLaunchChecks {
                 require(SynapheiaRepeatBakedModel.repeatProjectionFace(block, quad.lightFace(), quad.nominalFace(), quad.tag())
                         == CopingTexturePlane.face(quad.tag()), "Fabric replay changed the cornice texture plane");
             });
-            if (state.get(CorniceBlock.SHAPE).isHalfSupport()) replay(world, state, owner, source, volumes, sprite);
+            if (state.get(CorniceBlock.SHAPE).isAngled()
+                    && components.stream().anyMatch(CorniceConnections.Segment::usesProfileCrop)) {
+                replay(world, state, owner, source, volumes, sprite);
+            }
         }
     }
 

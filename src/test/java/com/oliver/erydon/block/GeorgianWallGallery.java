@@ -120,6 +120,10 @@ public final class GeorgianWallGallery implements ModInitializer {
                 layout = "flat mask=" + mask + " at " + center;
                 flat(world, wall, center, mask);
             }
+            for (Direction facing : FACINGS) {
+                layout = "flat pier spacing " + facing;
+                flatPierSpacing(world, wall, new BlockPos(16 + 24 * FACINGS.indexOf(facing), 10, 1380), facing);
+            }
             layout = "masonry and neighbouring blocks";
             int obstructionLayouts = GeorgianWallObstructionChecks.verify(world, wall, this::check);
             layout = "flights sharing one wall";
@@ -180,6 +184,7 @@ public final class GeorgianWallGallery implements ModInitializer {
                     Shared smooth 27/45-degree landing with level branches: /tp @s 124 13 1022 146 28.
                     Glazing with equivalent stair controls nine blocks overhead: /tp @s 8 16 1106 180 20.
                     Slope/level pier settings: Z=1210 onwards. The first rows show stairs, slabs, solid and glazed ramps.
+                    Nine-block level walls with three piers: X=16, 40, 64, 88; Y=10, Z=1380.
                     """);
             if (failures == 0) passedReport = report;
             System.out.println(report);
@@ -242,6 +247,30 @@ public final class GeorgianWallGallery implements ModInitializer {
         var placements = new ArrayList<>(supports.keySet());
         if (reverse) Collections.reverse(placements);
         for (BlockPos pos : placements) place(world, wall, pos);
+    }
+
+    private void flatPierSpacing(ServerWorld world, DiagonalWallBlock wall, BlockPos start, Direction facing) {
+        int length = 9;
+        Map<BlockPos, BlockState> supports = new LinkedHashMap<>();
+        for (int index = 0; index < length; index++) {
+            supports.put(start.offset(facing, index), Blocks.SMOOTH_STONE.getDefaultState());
+        }
+        placeLayout(world, wall, supports, true);
+        for (int index = 0; index < length; index++) {
+            // Simulate a saved straight run without a fixed starting pier.
+            BlockState saved = wall.getDefaultState()
+                    .with(cardinal(facing), index + 1 < length ? WallShape.LOW : WallShape.NONE)
+                    .with(cardinal(facing.getOpposite()), index > 0 ? WallShape.LOW : WallShape.NONE);
+            world.setBlockState(start.offset(facing, index), saved, Block.FORCE_STATE | Block.NOTIFY_LISTENERS);
+        }
+        for (BlockPos seed : List.of(start, start.offset(facing, length - 1))) {
+            GeorgianWallObstructionChecks.recalc(world, wall, seed, supports.keySet(), this::check);
+            for (int index = 0; index < length; index++) {
+                BlockState state = world.getBlockState(start.offset(facing, index));
+                check(DiagonalWallBlock.isPierSection(state) == (index % 4 == 0),
+                        "nine-block run should have piers on sections 1, 5 and 9, checking section " + (index + 1));
+            }
+        }
     }
 
     private void checkSavedStateRepair(ServerWorld world, DiagonalWallBlock wall, BlockPos[] run,

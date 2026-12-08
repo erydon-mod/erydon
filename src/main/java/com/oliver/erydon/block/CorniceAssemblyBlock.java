@@ -110,6 +110,17 @@ public final class CorniceAssemblyBlock extends Block implements BlockEntityProv
         return combined(shapes);
     }
 
+    @Override public VoxelShape getSidesShape(BlockState state, BlockView world, BlockPos pos) {
+        if (world instanceof ServerWorld server && !server.getServer().isOnThread()) return VoxelShapes.empty();
+        world = LoadedInteractionView.of(world);
+        // The shared cell contributes the same support faces as its saved cornice parts.
+        List<VoxelShape> shapes = new ArrayList<>();
+        for (BlockState part : CorniceAssembly.contents(world, pos, state).cornices()) {
+            shapes.add(part.getSidesShape(world, pos));
+        }
+        return combined(shapes);
+    }
+
     static VoxelShape combined(List<VoxelShape> shapes) {
         if (shapes.isEmpty()) return VoxelShapes.empty();
         if (shapes.size() == 1) return shapes.get(0);

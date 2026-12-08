@@ -391,28 +391,12 @@ public final class DiagonalWallRefreshAudit {
             throw new AssertionError("Georgian wall joint-only and no-pier modes are not distinct");
         }
 
-        for (int interval : new int[]{2, 3, 4, 5}) {
-            for (int index = 0; index < 32; index++) {
-                boolean expected = (index + 1) % interval == 0;
-                boolean actual = GeorgianWallConnectionPolicy.shouldUsePeriodicPier(index, interval, false);
-                if (actual != expected) {
-                    throw new AssertionError("Periodic pier mismatch: interval=" + interval
-                            + " index=" + index);
-                }
-            }
+        if (GeorgianWallConnectionPolicy.periodicPierStart(new boolean[9], 4, false) != 0) {
+            throw new AssertionError("Nine free sections must place piers at both ends and in the middle");
         }
-        if (GeorgianWallConnectionPolicy.shouldUsePeriodicPier(0, 0, false)
-                || GeorgianWallConnectionPolicy.shouldUsePeriodicPier(-1, 4, false)
-                || GeorgianWallConnectionPolicy.shouldUsePeriodicPier(3, 4, true)) {
-            throw new AssertionError("Disabled, negative, or corner-adjacent positions must not select a pier");
-        }
-
-        for (int distance = 0; distance < 8; distance++) {
-            int fromStart = GeorgianWallConnectionPolicy.anchoredRunIndex(distance, 8, true, false);
-            int fromEnd = GeorgianWallConnectionPolicy.anchoredRunIndex(distance, 8, false, true);
-            if (fromStart != distance || fromEnd != 7 - distance) {
-                throw new AssertionError("Straight-run spacing did not reset from its corner pier");
-            }
+        boolean[] blocked = {true, false, false, false, false, false, false, true, true};
+        if (GeorgianWallConnectionPolicy.periodicPierStart(blocked, 4, true) != 1) {
+            throw new AssertionError("The run must shift the pier pattern when a corner would remove a pier");
         }
 
         for (int cardinalMask = 0; cardinalMask <= 15; cardinalMask++) {

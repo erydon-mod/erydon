@@ -124,6 +124,7 @@ public final class CornicePlacementLaunchChecks {
         nativeCardinal();
         CorniceInnerCornerLaunchChecks.runNative();
         sameOwnerReturns();
+        narrowMidpointReturns(rayEntity);
         occlusion();
         redrawDependencies();
         joins(cornice("modern"));
@@ -250,6 +251,92 @@ public final class CornicePlacementLaunchChecks {
         require(cases == 96, "Expected every valid 45-degree and shallow same-owner return pose, got " + cases);
         System.out.println("ERYDON_CORNICE_SAME_OWNER_RETURNS_OK: " + cases
                 + " real four-style/facing/front 45-degree and shallow two-arm corners share profile-depth seams, baked mesh bounds and actual world/six-argument ray ownership; ceiling and pose-only cache retained");
+    }
+
+    private static void narrowMidpointReturns(net.minecraft.entity.Entity rayEntity) throws Exception {
+        BlockPos slopePos = new BlockPos(15, 7, 15);
+        BlockState stone = Blocks.STONE.getDefaultState();
+        for (String style : List.of("modern", "georgian", "byzantine", "gothic")) {
+            CorniceBlock cornice = cornice(style);
+            BlockState differentFinish = block("glacium_aged_cornice_" + style).getDefaultState();
+            for (Direction facing : Direction.Type.HORIZONTAL) for (int kind : new int[]{3, 4}) {
+                boolean left = kind == 4;
+                BlockState slope = support(kind, facing);
+                Direction wide = left ? facing.getOpposite() : facing;
+                Direction flank = facing.rotateYClockwise();
+                BlockPos wall = slopePos.offset(wide);
+                BlockPos nextOwner = wall.offset(flank);
+                BlockState next = differentFinish.with(CorniceBlock.FACING, flank.getOpposite());
+                for (Direction front : fronts(slope)) {
+                    var states = new HashMap<BlockPos, BlockState>();
+                    states.put(slopePos, slope);
+                    states.put(wall, stone);
+                    BlockView view = CopingPlacementLaunchProbe.view(states);
+                    var target = CorniceItem.target(view, slopePos, front, cornice.getDefaultState());
+                    require(target != null && target.outward() == front, "Midpoint wall blocked a legal slope placement");
+                    BlockPos owner = target.pos();
+                    BlockState state = CorniceSlopePlacement.resolve(cornice.getDefaultState(), view, owner, front.getOpposite());
+                    require(state != null, "Midpoint return lost its paid slope attachment");
+                    states.put(owner, state);
+                    var parts = CorniceConnections.components(view, state, owner);
+                    require(parts.size() == 2, "Full wall is missing its exposed half-block return: " + state);
+                    var angle = parts.get(0);
+                    var half = parts.get(1);
+                    require(half.usesProfileCrop() && half.run().length() == .5 && half.sourcePhase() == (left ? 0 : .5),
+                            "Half return stretched the full profile or lost its texture phase");
+                    CorniceRun expected = (left ? new CorniceRun(1, 1, .5, 1) : new CorniceRun(.5, 0, 1, 0))
+                            .rotate(facing).translated(slopePos.getX() - owner.getX(), slopePos.getZ() - owner.getZ());
+                    require(half.run().equals(expected), "Half return filled the slope's covered half of the wall");
+                    require(left ? angle.joinedStart() && half.joinedEnd() : angle.joinedEnd() && half.joinedStart(),
+                            "Midpoint half return did not mitre to the angled arm");
+                    for (double depth : new double[]{0, .125, .25, .375, .5}) {
+                        require(close(angle.point(left ? 0 : 1, depth), half.point(left ? 1 : 0, depth)),
+                                "Midpoint seam opened across the moulding depth");
+                    }
+                    CorniceRun.Point sample = half.point(.5, .125);
+                    Vec3d start = new Vec3d(owner.getX() + sample.x(), owner.getY() + 1.125, owner.getZ() + sample.z());
+                    var hit = view.raycast(new RaycastContext(start, start.add(0, -.25, 0), RaycastContext.ShapeType.OUTLINE,
+                            RaycastContext.FluidHandling.NONE, rayEntity));
+                    require(hit.getBlockPos().equals(owner), "Half return cannot be selected from the empty part of the slope cell");
+
+                    states.put(nextOwner, next);
+                    half = CorniceConnections.components(view, state, owner).get(1);
+                    var continuation = CorniceConnections.components(view, next, nextOwner).get(0);
+                    require(half.joinedStart() && half.joinedEnd()
+                                    && (left ? continuation.joinedEnd() : continuation.joinedStart()),
+                            "A different finish of the same profile left the outer mitre unjoined");
+                    for (double depth : new double[]{0, .125, .25, .375, .5}) {
+                        var a = half.point(left ? 0 : 1, depth);
+                        var b = continuation.point(left ? 1 : 0, depth);
+                        require(close(a, new CorniceRun.Point(b.x() + nextOwner.getX() - owner.getX(),
+                                        b.z() + nextOwner.getZ() - owner.getZ())), "Different finishes disagree at the return seam");
+                    }
+                    var bounds = CorniceRaycast.conservativeBounds(state);
+                    var outline = state.getOutlineShape(view, owner).getBoundingBox();
+                    require(outline.minX >= bounds.minX && outline.maxX <= bounds.maxX
+                            && outline.minZ >= bounds.minZ && outline.maxZ <= bounds.maxZ,
+                            "Midpoint return extends outside its raycast bounds");
+                    com.oliver.erydon.client.model.CorniceMeshLaunchChecks.verify(view, state, owner);
+                    com.oliver.erydon.client.model.CorniceMeshLaunchChecks.verify(view, next, nextOwner);
+
+                    states.remove(nextOwner);
+                    if (front == wide.getOpposite()) {
+                        BlockPos tipWall = owner.offset(flank.getOpposite());
+                        states.put(tipWall, stone);
+                        var both = CorniceConnections.components(view, state, owner);
+                        require(both.size() == 3 && both.get(0).joinedStart() && both.get(0).joinedEnd(),
+                                "Adding a midpoint return discarded the existing return at the pointed end");
+                        states.remove(tipWall);
+                    }
+                    states.put(wall, Blocks.OAK_SLAB.getDefaultState());
+                    require(CorniceConnections.components(view, state, owner).size() == 1,
+                            "Removing full-height wall support left a floating half return");
+                    require(states.get(slopePos) == slope && states.get(owner) == state,
+                            "The half return replaced its slope or changed its saved owner");
+                }
+            }
+        }
+        System.out.println("ERYDON_CORNICE_NARROW_MIDPOINT_OK: 64 style, hand, facing and owner combinations with fitted geometry and mixed-finish joins");
     }
 
     private static void occlusion() {

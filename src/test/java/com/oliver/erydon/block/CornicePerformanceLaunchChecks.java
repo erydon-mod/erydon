@@ -72,7 +72,7 @@ public final class CornicePerformanceLaunchChecks {
             fixture.world.reads = 0;
             var segments = CorniceConnections.components(fixture.world.view, fixture.state, BlockPos.ORIGIN);
             int reads = fixture.world.reads;
-            require(reads <= MAX_CONNECTION_READS && segments.size() <= 2, "Connection work escaped its local constant bound: " + fixture.name);
+            require(reads <= MAX_CONNECTION_READS && segments.size() <= 3, "Connection work escaped its local constant bound: " + fixture.name);
             fixture.world.reads = 0;
             VoxelShape shape = fixture.state.getOutlineShape(fixture.world.view, BlockPos.ORIGIN);
             int shapeReads = fixture.world.reads;
@@ -350,6 +350,16 @@ public final class CornicePerformanceLaunchChecks {
         require(returnSegments.size() == 2 && returnSegments.stream().allMatch(segment -> segment.joinedStart() || segment.joinedEnd()),
                 "Same-owner full-wall return is not a reciprocal two-run corner");
         result.add(new Fixture("same-owner-full-wall-return", returned, returnWorld));
+        BlockState narrow = straight.with(CorniceBlock.SHAPE, CorniceBlock.CorniceShape.NARROW_RIGHT_SECONDARY);
+        BlockState narrowSlope = Registries.BLOCK.get(new Identifier("erydon", "glacium_slope_vertical_shallow_narrow")).getDefaultState();
+        BlockState continuation = Registries.BLOCK.get(new Identifier("erydon", "glacium_aged_cornice_modern")).getDefaultState()
+                .with(CorniceBlock.FACING, Direction.WEST);
+        CountingWorld midpointWorld = new CountingWorld(Map.of(BlockPos.ORIGIN, narrow, BlockPos.ORIGIN.north(), narrowSlope,
+                BlockPos.ORIGIN.north(2), Blocks.STONE.getDefaultState(), BlockPos.ORIGIN.west(), Blocks.STONE.getDefaultState(),
+                BlockPos.ORIGIN.north(2).east(), continuation));
+        require(CorniceConnections.components(midpointWorld.view, narrow, BlockPos.ORIGIN).size() == 3,
+                "Midpoint fixture lost one of its three attached segments");
+        result.add(new Fixture("narrow-midpoint-and-full-wall-returns", narrow, midpointWorld));
         result.add(joined(block, "inward-cardinal-transition", -1, false));
         result.add(joined(block, "outward-cardinal-transition", 1, false));
         result.add(joined(block, "opposite-handed-slope-corner", 0, true));

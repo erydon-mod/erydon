@@ -70,10 +70,30 @@ public final class CorniceSlopePlacement {
             default -> new CorniceRun(0, 0, 1, 0);
         };
         if (shape.isAngled()) {
-            Direction outward = localOutward(shape);
-            run = run.translated(-outward.getOffsetX(), -outward.getOffsetZ());
+            return fromSlopeCell(state, run);
         }
         return run.rotate(state.get(CorniceBlock.FACING));
+    }
+
+    /** Exposed half of the adjoining full wall, in the existing cornice owner's frame. */
+    static CorniceRun midpointReturn(BlockState state) {
+        return switch (state.get(CorniceBlock.SHAPE)) {
+            case NARROW_RIGHT_PRIMARY, NARROW_RIGHT_SECONDARY -> fromSlopeCell(state, new CorniceRun(.5, 0, 1, 0));
+            case NARROW_LEFT_PRIMARY, NARROW_LEFT_SECONDARY -> fromSlopeCell(state, new CorniceRun(1, 1, .5, 1));
+            default -> null;
+        };
+    }
+
+    public static Direction narrowWideSide(BlockState support) {
+        if (!(support.getBlock() instanceof SlopeVerticalShallowNarrowBlock)) return null;
+        Direction facing = facing(support);
+        return support.get(SlopeVerticalShallowNarrowBlock.HAND) == SlopeVerticalShallowNarrowBlock.Handedness.RIGHT
+                ? facing : facing.getOpposite();
+    }
+
+    private static CorniceRun fromSlopeCell(BlockState state, CorniceRun run) {
+        Direction outward = localOutward(state.get(CorniceBlock.SHAPE));
+        return run.translated(-outward.getOffsetX(), -outward.getOffsetZ()).rotate(state.get(CorniceBlock.FACING));
     }
 
     public static Direction outward(BlockState state) {

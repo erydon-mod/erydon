@@ -3,6 +3,7 @@ package com.oliver.erydon.client;
 import com.oliver.erydon.block.CorniceBlock;
 import com.oliver.erydon.block.CorniceAssembly;
 import com.oliver.erydon.block.CorniceAssemblyBlock;
+import com.oliver.erydon.block.CorniceSlopePlacement;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Block;
 import net.minecraft.util.math.Direction;
@@ -25,21 +26,29 @@ public final class CorniceClientRedraw {
         if (CorniceAssembly.isOwner(oldState) || CorniceAssembly.isOwner(newState)) {
             radius = 4;
         } else {
-            boolean affectsAngle = false;
+            radius = 0;
             for (Direction side : Direction.Type.HORIZONTAL) {
-                BlockState neighbour = world.getBlockState(pos.offset(side));
-                if (neighbour.getBlock() instanceof CorniceAssemblyBlock
-                        || neighbour.getBlock() instanceof CorniceBlock && neighbour.get(CorniceBlock.SHAPE).isAngled()) affectsAngle = true;
+                BlockPos neighbourPos = pos.offset(side);
+                BlockState neighbour = world.getBlockState(neighbourPos);
+                if (isAngledOwner(neighbour)) radius = Math.max(radius, 5);
+                if (CorniceSlopePlacement.narrowWideSide(neighbour) != side.getOpposite()) continue;
+                // The wide wall is two steps from either legal cornice owner.
+                for (Direction outward : Direction.Type.HORIZONTAL) {
+                    if (CorniceSlopePlacement.shapeFor(neighbour, outward) != null
+                            && isAngledOwner(world.getBlockState(neighbourPos.offset(outward)))) radius = 6;
+                }
             }
-            if (!affectsAngle) return;
-            // The changed full wall/slope is one cell from its angled owner;
-            // that owner's reciprocal ambiguity dependencies reach four more.
-            radius = 5;
+            if (radius == 0) return;
         }
         for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
             BlockPos owner = pos.add(x, 0, z);
             BlockState state = world.getBlockState(owner);
             if (CorniceAssembly.isOwner(state)) world.updateListeners(owner, state, state, Block.NOTIFY_LISTENERS);
         }
+    }
+
+    private static boolean isAngledOwner(BlockState state) {
+        return state.getBlock() instanceof CorniceAssemblyBlock
+                || state.getBlock() instanceof CorniceBlock && state.get(CorniceBlock.SHAPE).isAngled();
     }
 }

@@ -52,20 +52,28 @@ class GeorgianWallPierPolicyTest {
     }
 
     @Test
-    void periodicPiersKeepTheProductionIntervals() {
+    void openRunsStartWithAPierAndEndWithOneWhenTheIntervalFits() {
         for (int interval : new int[]{2, 3, 4, 5}) {
-            for (int index = 0; index < 20; index++) {
-                assertEquals(
-                        (index + 1) % interval == 0,
-                        GeorgianWallConnectionPolicy.shouldUsePeriodicPier(
-                                index,
-                                interval,
-                                false
-                        )
-                );
+            for (int length = 1; length <= 20; length++) {
+                assertEquals(0, GeorgianWallConnectionPolicy.periodicPierStart(new boolean[length], interval, false));
             }
         }
-        assertFalse(GeorgianWallConnectionPolicy.shouldUsePeriodicPier(3, 4, true));
+    }
+
+    @Test
+    void blockedPositionsDoNotCostPiersWhenAnotherStartFitsMore() {
+        boolean[] blockedByJoints = {true, false, false, false, false, false, false, true, true};
+        assertEquals(1, GeorgianWallConnectionPolicy.periodicPierStart(blockedByJoints, 4, true));
+    }
+
+    @Test
+    void equallyFullLayoutsKeepTheAnchorOrUseAFreeEnd() {
+        boolean[] blockedStart = {true, false, false, false, false, false, false, false};
+        assertEquals(3, GeorgianWallConnectionPolicy.periodicPierStart(blockedStart, 4, false));
+        boolean[] blockedEnds = {true, false, false, false, false, false, false, false, true};
+        assertEquals(3, GeorgianWallConnectionPolicy.periodicPierStart(blockedEnds, 4, true));
+        boolean[] anchoredWithFreeEnd = {true, false, false, false, false};
+        assertEquals(3, GeorgianWallConnectionPolicy.periodicPierStart(anchoredWithFreeEnd, 4, true));
     }
 
     @Test

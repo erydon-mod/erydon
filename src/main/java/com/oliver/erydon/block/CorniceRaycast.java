@@ -69,9 +69,14 @@ public final class CorniceRaycast {
         // Gothic free-end ornaments extend slightly past the authored unit
         // length; the physical raster rounds those envelopes to 1/32 cells.
         double lowX = -1.0 / 32, lowZ = -1.0 / 32, highX = 33.0 / 32, highZ = 33.0 / 32;
-        for (var component : CorniceConnections.nativeComponents(state)) {
-            for (double u : new double[]{-.8, 1.8}) for (double depth : new double[]{-.0625, .5625}) {
-                var point = component.run().point(u, depth);
+        var runs = new ArrayList<CorniceRun>();
+        for (var component : CorniceConnections.nativeComponents(state)) runs.add(component.run());
+        CorniceRun midpoint = CorniceSlopePlacement.midpointReturn(state);
+        if (midpoint != null) runs.add(midpoint);
+        for (CorniceRun run : runs) {
+            double margin = run == midpoint ? 1.6 : .8;
+            for (double u : new double[]{-margin, 1 + margin}) for (double depth : new double[]{-.0625, .5625}) {
+                var point = run.point(u, depth);
                 lowX = Math.min(lowX, point.x()); highX = Math.max(highX, point.x());
                 lowZ = Math.min(lowZ, point.z()); highZ = Math.max(highZ, point.z());
             }
@@ -121,11 +126,20 @@ public final class CorniceRaycast {
         for (BlockState sourcePart : CorniceAssembly.contents(world, candidate.owner).cornices()) {
             for (var source : CorniceConnections.nativeComponents(sourcePart)) for (Candidate other : angled) {
                 for (BlockState targetPart : CorniceAssembly.contents(world, other.owner).cornices()) {
-                    if (!targetPart.isOf(sourcePart.getBlock()) || !targetPart.get(CorniceBlock.SHAPE).isAngled()) continue;
-                    CorniceRun target = CorniceSlopePlacement.run(targetPart).translated(
-                            other.owner.getX() - candidate.owner.getX(), other.owner.getZ() - candidate.owner.getZ());
-                    if (CorniceRun.join(source.run(), -1, target, 1) != null
-                            || CorniceRun.join(source.run(), 1, target, -1) != null) return true;
+                    if (!targetPart.get(CorniceBlock.SHAPE).isAngled()) continue;
+                    int x = other.owner.getX() - candidate.owner.getX(), z = other.owner.getZ() - candidate.owner.getZ();
+                    if (targetPart.isOf(sourcePart.getBlock())) {
+                        CorniceRun target = CorniceSlopePlacement.run(targetPart).translated(x, z);
+                        if (CorniceRun.join(source.run(), -1, target, 1) != null
+                                || CorniceRun.join(source.run(), 1, target, -1) != null) return true;
+                    }
+                    CorniceRun midpoint = CorniceConnections.supportedMidpointReturn(world, targetPart, other.owner);
+                    if (midpoint == null) continue;
+                    midpoint = midpoint.translated(x, z);
+                    for (int end : new int[]{-1, 1}) {
+                        if (CorniceConnections.midpointContinuation(sourcePart, source.run(), end, targetPart, midpoint)
+                                && CorniceRun.join(source.run(), end, midpoint, -end) != null) return true;
+                    }
                 }
             }
         }

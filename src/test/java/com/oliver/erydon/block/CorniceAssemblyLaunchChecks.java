@@ -75,6 +75,7 @@ public final class CorniceAssemblyLaunchChecks {
 
     public static void run() throws Exception {
         registerFixtures();
+        reciprocalSupportQueries();
         immutableAndMalformedNbt();
         compoundExactPlanes();
         for (String style : List.of("modern", "georgian", "byzantine", "gothic")) {
@@ -117,6 +118,43 @@ public final class CorniceAssemblyLaunchChecks {
         Registry.register(Registries.ITEM, new Identifier("erydon", "glacium_cover"), new CoverItem(cover, new Item.Settings()));
         carrier.getStateManager().getStates().forEach(BlockState::initShapeCache);
         cover.getStateManager().getStates().forEach(BlockState::initShapeCache);
+    }
+
+    private static void reciprocalSupportQueries() {
+        BlockPos owner = BlockPos.ORIGIN;
+        MemoryWorld world = world();
+        for (Direction direction : Direction.Type.HORIZONTAL) {
+            BlockPos neighbourPos = owner.offset(direction);
+            BlockState angled = pose(cornice("modern").getDefaultState(), CorniceBlock.CorniceShape.DIAGONAL_PRIMARY, direction);
+            // Like a frieze, the neighbouring block checks the cornice while resolving its own support shape.
+            BlockState neighbour = new Block(Block.Settings.copy(Blocks.STONE).dynamicBounds()) {
+                @Override public VoxelShape getSidesShape(BlockState state, BlockView view, BlockPos pos) {
+                    return view.getBlockState(owner).isSideSolidFullSquare(view, owner, direction)
+                            ? VoxelShapes.fullCube() : VoxelShapes.empty();
+                }
+            }.getDefaultState();
+            world.states.put(owner, angled);
+            VoxelShape standalone = angled.getOutlineShape(world, owner);
+            world.states.put(neighbourPos, neighbour);
+            require(angled.getOutlineShape(world, owner) == standalone && angled.getCollisionShape(world, owner) == standalone,
+                    "Reciprocal support query changed the standalone cornice: " + direction);
+            require(!neighbour.isSideSolidFullSquare(world, neighbourPos, direction.getOpposite()),
+                    "Standalone cornice was mistaken for a supporting wall: " + direction);
+
+            BlockState shared = carrier.getDefaultState();
+            var entity = new CorniceAssemblyBlockEntity(owner, shared);
+            entity.setContents(new CorniceAssembly.Contents(List.of(angled), ceiling()));
+            world.states.put(owner, shared);
+            world.entities.put(owner, entity);
+            require(shared.getSidesShape(world, owner) == angled.getSidesShape(world, owner),
+                    "Shared cornice used neighbouring geometry or included the thin cover in its support shape: " + direction);
+            require(!shared.getCollisionShape(world, owner).isEmpty()
+                            && !neighbour.isSideSolidFullSquare(world, neighbourPos, direction.getOpposite()),
+                    "Reciprocal support query broke the shared cornice: " + direction);
+            world.states.remove(neighbourPos);
+            world.entities.remove(owner);
+        }
+        System.out.println("ERYDON_CORNICE_RECIPROCAL_SUPPORT_OK: standalone and shared cornices in all four facings");
     }
 
     private record Paid(BlockPos pos, BlockState state) { }

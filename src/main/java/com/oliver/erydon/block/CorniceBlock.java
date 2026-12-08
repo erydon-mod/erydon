@@ -238,6 +238,10 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
         return CorniceProfile.MODERN;
     }
 
+    static boolean sameProfile(BlockState first, BlockState second) {
+        return resolveProfile(first) == resolveProfile(second);
+    }
+
     private static VoxelShape[] runShapes(CorniceProfile profile) {
         return switch (profile) {
             case GEORGIAN -> GEORGIAN_RUN_SHAPES;
@@ -739,13 +743,23 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        Direction facing = state.get(FACING);
-        CorniceShape shape = state.get(SHAPE);
-        CorniceProfile profile = resolveProfile(state);
-
         boolean lightingWorker = world instanceof ServerWorld serverWorld && !serverWorld.getServer().isOnThread();
         List<CorniceConnections.Segment> components = lightingWorker
                 ? CorniceConnections.nativeComponents(state) : CorniceConnections.components(LoadedInteractionView.of(world), state, pos);
+        return shapeForComponents(state, components);
+    }
+
+    @Override
+    public VoxelShape getSidesShape(BlockState state, BlockView world, BlockPos pos) {
+        // A neighbour checking for support may also be resolving its own joins.
+        // Only the saved cornice geometry contributes to support faces.
+        return shapeForComponents(state, CorniceConnections.nativeComponents(state));
+    }
+
+    private static VoxelShape shapeForComponents(BlockState state, List<CorniceConnections.Segment> components) {
+        Direction facing = state.get(FACING);
+        CorniceShape shape = state.get(SHAPE);
+        CorniceProfile profile = resolveProfile(state);
         if (shape.isAngled() || components.stream().anyMatch(component -> component.joinedStart() || component.joinedEnd())) {
             double[][] boxes = switch (profile) {
                 case GEORGIAN -> GEORGIAN_STRAIGHT_BOXES;
@@ -824,6 +838,10 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
 
         public boolean isHalfSupport() {
             return ordinal() >= HALF_INSET.ordinal();
+        }
+
+        public boolean isNarrowSlope() {
+            return ordinal() >= NARROW_RIGHT_PRIMARY.ordinal() && ordinal() <= NARROW_LEFT_SECONDARY.ordinal();
         }
 
         public boolean isAngled() {

@@ -31,6 +31,7 @@ import net.minecraft.world.WorldAccess;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -807,14 +808,22 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         }
 
         Map<BlockPos, Direction.Axis> candidates = new HashMap<>();
+        Set<BlockPos> fixedPiers = new HashSet<>();
         for (BlockPos pos : component) {
             BlockState state = world.getBlockState(pos);
-            Direction.Axis axis = straightAxis(state);
-            if (axis != null
-                    && !isSlopeRunSection(world, pos, state)
-                    && !isFixedFlatPier(state)) {
-                candidates.put(pos.toImmutable(), axis);
+            var mode = GeorgianWallSlopeResolver.resolve(world, state, pos);
+            if (mode.isSlope() ? GeorgianWallJunction.hasPier(state, mode) : isFixedFlatPier(state)) {
+                fixedPiers.add(pos);
+            } else if (!mode.isSlope()) {
+                Direction.Axis axis = straightAxis(state);
+                if (axis != null && !GeorgianWallSlopeResolver.isPierFreeShallowStairEndpoint(world, state, pos)) {
+                    candidates.put(pos, axis);
+                }
             }
+        }
+        Set<BlockPos> besideFixedPier = new HashSet<>();
+        for (BlockPos pier : fixedPiers) {
+            besideFixedPier.addAll(connectedNeighbours(world, pier));
         }
 
         Set<BlockPos> selected = new HashSet<>();
@@ -830,39 +839,28 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             List<BlockPos> run = new ArrayList<>();
             BlockPos cursor = start;
             while (candidates.get(cursor) == axis) {
-                run.add(cursor.toImmutable());
+                run.add(cursor);
                 cursor = cursor.offset(positive);
             }
 
-            BlockPos before = start.offset(negative);
-            boolean beginsAtPier = isActualPierSection(world, before, world.getBlockState(before));
-            boolean endsAtPier = isActualPierSection(world, cursor, world.getBlockState(cursor));
+            boolean beginsAtPier = fixedPiers.contains(start.offset(negative));
+            boolean endsAtPier = fixedPiers.contains(cursor);
+            if (endsAtPier && !beginsAtPier) {
+                Collections.reverse(run);
+            }
+            boolean[] blocked = new boolean[run.size()];
             for (int index = 0; index < run.size(); index++) {
-                int runIndex = GeorgianWallConnectionPolicy.anchoredRunIndex(
-                        index, run.size(), beginsAtPier, endsAtPier);
-                BlockPos candidate = run.get(runIndex);
-                if (GeorgianWallConnectionPolicy.shouldUsePeriodicPier(
-                        index, spacing.interval(), isAdjacentToActualPier(world, candidate))) {
-                    selected.add(candidate);
+                blocked[index] = besideFixedPier.contains(run.get(index));
+            }
+            int first = GeorgianWallConnectionPolicy.periodicPierStart(blocked, spacing.interval(),
+                    beginsAtPier || endsAtPier);
+            for (int index = first; index < run.size(); index += spacing.interval()) {
+                if (!blocked[index]) {
+                    selected.add(run.get(index));
                 }
             }
         }
         return selected;
-    }
-
-    private static boolean isAdjacentToActualPier(BlockView world, BlockPos pos) {
-        for (BlockPos neighbor : connectedNeighbours(world, pos)) {
-            if (isActualPierSection(world, neighbor, world.getBlockState(neighbor))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean isActualPierSection(BlockView world, BlockPos pos, BlockState state) {
-        if (!(state.getBlock() instanceof DiagonalWallBlock)) return false;
-        var mode = GeorgianWallSlopeResolver.resolve(world, state, pos);
-        return mode.isSlope() ? GeorgianWallJunction.hasPier(state, mode) : isFixedFlatPier(state);
     }
 
     private static boolean isFixedFlatPier(BlockState state) {

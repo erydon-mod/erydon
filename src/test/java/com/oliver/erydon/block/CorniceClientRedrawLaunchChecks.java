@@ -103,6 +103,25 @@ public final class CorniceClientRedrawLaunchChecks {
             require(world.redraws.contains(peer) && world.redraws.contains(changedOwner) && storage.calls > 0,
                     "An early peer packet left its same-owner return stale after the later wall change");
         }
+        BlockState slope = Registries.BLOCK.get(new Identifier("erydon", "glacium_slope_vertical_shallow_narrow")).getDefaultState();
+        BlockPos slopePos = new BlockPos(15, 7, 15), wideWall = slopePos.north();
+        for (Direction front : new Direction[]{Direction.EAST, Direction.SOUTH}) {
+            BlockPos slopeOwner = slopePos.offset(front), farPeer = slopeOwner.south(4);
+            BlockState angled = state.with(CorniceBlock.SHAPE, CorniceSlopePlacement.shapeFor(slope, front));
+            world.states.clear();
+            world.states.put(slopePos, slope);
+            world.states.put(slopeOwner, angled);
+            world.states.put(farPeer, state);
+            for (boolean removal : new boolean[]{false, true}) {
+                world.redraws.clear(); storage.calls = 0;
+                BlockState old = removal ? Blocks.STONE.getDefaultState() : Blocks.AIR.getDefaultState();
+                BlockState current = removal ? Blocks.AIR.getDefaultState() : Blocks.STONE.getDefaultState();
+                world.states.put(wideWall, current);
+                CorniceClientRedraw.afterChange(world, wideWall, old, current);
+                require(world.redraws.contains(slopeOwner) && world.redraws.contains(farPeer) && storage.calls > 0,
+                        "A wall change two steps away failed to redraw the midpoint return and its dependencies");
+            }
+        }
         world.redraws.clear(); storage.calls = 0;
         int reads = world.reads;
         BlockPos ordinary = new BlockPos(100, 7, 100);

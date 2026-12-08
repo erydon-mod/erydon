@@ -16,6 +16,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.BlockRenderView;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.RaycastContext;
 
@@ -50,8 +51,12 @@ public final class CopingPlacementLaunchProbe implements PreLaunchEntrypoint {
             fixture("glacium_slope_vertical",new SlopeVerticalBlock(Block.Settings.copy(Blocks.STONE)));
             fixture("glacium_slope_vertical_shallow_broad",new SlopeVerticalShallowBroadBlock(Block.Settings.copy(Blocks.STONE)));
             fixture("glacium_slope_vertical_shallow_narrow",new SlopeVerticalShallowNarrowBlock(Block.Settings.copy(Blocks.STONE)));
-            for (String style : new String[]{"modern", "georgian", "byzantine", "gothic"})
+            for (String style : new String[]{"modern", "georgian", "byzantine", "gothic"}) {
                 fixture("glacium_cornice_" + style, new CorniceBlock(Block.Settings.copy(Blocks.STONE).nonOpaque()));
+                // The aged finish is used as a neighbouring state, outside the item catalogue fixture.
+                net.minecraft.registry.Registry.register(Registries.BLOCK, new Identifier("erydon", "glacium_aged_cornice_" + style),
+                        new CorniceBlock(Block.Settings.copy(Blocks.STONE).nonOpaque()));
+            }
             // Minecraft normally initialises these caches after mod registration, later than preLaunch.
             for (Block block:Registries.BLOCK) if (java.util.Set.of("erydon", "erydon_coping_placement_probe").contains(Registries.BLOCK.getId(block).getNamespace())) {
                 block.getStateManager().getStates().forEach(BlockState::initShapeCache);
@@ -257,7 +262,7 @@ public final class CopingPlacementLaunchProbe implements PreLaunchEntrypoint {
         require(block!=Blocks.AIR,"Missing registered block "+path); return block;
     }
     static BlockView view(Map<BlockPos,BlockState> states) {
-        return (BlockView)Proxy.newProxyInstance(BlockView.class.getClassLoader(),new Class[]{BlockView.class},handler(states));
+        return (BlockView)Proxy.newProxyInstance(BlockView.class.getClassLoader(),new Class[]{BlockRenderView.class},handler(states));
     }
     private static net.minecraft.world.WorldAccess access(Map<BlockPos,BlockState> states,BlockState replacement) {
         Map<BlockPos,BlockState> copy=new HashMap<>(states); copy.put(BlockPos.ORIGIN,replacement);
