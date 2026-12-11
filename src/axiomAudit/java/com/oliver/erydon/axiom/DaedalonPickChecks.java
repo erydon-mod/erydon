@@ -1,6 +1,5 @@
 package com.oliver.erydon.axiom;
 
-import com.oliver.daedalon.block.CapitalBlock;
 import com.oliver.daedalon.block.CapitalPartBlock;
 import com.oliver.daedalon.block.FountainBasinPartBlock;
 import com.oliver.daedalon.block.entity.FountainBasinBlockEntity;
@@ -52,15 +51,15 @@ final class DaedalonPickChecks {
         var base = assembly.capital.add(32,0,38);
         var clickedCapital = assembly.capital.add(1,1,1);
         var cap = DaedalonBlockPick.pick(world,clickedCapital,world.getBlockState(clickedCapital),true);
-        // One occupied helper cell blocks the whole paste, preserving both the existing block and empty anchor.
+        var capital = world.getBlockState(assembly.capital);
+        // A capital can overlap construction. Only empty footprint cells get helpers.
         clear(world,base);
         var obstacle = base.add(1,1,1);
         world.setBlockState(obstacle,Blocks.OBSIDIAN.getDefaultState());
-        if (place(world,base,cap) || !world.getBlockState(base).isAir() || !world.getBlockState(obstacle).isOf(Blocks.OBSIDIAN))
-            problem.accept("property-pick placement overwrote a blocked capital footprint");
+        if (!place(world, base, cap) || !matchesCapitalFootprint(world, base, capital, obstacle))
+            problem.accept("picked capital did not fill its free helper cells and preserve the occupied cell");
         clear(world,base);
-        if (!place(world,base,cap) || !(world.getBlockState(base).getBlock() instanceof CapitalBlock)
-                || !CapitalPartBlock.isOwnedBy(world.getBlockState(obstacle),obstacle,base))
+        if (!place(world, base, cap) || !matchesCapitalFootprint(world, base, capital, null))
             problem.accept("picked capital did not place all its helpers from a helper-cell click");
         var owlAt = base.add(4,0,0);
         clear(world,owlAt);
@@ -76,6 +75,17 @@ final class DaedalonPickChecks {
                 || entity.plinthState()==null || entity.bowlCount()!=2)
             problem.accept("property-picked fountain lost the plinth or bowl count on placement");
         return checked;
+    }
+
+    private static boolean matchesCapitalFootprint(ServerWorld world, BlockPos anchor, BlockState capital, BlockPos obstacle) {
+        if (world.getBlockState(anchor) != capital) return false;
+        for (var cell : BlockPos.iterate(anchor, anchor.add(1, 1, 1))) {
+            if (cell.equals(anchor)) continue;
+            var state = world.getBlockState(cell);
+            if (cell.equals(obstacle) ? !state.isOf(Blocks.OBSIDIAN) : !CapitalPartBlock.isOwnedBy(state, cell, anchor))
+                return false;
+        }
+        return true;
     }
 
     private static void clear(ServerWorld world, BlockPos p) {
