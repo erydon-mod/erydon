@@ -248,17 +248,22 @@ The launcher runs from the ERYDON checkout and requires a Java 17 JDK, Python
 with `nbtlib`, the matching Daedalon 1.20.1 checkout and a local Axiom JAR.
 
 ```console
-python -B tools/verify_axiom_registry.py --axiom "/path/to/Axiom-6.1.5-for-MC1.20.1.jar" --daedalon "../daedalon-fabric-mc1.20.1"
+python -B tools/verify_axiom_registry.py --axiom "/path/to/Axiom-6.1.5-for-MC1.20.1.jar" --daedalon "../daedalon-fabric-mc1.20.1" --pass undo
+python -B tools/verify_axiom_registry.py --axiom "/path/to/Axiom-6.2.0-for-MC1.20.1.jar" --daedalon "../daedalon-fabric-mc1.20.1" --pass undo
 ```
 
-The launcher builds the two projects' classes and opens the disposable creative
-world `Axiom Catalogue Audit` under `build/axiom-registry-audit`. It runs the
-installed editor's selection, clipboard, placement and history operations. A
-raw region-file check compares each stored cell with the pre-close snapshot. A
-second client process reopens the same save and checks the cells and authored
-settings after the mods' chunk-load repairs. Both clients close automatically. The command returns a
-nonzero exit code on failure. Allow sufficient memory for both complete mod
-catalogues. `--heap` adjusts the 21 GiB maximum.
+The launcher builds both projects' classes and opens the disposable creative
+world `Axiom Catalogue Audit` under `build/axiom-registry-audit`. The `undo` pass
+runs the installed editor's fill and undo operations in a separate world. Both
+permission cases restore the blocks at all eight positions. Authored controls
+return only when the audit client can request block data.
+
+Use `--pass audit` for the full selection, clipboard, placement and history
+checks. Omit `--pass` to also compare the stored cells with the pre-close snapshot
+and reopen the save in a second client to verify the cells and authored settings
+after the mods' chunk-load repairs. Clients close automatically. The command
+returns a nonzero exit code on failure. Allow sufficient memory for both complete
+mod catalogues. `--heap` adjusts the 21 GiB maximum.
 
 The per-version results directory contains `registrations.tsv`, the state
 manifest and the audit and reload failure lists. Every live registration in

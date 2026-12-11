@@ -1,5 +1,6 @@
 package com.oliver.erydon.axiom;
 
+import com.moulberry.axiom.AxiomClient;
 import com.moulberry.axiom.clipboard.Clipboard;
 import com.moulberry.axiom.clipboard.Placement;
 import com.moulberry.axiom.clipboard.SelectionBuffer;
@@ -37,6 +38,7 @@ import java.util.function.Consumer;
 public final class AxiomRegistryAudit implements ClientModInitializer {
     private static final BlockRotation TURN = BlockRotation.CLOCKWISE_90;
     private static final boolean RELOAD = Boolean.getBoolean("erydon.axiomAudit.reload");
+    private static final boolean UNDO_ONLY = Boolean.getBoolean("erydon.axiomAudit.undoOnly");
     private static final BlockState MARKER = Blocks.SEA_LANTERN.getDefaultState();
     private static final BlockState ORIGINAL = Blocks.OBSIDIAN.getDefaultState();
     private enum Phase { START, SYNC, COPY, PLAIN_PASTE, ROTATE, BEFORE_PASTE, PASTE, REQUEST_UNDO, UNDO, REQUEST_REDO, REDO, RECALC, FILL_UNDO, SAVE, REOPEN, END }
@@ -208,6 +210,16 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
                     advance(Phase.FILL_UNDO);
                 }
                 case FILL_UNDO -> {
+                    if (UNDO_ONLY) {
+                        if (AxiomClient.serverConfig == null) return;
+                        var origin = client.player.getBlockPos().up(4);
+                        advance(Phase.END);
+                        AuthoredRegionUndoProbe.start(client, origin).whenComplete((unused, error) -> client.execute(() -> {
+                            if (error == null) count("selection fill/undo authored settings");
+                            finish(client, error);
+                        }));
+                        return;
+                    }
                     serverWork = AuthoredRegionUndoProbe.start(client, assemblies.authored)
                             .handle((unused, error) -> {
                                 if (error != null) issue("selection fill/undo " + error);
@@ -237,6 +249,10 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
         }
         client.options.pauseOnLostFocus = false;
         Files.createDirectories(output);
+        if (UNDO_ONLY) {
+            advance(Phase.FILL_UNDO);
+            return;
+        }
         cases = new RegistryCases();
         source.putAll(cases.samples);
         int top = RegistryCases.MIN.getY() + (cases.samples.size() - 1) / (RegistryCases.WIDTH * RegistryCases.WIDTH);
@@ -392,7 +408,7 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
         }
         try {
             Files.createDirectories(output);
-            String label = RELOAD ? "reload" : "audit";
+            String label = RELOAD ? "reload" : UNDO_ONLY ? "undo" : "audit";
             Files.write(output.resolve(label + "-failures.tsv"), failures);
             String summary = "registry=" + (cases == null ? 0 : cases.ids.size()) + " families=" +
                     (cases == null ? 0 : cases.families.size()) + " states=" + source.size() + " checks=" + checks +
