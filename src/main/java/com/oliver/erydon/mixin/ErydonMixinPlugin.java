@@ -38,7 +38,11 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
             return FabricLoader.getInstance().isModLoaded("conquest");
         }
         if (mixinClassName.contains(".compat.axiom.")) {
-            return FabricLoader.getInstance().isModLoaded("axiom");
+            return FabricLoader.getInstance().isModLoaded("axiom") && switch (mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1)) {
+                case "ApplyAuthoredSettingsMixin", "RequestAuthoredSettingsMixin", "AuthoredRegionMixin" -> !AxiomChunkHandlers.PRESENT;
+                case "ApplyAuthoredSettingsChunkMixin", "RequestAuthoredSettingsChunkMixin" -> AxiomChunkHandlers.PRESENT;
+                default -> true;
+            };
         }
         if (mixinClassName.contains(".compat.iris.")) {
             if (!FabricLoader.getInstance().isModLoaded("iris")) return false;
@@ -85,6 +89,12 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
 
     private static final class IrisTerrainHooks {
         private static final boolean SUPPORTED = InlaySubstrateVertexFormat.supported();
+    }
+
+    private static final class AxiomChunkHandlers {
+        private static final boolean PRESENT = FabricLoader.getInstance().getModContainer("axiom")
+                .flatMap(axiom -> axiom.findPath("com/moulberry/axiom/packets/AxiomServerboundSetBuffer$SetBlockBufferChunkProcessHandler.class"))
+                .isPresent();
     }
 
     private static final class SodiumArenaHooks {
