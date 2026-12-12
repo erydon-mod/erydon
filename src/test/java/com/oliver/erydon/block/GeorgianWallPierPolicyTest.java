@@ -55,7 +55,7 @@ class GeorgianWallPierPolicyTest {
     void openRunsStartWithAPierAndEndWithOneWhenTheIntervalFits() {
         for (int interval : new int[]{2, 3, 4, 5}) {
             for (int length = 1; length <= 20; length++) {
-                assertEquals(0, GeorgianWallConnectionPolicy.periodicPierStart(new boolean[length], interval, false));
+                assertEquals(0, GeorgianWallConnectionPolicy.periodicPierStart(new boolean[length], interval, 0, -1));
             }
         }
     }
@@ -63,17 +63,25 @@ class GeorgianWallPierPolicyTest {
     @Test
     void blockedPositionsDoNotCostPiersWhenAnotherStartFitsMore() {
         boolean[] blockedByJoints = {true, false, false, false, false, false, false, true, true};
-        assertEquals(1, GeorgianWallConnectionPolicy.periodicPierStart(blockedByJoints, 4, true));
+        assertEquals(1, GeorgianWallConnectionPolicy.periodicPierStart(blockedByJoints, 4, 2, -1));
     }
 
     @Test
     void equallyFullLayoutsKeepTheAnchorOrUseAFreeEnd() {
         boolean[] blockedStart = {true, false, false, false, false, false, false, false};
-        assertEquals(3, GeorgianWallConnectionPolicy.periodicPierStart(blockedStart, 4, false));
+        assertEquals(3, GeorgianWallConnectionPolicy.periodicPierStart(blockedStart, 4, 0, -1));
         boolean[] blockedEnds = {true, false, false, false, false, false, false, false, true};
-        assertEquals(3, GeorgianWallConnectionPolicy.periodicPierStart(blockedEnds, 4, true));
-        boolean[] anchoredWithFreeEnd = {true, false, false, false, false};
-        assertEquals(3, GeorgianWallConnectionPolicy.periodicPierStart(anchoredWithFreeEnd, 4, true));
+        assertEquals(3, GeorgianWallConnectionPolicy.periodicPierStart(blockedEnds, 4, 2, -1));
+        assertEquals(2, GeorgianWallConnectionPolicy.periodicPierStart(new boolean[7], 4, 0, 6));
+    }
+
+    @Test
+    void aSingleJointKeepsTheFullSpindleGapEvenWhenShiftingCouldAddAnEndPier() {
+        for (int interval : new int[]{2, 3, 4, 5}) {
+            boolean[] openArm = new boolean[2 * interval - 1];
+            openArm[0] = true;
+            assertEquals(interval - 1, GeorgianWallConnectionPolicy.periodicPierStart(openArm, interval, 1, -1));
+        }
     }
 
     @Test

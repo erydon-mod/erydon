@@ -39,17 +39,13 @@ final class GeorgianWallConnectionPolicy {
                 || cardinals == (EAST_OR_SOUTH_EAST | WEST_OR_NORTH_WEST);
     }
 
-    static boolean isPeriodicPierSection(int cardinalMask, int diagonalMask,
-                                         int tallCardinalMask, boolean up) {
-        int cardinals = cardinalMask & 15;
-        return !up
-                && isStraightRunSection(cardinals, diagonalMask)
-                && (tallCardinalMask & 15) == cardinals;
-    }
-
-    static int periodicPierStart(boolean[] blocked, int interval, boolean anchored) {
-        // An anchor is just before the run, so its next pier is interval - 1.
-        int preferred = anchored ? interval - 1 : 0;
+    static int periodicPierStart(boolean[] blocked, int interval, int jointCount, int startingPier) {
+        // A single joint fixes the rhythm on its open arm. The joint is one cell before the run.
+        if (jointCount == 1) {
+            return interval - 1;
+        }
+        int preferred = jointCount == 2 ? interval - 1 : Math.max(0, startingPier) % interval;
+        boolean keepPreferredOnTie = jointCount == 2 || startingPier >= 0;
         int bestStart = preferred;
         int bestCount = -1;
         int bestEnds = -1;
@@ -65,7 +61,7 @@ final class GeorgianWallConnectionPolicy {
                     }
                 }
             }
-            boolean betterEnds = count == bestCount && ends > bestEnds && (!anchored || bestStart != preferred);
+            boolean betterEnds = count == bestCount && ends > bestEnds && (!keepPreferredOnTie || bestStart != preferred);
             if (count > bestCount || betterEnds) {
                 bestStart = first;
                 bestCount = count;

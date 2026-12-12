@@ -123,6 +123,8 @@ public final class GeorgianWallGallery implements ModInitializer {
             for (Direction facing : FACINGS) {
                 layout = "flat pier spacing " + facing;
                 flatPierSpacing(world, wall, new BlockPos(16 + 24 * FACINGS.indexOf(facing), 10, 1380), facing);
+                layout = "pier spacing from a flat corner " + facing;
+                flatCornerPierSpacing(world, wall, new BlockPos(16 + 24 * FACINGS.indexOf(facing), 10, 1408), facing);
             }
             layout = "masonry and neighbouring blocks";
             int obstructionLayouts = GeorgianWallObstructionChecks.verify(world, wall, this::check);
@@ -185,6 +187,7 @@ public final class GeorgianWallGallery implements ModInitializer {
                     Glazing with equivalent stair controls nine blocks overhead: /tp @s 8 16 1106 180 20.
                     Slope/level pier settings: Z=1210 onwards. The first rows show stairs, slabs, solid and glazed ramps.
                     Nine-block level walls with three piers: X=16, 40, 64, 88; Y=10, Z=1380.
+                    Level corners with seven-block arms and spindle tips: X=16, 40, 64, 88; Y=10, Z=1408.
                     """);
             if (failures == 0) passedReport = report;
             System.out.println(report);
@@ -270,6 +273,44 @@ public final class GeorgianWallGallery implements ModInitializer {
                 check(DiagonalWallBlock.isPierSection(state) == (index % 4 == 0),
                         "nine-block run should have piers on sections 1, 5 and 9, checking section " + (index + 1));
             }
+        }
+    }
+
+    private void flatCornerPierSpacing(ServerWorld world, DiagonalWallBlock wall, BlockPos joint, Direction facing) {
+        int armLength = 7;
+        BlockPos tip = joint.offset(facing, armLength);
+        BlockState support = Blocks.SMOOTH_STONE.getDefaultState();
+        Map<BlockPos, BlockState> supports = new LinkedHashMap<>();
+        for (int distance = armLength; distance >= 0; distance--) {
+            supports.put(joint.offset(facing, distance), support);
+        }
+        supports.put(joint.offset(facing.rotateYClockwise()), support);
+        // Place the free tip first to exercise the originally isolated block gaining a neighbour.
+        placeLayout(world, wall, supports, false);
+        GeorgianWallObstructionChecks.loadNeighbours(world, supports.keySet());
+        wall.scheduledTick(world.getBlockState(tip), world, tip, world.getRandom());
+        verifyFlatCornerPiers(world, joint, facing, armLength);
+
+        // An existing wall may carry the old marker at its free tip or where it grew in both directions.
+        BlockState savedTip = world.getBlockState(tip).with(Properties.UP, true)
+                .with(cardinal(facing.getOpposite()), WallShape.TALL);
+        BlockPos middle = joint.offset(facing, 2);
+        BlockState savedMiddle = world.getBlockState(middle).with(Properties.UP, true)
+                .with(cardinal(facing.getOpposite()), WallShape.TALL);
+        world.setBlockState(tip, savedTip, Block.FORCE_STATE | Block.NOTIFY_LISTENERS);
+        world.setBlockState(middle, savedMiddle, Block.FORCE_STATE | Block.NOTIFY_LISTENERS);
+        GeorgianWallObstructionChecks.recalc(world, wall, joint, supports.keySet(), this::check);
+        verifyFlatCornerPiers(world, joint, facing, armLength);
+        check(world.getBlockState(tip).get(Properties.UP), "free tip should retain its spindle at " + tip);
+        check(!world.getBlockState(middle).get(Properties.UP), "old pier should become a through section at " + middle);
+    }
+
+    private void verifyFlatCornerPiers(ServerWorld world, BlockPos joint, Direction facing, int armLength) {
+        for (int distance = 0; distance <= armLength; distance++) {
+            BlockPos pos = joint.offset(facing, distance);
+            boolean expectedPier = distance % 4 == 0;
+            check(DiagonalWallBlock.isPierSection(world.getBlockState(pos)) == expectedPier,
+                    "joint-anchored run expected pier=" + expectedPier + " at " + pos + " distance=" + distance);
         }
     }
 

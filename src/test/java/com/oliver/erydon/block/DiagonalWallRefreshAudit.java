@@ -391,12 +391,12 @@ public final class DiagonalWallRefreshAudit {
             throw new AssertionError("Georgian wall joint-only and no-pier modes are not distinct");
         }
 
-        if (GeorgianWallConnectionPolicy.periodicPierStart(new boolean[9], 4, false) != 0) {
+        if (GeorgianWallConnectionPolicy.periodicPierStart(new boolean[9], 4, 0, -1) != 0) {
             throw new AssertionError("Nine free sections must place piers at both ends and in the middle");
         }
         boolean[] blocked = {true, false, false, false, false, false, false, true, true};
-        if (GeorgianWallConnectionPolicy.periodicPierStart(blocked, 4, true) != 1) {
-            throw new AssertionError("The run must shift the pier pattern when a corner would remove a pier");
+        if (GeorgianWallConnectionPolicy.periodicPierStart(blocked, 4, 2, -1) != 1) {
+            throw new AssertionError("A run between joints can shift the pattern to fit more piers");
         }
 
         for (int cardinalMask = 0; cardinalMask <= 15; cardinalMask++) {
@@ -410,16 +410,6 @@ public final class DiagonalWallRefreshAudit {
                             + cardinalMask + " diagonal=" + diagonalMask);
                 }
             }
-        }
-
-        if (!GeorgianWallConnectionPolicy.isPeriodicPierSection(NORTH, 0, NORTH, false)
-                || !GeorgianWallConnectionPolicy.isPeriodicPierSection(NORTH | SOUTH, 0,
-                NORTH | SOUTH, false)
-                || GeorgianWallConnectionPolicy.isPeriodicPierSection(NORTH, 0, NORTH, true)
-                || GeorgianWallConnectionPolicy.isPeriodicPierSection(NORTH | EAST, 0,
-                NORTH | EAST, false)
-                || GeorgianWallConnectionPolicy.isPeriodicPierSection(NORTH, NORTH, NORTH, false)) {
-            throw new AssertionError("Terminal and through-run periodic pier markers are not distinct");
         }
     }
 
