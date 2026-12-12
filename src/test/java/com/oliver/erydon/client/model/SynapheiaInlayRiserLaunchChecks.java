@@ -299,6 +299,7 @@ final class SynapheiaInlayRiserLaunchChecks {
         Point n = points.get(1).minus(points.get(0)).cross(points.get(2).minus(points.get(0)));
         if (n.x() * surface.face.getOffsetX() + n.y() * surface.face.getOffsetY() + n.z() * surface.face.getOffsetZ() < 0)
             Collections.reverse(points);
+        if (points.size() == 3) points.add(points.get(0)); // Match the baked stair's A-B-C-A order.
         return points.stream().map(p -> new Vertex(p.x(), p.y(), p.z(), -1, LIGHT, false, 0, 0, 0)).toList();
     }
     private static SynapheiaCellGeometry.Cell cell(Surface surface) {
@@ -334,6 +335,18 @@ final class SynapheiaInlayRiserLaunchChecks {
     }
     /** Direct XYZ bounds deliberately do not reuse the texture-cell axis projection. */
     private static boolean containedByOriginal(Surface cell, List<Surface> originals) {
+        // A lower stair's below-zero triangle spans both tread side patches.
+        // Each of its vertices must be on one of the actual coplanar polygons.
+        if (cell.points.length == 3 && cell.face.getAxis().isHorizontal()) {
+            for (Point p : cell.points) {
+                boolean found = false;
+                for (Surface original : originals) if (original.face == cell.face
+                        && SynapheiaTrimHinges.inside(cell.face, original, new SynapheiaSlopeConnections.Edge(p, p)) != null)
+                    found = true;
+                if (!found) return false;
+            }
+            return true;
+        }
         for (Surface original : originals) {
             if (original.face != cell.face) continue;
             float minX = Float.POSITIVE_INFINITY, minY = minX, minZ = minX;

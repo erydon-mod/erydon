@@ -58,8 +58,10 @@ final class SynapheiaTrimHingeLaunchChecks {
                     .filter(s -> s.face == facing && s.onBoundary(facing))
                     .map(s -> new SynapheiaDiagonalTrim.PlacedSurface(s, -x, 0, -z)).toList();
             List<Surface> exposed = SynapheiaDiagonalTrim.visibleParts(back, wall, covers);
-            require(exposed.size() == 1, "Native lower stair did not leave one exposed back rectangle: " + facing);
-            Surface visibleWall = exposed.get(0);
+            // The rear starts at 2/16. Both the wall above the tread and the thin strip below are visible.
+            require(exposed.size() == 2, "Sloped stair did not leave two back rectangles: " + facing);
+            Surface visibleWall = exposed.stream().filter(s -> Arrays.stream(s.points).anyMatch(p -> p.y() == 1))
+                    .findFirst().orElseThrow();
             var stairCache = cache(stair, slope, x, 0, z);
             var rampCache = cache(slope, stair, -x, 0, -z);
             List<Edge> treadEdges = SynapheiaTrimHinges.edges(stairCache, stair, Direction.UP, rule, treads, meshes);

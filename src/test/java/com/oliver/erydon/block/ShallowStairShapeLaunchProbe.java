@@ -17,29 +17,23 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 
-import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-/** Compares original and shared stair voxels under Fabric's Minecraft runtime. */
+/** Compares independently built and shared stair voxels under Fabric's Minecraft runtime. */
 public final class ShallowStairShapeLaunchProbe implements PreLaunchEntrypoint {
     @Override
     public void onPreLaunch() {
         try {
             SharedConstants.createGameVersion();
             Bootstrap.initialize();
-            LowerShallowStairLaunchChecks.run();
             GlazingShallowSlopeLaunchChecks.run();
             verifySpiralCollisionShapes();
             SpiralStairCollisionLaunchChecks.run();
             SpiralStairMovementLaunchChecks.run();
-            Method original = ShallowStairsBlockBase.class.getDeclaredMethod("calculateShape", BlockState.class);
-            Method shared = ShallowStairsBlockBase.class.getDeclaredMethod("sharedShape", BlockState.class);
-            original.setAccessible(true);
-            shared.setAccessible(true);
             List<ShallowStairsBlockBase> blocks = List.of(
                     bottom(Blocks.STONE), top(Blocks.STONE),
                     bottom(Blocks.OAK_PLANKS), top(Blocks.OAK_PLANKS),
@@ -62,6 +56,7 @@ public final class ShallowStairShapeLaunchProbe implements PreLaunchEntrypoint {
             } finally {
                 executor.shutdownNow();
             }
+            LowerShallowStairLaunchChecks.run();
             Map<Integer, VoxelShape> slots = new HashMap<>();
             int cases = 0;
             for (ShallowStairsBlockBase block : blocks) {
@@ -71,6 +66,8 @@ public final class ShallowStairShapeLaunchProbe implements PreLaunchEntrypoint {
                 }
                 for (Direction facing : Direction.Type.HORIZONTAL) {
                     for (StairShape shape : StairShape.values()) {
+                        boolean upper = block instanceof ShallowStairsTopBlock;
+                        VoxelShape expected = ShallowStairShapes.create(upper, facing, shape);
                         for (BlockHalf half : BlockHalf.values()) {
                             for (boolean waterlogged : new boolean[]{false, true}) {
                                 BlockState state = block.getDefaultState()
@@ -78,32 +75,17 @@ public final class ShallowStairShapeLaunchProbe implements PreLaunchEntrypoint {
                                         .with(StairsBlock.SHAPE, shape)
                                         .with(StairsBlock.HALF, half)
                                         .with(ShallowStairsBlockBase.WATERLOGGED, waterlogged);
-                                VoxelShape expected = (VoxelShape) original.invoke(block, state);
                                 VoxelShape actual = block.getOutlineShape(state, null, BlockPos.ORIGIN, null);
                                 if (VoxelShapes.matchesAnywhere(expected, actual, BooleanBiFunction.NOT_SAME)
-                                        || VoxelShapes.matchesAnywhere(actual,
-                                        block.getCollisionShape(state, null, BlockPos.ORIGIN, null),
-                                        BooleanBiFunction.NOT_SAME)) {
+                                        || actual != block.getCollisionShape(state, null, BlockPos.ORIGIN, null)) {
                                     throw new AssertionError("Changed voxels: " + block.getClass() + " " + state);
                                 }
                                 if ((block.getFluidState(state).getFluid() == Fluids.WATER) != waterlogged) {
                                     throw new AssertionError("Changed waterlogging: " + block.getClass() + " " + state);
                                 }
-                                VoxelShape sharedShape = (VoxelShape) shared.invoke(block, state);
-                                if (VoxelShapes.matchesAnywhere(expected, sharedShape, BooleanBiFunction.NOT_SAME)) {
-                                    throw new AssertionError("Shared slot changed voxels: " + block.getClass() + " " + state);
-                                }
-                                int facingIndex = switch (facing) {
-                                    case NORTH -> 0;
-                                    case EAST -> 1;
-                                    case SOUTH -> 2;
-                                    case WEST -> 3;
-                                    default -> throw new AssertionError(facing);
-                                };
-                                int slot = StairShapeSlots.index(block instanceof ShallowStairsTopBlock,
-                                        facingIndex, shape.ordinal());
-                                VoxelShape prior = slots.putIfAbsent(slot, sharedShape);
-                                if (prior != null && prior != sharedShape) {
+                                int slot = StairShapeSlots.index(upper, facing.getHorizontal(), shape.ordinal());
+                                VoxelShape prior = slots.putIfAbsent(slot, actual);
+                                if (prior != null && prior != actual) {
                                     throw new AssertionError("Shape reference was not shared for slot " + slot);
                                 }
                                 cases++;

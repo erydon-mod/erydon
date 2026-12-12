@@ -79,9 +79,11 @@ final class SynapheiaInlayStairConnections {
         return SynapheiaSlopeConnections.mask(face, local, (dx, dy, dz, edge) -> {
             Edge physicalEdge = shifted(edge, cx, cy, cz);
             int tx = cx + dx, ty = cy + dy, tz = cz + dz;
-            // Only lower shallow meshes extend outside their owning cell, by a
-            // quarter block downward. The second owner accounts for that overhang.
-            for (int above = 0; above <= 1; above++) {
+            // A lower stair extends 6/16 below its owner. A DOWN projection keeps
+            // world X/Z and may meet the previous upper unit one owner below.
+            int first = face == Direction.DOWN && physical.sloped()
+                    && Math.min(physicalEdge.a().y(), physicalEdge.b().y()) < -EPS ? -1 : 0;
+            for (int above = first; above <= 1; above++) {
                 int oy = ty + above;
                 if (!inCache(tx, oy, tz)) continue;
                 BlockState targetState = cache.get(tx, oy, tz);
@@ -101,7 +103,8 @@ final class SynapheiaInlayStairConnections {
                 }
                 if (coversBoundary(joined, physicalEdge, tx, oy, tz)) return true;
             }
-            return face.getAxis() == Direction.Axis.Y && (dx != 0 || dz != 0)
+            // Only horizontal steps can bridge a riser. A sloped underside must meet geometrically.
+            return face.getAxis() == Direction.Axis.Y && !physical.sloped() && (dx != 0 || dz != 0)
                     && projectedStep(cache, state, sourceId, face, rule, physical, physicalEdge, tx, tz, slopes);
         });
     }
@@ -121,7 +124,7 @@ final class SynapheiaInlayStairConnections {
             List<Surface> targetSurfaces = surfaces(targetState, slopes);
             var checkedHeights = new TreeSet<Float>();
             for (Surface raw : targetSurfaces) {
-                if (raw.face != face) continue;
+                if (raw.face != face || raw.sloped()) continue;
                 float targetHeight = raw.points[0].y() + oy;
                 if (!checkedHeights.add(targetHeight)) continue;
                 float delta = Math.abs(targetHeight - sourceHeight);

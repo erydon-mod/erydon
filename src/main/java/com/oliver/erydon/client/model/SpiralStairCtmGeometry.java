@@ -67,11 +67,7 @@ final class SpiralStairCtmGeometry {
         List<Fragment> fragments = new ArrayList<>();
         for (int cellS = minCellS; cellS <= maxCellS; cellS++) {
             for (int cellT = minCellT; cellT <= maxCellT; cellT++) {
-                List<ProjectedVertex> clipped = clip(source, Axis.S, cellS, true);
-                clipped = clip(clipped, Axis.S, cellS + 1.0F, false);
-                clipped = clip(clipped, Axis.T, cellT, true);
-                clipped = clip(clipped, Axis.T, cellT + 1.0F, false);
-                clipped = removeDuplicateVertices(clipped);
+                List<ProjectedVertex> clipped = clip(source, cellS, cellS + 1.0F, cellT, cellT + 1.0F);
                 if (clipped.size() < 3 || projectedArea(clipped) <= AREA_EPSILON) {
                     continue;
                 }
@@ -86,6 +82,23 @@ final class SpiralStairCtmGeometry {
             }
         }
         return List.copyOf(fragments);
+    }
+
+    private static List<ProjectedVertex> clip(List<ProjectedVertex> source, float s0, float s1, float t0, float t1) {
+        var clipped = clip(source, Axis.S, s0, true);
+        clipped = clip(clipped, Axis.S, s1, false);
+        clipped = clip(clipped, Axis.T, t0, true);
+        return removeDuplicateVertices(clip(clipped, Axis.T, t1, false));
+    }
+
+    /** Clip a partial connection without extending a slant to the corners of its bounding box. */
+    static List<Vertex> clipToBounds(Direction face, List<Vertex> vertices, float s0, float s1, float t0, float t1) {
+        List<ProjectedVertex> source = new ArrayList<>(vertices.size());
+        for (Vertex v : vertices) source.add(new ProjectedVertex(v,
+                textureS(face, v.x, v.y, v.z), textureT(face, v.x, v.y, v.z)));
+        var clipped = clip(source, s0, s1, t0, t1);
+        if (clipped.size() < 3 || projectedArea(clipped) <= AREA_EPSILON) return List.of();
+        return clipped.stream().map(ProjectedVertex::vertex).toList();
     }
 
     static boolean hasProjectedArea(Direction face, List<Vertex> vertices) {

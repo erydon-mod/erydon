@@ -63,7 +63,7 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
     private static final int[] TILE_CARDINALS = tileCardinals();
     private static final Map<String, BufferedImage[]> TRIM_MASKS = new HashMap<>();
     private static int layouts, sourceCalls, emittedQuads, checkedEdges, joinedEdges, boundaryEdges, ownContinuations, projectedSteps, bareRisers, floatingBoundaries, foldedCases;
-    private static int ownerBoundaryRisers, flightSideSources, leadingFrontSources, geometricBackSources, treadPerimeterSources, flightBoundarySamples, flightQuarterStepSamples, flightOpaqueSamples, retainedFlightControls;
+    private static int ownerBoundaryRisers, flightSideSources, leadingFrontSources, narrowBackSources, treadPerimeterSources, flightBoundarySamples, flightQuarterStepSamples, flightOpaqueSamples, retainedFlightControls;
 
     private SynapheiaInlayShallowJoinLaunchChecks() { }
 
@@ -77,6 +77,10 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
                 Family family = family(motif, metal);
                 verifyAuthoredModelSharing(family);
                 for (Direction facing : Direction.Type.HORIZONTAL) {
+                    for (var shape : StairShape.values()) {
+                        underside(harness, family, facing, shape, false);
+                        underside(harness, family, facing, shape, true);
+                    }
                     for (int layout = 0; layout < 4; layout++) {
                         List<Owner> owners = flight(family, facing, layout, false, false);
                         checkScene(harness, family, owners, motif + "/" + metal + "/" + facing + "/layout=" + layout);
@@ -92,7 +96,7 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
         for (Direction face : Direction.values()) require(FACES.getOrDefault(face, 0) > 0, "No real source-cell edge checks for " + face);
         require(layouts == 224 && ownContinuations > 0 && joinedEdges > 0 && boundaryEdges > 0 && projectedSteps > 0 && bareRisers > 0 && floatingBoundaries > 0 && foldedCases > 0
                         && ownerBoundaryRisers > 0 && flightSideSources > 0 && flightBoundarySamples > 0 && flightQuarterStepSamples > 0
-                        && flightOpaqueSamples > 0 && retainedFlightControls > 0 && leadingFrontSources > 0 && geometricBackSources > 0
+                        && flightOpaqueSamples > 0 && retainedFlightControls > 0 && leadingFrontSources > 0 && narrowBackSources > 0
                         && treadPerimeterSources > 0,
                 "Inlay shallow regression matrix incomplete");
         System.out.println("ERYDON_INLAY_SHALLOW_JOINS_OK layouts=" + layouts + " source_calls=" + sourceCalls
@@ -101,14 +105,81 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
                 + " projected_tread_steps=" + projectedSteps + " bare_risers=" + bareRisers
                 + " floating_gap_boundaries=" + floatingBoundaries
                 + " owner_boundary_bare_risers=" + ownerBoundaryRisers + " flight_side_sources=" + flightSideSources
-                + " half_block_leading_front_sources=" + leadingFrontSources
-                + " geometric_half_block_back_sources=" + geometricBackSources
+                + " leading_front_sources=" + leadingFrontSources
+                + " narrow_back_sources=" + narrowBackSources
                 + " individual_shallow_tread_perimeter_sources=" + treadPerimeterSources
                 + " flight_boundary_samples=" + flightBoundarySamples + " flight_opaque_samples=" + flightOpaqueSamples
                 + " opaque_quarter_step_samples=" + flightQuarterStepSamples
                 + " retained_flight_controls=" + retainedFlightControls
                 + " folded_back_cases=" + foldedCases + " faces=" + FACES
                 + " (Trim, Guilloche, Quatrefoil and Rosette; both metals; four facings; same-profile and complementary 2x2 flights)");
+    }
+
+    /** Real emitted base UVs must span a single cell, even when the physical surface bends. */
+    private static void underside(Harness harness, Family family, Direction facing, StairShape shape, boolean upper)
+            throws Exception {
+        Direction face = Direction.DOWN;
+        BlockState state = family.block(upper ? "stairs_shallow_top" : "stairs_shallow_bottom").getDefaultState()
+                .with(StairsBlock.FACING, facing).with(StairsBlock.SHAPE, shape);
+        var parts = SynapheiaMultifaceConnections.cellSurfaces(state).stream().filter(p -> p.face == face).toList();
+        require(parts.size() == (shape == StairShape.STRAIGHT ? 1 : 2), "Fragmented stair underside " + state);
+        var rule = family.rule();
+        var renderer = harness.renderer(state, rule);
+        var cell = new SynapheiaCellGeometry.Cell(0, 0);
+        // One matching neighbour at a time, and a fully open control. At a
+        // turn a neighbour need only touch one of the two physical triangles.
+        for (int side = -1; side < 4; side++) {
+            Map<BlockPos, BlockState> scene = new HashMap<>();
+            scene.put(BlockPos.ORIGIN, state);
+            if (side >= 0) {
+                var offset = SynapheiaRepeatBakedModel.tangentOffset(face, side);
+                var edge = parts.stream().map(p -> p.boundary(offset)).filter(java.util.Objects::nonNull)
+                        .findFirst().orElseThrow();
+                Direction direction = Direction.fromVector(offset.x(), 0, offset.z());
+                boolean up = upper;
+                int dy = 0;
+                if (edge.a().y() == edge.b().y()) {
+                    boolean high = edge.a().y() > (upper ? .375 : -.125);
+                    if (!high) direction = direction.getOpposite();
+                    up = !upper;
+                    dy = high ? (upper ? 1 : 0) : (upper ? 0 : -1);
+                } else {
+                    Point d = edge.b().minus(edge.a());
+                    int sign = d.y() > 0 ? 1 : -1;
+                    direction = Direction.fromVector(sign * (int)d.x(), 0, sign * (int)d.z());
+                }
+                var next = family.block(up ? "stairs_shallow_top" : "stairs_shallow_bottom").getDefaultState()
+                        .with(StairsBlock.FACING, direction);
+                scene.put(new BlockPos(offset.x(), dy, offset.z()), next);
+            }
+            var cache = new SynapheiaNeighbourCache(pos -> scene.getOrDefault(pos, Blocks.AIR.getDefaultState()), BlockPos.ORIGIN);
+            var selected = new LinkedHashMap<>();
+            int expected = side < 0 ? 0 : 1 << (side * 2);
+            for (Surface part : parts) {
+                List<SpiralStairCtmGeometry.Vertex> vertices = new ArrayList<>();
+                for (Point point : part.points) vertices.add(new SpiralStairCtmGeometry.Vertex(
+                        point.x(), point.y(), point.z(), -1, 0x00F000F0, false, 0, 0, 0));
+                if (vertices.size() == 3) vertices.add(vertices.get(0));
+                var builder = RendererAccess.INSTANCE.getRenderer().meshBuilder();
+                var source = harness.source(face, vertices, cell, rule, 829);
+                harness.emit.invoke(renderer, builder.getEmitter(), cache, selected, state, BlockPos.ORIGIN, source);
+                int[] count = {0};
+                builder.build().forEach(quad -> {
+                    count[0]++;
+                    int tile = (int)Math.floor((quad.u(0) + quad.u(1) + quad.u(2) + quad.u(3)) * 47 / 4);
+                    require(TILE_CARDINALS[tile] == expected, "Underside restarted at " + state
+                            + " expected=" + expected + " actual=" + TILE_CARDINALS[tile]);
+                    for (int i = 0; i < vertices.size(); i++) {
+                        require(Math.abs(quad.u(i) * 47 - tile - SynapheiaCellGeometry.u(face, vertices.get(i), cell)) < .0001
+                                && Math.abs(quad.v(i) - SynapheiaCellGeometry.v(face, vertices.get(i), cell)) < .0001,
+                                "Underside UV phase changed on " + state);
+                    }
+                });
+                require(count[0] == 1, "Missing or duplicate underside " + state);
+                FACES.merge(face, 1, Integer::sum);
+            }
+            require(selected.size() == 1, "Bend did not share a single texture selection " + state);
+        }
     }
 
     private static void checkScene(Harness harness, Family family, List<Owner> owners, String context) throws Exception {
@@ -120,6 +191,7 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
             var cache = new SynapheiaNeighbourCache(pos -> owners.stream().filter(o -> o.pos.equals(pos)).findFirst()
                     .map(o -> o.state).orElse(Blocks.AIR.getDefaultState()), owner.pos);
             Map<Object,Object> selected = new LinkedHashMap<>();
+            flightUnderside(harness, renderer, cache, rule, owners, owner, context);
             for (Patch patch : exposedPatches(owner, owners)) {
                 Object source = harness.source(patch, rule, 811);
                 var builder = RendererAccess.INSTANCE.getRenderer().meshBuilder();
@@ -134,17 +206,22 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
                 }
                 require(fragments > 0, "Visible native face emitted no overlay: " + context + "/" + patch.face);
                 boolean nativeHalfBoundary=halfBlockBoundary(owners,owner,patch);
-                boolean leadingFront=nativeHalfBoundary && patch.face==owner.state.get(StairsBlock.FACING).getOpposite();
-                boolean geometricBack=family.motif.equals("trim") && nativeHalfBoundary
-                        && patch.face==owner.state.get(StairsBlock.FACING)
-                        && value(harness.select.invoke(renderer,cache,selected,owner.state,patch.face,rule,patch.vertices()),"trimSurface")!=null;
+                // The full leading edge is 10/16 tall. Where 2/16 is hidden by a
+                // same-height unit the face is clipped and keeps ordinary CTM.
+                boolean leadingFront=nativeHalfBoundary && patch.face==owner.state.get(StairsBlock.FACING).getOpposite()
+                        && owners.stream().noneMatch(o -> o.pos.equals(owner.pos.offset(patch.face)));
+                if(family.motif.equals("trim") && patch.face==owner.state.get(StairsBlock.FACING)) {
+                    Object back=harness.select.invoke(renderer,cache,selected,owner.state,patch.face,rule,patch.vertices());
+                    require(!nativeHalfBoundary && value(back,"trimSurface")==null, "Narrow back incorrectly framed: "+context);
+                    narrowBackSources++;
+                }
                 boolean fractionalTread=patch.face==Direction.UP && halfBlockSection(owners,owner,patch);
-                if(family.motif.equals("trim") && (flightSide(owners,matching,owner,patch) || leadingFront || geometricBack || fractionalTread)) {
+                if(family.motif.equals("trim") && (flightSide(owners,matching,owner,patch) || leadingFront || fractionalTread)) {
                     Object chosen=harness.select.invoke(renderer,cache,selected,owner.state,patch.face,rule,patch.vertices());
                     require(value(chosen,"trimSurface")!=null,"An eligible shallow side/front retained rectangular-cell borders: "+context+"/"+patch.face+"/"+owner.pos);
                     checkFlightSide(builder.build(),family,owners,owner,patch,context);
                     sourceCalls++;if(fractionalTread)treadPerimeterSources++;else if(leadingFront)leadingFrontSources++;
-                    else if(geometricBack)geometricBackSources++;else flightSideSources++;continue;
+                    else flightSideSources++;continue;
                 }
                 final int[] count = {0};
                 builder.build().forEach(quad -> {
@@ -171,10 +248,22 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
                         double boundary = (alongS ? patch.cellS : patch.cellT) + (positive ? 1 : 0);
                         double actualBoundary = alongS ? positive ? maxS : minS : positive ? maxT : minT;
                         if (Math.abs(actualBoundary-boundary) > EPS*4) continue;
+                        // A triangle may touch the cell at one point. Sample only the
+                        // real edge, excluding the empty part of its bounding box.
+                        double start = Double.POSITIVE_INFINITY, end = Double.NEGATIVE_INFINITY;
+                        for (int v = 0; v < 4; v++) {
+                            double s = component(quad.x(v),quad.y(v),quad.z(v),sAxis(patch.face));
+                            double t = component(quad.x(v),quad.y(v),quad.z(v),tAxis(patch.face));
+                            if (Math.abs((alongS ? s : t) - boundary) > EPS*4) continue;
+                            start = Math.min(start, alongS ? t : s);
+                            end = Math.max(end, alongS ? t : s);
+                        }
+                        if (end - start < EPS) continue;
                         int covered = 0, own = 0, projected = 0;
                         for (int sample = 0; sample < 16; sample++) {
-                            double s = alongS ? boundary : minS+(maxS-minS)*(sample+.5)/16;
-                            double t = alongS ? minT+(maxT-minT)*(sample+.5)/16 : boundary;
+                            double coordinate = start+(end-start)*(sample+.5)/16;
+                            double s = alongS ? boundary : coordinate;
+                            double t = alongS ? coordinate : boundary;
                             V point = worldPoint(owner,patch.face,patch.plane,s,t).plus(new V(tangent.x(),tangent.y(),tangent.z()).times(.0002));
                             V inner = point.minus(normal(patch.face).times(.0002));
                             V outer = point.plus(normal(patch.face).times(.0002));
@@ -187,7 +276,8 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
                                 if(stepped && !coplanar)projected++;
                             }
                         }
-                        require(covered == 0 || covered == 16, "A partial world-cell edge was not split before selection: " + context + "/" + patch.face);
+                        require(covered == 0 || covered == 16, "A partial world-cell edge was not split before selection: " + context
+                                + "/" + patch.face + "/" + owner.pos + "/" + tangent + "/" + start + ".." + end + " count=" + covered);
                         boolean expected = covered == 16;
                         if(context.endsWith("/floating-height-gap") && patch.face.getAxis()==Direction.Axis.Y) {
                             Direction flightDirection=owner.state.get(StairsBlock.FACING);
@@ -214,6 +304,42 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
             }
         }
         layouts++;
+    }
+
+    /** The X/Z tile must also continue diagonally through the middle of a complete 2x2 run. */
+    private static void flightUnderside(Harness harness, SynapheiaRepeatBakedModel renderer,
+            SynapheiaNeighbourCache cache, SynapheiaManifest.Rule rule, List<Owner> scene, Owner owner,
+            String context) throws Exception {
+        List<SpiralStairCtmGeometry.Vertex> vertices = new ArrayList<>();
+        for (int[] p : new int[][]{{0,0},{1,0},{1,1},{0,1}}) vertices.add(new SpiralStairCtmGeometry.Vertex(
+                p[0], (float)owner.base(p[0], p[1]), p[1], -1, 0x00F000F0, false, 0, 0, 0));
+        int expected = 0;
+        for (int side = 0; side < 4; side++) {
+            var offset = SynapheiaRepeatBakedModel.tangentOffset(Direction.DOWN, side);
+            if (levelBase(scene, owner, rule, offset.x(), offset.z())) expected |= 1 << (2*side);
+        }
+        for (int side = 0; side < 4; side++) {
+            int next = (side + 1) & 3;
+            if ((expected & (1 << (2*side))) == 0 || (expected & (1 << (2*next))) == 0) continue;
+            var a = SynapheiaRepeatBakedModel.tangentOffset(Direction.DOWN, side);
+            var b = SynapheiaRepeatBakedModel.tangentOffset(Direction.DOWN, next);
+            if (levelBase(scene, owner, rule, a.x() + b.x(), a.z() + b.z())) expected |= 2 << (2*side);
+        }
+        var tile = harness.select.invoke(renderer, cache, new LinkedHashMap<>(), owner.state, Direction.DOWN, rule, vertices);
+        int actual = (int)value(tile, "connectionMask");
+        require(actual == expected, "Underside seam or false continuation " + context + " " + owner.pos
+                + ": expected=" + expected + ", actual=" + actual);
+    }
+
+    private static boolean levelBase(List<Owner> scene, Owner owner, SynapheiaManifest.Rule rule, int dx, int dz) {
+        double sourceHeight = owner.pos.getY() + owner.base(.5 + .5*dx, .5 + .5*dz);
+        for (Owner other : scene) {
+            if (other.pos.getX() != owner.pos.getX()+dx || other.pos.getZ() != owner.pos.getZ()+dz
+                    || !rule.blocks().contains(id(other.state))) continue;
+            double targetHeight = other.pos.getY() + other.base(.5 - .5*dx, .5 - .5*dz);
+            if (Math.abs(sourceHeight - targetHeight) < EPS) return true;
+        }
+        return false;
     }
 
     /** Authored front/back columns prove the quarter-step contact independently of renderer masks. */
@@ -377,6 +503,7 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
             P sample=middle.plus(inward.times(stripe));
             double localS=sample.s-coordinate(owner.pos,sAxis(patch.face)),localT=sample.t-coordinate(owner.pos,tAxis(patch.face));
             if(localS<=patch.minS+EPS || localS>=patch.maxS-EPS || localT<=patch.minT+EPS || localT>=patch.maxT-EPS
+                    || localT<=patch.leftBase+(patch.rightBase-patch.leftBase)*(localS-patch.minS)/(patch.maxS-patch.minS)+EPS
                     || !inUnion(union,sample) || Math.abs(boundaryDistance(boundary,sample)-stripe)>.0001)continue;
             require(painted(painted,TRIM_MASKS.get(family.metal),sample),"An exposed quarter-step side perimeter lost its opaque Trim: "+context+"/"+patch.face+"/"+sample);
             flightBoundarySamples++;
@@ -391,12 +518,15 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
         for(Owner owner:scene)if(matching.contains(id(owner.state)))for(Patch patch:exposedPatches(owner,scene))
             if(patch.face==sourcePatch.face && Math.abs(patch.plane+coordinate(owner.pos,normal)-plane)<EPS)
                 result.add(new Rect(patch.minS+coordinate(owner.pos,s),patch.maxS+coordinate(owner.pos,s),
-                        patch.minT+coordinate(owner.pos,t),patch.maxT+coordinate(owner.pos,t)));
+                        patch.maxT+coordinate(owner.pos,t),patch.leftBase+coordinate(owner.pos,t), patch.rightBase+coordinate(owner.pos,t)));
         return result;
     }
     private static List<SideEdge> sideBoundary(List<Rect> union) {
-        TreeSet<Double> ss=new TreeSet<>(),tt=new TreeSet<>();for(Rect rect:union){ss.add(rect.s0);ss.add(rect.s1);tt.add(rect.t0);tt.add(rect.t1);}
+        TreeSet<Double> ss=new TreeSet<>(),tt=new TreeSet<>();
+        for(Rect rect:union){ss.add(rect.s0);ss.add(rect.s1);tt.add(rect.left);tt.add(rect.right);tt.add(rect.t1);}
         List<Double> s=new ArrayList<>(ss),t=new ArrayList<>(tt);List<SideEdge> result=new ArrayList<>();
+        for (Rect rect : union) if (rect.left != rect.right)
+            result.add(new SideEdge(new P(rect.s0, rect.left), new P(rect.s1, rect.right)));
         for(double x:s)for(int i=1;i<t.size();i++) {
             double y=(t.get(i-1)+t.get(i))/2;
             if(inUnion(union,new P(x-.0002,y))!=inUnion(union,new P(x+.0002,y)))result.add(new SideEdge(new P(x,t.get(i-1)),new P(x,t.get(i))));
@@ -407,7 +537,10 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
         }
         return result;
     }
-    private static boolean inUnion(List<Rect> union,P point){return union.stream().anyMatch(r->point.s>=r.s0-EPS && point.s<=r.s1+EPS && point.t>=r.t0-EPS && point.t<=r.t1+EPS);}
+    private static boolean inUnion(List<Rect> union,P point) {
+        return union.stream().anyMatch(r -> point.s >= r.s0-EPS && point.s <= r.s1+EPS
+                && point.t >= r.left + (r.right-r.left)*(point.s-r.s0)/(r.s1-r.s0)-EPS && point.t <= r.t1+EPS);
+    }
     private static boolean horizontalAt(List<SideEdge> boundary,P point) {
         return boundary.stream().anyMatch(edge->Math.abs(edge.a.t-edge.b.t)<EPS
                 && (edge.a.minus(point).length()<EPS || edge.b.minus(point).length()<EPS));
@@ -451,7 +584,7 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
             if(result.stream().noneMatch(other->vertex.point.minus(other.point).length()<EPS))result.add(vertex);
         return result;
     }
-    private record Rect(double s0,double s1,double t0,double t1) { }
+    private record Rect(double s0,double s1,double t1,double left,double right) { }
     private record P(double s,double t){P plus(P p){return new P(s+p.s,t+p.t);}P minus(P p){return new P(s-p.s,t-p.t);}P times(double f){return new P(s*f,t*f);}double dot(P p){return s*p.s+t*p.t;}double cross(P p){return s*p.t-t*p.s;}double length(){return Math.hypot(s,t);}}
     private record SideEdge(P a,P b) { }
     private record PaintVertex(P point,double u,double v) { }
@@ -481,7 +614,7 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
         for(Owner owner:scene)if(matching.contains(id(owner.state)))for(Box box:owner.boxes) {
             double localX=x-owner.pos.getX(),localZ=z-owner.pos.getZ();
             if(localX>box.x0 && localX<box.x1 && localZ>box.z0 && localZ<box.z1)
-                parts.add(new Interval(owner.pos.getY()+box.y0,owner.pos.getY()+box.y1));
+                parts.add(new Interval(owner.pos.getY()+(shallow(owner.state) ? owner.base(localX,localZ) : box.y0),owner.pos.getY()+box.y1));
         }
         parts.sort(java.util.Comparator.comparingDouble(Interval::low));List<Interval> union=new ArrayList<>();
         for(Interval part:parts) {
@@ -625,10 +758,39 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
         return owners;
     }
 
-    /** Rectangle planes and cuts come from the authored cuboid union, not the production surface cache. */
+    /** Independent straight side projection split at the tread and Y=0. */
+    private static void sidePatches(List<Patch> result, Owner owner, List<Owner> scene, Direction face) {
+        double plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0;
+        boolean upper = owner.state.getBlock() instanceof ShallowStairsTopBlock;
+        boolean positive = owner.state.get(StairsBlock.FACING).getDirection() == Direction.AxisDirection.POSITIVE;
+        double[] cuts = upper ? new double[]{0, .5, 1}
+                : positive ? new double[]{0, .5, .75, 1} : new double[]{0, .25, .5, 1};
+        if (!upper) {
+            double a = positive ? 0 : .25, b = a + .75;
+            V mid = worldPoint(owner, face, plane, (a+b)/2, -.125);
+            if (!solid(scene, mid.plus(normal(face).times(.0002)), null))
+                result.add(new Patch(face, plane, a, b, -.375, 0, 0, -1, positive ? -.375 : 0, positive ? 0 : -.375));
+        }
+        for (int i = 0; i + 1 < cuts.length; i++) {
+            double a = cuts[i], b = cuts[i+1];
+            double start = owner.base(positive ? a : 1-a), end = owner.base(positive ? b : 1-b);
+            double high = (upper ? .5 : 0) + ((a < .5) == positive ? .25 : .5);
+            double lo = Math.max(start, 0), hi = Math.max(end, 0);
+            V mid = worldPoint(owner, face, plane, (a+b)/2, (lo+hi+2*high)/4);
+            if (!solid(scene, mid.plus(normal(face).times(.0002)), null))
+                result.add(new Patch(face, plane, a, b, Math.min(lo, hi), high, 0, 0, lo, hi));
+        }
+    }
     private static List<Patch> exposedPatches(Owner owner,List<Owner> scene) {
         List<Patch> result=new ArrayList<>();
         for(Direction face:Direction.values()) {
+            if (shallow(owner.state)) {
+                if (face == Direction.DOWN) continue; // Tested on the full sloped projection in underside().
+                if (face.getAxis().isHorizontal() && face.getAxis() != owner.state.get(StairsBlock.FACING).getAxis()) {
+                    sidePatches(result, owner, scene, face);
+                    continue;
+                }
+            }
             int normal=face.getAxis().ordinal(),s=sAxis(face),t=tAxis(face);
             TreeSet<Double> planes=new TreeSet<>();for(Box box:owner.boxes){planes.add(box.min(normal));planes.add(box.max(normal));}
             List<Double> ss=cuts(owner,scene,s),tt=cuts(owner,scene,t);
@@ -664,15 +826,34 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
         return false;
     }
     private record Owner(BlockPos pos,BlockState state,List<Box> boxes) {
-        boolean contains(V world){V local=world.minus(new V(pos.getX(),pos.getY(),pos.getZ()));for(Box b:boxes)if(b.contains(local))return true;return false;}
+        double base(double run) { return (state.getBlock() instanceof ShallowStairsTopBlock ? .125 : -.375) + run * .5; }
+        double base(double x, double z) {
+            Direction f = state.get(StairsBlock.FACING);
+            return base(.5 + (x-.5)*f.getOffsetX() + (z-.5)*f.getOffsetZ());
+        }
+        boolean contains(V world) {
+            V local=world.minus(new V(pos.getX(),pos.getY(),pos.getZ()));
+            if (shallow(state)) {
+                if (local.x <= 0 || local.x >= 1 || local.z <= 0 || local.z >= 1) return false;
+                double bottom = base(local.x, local.z);
+                return local.y > bottom && local.y < (state.getBlock() instanceof ShallowStairsTopBlock ? .5 : 0)
+                        + (bottom < base(.5) ? .25 : .5);
+            }
+            for(Box b:boxes)if(b.contains(local))return true;
+            return false;
+        }
     }
     private record Box(double x0,double y0,double z0,double x1,double y1,double z1) {
         double min(int axis){return axis==0?x0:axis==1?y0:z0;}double max(int axis){return axis==0?x1:axis==1?y1:z1;}
         boolean contains(V p){return p.x>x0 && p.x<x1 && p.y>y0 && p.y<y1 && p.z>z0 && p.z<z1;}
     }
     private record V(double x,double y,double z){V plus(V v){return new V(x+v.x,y+v.y,z+v.z);}V minus(V v){return new V(x-v.x,y-v.y,z-v.z);}V times(double f){return new V(x*f,y*f,z*f);}}
-    private record Patch(Direction face,double plane,double minS,double maxS,double minT,double maxT,int cellS,int cellT) {
-        List<SpiralStairCtmGeometry.Vertex> vertices(){return List.of(localPoint(face,plane,minS,minT),localPoint(face,plane,maxS,minT),
+    private record Patch(Direction face,double plane,double minS,double maxS,double minT,double maxT,int cellS,int cellT,
+                         double leftBase, double rightBase) {
+        Patch(Direction face,double plane,double minS,double maxS,double minT,double maxT,int cellS,int cellT) {
+            this(face, plane, minS, maxS, minT, maxT, cellS, cellT, minT, minT);
+        }
+        List<SpiralStairCtmGeometry.Vertex> vertices(){return List.of(localPoint(face,plane,minS,leftBase),localPoint(face,plane,maxS,rightBase),
                 localPoint(face,plane,maxS,maxT),localPoint(face,plane,minS,maxT)).stream().map(p->new SpiralStairCtmGeometry.Vertex((float)p.x,(float)p.y,(float)p.z,-1,0x00F000F0,false,0,0,0)).toList();}
     }
     private static V worldPoint(Owner owner,Direction face,double plane,double s,double t){return localPoint(face,plane,s,t).plus(new V(owner.pos.getX(),owner.pos.getY(),owner.pos.getZ()));}
@@ -718,7 +899,15 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
             var properties=data.getAsJsonObject("properties");Direction facing=Direction.byName(properties.get("facing").getAsString());
             BlockHalf half=properties.has("half")&&properties.get("half").getAsString().equals("top")?BlockHalf.TOP:BlockHalf.BOTTOM;
             List<Box> boxes=new ArrayList<>();for(var box:data.getAsJsonArray("boxes")){var a=box.getAsJsonArray();boxes.add(new Box(a.get(0).getAsDouble(),a.get(1).getAsDouble(),a.get(2).getAsDouble(),a.get(3).getAsDouble(),a.get(4).getAsDouble(),a.get(5).getAsDouble()));}
-            AUTHORED.put(new Key(data.get("form").getAsString(),facing,half),List.copyOf(boxes));
+            String form = data.get("form").getAsString();
+            if (!form.equals("stairs")) {
+                // Legacy models give tread footprints and heights. End planes now
+                // span 10/16 and 6/16. Owner.base handles the slope in between.
+                double low = form.endsWith("top") ? .75 : .25;
+                boxes = boxes.stream().filter(b -> b.y1 >= low)
+                        .map(b -> new Box(b.x0, b.y1 - (b.y1 == low ? .625 : .375), b.z0, b.x1, b.y1, b.z1)).toList();
+            }
+            AUTHORED.put(new Key(form,facing,half),List.copyOf(boxes));
         }
         require(AUTHORED.size()==16,"Incomplete authored straight stair fixture matrix");
     }

@@ -15,6 +15,7 @@ public final class ErydonSlopeModelLoadingPlugin implements ModelLoadingPlugin {
     public void onInitializeModelLoader(Context pluginContext) {
         long startedNanos = System.nanoTime();
         DynamicBakedModelCache cache = new DynamicBakedModelCache();
+        new ShallowStairModelBaker().register(pluginContext);
 
         pluginContext.modifyModelAfterBake().addPhaseOrdering(ModelModifier.WRAP_LAST_PHASE, MINI_CTM_PHASE);
         pluginContext.modifyModelAfterBake().register(MINI_CTM_PHASE, (model, context) -> {

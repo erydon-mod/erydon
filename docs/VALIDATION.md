@@ -242,6 +242,33 @@ collision and selection shapes, and the permanent Vertical Diagonal aliases unde
 Fabric on both client and server. Outputs stay in the isolated Gradle validation
 directory; no game window, world or mod JAR is created.
 
+### Shallow stairs
+
+Run `./gradlew verifyShallowStairShapes test --tests '*ShallowStair*'` for
+placement, mirroring, selection, collision, material coverage and the baked
+geometry. Set `ERYDON_SHALLOW_STAIR_PACK` to a Collection ZIP to exercise its
+active resource stack alongside the native assets. Use `--rerun` on the
+`test` task when changing the pack alone.
+
+For Trim and patterned inlay on Windows, run `./gradlew verifyCopingPlacement`
+to prepare the launcher classpath, then `python -B tools/audit_trim_connectivity.py`
+and `python -B tools/run_trim_connectivity_checks.py`. The audit accepts
+`--pack <zip>`. The Fabric checks exercise the actual stair faces, including
+the joins across block heights and the ends of partially touching side walls.
+
+The JSON templates still identify each material and rotation. The placed and
+inventory models use the exterior in `ShallowStairGeometry`. Counting cuboids
+in the templates alone will measure the old shape. The bottom section runs
+from −6 to 2 sixteenths and the top from 2 to 10. The next bottom begins one
+block higher, at 10. The straight underside must be one quad. A corner uses
+two triangles with a shared inlay pattern across the diagonal.
+
+For a visual check, build a three-wide flight at least four blocks long.
+Alternate bottom and top sections, rising one block after each pair. Look
+up from both ends at plain, Trim and patterned metal finishes. Check both
+joins for missing faces and interior borders. Repeat with left and right
+inner and outer corners, then compare the placed and inventory models.
+
 ### Axiom copy, rotate, paste and undo for ERYDON and Daedalon
 
 The launcher runs from the ERYDON checkout and requires a Java 17 JDK, Python

@@ -218,7 +218,7 @@ final class SynapheiaTrimHinges {
     }
 
     /** Exact convex polygon/line clipping; a mere corner contributes no span. */
-    private static Interval inside(Direction face, Surface polygon, Edge edge) {
+    static Interval inside(Direction face, Surface polygon, Edge edge) {
         float plane = coordinate(edge.a(), face.getAxis());
         if (polygon.points.length < 3 || !plane(polygon, face.getAxis(), plane)
                 || Math.abs(coordinate(edge.b(), face.getAxis()) - plane) > EPS) return null;
@@ -267,5 +267,5 @@ final class SynapheiaTrimHinges {
     private static float coordinate(Point p, Direction.Axis axis) { return switch (axis) { case X -> p.x(); case Y -> p.y(); case Z -> p.z(); }; }
     private static float s(Direction face, Point p) { return face.getAxis() == Direction.Axis.X ? p.z() : p.x(); }
     private static float t(Direction face, Point p) { return face.getAxis() == Direction.Axis.Y ? p.z() : p.y(); }
-    private record Interval(float lo, float hi) { }
+    record Interval(float lo, float hi) { }
 }

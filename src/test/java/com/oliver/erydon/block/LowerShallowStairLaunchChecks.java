@@ -18,7 +18,7 @@ import java.util.HashMap;
 
 import static net.minecraft.block.StairsBlock.*;
 
-/** Placement, neighbour updates and physical transforms of lower shallow stairs. */
+/** Placement, neighbour updates and physical transforms of both shallow stair sections. */
 final class LowerShallowStairLaunchChecks {
     private static final BlockPos ORIGIN = BlockPos.ORIGIN;
 
@@ -29,7 +29,7 @@ final class LowerShallowStairLaunchChecks {
         world.states = new HashMap<>();
         int placements = checkPlacementAndNeighbourUpdates(lower, upper, world)
                 + checkPlacementAndNeighbourUpdates(upper, lower, world);
-        int transforms = checkLowerTransforms(lower);
+        int transforms = checkTransforms(lower) + checkTransforms(upper);
         System.out.println("ERYDON_LOWER_SHALLOW_STAIR_CORNERS_OK: placements=" + placements + " transforms=" + transforms);
     }
 
@@ -89,7 +89,9 @@ final class LowerShallowStairLaunchChecks {
         return state.getStateForNeighborUpdate(direction, world.getBlockState(neighbour), world, ORIGIN, neighbour);
     }
 
-    private static int checkLowerTransforms(ShallowStairsBottomBlock stair) {
+    private static int checkTransforms(ShallowStairsBlockBase stair) {
+        BlockHalf saved = stair.getDefaultState().cycle(HALF).get(HALF);
+        double offset = stair instanceof ShallowStairsTopBlock ? .5 : 0;
         int cases = 0;
         for (StairShape shape : StairShape.values()) {
             int high = switch (shape) { // NW, NE, SW, SE, with the leftmost bit assigned to SE.
@@ -99,15 +101,8 @@ final class LowerShallowStairLaunchChecks {
                 case OUTER_LEFT -> 0b0001;
                 case OUTER_RIGHT -> 0b0010;
             };
-            int lip = switch (shape) {
-                case STRAIGHT -> 0b1100;
-                case INNER_LEFT -> 0b1010;
-                case INNER_RIGHT -> 0b0101;
-                case OUTER_LEFT -> 0b1110;
-                case OUTER_RIGHT -> 0b1101;
-            };
             BlockState north = stair.getDefaultState().with(FACING, Direction.NORTH).with(SHAPE, shape)
-                    .with(HALF, BlockHalf.TOP).with(WATERLOGGED, true);
+                    .with(HALF, saved).with(WATERLOGGED, true);
             for (BlockRotation rotation : BlockRotation.values()) {
                 BlockState rotated = north.rotate(rotation);
                 require(rotated == north.with(FACING, rotation.rotate(Direction.NORTH)), "Rotation changed more than facing");
@@ -115,10 +110,10 @@ final class LowerShallowStairLaunchChecks {
                     BlockState state = rotated.mirror(mirror);
                     require(state.get(FACING) == mirror.apply(rotated.get(FACING)) && state.mirror(mirror) == rotated,
                             "Mirror failed to reflect or round-trip " + rotated + " with " + mirror);
-                    require(state.get(HALF) == BlockHalf.TOP && state.get(WATERLOGGED), "Mirror changed saved properties");
+                    require(state.get(HALF) == saved && state.get(WATERLOGGED), "Mirror changed saved properties");
                     VoxelShape outline = stair.getOutlineShape(state, null, ORIGIN, null);
                     require(outline == stair.getCollisionShape(state, null, ORIGIN, null), "Collision and selection diverged");
-                    assertVolume(outline, high, lip, rotation, mirror, state);
+                    assertVolume(outline, high, offset, rotation, mirror, state);
                     cases++;
                 }
             }
@@ -126,7 +121,7 @@ final class LowerShallowStairLaunchChecks {
         return cases;
     }
 
-    private static void assertVolume(VoxelShape shape, int high, int lip, BlockRotation rotation, BlockMirror mirror,
+    private static void assertVolume(VoxelShape shape, int high, double offset, BlockRotation rotation, BlockMirror mirror,
                                      BlockState state) {
         for (int cell = 0; cell < 4; cell++) {
             int x = (cell % 2) * 8 - 4;
@@ -136,10 +131,11 @@ final class LowerShallowStairLaunchChecks {
             double pz = .5 + (mirror == BlockMirror.LEFT_RIGHT ? -point.getZ() : point.getZ()) / 16.0;
             var top = shape.raycast(new Vec3d(px, 2, pz), new Vec3d(px, -1, pz), ORIGIN);
             var bottom = shape.raycast(new Vec3d(px, -1, pz), new Vec3d(px, 2, pz), ORIGIN);
-            double topY = (high & (1 << cell)) == 0 ? .25 : .5;
-            double bottomY = (lip & (1 << cell)) == 0 ? 0 : -.25;
+            double topY = offset + ((high & (1 << cell)) == 0 ? .25 : .5);
+            // Each tread is half a block thick at its midpoint.
+            double bottomY = topY - .5;
             require(top != null && bottom != null && top.getPos().y == topY && bottom.getPos().y == bottomY,
-                    "Wrong lower-stair tread or lip after " + rotation + " " + mirror + " at " + px + "," + pz + ": " + state);
+                    "Wrong shallow stair tread or underside after " + rotation + " " + mirror + " at " + px + "," + pz + ": " + state);
         }
     }
 

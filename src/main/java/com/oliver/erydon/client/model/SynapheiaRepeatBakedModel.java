@@ -4,6 +4,7 @@ import com.oliver.erydon.Erydon;
 import com.oliver.erydon.block.EktabronBlock;
 import com.oliver.erydon.block.LayerMultifaceBlock;
 import com.oliver.erydon.block.ShallowSlopeBlock;
+import com.oliver.erydon.block.ShallowStairsBlockBase;
 import com.oliver.erydon.block.SlopeBlock;
 import com.oliver.erydon.block.SlopeSteepBlock;
 import com.oliver.erydon.client.pom.ColumnMeshNormalTransport;
@@ -736,7 +737,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             return fragments.size();
         }
         emitSourceOverlay(emitter, neighbourCache, selectedOverlays, state, pos,
-                sourceOverlay, source.vertices(), overlaySourceSpriteOverride != null);
+                sourceOverlay, source.vertices(), overlaySourceSpriteOverride != null
+                        || state.getBlock() instanceof ShallowStairsBlockBase);
         return 1;
     }
 
@@ -774,6 +776,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                 emitter.normal(vertexIndex, vertex.normalX(), vertex.normalY(), vertex.normalZ());
             }
         }
+        // Shallow stair corners repeat vertex A with its original UV. Either AO diagonal
+        // can expose that copy. Only the slope loader supplies a separate bounds vertex.
         if (overlaySourceSpriteOverride != null) restoreTriangleOverlayBounds(emitter);
         emitter.spriteBake(overlay.sprite(), MutableQuadView.BAKE_NORMALIZED);
         // The supported composite replaces the whole face, including its stone. Separate
@@ -880,7 +884,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         if (slopeSurface!=null) {
             var source=SynapheiaSlopeConnections.surface(slopeSurface);
             var family=ErydonSlopeModelClassifier.familyForId(Registries.BLOCK.getId(state.getBlock()));
-            connectionSurface = family == ErydonSlopeModelClassifier.Family.NONE ? source
+            connectionSurface = family == ErydonSlopeModelClassifier.Family.NONE
+                    ? SynapheiaMultifaceConnections.completeUnderside(state, face, source)
                     : SynapheiaSlopeConnections.wholeFace(state,family,face,source);
             if (connectionSurface!=source) cacheSurface=connectionSurface;
             if (SynapheiaMultifaceConnections.supportsTrimStair(state)) {

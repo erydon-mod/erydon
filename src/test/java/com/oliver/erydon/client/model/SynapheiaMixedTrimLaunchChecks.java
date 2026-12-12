@@ -222,12 +222,17 @@ final class SynapheiaMixedTrimLaunchChecks {
         return true;
     }
     private static double surfaceArea(Surface surface) {
-        Point cross=surface.points[1].minus(surface.points[0]).cross(surface.points[3].minus(surface.points[0]));
-        return Math.sqrt(cross.dot(cross));
+        double area = 0;
+        for (int i = 1; i + 1 < surface.points.length; i++) {
+            Point cross = surface.points[i].minus(surface.points[0]).cross(surface.points[i + 1].minus(surface.points[0]));
+            area += Math.sqrt(cross.dot(cross)) / 2;
+        }
+        return area;
     }
     private static Surface subregion(Surface surface) {
         Point a=lerp(surface.points[0],surface.points[1],.25F),b=lerp(surface.points[0],surface.points[1],.75F);
-        Point d=lerp(surface.points[3],surface.points[2],.25F),c=lerp(surface.points[3],surface.points[2],.75F);
+        Point last = surface.points[surface.points.length - 1];
+        Point d=lerp(last,surface.points[2],.25F),c=lerp(last,surface.points[2],.75F);
         return new Surface(lerp(a,d,.25F),lerp(b,c,.25F),lerp(b,c,.75F),lerp(a,d,.75F));
     }
     private static SpiralStairCtmGeometry.Vertex vertex(Point p){return new SpiralStairCtmGeometry.Vertex(p.x(),p.y(),p.z(),-1,0x00F000F0,false,0,0,0);}
@@ -386,7 +391,7 @@ final class SynapheiaMixedTrimLaunchChecks {
                         && vertex.u() >= -EPS && vertex.u() <= 1 + EPS
                         && vertex.v() >= -EPS && vertex.v() <= SynapheiaDiagonalTrim.RIBBON_WIDTH + EPS,
                         "Mixed ribbon left its atlas rectangle: " + context);
-                require(inside(targetPolygon, project(face, vertex), EPS * 4), "Mixed ribbon left its target rectangle: " + context);
+                require(inside(targetPolygon, project(face, vertex), EPS * 4), "Mixed ribbon left its target polygon: " + context + "/" + project(face, vertex) + "/" + targetPolygon);
             }
             List<SynapheiaDiagonalTrim.Vertex> unique = unique(primitive);
             require(unique.size() >= 3, "Degenerate mixed ribbon: " + context);
@@ -598,6 +603,7 @@ final class SynapheiaMixedTrimLaunchChecks {
         for (int i=0,j=polygon.size()-1;i<polygon.size();j=i++) {
             P a=polygon.get(j),b=polygon.get(i),d=b.minus(a);
             double length=d.length(), t=length<1e-12?0:point.minus(a).dot(d)/(length*length);
+            if (tolerance >= 0 && point.minus(a).length() <= tolerance) return true;
             if(t>=0 && t<=1 && Math.abs(d.cross(point.minus(a))) <= Math.max(0,tolerance)*length && tolerance>=0) return true;
             if((a.t>point.t)!=(b.t>point.t) && point.s<(b.s-a.s)*(point.t-a.t)/(b.t-a.t)+a.s) result=!result;
         }
