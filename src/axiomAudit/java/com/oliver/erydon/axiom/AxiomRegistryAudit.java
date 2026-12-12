@@ -1,5 +1,6 @@
 package com.oliver.erydon.axiom;
 
+import com.moulberry.axiom.AxiomClient;
 import com.moulberry.axiom.clipboard.Clipboard;
 import com.moulberry.axiom.clipboard.Placement;
 import com.moulberry.axiom.clipboard.SelectionBuffer;
@@ -20,6 +21,7 @@ import net.minecraft.util.BlockRotation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.BlockView;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.GameRules;
 
@@ -37,6 +39,7 @@ import java.util.function.Consumer;
 public final class AxiomRegistryAudit implements ClientModInitializer {
     private static final BlockRotation TURN = BlockRotation.CLOCKWISE_90;
     private static final boolean RELOAD = Boolean.getBoolean("erydon.axiomAudit.reload");
+    private static final boolean UNDO_ONLY = Boolean.getBoolean("erydon.axiomAudit.undoOnly");
     private static final BlockState MARKER = Blocks.SEA_LANTERN.getDefaultState();
     private static final BlockState ORIGINAL = Blocks.OBSIDIAN.getDefaultState();
     private enum Phase { START, SYNC, COPY, PLAIN_PASTE, ROTATE, BEFORE_PASTE, PASTE, REQUEST_UNDO, UNDO, REQUEST_REDO, REDO, RECALC, FILL_UNDO, SAVE, REOPEN, END }
@@ -44,6 +47,7 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
     private RegistryCases cases;
     private AuditAssemblies assemblies;
     private final Map<BlockPos, BlockState> source = new LinkedHashMap<>();
+    private final Map<BlockPos, BlockState> plain = new LinkedHashMap<>();
     private final Map<BlockPos, BlockState> pasted = new LinkedHashMap<>();
     private final Map<BlockPos, BlockState> prior = new LinkedHashMap<>();
     private final List<String> failures = new ArrayList<>();
@@ -52,6 +56,8 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
     private SelectionBuffer.AABB selection;
     private CompletableFuture<SelectionBuffer.CopyResult> copy;
     private CompletableFuture<?> serverWork;
+    private CompletableFuture<String> serverEditCheck;
+    private String waitingForCell;
     private Phase phase = Phase.START;
     private long since = System.nanoTime();
     private int historyBefore, historyAfter, ticks, nextTick;
@@ -72,7 +78,8 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
                 client.setScreen(null);
             if (++ticks < nextTick) return;
             if (phase != Phase.START && System.nanoTime() - since > 240_000_000_000L) {
-                throw new IllegalStateException("Timed out in " + phase);
+                throw new IllegalStateException("Timed out in " + phase
+                        + (waitingForCell == null ? "" : " while waiting for " + waitingForCell));
             }
             if (serverWork != null) {
                 if (!serverWork.isDone()) return;
@@ -106,16 +113,19 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
                     if (!copy.isDone()) return;
                     var result = copy.join();
                     copyOffset = result.realOffset();
-                    source.forEach((p,s) -> equal("copy", p, s, get(result.chunkedBlockRegion(), p.add(copyOffset))));
+                    source.forEach((p,s) -> {
+                        equal("copy", p, s, get(result.chunkedBlockRegion(), p.add(copyOffset)));
+                        plain.put(plainDestination(p), s);
+                    });
                     Clipboard.INSTANCE.setClipboard(result.chunkedBlockRegion(), result.blockEntities(), List.of(),
                             "ERYDON + Daedalon catalogue", 0, false);
                     place(selection.center().add(48,0,48), "Catalogue paste");
                     advance(Phase.PLAIN_PASTE);
                 }
                 case PLAIN_PASTE -> {
-                    if (client.world.getBlockState(plainDestination(marker)) != MARKER) return;
+                    if (!editsSynced(client, plain)) return;
                     server(client, world -> {
-                        source.forEach((p,s) -> equal("plain-paste", plainDestination(p), s, world.getBlockState(plainDestination(p))));
+                        plain.forEach((p,s) -> equal("plain-paste", p, s, world.getBlockState(p)));
                         assemblies.verify(world, this::plainDestination, BlockRotation.NONE, this::issue);
                     });
                     advance(Phase.ROTATE);
@@ -166,9 +176,8 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
                     advance(Phase.PASTE);
                 }
                 case PASTE -> {
-                    if (client.world.getBlockState(destination(marker)) != MARKER) return;
                     historyAfter = Dispatcher.getHistoryPosition(false);
-                    if (historyAfter == historyBefore) return;
+                    if (historyAfter == historyBefore || !editsSynced(client, pasted)) return;
                     server(client, world -> inspect(world, "paste"));
                     advance(Phase.REQUEST_UNDO);
                 }
@@ -179,7 +188,7 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
                             " afterUndo=" + Dispatcher.getHistoryPosition(false));
                 }
                 case UNDO -> {
-                    if (client.world.getBlockState(destination(marker)) != ORIGINAL) return;
+                    if (Dispatcher.getHistoryPosition(false) != historyBefore || !editsSynced(client, prior)) return;
                     server(client, world -> {
                         for (var p : pasted.keySet()) equal("undo", p, prior.get(p), world.getBlockState(p));
                         assemblies.verifyUndo(world, this::destination, this::issue);
@@ -191,7 +200,7 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
                     Dispatcher.setHistoryPosition(historyAfter);
                 }
                 case REDO -> {
-                    if (client.world.getBlockState(destination(marker)) != MARKER) return;
+                    if (Dispatcher.getHistoryPosition(false) != historyAfter || !editsSynced(client, pasted)) return;
                     server(client, world -> {
                         inspect(world, "redo");
                         var server = world.getServer();
@@ -208,6 +217,16 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
                     advance(Phase.FILL_UNDO);
                 }
                 case FILL_UNDO -> {
+                    if (UNDO_ONLY) {
+                        if (AxiomClient.serverConfig == null) return;
+                        var origin = client.player.getBlockPos().up(4);
+                        advance(Phase.END);
+                        AuthoredRegionUndoProbe.start(client, origin).whenComplete((unused, error) -> client.execute(() -> {
+                            if (error == null) count("selection fill/undo authored settings");
+                            finish(client, error);
+                        }));
+                        return;
+                    }
                     serverWork = AuthoredRegionUndoProbe.start(client, assemblies.authored)
                             .handle((unused, error) -> {
                                 if (error != null) issue("selection fill/undo " + error);
@@ -237,6 +256,10 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
         }
         client.options.pauseOnLostFocus = false;
         Files.createDirectories(output);
+        if (UNDO_ONLY) {
+            advance(Phase.FILL_UNDO);
+            return;
+        }
         cases = new RegistryCases();
         source.putAll(cases.samples);
         int top = RegistryCases.MIN.getY() + (cases.samples.size() - 1) / (RegistryCases.WIDTH * RegistryCases.WIDTH);
@@ -300,10 +323,12 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
     private BlockPos destination(BlockPos p) { return target.add(p.add(copyOffset).rotate(TURN)); }
     private BlockPos plainDestination(BlockPos p) { return p.add(48,0,48); }
 
-    private static void place(BlockPos pivot, String name) {
+    private static void place(BlockPos origin, String name) {
         var object = Clipboard.INSTANCE.getClipboard();
-        Placement.INSTANCE.startPlacement(pivot, object.blockRegion(), object.blockEntities(), object.entities(), false, name);
+        Placement.INSTANCE.startPlacement(origin, object.blockRegion(), object.blockEntities(), object.entities(), false, name);
         if (!Placement.INSTANCE.isPlacing()) throw new IllegalStateException("Axiom refused placement");
+        // The fixture seeds expected positions relative to the clipboard origin.
+        Placement.INSTANCE.reposition = false;
         Placement.INSTANCE.pastePlacement();
     }
 
@@ -314,6 +339,37 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
     private void server(MinecraftClient client, Consumer<ServerWorld> run) {
         var s = client.getServer();
         serverWork = s.submit(() -> run.accept(s.getOverworld()));
+    }
+
+    /** Axiom can publish history and sync individual chunks before a bulk edit finishes. */
+    private boolean editsSynced(MinecraftClient client, Map<BlockPos, BlockState> expected) {
+        String mismatch = firstEditMismatch(client.world, expected);
+        if (mismatch != null) {
+            waitingForCell = "client cell " + mismatch;
+            return false;
+        }
+        if (serverEditCheck == null) {
+            var server = client.getServer();
+            serverEditCheck = server.submit(() -> firstEditMismatch(server.getOverworld(), expected));
+        }
+        if (!serverEditCheck.isDone()) {
+            waitingForCell = "the server edit check";
+            return false;
+        }
+        mismatch = serverEditCheck.join();
+        serverEditCheck = null;
+        waitingForCell = mismatch == null ? null : "server cell " + mismatch;
+        return mismatch == null;
+    }
+
+    private static String firstEditMismatch(BlockView world, Map<BlockPos, BlockState> expected) {
+        for (var entry : expected.entrySet()) {
+            BlockState actual = world.getBlockState(entry.getKey());
+            if (actual != entry.getValue()) {
+                return entry.getKey().toShortString() + " expected " + entry.getValue() + " but found " + actual;
+            }
+        }
+        return null;
     }
 
     private void advance(Phase value) {
@@ -392,7 +448,7 @@ public final class AxiomRegistryAudit implements ClientModInitializer {
         }
         try {
             Files.createDirectories(output);
-            String label = RELOAD ? "reload" : "audit";
+            String label = RELOAD ? "reload" : UNDO_ONLY ? "undo" : "audit";
             Files.write(output.resolve(label + "-failures.tsv"), failures);
             String summary = "registry=" + (cases == null ? 0 : cases.ids.size()) + " families=" +
                     (cases == null ? 0 : cases.families.size()) + " states=" + source.size() + " checks=" + checks +

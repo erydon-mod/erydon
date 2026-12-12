@@ -2,6 +2,7 @@ package com.oliver.erydon.axiom;
 
 import com.oliver.erydon.block.EktabronBlock;
 import com.oliver.erydon.block.EktabronLayout;
+import com.oliver.erydon.block.SlopeVerticalLayerBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.registry.Registries;
@@ -25,6 +26,8 @@ final class RegistryCases {
     final Set<String> families = new LinkedHashSet<>();
     static final BlockPos MIN = new BlockPos(3, 96, 3);
     static final int WIDTH = 32;
+    private static final List<String> CAPITAL_ANGLES = List.of("straight", "diagonal", "straight_90", "diagonal_135",
+            "straight_180", "diagonal_225", "straight_270", "diagonal_315");
 
     RegistryCases() {
         var keys = Registries.BLOCK.getIds().stream()
@@ -92,6 +95,16 @@ final class RegistryCases {
             String mask = MaskRotationOracle.expected(original, src);
             if (mask != null) {
                 value = mask;
+            } else if (src == SlopeVerticalLayerBlock.DIAGONAL) {
+                value = switch (original.get(SlopeVerticalLayerBlock.DIAGONAL)) {
+                    case NORTH_SOUTH -> "east_west";
+                    case EAST_WEST -> "north_south";
+                };
+            } else if ((src == SlopeVerticalLayerBlock.FIRST_LAYERS || src == SlopeVerticalLayerBlock.SECOND_LAYERS)
+                    && original.get(SlopeVerticalLayerBlock.DIAGONAL) == SlopeVerticalLayerBlock.Diagonal.EAST_WEST) {
+                // The north-east first wedge moves to the south-east second slot.
+                into = (src == SlopeVerticalLayerBlock.FIRST_LAYERS
+                        ? SlopeVerticalLayerBlock.SECOND_LAYERS : SlopeVerticalLayerBlock.FIRST_LAYERS).getName();
             } else if (original.get(src) instanceof Direction d) {
                 if (d.getAxis().isHorizontal()) value = d.rotateYClockwise().asString();
             } else if (name.equals("axis")) {
@@ -111,14 +124,19 @@ final class RegistryCases {
             } else if (name.equals("part_z") || name.equals("offset_z")) {
                 Property<?> x = manager.getProperty(name.replace("_z", "_x"));
                 if (x != null) value = propertyValue(original, x);
-            } else if (name.equals("capital_orientation") && src.getValues().size() == 4
-                    && src.parse("diagonal_135").isPresent()) {
+            } else if (name.equals("capital_orientation")) {
+                // Two poses for quarter-symmetric designs, four in earlier Ionic versions,
+                // and eight for the full Ionic front. Each step is 45 degrees clockwise.
+                int angle = CAPITAL_ANGLES.indexOf(value);
+                if (angle < 0) throw new AssertionError("Unknown capital orientation " + value);
+                value = CAPITAL_ANGLES.get((angle + 2) % src.getValues().size());
+            } else if (name.equals("capital_support")) {
                 value = switch (value) {
-                    case "straight" -> "straight_90";
-                    case "straight_90" -> "straight";
-                    case "diagonal" -> "diagonal_135";
-                    case "diagonal_135" -> "diagonal";
-                    default -> throw new AssertionError(value);
+                    case "pilaster_north" -> "pilaster_east";
+                    case "pilaster_east" -> "pilaster_south";
+                    case "pilaster_south" -> "pilaster_west";
+                    case "pilaster_west" -> "pilaster_north";
+                    default -> value;
                 };
             }
             Property<?> dest = manager.getProperty(into);
