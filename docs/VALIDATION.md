@@ -269,6 +269,12 @@ up from both ends at plain, Trim and patterned metal finishes. Check both
 joins for missing faces and interior borders. Repeat with left and right
 inner and outer corners, then compare the placed and inventory models.
 
+For a FerriteCore compatibility check, load the stairs with `modelSides`
+enabled and check the log for `Unable to bake model` on `_stairs_shallow_`
+IDs. FerriteCore 6.0.1 replaces all six entries in the face map when
+`BasicBakedModel` is constructed. Each model needs a writable map of its
+own. The underlying quad lists can stay shared and immutable.
+
 ### Axiom copy, rotate, paste and undo for ERYDON and Daedalon
 
 The launcher runs from the ERYDON checkout and requires a Java 17 JDK, Python

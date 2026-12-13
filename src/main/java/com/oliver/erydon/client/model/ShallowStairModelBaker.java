@@ -106,13 +106,19 @@ final class ShallowStairModelBaker {
             Direction facing = Direction.transform(matrix, profile.facing);
             var surfaces = ShallowStairGeometry.surfaces(profile.upper, facing, profile.shape);
             var faces = owner.faces(textures.apply(source.resolveSprite("all")), surfaces);
-            return new BasicBakedModel(faces.general, faces.sides, source.useAmbientOcclusion(), true,
+            return new BasicBakedModel(faces.general, faces.modelSides(), source.useAmbientOcclusion(), true,
                     source.getGuiLight().isSide(), textures.apply(source.resolveSprite("particle")),
                     source.getTransformations(), ModelOverrideList.EMPTY);
         }
     }
 
-    record Faces(List<BakedQuad> general, Map<Direction, List<BakedQuad>> sides) { }
+    record Faces(List<BakedQuad> general, Map<Direction, List<BakedQuad>> sides) {
+        // FerriteCore replaces entries in the constructor. Give each model its own
+        // writable map while sharing the immutable quad lists across equivalent bakes.
+        Map<Direction, List<BakedQuad>> modelSides() {
+            return new EnumMap<>(sides);
+        }
+    }
 
     synchronized Faces faces(Sprite sprite, List<Surface> surfaces) {
         return materials.computeIfAbsent(sprite, unused -> new IdentityHashMap<>())

@@ -31,10 +31,17 @@ class ShallowStairGeometryTest {
                         var faces = baker.faces(sprite, mesh);
                         assertSame(faces, baker.faces(sprite, mesh));
                         assertNotSame(faces, new ShallowStairModelBaker().faces(sprite, mesh));
+                        var modelSides = faces.modelSides();
+                        var otherModel = faces.modelSides();
                         var quads = new java.util.ArrayList<>(faces.general());
                         for (Direction side : Direction.values()) {
                             var culled = faces.sides().get(side);
                             assertNotNull(culled);
+                            // FerriteCore's modelSides optimization writes all six entries, even empty ones.
+                            assertSame(culled, modelSides.put(side, List.copyOf(modelSides.get(side))));
+                            modelSides.remove(side);
+                            assertSame(culled, faces.sides().get(side));
+                            assertSame(culled, otherModel.get(side));
                             if (side == Direction.DOWN) assertTrue(culled.isEmpty());
                             for (var quad : culled) {
                                 assertSame(side, quad.getFace());
