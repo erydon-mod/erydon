@@ -73,19 +73,23 @@ public final class AuthoredSettingsFixture {
     }
 
     public static void verify(ServerWorld world, BlockPos origin, BlockRotation rotation) {
-        verify(world, origin, rotation, COPIED);
+        verify(world, origin, rotation, COPIED, true);
     }
 
     public static void verifyPrior(ServerWorld world, BlockPos origin, BlockRotation rotation) {
-        verify(world, origin, rotation, PRIOR);
+        verify(world, origin, rotation, PRIOR, true);
     }
 
-    private static void verify(ServerWorld world, BlockPos origin, BlockRotation rotation, Cell[] cells) {
+    public static void verifyRestoredWithoutControls(ServerWorld world, BlockPos origin) {
+        verify(world, origin, BlockRotation.NONE, COPIED, false);
+    }
+
+    private static void verify(ServerWorld world, BlockPos origin, BlockRotation rotation, Cell[] cells, boolean expectControls) {
         for (int i = 0; i < cells.length; i++) {
             Cell expected = cells[i];
             BlockPos pos = origin.add(new BlockPos(i, 0, 0).rotate(rotation));
             if (!world.getBlockState(pos).isOf(expected.state().getBlock())) throw new AssertionError("Wrong authored block at " + pos);
-            verifySavedScopes(world, pos, expected);
+            verifySavedScopes(world, pos, expectControls ? expected : null);
         }
     }
 

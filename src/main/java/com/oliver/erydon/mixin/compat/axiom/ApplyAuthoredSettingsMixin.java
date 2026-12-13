@@ -4,11 +4,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.oliver.erydon.compat.axiom.AxiomAuthoredSettings;
-import com.oliver.erydon.state.AuthoredBlockSettings;
 import it.unimi.dsi.fastutil.shorts.Short2ObjectMap;
 import net.minecraft.block.BlockState;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.chunk.ChunkSection;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -24,11 +22,7 @@ abstract class ApplyAuthoredSettingsMixin {
                                                    @Local(name = "blockEntityChunkMap") Short2ObjectMap<?> editableData,
                                                    @Local(name = "bx") int bx, @Local(name = "by") int by, @Local(name = "bz") int bz) {
         BlockState old = original.call(section, x, y, z, next, lock);
-        if ((old.getBlock() != next.getBlock() && AuthoredBlockSettings.supports(old.getBlock()))
-                || (editableData != null && AuthoredBlockSettings.supports(next.getBlock()))) {
-            Object raw = editableData == null ? null : editableData.get((short)(x | y << 4 | z << 8));
-            AxiomAuthoredSettings.edited(world, new BlockPos(bx, by, bz), old, next, raw);
-        }
+        AxiomAuthoredSettings.edited(world, bx, by, bz, old, next, editableData, (short)(x | y << 4 | z << 8), null);
         return old;
     }
 }

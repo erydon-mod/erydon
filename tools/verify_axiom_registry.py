@@ -25,14 +25,15 @@ def options():
     parser.add_argument("--axiom", required=True, type=Path, help="Installed Axiom jar, e.g. Axiom-6.1.5-for-MC1.20.1.jar")
     parser.add_argument("--daedalon", type=Path, default=ROOT.parent / "daedalon-fabric-mc1.20.1")
     parser.add_argument("--heap", default="21G", help="Client maximum heap (both full block catalogues are loaded)")
-    parser.add_argument("--pass", choices=["both","audit","reload"], default="both", dest="passes")
+    parser.add_argument("--pass", choices=["both","audit","reload","undo"], default="both", dest="passes",
+                        help="Use undo for the authored-settings fill/undo fixture alone")
     parser.add_argument("--offline", action="store_true", help="Use already cached Gradle dependencies")
     return parser.parse_args()
 
 
 def classpath(project, outfile, offline):
     wrapper = project / ("gradlew.bat" if os.name == "nt" else "gradlew")
-    commands = [str(wrapper)]
+    commands = [str(wrapper)] if os.name == "nt" else ["bash", str(wrapper)]
     if offline:
         commands.append("--offline")
     commands += ["classes", "configureClientLaunch", "downloadAssets", "exportAxiomRegistryRuntime",
@@ -170,6 +171,8 @@ def main():
             raise ValueError(f"Expected an Axiom runtime jar, got {meta['id']}")
     version_key = hashlib.sha256(original.read_bytes()).hexdigest()[:12]
     work = ROOT / "build" / "axiom-registry-audit" / version_key
+    if args.passes == "undo":
+        work /= "undo"
     work.mkdir(parents=True, exist_ok=True)
     er = classpath(ROOT, work / "erydon-runtime.json", args.offline)
     da = classpath(args.daedalon.resolve(strict=True), work / "daedalon-runtime.json", args.offline)
@@ -220,7 +223,8 @@ def main():
         launch = work / (mode+".args")
         argsfile(launch,["-Xms1G","-Xmx"+args.heap,"-XX:ActiveProcessorCount=8",*kwargs,
             "-Derydon.axiomAudit.world="+WORLD,"-Derydon.axiomAudit.output="+str(results),
-            "-Derydon.axiomAudit.reload="+str(mode=="reload").lower(),"-classpath",
+            "-Derydon.axiomAudit.reload="+str(mode=="reload").lower(),
+            "-Derydon.axiomAudit.undoOnly="+str(mode=="undo").lower(),"-classpath",
             os.pathsep.join([*cp,str(classes)]),"net.fabricmc.loader.impl.launch.knot.KnotClient",
             "--gameDir",game,"--assetsDir",assets,"--assetIndex","1.20.1-5","--version","1.20.1",
             "--username","AxiomAudit","--uuid","00000000-0000-0000-0000-000000000012","--accessToken","0",

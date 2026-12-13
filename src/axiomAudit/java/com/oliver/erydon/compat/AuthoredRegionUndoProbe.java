@@ -4,7 +4,6 @@ import com.moulberry.axiom.collections.PositionSet;
 import com.moulberry.axiom.restrictions.AxiomPermission;
 import com.moulberry.axiom.restrictions.AxiomPermissionSet;
 import com.moulberry.axiom.restrictions.ClientRestrictions;
-import com.oliver.erydon.client.compat.axiom.AxiomRegionSettings;
 import com.moulberry.axiom.utils.RegionHelper;
 import com.moulberry.axiom.world_modification.Dispatcher;
 import net.minecraft.block.Blocks;
@@ -22,20 +21,24 @@ public final class AuthoredRegionUndoProbe {
     private AuthoredRegionUndoProbe() {}
 
     public static CompletableFuture<Void> start(MinecraftClient client, BlockPos origin) {
+        var permissions = ClientRestrictions.permissions;
+        var read = AxiomPermission.CHUNK_REQUESTBLOCKENTITY;
+        if (!permissions.contains(read)) {
+            return CompletableFuture.failedFuture(new AssertionError("Audit client must start with block data read permission"));
+        }
+        var allowed = EnumSet.allOf(AxiomPermission.class);
+        allowed.removeIf(permission -> permission == AxiomPermission.ALL || permission == read || !permissions.contains(permission));
+        var restricted = new AxiomPermissionSet(allowed, EnumSet.complementOf(allowed));
+        return CompletableFuture.runAsync(() -> ClientRestrictions.permissions = restricted, client)
+                .thenComposeAsync(ignored -> fillAndUndo(client, origin, false), client)
+                .whenCompleteAsync((ignored, error) -> ClientRestrictions.permissions = permissions, client)
+                .thenComposeAsync(ignored -> fillAndUndo(client, origin, true), client);
+    }
+
+    private static CompletableFuture<Void> fillAndUndo(MinecraftClient client, BlockPos origin, boolean restoreControls) {
         var server = client.getServer();
         var world = server.getWorld(client.world.getRegistryKey());
         var cells = AuthoredSettingsFixture.fixture();
-        // Exercise the restricted-player branch on this disposable client before sending any edits.
-        var permissions = ClientRestrictions.permissions;
-        try {
-            ClientRestrictions.permissions = new AxiomPermissionSet(EnumSet.noneOf(AxiomPermission.class),
-                    EnumSet.of(AxiomPermission.CHUNK_REQUESTBLOCKENTITY));
-            if (AxiomRegionSettings.captures(cells.get(BlockPos.ORIGIN).getBlock())) {
-                return CompletableFuture.failedFuture(new AssertionError("Region fill requested restricted block data"));
-            }
-        } finally {
-            ClientRestrictions.permissions = permissions;
-        }
         var selection = new PositionSet();
         for (BlockPos offset : cells.keySet()) {
             BlockPos pos = origin.add(offset);
@@ -57,8 +60,11 @@ public final class AuthoredRegionUndoProbe {
                                 Dispatcher.setHistoryPosition(before);
                                 return await(client, () -> Dispatcher.getHistoryPosition(false) == before && restored.getAsBoolean(), deadline);
                             }, client);
-                }, client).thenCompose(ignored -> server.submit(
-                        () -> AuthoredSettingsFixture.verify(world, origin, BlockRotation.NONE)));
+                }, client).thenCompose(ignored -> server.submit(() -> {
+                    if (restoreControls) AuthoredSettingsFixture.verify(world, origin, BlockRotation.NONE);
+                    else AuthoredSettingsFixture.verifyRestoredWithoutControls(world, origin);
+                    System.out.println("ERYDON_AXIOM_FILL_UNDO_OK readPermission=" + restoreControls + " cells=" + cells.size());
+                }));
     }
 
     private static CompletableFuture<Void> await(MinecraftClient client, BooleanSupplier ready, long deadline) {
