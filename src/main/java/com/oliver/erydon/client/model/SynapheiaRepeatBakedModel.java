@@ -170,6 +170,9 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         try {
             if (ArchQuadSources.canCullThroughSynapheia(wrapped, !noExternalTransforms)) {
                 ((ArchRepeatCtmRenderer) wrapped).emitBlockQuads(view, state, pos, randomSupplier, context, true);
+            } else if (noExternalTransforms && wrapped instanceof DoubleCircularColumnBakedModel column
+                    && plan.hasRepeat() && !plan.hasOverlay() && plan.previewGroutRule() == null && !projectedRepeatGeometry) {
+                column.emitBlockQuads(view, state, pos, randomSupplier, context, this);
             } else {
                 wrapped.emitBlockQuads(view, state, pos, randomSupplier, context);
             }

@@ -57,13 +57,21 @@ public final class DoubleCircularColumnBakedModel implements BakedModel, FabricB
 
     @Override public void emitBlockQuads(BlockRenderView view, BlockState state, BlockPos pos,
                                          Supplier<Random> randomSupplier, RenderContext context) {
+        emitBlockQuads(view, state, pos, randomSupplier, context, null);
+    }
+
+    void emitBlockQuads(BlockRenderView view, BlockState state, BlockPos pos,
+                        Supplier<Random> randomSupplier, RenderContext context, SynapheiaRepeatBakedModel owner) {
         String suffix = suffix(state);
         if (suffix == null) return;
         if (meshes != null) {
             int previousLight = ColumnMeshLighting.push(view, pos);
             try {
-                meshes.emit(suffix, state.get(DoubleCircularColumnBlock.SECTION) == DoubleCircularColumnBlock.Section.SHAFT,
-                        layer(state), state.get(DoubleCircularColumnBlock.X), state.get(DoubleCircularColumnBlock.Z), context);
+                boolean shaft = state.get(DoubleCircularColumnBlock.SECTION) == DoubleCircularColumnBlock.Section.SHAFT;
+                int hiddenEnds = shaft && meshes.shaftMeshes != null
+                        ? DoubleColumnShaft.terrainMask(view, state, pos, context, owner) : 0;
+                meshes.emit(suffix, shaft, layer(state), state.get(DoubleCircularColumnBlock.X),
+                        state.get(DoubleCircularColumnBlock.Z), hiddenEnds, context);
             } finally {
                 ColumnMeshLighting.restore(previousLight);
             }

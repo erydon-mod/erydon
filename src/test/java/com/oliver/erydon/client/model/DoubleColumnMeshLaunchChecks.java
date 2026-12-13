@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.oliver.erydon.block.ColumnBlock;
 import com.oliver.erydon.block.DoubleCircularColumnBlock;
 import com.oliver.erydon.client.pom.ColumnMeshNormalTransport;
+import link.infra.indium.renderer.IndiumRenderer;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelModifier;
 import net.fabricmc.fabric.api.event.Event;
@@ -151,6 +152,7 @@ public final class DoubleColumnMeshLaunchChecks {
                 factory(atlasPrepared,metadata,baker,sprite);
                 customGeometryOverride(atlasPrepared,metadata,sprite);
                 if(resolution==16) {
+                    checkShaftVariants(resources, metadata, baker, sprite, block);
                     benchmark(model,block,sources,sprite);
                     DoubleColumnNativeEmissionBenchmark.run(templates,sprite);
                 }
@@ -171,6 +173,44 @@ public final class DoubleColumnMeshLaunchChecks {
         com.oliver.erydon.client.pom.ColumnMeshNormalLaunchChecks.run();
         System.out.println("ERYDON_LARGE_COLUMN_MESH_OK states="+states+" nativeAxiomQuads="+quads+" sharedTemplates="+shared
                 +" atlas=16/32/64 exactCellBounds=true phase=world factory=prepared overrides=preserved encoderTriangleCases="+encoderTriangles[0]+" preparation_ns="+preparedNanos);
+    }
+
+    private static void checkShaftVariants(ResourceManager resources, BakedModel metadata, Baker baker,
+                                           Sprite sprite, DoubleCircularColumnBlock block) throws Exception {
+        var field = DoubleCircularColumnBakedModel.class.getDeclaredField("meshes");
+        field.setAccessible(true);
+        require(!DoubleColumnShaft.supported(null) && !DoubleColumnShaft.supported(IndigoRenderer.INSTANCE),
+                "Unknown renderer entered Indium path");
+        // The pre-launch fixture registers Indigo. Bake this family with the real Indium renderer.
+        var prepared = DoubleColumnMeshBaker.load(resources, Runnable::run).join();
+        var model = prepared.wrap(metadata, "aganite_column_circular_double", baker, id -> sprite, IndiumRenderer.INSTANCE);
+        var variants = ((DoubleColumnMeshBaker.MaterialMeshes)field.get(model)).shaftMeshes;
+        DoubleColumnShaftChecks.run(variants, block);
+        var other = prepared.wrap(metadata, "glacium_column_circular_double", baker, id -> sprite, IndiumRenderer.INSTANCE);
+        require(((DoubleColumnMeshBaker.MaterialMeshes)field.get(other)).shaftMeshes == variants,
+                "Shaft variants duplicated for a second material");
+        BlockState shaft = block.getDefaultState().with(DoubleCircularColumnBlock.SECTION, DoubleCircularColumnBlock.Section.SHAFT);
+        int[] full = {0};
+        variants.mesh(shaft.get(DoubleCircularColumnBlock.X), shaft.get(DoubleCircularColumnBlock.Z), 0)
+                .forEach(quad -> full[0]++);
+        require(full[0] == model.getQuads(shaft, null, Random.create(0)).size(), "Preview lost its end caps");
+
+        Identifier pillar = new Identifier("erydon", "meshes/large_columns/pillar.json");
+        String original;
+        try (var in = required("/assets/erydon/" + pillar.getPath())) {
+            original = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        // A mesh override can retain source_sha256. It must still lose the optimisation.
+        ResourceManager custom = resources(Map.of(pillar, (" " + original).getBytes(StandardCharsets.UTF_8)));
+        var altered = DoubleColumnMeshBaker.load(custom, Runnable::run).join()
+                .wrap(metadata, "aganite_column_circular_double", baker, id -> sprite, IndiumRenderer.INSTANCE);
+        require(((DoubleColumnMeshBaker.MaterialMeshes)field.get(altered)).shaftMeshes == null,
+                "Altered shaft acquired culling variants");
+        var standard = DoubleColumnMeshBaker.load(resources, Runnable::run).join()
+                .wrap(metadata, "aganite_column_circular_double", baker, id -> sprite);
+        require((((DoubleColumnMeshBaker.MaterialMeshes)field.get(standard)).shaftMeshes != null)
+                        == DoubleColumnShaft.supported(RendererAccess.INSTANCE.getRenderer()),
+                "Default mesh selection ignored the registered renderer");
     }
 
     private record PhaseSample(Direction face,double u,double v,String cell) { }
@@ -451,5 +491,5 @@ public final class DoubleColumnMeshLaunchChecks {
     private static final class TestSprite extends Sprite {
         TestSprite(SpriteContents contents,int resolution){super(new Identifier("erydon","large_column_atlas"),contents,resolution*8,resolution*8,resolution*2,resolution*3);}
     }
-    private static void require(boolean condition,String message){if(!condition)throw new AssertionError(message);}
+    static void require(boolean condition,String message){if(!condition)throw new AssertionError(message);}
 }

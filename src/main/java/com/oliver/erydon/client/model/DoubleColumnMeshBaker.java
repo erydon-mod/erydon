@@ -35,29 +35,40 @@ public final class DoubleColumnMeshBaker {
     private final Map<String,DoubleColumnMeshGeometry.Template> templates;
     private final Map<String,MaterialMeshes> materials=new LinkedHashMap<>();
 
-    private DoubleColumnMeshBaker(Map<String,DoubleColumnMeshGeometry.Template> templates) {
+    private final boolean verifiedPillar;
+    private DoubleColumnShaft shaftMeshes;
+
+    private DoubleColumnMeshBaker(Map<String,DoubleColumnMeshGeometry.Template> templates, boolean verifiedPillar) {
+        this.verifiedPillar = verifiedPillar;
         this.templates=Map.copyOf(templates);
     }
 
     public static CompletableFuture<DoubleColumnMeshBaker> load(ResourceManager resources, Executor executor) {
         return CompletableFuture.supplyAsync(()-> {
+            boolean verifiedPillar = false;
             Map<String,DoubleColumnMeshGeometry.Template> templates=new LinkedHashMap<>();
             for(String suffix:SUFFIXES) {
                 Identifier meshId=new Identifier(Erydon.MOD_ID,"meshes/large_columns/"+suffix+".json");
                 Identifier sourceId=new Identifier(Erydon.MOD_ID,"models/block/column/circular/column_circular_"+suffix+".json");
                 try {
                     JsonObject data;
-                    try(var reader=resources.getResource(meshId).orElseThrow(()->new IOException("Missing "+meshId)).getReader()) {
-                        data=JsonParser.parseReader(reader).getAsJsonObject();
+                    var mesh = resources.getResource(meshId).orElseThrow(() -> new IOException("Missing " + meshId));
+                    if ("pillar".equals(suffix)) {
+                        try (var input = mesh.getInputStream()) {
+                            byte[] bytes = input.readAllBytes();
+                            verifiedPillar = DoubleColumnShaft.MESH_SHA256.equals(digest(bytes));
+                            data = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
+                        }
+                    } else {
+                        try (var reader = mesh.getReader()) {
+                            data = JsonParser.parseReader(reader).getAsJsonObject();
+                        }
                     }
                     byte[] master;
                     try(var input=resources.getResource(sourceId).orElseThrow(()->new IOException("Missing "+sourceId)).getInputStream()) {
                         master=input.readAllBytes();
                     }
-                    // Git's platform EOL conversion must not disable the mesh
-                    // on a clean Linux clone of these Windows-authored models.
-                    byte[] normalized=new String(master,StandardCharsets.UTF_8).replace("\r\n","\n").replace('\r','\n').getBytes(StandardCharsets.UTF_8);
-                    String actual=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(normalized));
+                    String actual=digest(master);
                     if(!actual.equals(data.get("source_sha256").getAsString())) {
                         // Third-party packs can deliberately replace the old
                         // circular masters. Preserve that authored custom shape
@@ -70,13 +81,25 @@ public final class DoubleColumnMeshBaker {
                     throw new IllegalStateException("Cannot prepare large circular column "+meshId,failure);
                 }
             }
-            return new DoubleColumnMeshBaker(templates);
+            return new DoubleColumnMeshBaker(templates, verifiedPillar);
         },executor);
+    }
+
+    private static String digest(byte[] bytes) throws NoSuchAlgorithmException {
+        // Git's platform EOL conversion must not disable the mesh
+        // on a clean Linux clone of these Windows-authored models.
+        byte[] normalized = new String(bytes, StandardCharsets.UTF_8)
+                .replace("\r\n", "\n").replace('\r', '\n').getBytes(StandardCharsets.UTF_8);
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(normalized));
     }
 
     public BakedModel wrap(BakedModel wrapped,String blockPath,Baker modelBaker,
                            Function<SpriteIdentifier,Sprite> textureGetter) {
-        Renderer renderer=RendererAccess.INSTANCE.getRenderer();
+        return wrap(wrapped, blockPath, modelBaker, textureGetter, RendererAccess.INSTANCE.getRenderer());
+    }
+
+    BakedModel wrap(BakedModel wrapped, String blockPath, Baker modelBaker,
+                    Function<SpriteIdentifier, Sprite> textureGetter, Renderer renderer) {
         if(renderer==null || templates.size()!=SUFFIXES.size()) return new DoubleCircularColumnBakedModel(wrapped);
         MaterialMeshes material;
         synchronized(materials) {
@@ -103,7 +126,10 @@ public final class DoubleColumnMeshBaker {
                     if("pillar".equals(suffix)) templates.get(suffix).cell(renderer,true,0,0,0);
                     styles.put(suffix,new Style(templates.get(suffix),sprite,renderer));
                 }
-                material=new MaterialMeshes(Map.copyOf(styles));
+                if (verifiedPillar && shaftMeshes == null && DoubleColumnShaft.supported(renderer)) {
+                    shaftMeshes = new DoubleColumnShaft(renderer, templates.get("pillar"));
+                }
+                material=new MaterialMeshes(Map.copyOf(styles), shaftMeshes);
                 materials.put(blockPath,material);
             }
         }
@@ -112,11 +138,18 @@ public final class DoubleColumnMeshBaker {
 
     static final class MaterialMeshes {
         private final Map<String,Style> styles;
-        MaterialMeshes(Map<String,Style> styles) { this.styles=styles; }
-        void emit(String suffix,boolean shaft,int layer,int x,int z,RenderContext context) {
+        final DoubleColumnShaft shaftMeshes;
+        MaterialMeshes(Map<String,Style> styles, DoubleColumnShaft shaftMeshes) {
+            this.styles = styles;
+            this.shaftMeshes = shaftMeshes;
+        }
+        void emit(String suffix,boolean shaft,int layer,int x,int z,int hiddenEnds,RenderContext context) {
             Style style=styles.get(suffix);
             context.pushTransform(style.transform);
-            try { style.cell(shaft,layer,x,z).mesh().outputTo(context.getEmitter()); }
+            try {
+                var mesh = hiddenEnds == 0 ? style.cell(shaft,layer,x,z).mesh() : shaftMeshes.mesh(x,z,hiddenEnds);
+                mesh.outputTo(context.getEmitter());
+            }
             finally { context.popTransform(); }
         }
         List<BakedQuad> baked(String suffix,boolean shaft,int layer,int x,int z) {
