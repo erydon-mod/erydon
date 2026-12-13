@@ -8,6 +8,7 @@ import com.oliver.erydon.client.pom.ErydonCuPomRuntimeState;
 import com.oliver.erydon.client.pom.ErydonIrisShaderPropertiesExtension;
 import com.oliver.erydon.client.pom.HighPolishShaderAdapter;
 import com.oliver.erydon.client.pom.MetallicShaderAdapter;
+import com.oliver.erydon.client.pom.ordinary.TerrainRouteProfile;
 import com.oliver.erydon.client.pom.ErydonMetalProgramSetExtension;
 import com.oliver.erydon.client.pom.InlaySubstrateTransport;
 import net.irisshaders.iris.shaderpack.include.AbsolutePackPath;
@@ -31,6 +32,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
     private static final AtomicBoolean ERYDON$TRANSFORM_LOGGED = new AtomicBoolean();
     private static final AtomicBoolean ERYDON$FAILURE_LOGGED = new AtomicBoolean();
     @Unique private boolean erydon$metalEligible;
+    @Unique private boolean erydon$preserveTerrainSource;
     @Unique private boolean erydon$highPolishEligible;
     @Unique private boolean erydon$stoneLightEligible;
 
@@ -58,6 +60,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
         }
         erydon$highPolishEligible = true;
         Erydon.LOGGER.info("[erydon] High polish/glazing source preflight passed for {} (terrain, deferred, glass).", root);
+        erydon$preserveTerrainSource = TerrainRouteProfile.preserveTerrainSource();
         boolean recessSupported = false;
         for (String program : MetallicShaderAdapter.PROGRAMS) {
             String vertex = sourceProvider.apply(root.resolve(program + ".vsh"));
@@ -67,7 +70,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
             var ctm = ComplementaryUnboundDev5SourceTransformer.transformProgram(program, vertex, fragment,
                     ErydonCuPomShaderBridge.vertexSource(), ErydonCuPomShaderBridge.fragmentSource(), pom);
             var polish = HighPolishShaderAdapter.adaptFragment(program, ctm.fragmentText(), true);
-            var metal = MetallicShaderAdapter.adapt(program, ctm.vertexText(), polish.text(), true);
+            var metal = MetallicShaderAdapter.adapt(program, ctm.vertexText(), polish.text(), true, erydon$preserveTerrainSource);
             if (!metal.changed()) {
                 InlaySubstrateTransport.setSourceSupported(false);
                 Erydon.LOGGER.info("[erydon] Metal response retains native rendering for {}: {} {}.", root, program, metal.status());
@@ -83,6 +86,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
     }
 
     @Override public boolean erydon$isMetalEligible() { return erydon$metalEligible; }
+    @Override public boolean erydon$preserveTerrainSource() { return erydon$preserveTerrainSource; }
     @Override public boolean erydon$isHighPolishEligible() { return erydon$highPolishEligible; }
     @Override public boolean erydon$isStoneLightEligible() { return erydon$stoneLightEligible; }
 
@@ -144,8 +148,9 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
         } else if ("UNSUPPORTED_SOURCE".equals(polish.status())) {
             throw new IllegalStateException("ERYDON high polish source changed after preflight: " + programName);
         }
-        if (((ErydonMetalProgramSetExtension) args.get(6)).erydon$isMetalEligible()) {
-            var metal = MetallicShaderAdapter.adapt(programName, args.get(1), args.get(5), true);
+        if (programSet.erydon$isMetalEligible()) {
+            var metal = MetallicShaderAdapter.adapt(programName, args.get(1), args.get(5), true,
+                    programSet.erydon$preserveTerrainSource());
             if (metal.changed()) {
                 args.set(1, metal.vertex());
                 args.set(5, metal.fragment());

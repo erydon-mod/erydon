@@ -56,6 +56,26 @@ Source preflight is separate from driver compilation. If adapted source passes
 the structural checks but later fails to compile or link, normal Iris shader
 error handling applies; ERYDON does not retry the native program automatically.
 
+## Recessed inlays and reflection filtering
+
+For the verified inlay helper, the terrain shader selects the final UV and
+gradients before reading the specular map once. Coverage above 0.999 uses the
+metal floor. Partial coverage and groove walls retain the stone sample. The
+stone normal still supplies the original shadow height in every case.
+
+The ordinary terrain renderer checks exact compiled shader hashes. ERYDON keeps
+the original include for `ComplementaryUnbound_r5.10_dev6.zip` and when Iris
+cannot identify the selected pack. This decision is shared by source preflight
+and program construction. An unrecognised inlay helper also keeps the original
+implementation. Recheck the numerical fixtures and both terrain sources before
+updating the helper fingerprint.
+
+In the spatial reflection filter, the pack's existing surface-normal test can
+reject a tap before ERYDON reads the nearest material tag. This reordering
+requires the exact adjacent rejection test. Other supported layouts keep the
+original order. The low-sampler path, reflection weights, history checks and
+centre fallback stay unchanged.
+
 ## Reproduce source validation
 
 Set `ERYDON_CU_TEST_SHADER` to one reference ZIP, `ERYDON_CU_TEST_SHADER_DIR` to
@@ -66,6 +86,15 @@ to enable the separate invisible OpenGL driver compiler.
 
 ```powershell
 .\gradlew.bat --no-daemon test --tests '*ComplementaryCompatibilityMatrixTest' --tests '*HighPolishShaderAdapterTest' verifyHighPolishMixinLaunch
+```
+
+To exercise both inlay sources and the spatial filter, select a single
+metal-compatible reference ZIP such as Unbound r5.9.3. Leave the directory and
+list variables unset for these focused tests. The numerical tests require an
+OpenGL context.
+
+```powershell
+.\gradlew.bat --no-daemon test --tests '*MetallicShaderAdapterTest' --tests '*MetallicShaderPackTest' --tests '*MetalShaderNumericalTest' --tests '*MetalReflectionFilterTest' --tests '*OrdinaryTerrainRouteTest'
 ```
 
 The matrix covers all three dimensions, combined CTM-POM/polish/metal programs,

@@ -73,8 +73,8 @@ public final class HighPolishMixinLaunchProbe implements PreLaunchEntrypoint {
             Class.forName("net.irisshaders.iris.shaderpack.materialmap.BlockMaterialMapping");
             Class<?> blockItem = Class.forName("net.minecraft.item.BlockItem", false, getClass().getClassLoader());
             require(Arrays.stream(blockItem.getDeclaredMethods())
-                            .anyMatch(m -> m.getName().contains("preserveMultifacePlacement")),
-                    "Multiface placement mixin did not apply to BlockItem");
+                            .anyMatch(m -> m.getName().contains("preserveLayerPlacement")),
+                    "Layer placement mixin did not apply to BlockItem");
             var transformed = new ClassNode();
             new ClassReader(Files.readAllBytes(Path.of(".mixin.out/class/net/irisshaders/iris/shaderpack/ShaderPack.class")))
                     .accept(transformed, 0);

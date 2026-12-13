@@ -29,6 +29,17 @@ public final class TerrainRouteProfile {
 
     private TerrainRouteProfile() {}
 
+    // ProgramSet is built before we can qualify a pipeline. Keep the exact source
+    // for the candidate pack, leaving all renderer, preset and shader hashes intact.
+    public static boolean preserveTerrainSource() {
+        var config = Iris.getIrisConfig();
+        return config == null || preserveTerrainSource(config.getShaderPackName().orElse(""));
+    }
+
+    static boolean preserveTerrainSource(String name) {
+        return name.isBlank() || NAME.equals(name);
+    }
+
     public static boolean enabled() {
         if (!RenderSystem.isOnRenderThread()) return false;
         var config = Iris.getIrisConfig();

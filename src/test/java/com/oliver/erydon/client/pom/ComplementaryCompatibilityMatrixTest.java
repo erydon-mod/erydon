@@ -38,12 +38,21 @@ class ComplementaryCompatibilityMatrixTest {
                 boolean supported = !path.getFileName().toString().contains("r5.5.1");
                 assertTrue(ComplementaryShaderProfiles.supported(properties), path.toString());
                 String candidateProperties = supported ? properties + "\n# future compatible revision\n" : properties;
+                // These audited releases predate profile.COMPLEMENTARY. An unknown
+                // fingerprint must stay native, while the original ZIP still compiles.
+                boolean legacy = supported && !properties.contains("profile.COMPLEMENTARY");
+                if (legacy) {
+                    assertTrue(ComplementaryShaderProfiles.diagnostic(properties).startsWith("AUDITED_COMPLEMENTARY"), path.toString());
+                    assertEquals(HighPolishShaderAdapter.Profile.UNSUPPORTED,
+                            HighPolishShaderAdapter.profileForProperties(candidateProperties), path.toString());
+                    candidateProperties = properties;
+                }
                 var profile = HighPolishShaderAdapter.profileForProperties(candidateProperties);
                 assertEquals(HighPolishShaderAdapter.Profile.COMPLEMENTARY, profile, path.toString());
                 var admission = ComplementaryUnboundDev5SourceTransformer.adaptProperties(candidateProperties,
                         ComplementaryUnboundDev5SourceTransformer.Mode.AUTO);
                 assertTrue(admission.eligible());
-                if (supported) assertTrue(ComplementaryShaderProfiles.diagnostic(candidateProperties)
+                if (supported && !legacy) assertTrue(ComplementaryShaderProfiles.diagnostic(candidateProperties)
                         .startsWith("CANDIDATE_COMPLEMENTARY"), "Run real shader sources through an unknown fingerprint");
                 System.out.println(path.getFileName() + ": " + ComplementaryShaderProfiles.diagnostic(candidateProperties));
                 String ids = HighPolishShaderPackTest.read(zip, "shaders/block.properties");

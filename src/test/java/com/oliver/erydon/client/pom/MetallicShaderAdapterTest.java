@@ -6,6 +6,25 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MetallicShaderAdapterTest {
+    @Test void certifiedInlayIsUnchangedAndOtherPacksReadSpecularOnceWithTheChosenGradients() {
+        String original = MetallicShaderAdapter.inlaySource(true).replace("\r\n", "\n");
+        String shader = MetallicShaderAdapter.inlaySource(false);
+        assertEquals(shader, MetallicShaderAdapter.singleSpecular(original.replace("\n", "\r\n")));
+        String read = "erydonInlaySpecularSample = textureGrad(specular,";
+        assertEquals(shader.indexOf(read), shader.lastIndexOf(read));
+        int floor = shader.indexOf("if (coverage > 0.999)");
+        int uv = shader.indexOf("sampledUv = overlayUv;");
+        int gradients = shader.indexOf("baseDx = dcdx;\n            baseDy = dcdy;");
+        int sample = shader.indexOf(read + " sampledUv, baseDx, baseDy);");
+        assertTrue(floor >= 0 && floor < uv && uv < gradients && gradients < sample);
+        int height = shader.indexOf("erydonInlayShadowBaseHeight = erydonInlayNormalSample.a;");
+        assertTrue(height >= 0 && height < floor);
+        for (String unknown : new String[]{original.replace("coverage > 0.999", "coverage > 0.99"),
+                original.replace("overlayUv, dcdx", "otherUv, dcdx"), original + original}) {
+            assertSame(unknown, MetallicShaderAdapter.singleSpecular(unknown));
+        }
+    }
+
     static final String COVER_SURFACE = """
             void GetCustomMaterials(inout vec4 color, inout vec3 normalM, inout float materialMask) {
                 vec4 specularMap = texture2D(specular, texCoordM);

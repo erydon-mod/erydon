@@ -14,6 +14,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class OrdinaryTerrainRouteTest {
     @Test
+    void candidatePackKeepsItsCertifiedSourceBeforeTheRendererIsKnown() {
+        assertTrue(TerrainRouteProfile.preserveTerrainSource("ComplementaryUnbound_r5.10_dev6.zip"));
+        assertTrue(TerrainRouteProfile.preserveTerrainSource(""));
+        assertFalse(TerrainRouteProfile.preserveTerrainSource("ComplementaryUnbound_r5.10.1.zip"));
+        assertFalse(TerrainRouteProfile.preserveTerrainSource("ComplementaryReimagined_r5.9.3.zip"));
+    }
+
+    @Test
     void packedMidpointsAgreeWithTheRecordRectangle() {
         int[] table = table();
         PackedMetalAtlas atlas = PackedMetalAtlas.read(1024, 1, i -> table[i]);

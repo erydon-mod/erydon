@@ -168,6 +168,11 @@ class MetallicShaderPackTest {
         }
     }
 
+    private static String inlayTrace(boolean pinned) {
+        String source = MetallicShaderAdapter.inlaySource(pinned);
+        return source.substring(source.indexOf("void erydonInlayTrace("), source.indexOf("float erydonInlayShadow("));
+    }
+
     private static MetallicShaderAdapter.Program transformed(ZipFile zip, String dimension, String program,
                                                               InstalledShaderTestSupport.Options options,
                                                               String label) throws Exception {
@@ -206,6 +211,14 @@ class MetallicShaderPackTest {
         assertEquals(recessed, result.fragment().contains("// ERYDON recessed inlay substrate"),
                 label + ": unsupported POM/normal paths must keep the original overlay fallback");
         if (recessed) {
+            // The shadow ceiling filter may rewrite the following shadow function.
+            String optimized = inlayTrace(false);
+            int include = result.fragment().indexOf(optimized);
+            assertTrue(include >= 0 && include == result.fragment().lastIndexOf(optimized), label);
+            var pinned = MetallicShaderAdapter.adapt(program, vertex, fragment, true, true);
+            assertEquals(result.vertex(), pinned.vertex(), label);
+            assertEquals(result.fragment().replace(optimized, inlayTrace(true)).replace("\r\n", "\n"),
+                    pinned.fragment().replace("\r\n", "\n"), label + ": preserve the certified terrain program");
             assertTrue(result.vertex().contains("erydonInlayDecodeRecord(mc_Entity.y, erydonInlayRibbon)"));
             assertTrue(result.vertex().contains("erydonInlayProjectBase(erydonWorld, at_midBlock.xyz, gl_Normal)"));
             assertTrue(result.vertex().contains("+ fract(cameraPosition)"), "World-cell UVs must avoid far-origin precision loss");

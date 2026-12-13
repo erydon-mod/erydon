@@ -84,8 +84,23 @@ class MetalReflectionFilterTest {
         assertTrue(result.contains("abs(texture1Sample.a - erydonSampleMaterial) >= 0.02"));
         assertTrue(result.contains("length(texture4.rgb - texture1Sample.rgb) > 0.1 + 0.075 * dither"));
         assertTrue(result.contains("return weightSum > 0.000001 ? sum / weightSum : centerCol;"));
+        int guard = result.indexOf("if (erydonFilterMaterial");
+        int rejection = result.indexOf("dither) continue;");
+        assertTrue(rejection >= 0 && rejection < guard && guard < result.indexOf("sum += sampleCol * weight;"));
         assertTrue(result.contains("sum += sampleCol * weight;"));
         assertFalse(result.contains("#"));
+    }
+
+    @Test void materialGuardStaysAtTheOriginalSiteForUnknownOrNonAdjacentTests() {
+        for (String input : List.of(FILTER.replace("0.075", "0.076"),
+                FILTER.replace("if (length", "sampleCoord += jitter; if (length"),
+                FILTER.replace("continue;", "break;"))) {
+            var result = MetalReflectionFilter.adapt("composite1", input);
+            assertTrue(result.changed());
+            int guard = result.text().indexOf("if (erydonFilterMaterial");
+            assertTrue(guard > result.text().indexOf("vec4 texture1Sample"));
+            assertTrue(guard < result.text().indexOf("if (length"));
+        }
     }
 
     @Test void rgbaMaterialReadAndExtendedFilterSignatureRemainCompatible() {

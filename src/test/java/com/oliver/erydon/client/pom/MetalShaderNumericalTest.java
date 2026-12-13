@@ -100,7 +100,7 @@ class MetalShaderNumericalTest {
                         }
                         return erydonInlayBaseBounds;
                     }
-                    """ + resource("erydon_inlay_recess.glsl") + """
+                    """ + MetallicShaderAdapter.inlaySource(false) + """
                     uniform vec2 testUv;
                     uniform vec2 testDx;
                     uniform vec2 testDy;
@@ -332,6 +332,10 @@ class MetalShaderNumericalTest {
                     "The metal floor must retain its authored trim bevel and metallic specular category");
             assertArrayEquals(baseColor, sample(program, 30.5f, 32.5f, 0, 0, 0, 0, 8), 0.00001f,
                     "A pixel outside the groove must reproduce the actual substrate color");
+            float partial = sample(program, 30f, 30f, 4, 0, 0, 4, 9)[3];
+            assertTrue(partial > 0 && partial < 0.999f, "Expected a partially covered footprint");
+            assertEquals(10f / 255, sample(program, 30f, 30f, 4, 0, 0, 4, 10)[2], 0.00001f,
+                    "Partial coverage must keep the stone specular sample");
             for (float direction : new float[]{-4, 4}) {
                 GL20.glUniform3f(GL20.glGetUniformLocation(program, "testView"), direction, 0, -1);
                 assertArrayEquals(baseColor, sample(program, 31.5f, 32.5f, 0, 0, 0, 0, 8), 0.00001f,

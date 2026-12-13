@@ -20,6 +20,10 @@ public final class MetalReflectionFilter {
     private static final Pattern CENTER_MATERIAL = Pattern.compile("vec[34]\\s+texture6\\s*=\\s*texelFetch\\(colortex6,\\s*texelCoord,\\s*0\\)\\s*(?:\\.rgb)?\\s*;");
     private static final Pattern SAMPLE_NORMAL = Pattern.compile("vec4\\s+texture1Sample\\s*=\\s*texture2D\\(colortex1,\\s*sampleCoord\\)\\s*;");
 
+    private static final Pattern NORMAL_REJECTION = Pattern.compile(SAMPLE_NORMAL.pattern()
+            + "\\s*if\\s*\\(\\s*length\\s*\\(\\s*texture4\\.rgb\\s*-\\s*texture1Sample\\.rgb\\s*\\)"
+            + "\\s*>\\s*0\\.1\\s*\\+\\s*0\\.075\\s*\\*\\s*dither\\s*\\)\\s*continue\\s*;");
+
     public record Result(String text, boolean changed, String status) { }
 
     /** Sources have already passed Iris's preprocessor. Do not insert directives here. */
@@ -94,7 +98,10 @@ public final class MetalReflectionFilter {
                         int erydonFilterMask = int(texture6.g * 255.1);
                         float erydonFilterMaterial = erydonFilterMask == 243 ? 0.5 : (erydonFilterMask == 244 ? 1.0 : 0.0);
                     """);
-            body = after(SAMPLE_NORMAL, body, """
+            // CU can discard the sample by normal alone. Only skip the nearest material
+            // fetch across this exact adjacent test, never across another texture read.
+            Pattern anchor = NORMAL_REJECTION.matcher(body).find() ? NORMAL_REJECTION : SAMPLE_NORMAL;
+            body = after(anchor, body, """
 
                         if (erydonFilterMaterial > 0.01 || texture1Sample.a > 0.01) {
                             ivec2 erydonSampleSize = textureSize(colortex1, 0);

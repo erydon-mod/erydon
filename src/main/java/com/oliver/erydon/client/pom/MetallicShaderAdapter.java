@@ -21,6 +21,7 @@ public final class MetallicShaderAdapter {
     private static final String LOOKUP = resource("erydon_metal_lookup.glsl");
     private static final String FRAGMENT = resource("erydon_metal_fragment.glsl");
     private static final String RECESS = resource("erydon_inlay_recess.glsl");
+    private static final String SINGLE_SPECULAR_RECESS = singleSpecular(RECESS);
     private static final String INLAY_PROJECTION = resource("erydon_inlay_projection.glsl");
     private static final String RECESS_MARKER = "// ERYDON recessed inlay substrate";
     private static final Pattern POM_DEPTH = Pattern.compile("parallaxdir\\.xy\\s*\\*=\\s*1\\.0\\s*\\*\\s*([0-9]+(?:\\.[0-9]+)?)\\s*;");
@@ -39,6 +40,10 @@ public final class MetallicShaderAdapter {
     }
 
     public static Program adapt(String program, String vertex, String fragment, boolean enabled) {
+        return adapt(program, vertex, fragment, enabled, false);
+    }
+
+    public static Program adapt(String program, String vertex, String fragment, boolean enabled, boolean preserveTerrainSource) {
         if (!enabled || fragment == null) return new Program(vertex, fragment, false, "DISABLED");
         if (!PROGRAMS.contains(program)) return new Program(vertex, fragment, false, "OTHER_PROGRAM");
         if (fragment.contains(MARKER)) return new Program(vertex, fragment, false, "ALREADY_TRANSFORMED");
@@ -127,7 +132,7 @@ public final class MetallicShaderAdapter {
                 f = injectHelpers(f, MARKER + "\n" + LOOKUP + recessDeclarations + FRAGMENT);
                 boolean temporalCoverage = Pattern.compile("TAAJitter\\(gl_Position\\.xy,\\s*gl_Position\\.w\\)").matcher(vertex).find();
                 f = surface(f, program.equals("gbuffers_water"), temporalCoverage, recess, glossMarkers);
-                if (recess) f = recess(f, temporalCoverage);
+                if (recess) f = recess(f, temporalCoverage, preserveTerrainSource);
                 var light = MetalLightingTransform.adapt(program, f);
                 require(accepted(light.status()));
                 f = light.text();
@@ -282,12 +287,34 @@ public final class MetallicShaderAdapter {
         return s;
     }
 
-    private static String recess(String source, boolean temporalCoverage) {
+    // The certified terrain route hashes the original include. Build the alternative
+    // once, keeping the stone normal's height for shadows even under solid metal.
+    static String singleSpecular(String original) {
+        String source = original.replace("\r\n", "\n");
+        // Only this revision has been checked for matching UVs, derivatives and
+        // coverage thresholds. Leave an edited helper intact until it is retested.
+        if (!ComplementaryUnboundDev5SourceTransformer.sha256(source)
+                .equals("c0f7aa8885967bb8348f47159162103fef5ed8f0dea605e41a211b044bff4495")) return original;
+        // sampledUv already selects the metal only for full coverage. Select its
+        // gradients in the same branch so partially covered pixels keep stone LOD.
+        String output = "    color = vec4(baseColor.rgb * glColor.rgb, 1.0);";
+        return source.replace("    erydonInlaySpecularSample = textureGrad(specular, baseUv, baseDx, baseDy);\n", "")
+                .replace("            erydonInlaySpecularSample = textureGrad(specular, overlayUv, dcdx, dcdy);",
+                        "            baseDx = dcdx;\n            baseDy = dcdy;")
+                .replace(output, "    erydonInlaySpecularSample = textureGrad(specular, sampledUv, baseDx, baseDy);\n" + output);
+    }
+
+    static String inlaySource(boolean preserveTerrainSource) {
+        return preserveTerrainSource ? RECESS : SINGLE_SPECULAR_RECESS;
+    }
+
+    private static String recess(String source, boolean temporalCoverage, boolean preserveTerrainSource) {
         Matcher depth = POM_DEPTH.matcher(source), distance = POM_DISTANCE.matcher(source);
         require(depth.find() && distance.find());
         String constants = "const float ERYDON_INLAY_POM_DEPTH = " + depth.group(1) + ";\n"
                 + "const float ERYDON_INLAY_POM_DISTANCE = " + distance.group(1) + ";\n";
-        String result = CUSTOM_MATERIALS.matcher(source).replaceFirst(Matcher.quoteReplacement(constants + RECESS + "\n") + "$0");
+        String helper = constants + inlaySource(preserveTerrainSource) + "\n";
+        String result = CUSTOM_MATERIALS.matcher(source).replaceFirst(Matcher.quoteReplacement(helper) + "$0");
         String dither = temporalCoverage
                 ? "fract(Bayer64(gl_FragCoord.xy) + 0.61803398875 * mod(float(frameCounter), 3600.0))"
                 : "Bayer64(gl_FragCoord.xy)";
