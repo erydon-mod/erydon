@@ -19,6 +19,7 @@
   "icon": "assets/erydon/icon.png",
   "custom": {
     "erydon:texture_alias_resolver": 1,
+    "erydon:rei_tag_loading": ["12.1.740", "12.1.785"],
     "erydon:family_compatibility_generation": 2
   },
 

@@ -1,5 +1,6 @@
 package com.oliver.erydon.mixin;
 
+import com.oliver.erydon.compat.ReiTagCompatibility;
 import com.oliver.erydon.client.pom.InlaySubstrateVertexFormat;
 import com.oliver.erydon.client.compat.sodium.SodiumArenaUploadCompat;
 import com.oliver.erydon.client.compat.sodium.SodiumChunkBufferDiagnostics;
@@ -24,6 +25,9 @@ public final class ErydonMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".ReiTagNodesMixin")) {
+            return ReiTagCompatibility.isOwner();
+        }
         if (mixinClassName.equals("com.oliver.erydon.mixin.ArchPropertyMapMixin")) {
             return Boolean.parseBoolean(System.getProperty("erydon.arch.sharePropertyMaps", "true"))
                     && !FabricLoader.getInstance().isModLoaded("ferritecore");
