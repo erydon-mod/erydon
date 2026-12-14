@@ -565,6 +565,9 @@ final class SynapheiaMultifaceConnections {
     private static void connectionIntervals(Direction projection, Surface source, Surface target,
                                             Edge edge, int dx, int dy, int dz, Point a, Point b,
                                             List<Interval> out) {
+        // An 8/16 stair can end exactly on a block edge. A pitched underside
+        // touching the seam alone cannot extend a cube's side or top pattern.
+        if (target.face == Direction.DOWN && projection != Direction.DOWN && target.sloped() && !source.sloped()) return;
         Direction.Axis axis = projection.getAxis();
         float plane = coordinate(target.points[0], axis);
         if (!source.sloped() && !target.sloped() && target.face == projection
@@ -621,13 +624,18 @@ final class SynapheiaMultifaceConnections {
             if (hi < lo) continue;
             if (geometry.underside != null) {
                 float start = lo, end = hi;
+                // When two side faces meet vertically, sample inside the neighbouring
+                // row as well as behind its face. At the start of a slope the exact
+                // floor line alone sits below the solid for any inward displacement.
+                float insetY = face.getAxis().isHorizontal() && dy != 0 && Math.abs(d.y()) <= EPS
+                        ? dy * EPS * 4 : 0;
                 for (Surface plane : geometry.underside) {
                     Point normal = plane.normal(Direction.DOWN);
                     // Test which side is solid just inside the owner, but put cuts on
                     // the true slope. Offsetting the cut creates thin duplicate seams.
                     float step = d.dot(normal);
                     if (Math.abs(step) <= 1e-7F) {
-                        if (a.minus(plane.points[0]).dot(normal) > 1e-6F) hi = -1;
+                        if (a.minus(plane.points[0]).dot(normal) + insetY * normal.y() > 1e-6F) hi = -1;
                     } else {
                         float cut = plane.points[0].minus(originPoint).dot(normal) / step;
                         if (step > 0) hi = Math.min(hi, cut);

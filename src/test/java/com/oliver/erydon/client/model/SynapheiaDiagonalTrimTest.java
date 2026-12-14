@@ -1,5 +1,8 @@
 package com.oliver.erydon.client.model;
 
+import com.oliver.erydon.block.ShallowStairProfile;
+import com.oliver.erydon.client.model.SynapheiaDiagonalTrim.Vertex;
+import net.minecraft.block.enums.StairShape;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.AfterEach;
@@ -115,6 +118,95 @@ class SynapheiaDiagonalTrimTest {
         var mergedFragments = SynapheiaDiagonalTrim.fragments(face, merged, exposed(face, merged));
         assertEquals(visibleArea(fragments), visibleArea(mergedFragments), .00002F);
         assertEquals(fragments.size(), mergedFragments.size());
+    }
+
+    @Test void straightFlightKeepsOneVisibleDiagonalAndValidTangentsOnBothAoDiagonals() {
+        for (Direction face : List.of(Direction.WEST, Direction.EAST)) {
+            for (boolean upper : List.of(false, true)) {
+                var neighbours = new ArrayList<SynapheiaDiagonalTrim.PlacedSurface>();
+                for (int dz = -1; dz <= 1; dz++) {
+                    int dy = upper && dz == -1 ? 1 : !upper && dz == 1 ? -1 : 0;
+                    for (var part : ShallowStairGeometry.physicalSurfaces(dz == 0 ? upper : !upper,
+                            Direction.NORTH, StairShape.STRAIGHT)) {
+                        if (part.face == face) neighbours.add(new SynapheiaDiagonalTrim.PlacedSurface(part, 0, dy, dz));
+                    }
+                }
+                var pieces = new ArrayList<List<Vertex>>();
+                for (var side : ShallowStairGeometry.surfaces(upper, Direction.NORTH, StairShape.STRAIGHT)) {
+                    if (side.face != face) continue;
+                    var composed = SynapheiaDiagonalTrim.compose(face, side, neighbours);
+                    pieces.addAll(SynapheiaDiagonalTrim.clipToVisibleFace(face, composed, side));
+                }
+                for (var quad : pieces) {
+                    float normal = tangentDeterminant(face, quad.subList(0, 3));
+                    float flipped = tangentDeterminant(face, quad.subList(1, 4));
+                    assertEquals(normal, flipped, .00001F, "AO must preserve tangent handedness");
+                    var first = quad.get(0);
+                    var last = quad.get(3);
+                    if (first.x() != last.x() || first.y() != last.y() || first.z() != last.z()) continue;
+                    assertEquals(first.v(), last.v(), "Either copy samples the same row of all three Trim maps");
+                    assertEquals(1, first.u() + last.u(), .00001F, "The apex completes the Iris UV bounds");
+                }
+                // Even the clear part of a recessed ribbon writes stone. Check every
+                // opaque row for an overlapping tread/mitre as well as missing metal.
+                for (int i = 0; i < 1024; i++) for (int row = 6; row <= 8; row++) {
+                    double z = (i + .37) / 1024; // avoid sampling exactly on an internal seam
+                    double stripe = (row + .5) / 64;
+                    double y = ShallowStairProfile.underside(upper, 0) / 16 + .5 * (1 - z) + Math.sqrt(1.25) * stripe;
+                    int hits = 0;
+                    for (var quad : pieces) {
+                        double v = sideV(quad, z, y);
+                        if (Double.isNaN(v)) continue;
+                        hits++;
+                        assertEquals(stripe, v, .00001, "Another side ribbon obscures the diagonal");
+                    }
+                    assertEquals(1, hits, "The diagonal must have exactly one owner");
+                }
+            }
+        }
+    }
+
+    private static double sideV(List<Vertex> quad, double z, double y) {
+        var a = quad.get(0);
+        for (int i = 1; i <= 2; i++) {
+            var b = quad.get(i);
+            var c = quad.get(i + 1);
+            double det = (b.z() - a.z()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.z() - a.z());
+            if (det == 0) continue;
+            double u = ((z - a.z()) * (c.y() - a.y()) - (y - a.y()) * (c.z() - a.z())) / det;
+            double v = ((b.z() - a.z()) * (y - a.y()) - (b.y() - a.y()) * (z - a.z())) / det;
+            if (u >= 0 && v >= 0 && u + v <= 1) return a.v() * (1 - u - v) + b.v() * u + c.v() * v;
+        }
+        return Double.NaN;
+    }
+
+    private static float tangentDeterminant(Direction face, List<Vertex> vertices) {
+        assertOutwardWinding(face, vertices);
+        var a = vertices.get(0);
+        var b = vertices.get(1);
+        var c = vertices.get(2);
+        float determinant = (b.u() - a.u()) * (c.v() - a.v()) - (c.u() - a.u()) * (b.v() - a.v());
+        assertTrue(Math.abs(determinant) > 0, "Iris needs three non-collinear UVs for its tangent");
+        return determinant;
+    }
+
+    @Test void clippingToOneSixteenthKeepsTheSameMaterialFootprintAsAFullWidthStrip() {
+        Direction face = Direction.NORTH;
+        Surface whole = cubeFace(face);
+        var pieces = SynapheiaDiagonalTrim.compose(face, whole,
+                List.of(new SynapheiaDiagonalTrim.PlacedSurface(whole, 0, 0, 0)));
+        for (float width : List.of(.5F, .25F, 1 / 16F)) {
+            float lo = .5F - width / 2, hi = .5F + width / 2;
+            float height = SynapheiaDiagonalTrim.RIBBON_WIDTH;
+            Surface strip = new Surface(face, point(face, lo, 0), point(face, lo, height),
+                    point(face, hi, height), point(face, hi, 0));
+            var clipped = SynapheiaDiagonalTrim.clipToVisibleFace(face, pieces, strip);
+            assertEquals(1, clipped.size());
+            for (var p : clipped.get(0)) {
+                assertEquals(width / 2, Math.abs(p.u() - .5F), .00001F, "Keep one texel density along U");
+                assertEquals(p.y(), p.v(), .00001F, "Keep the authored stripe inset");
+            }
+        }
     }
 
     @Test void joinedPhysicalDiagonalOmitsItsRibbonAndGapsRetainIt() {

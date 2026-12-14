@@ -699,33 +699,53 @@ final class SynapheiaDiagonalTrim {
         for (var primitive : ArchRepeatCtmRenderer.pomSafePrimitives(projected)) {
             List<Vertex> quad = new ArrayList<>(4);
             boolean triangle = primitive.size() == 3;
-            int start = triangle ? ribbonTriangleStart(primitive) : 0;
+            int row = ribbonRowStart(primitive);
+            var a = primitive.get(row);
+            var b = primitive.get((row + 1) % primitive.size());
+            var c = primitive.get((row + 2) % primitive.size());
+            var d = triangle ? c : primitive.get((row + 3) % 4);
+            // The splitter uses a full U tile even for a tiny clipped fragment. That
+            // inflates both the mask footprint and the albedo/normal/specular mip.
+            // Tile 14 is uniform along U. Limit its span to the physical altitude
+            // across the longer equal-U side, covering either triangle diagonal.
+            float side2 = Math.max(lengthSquared(a, d), lengthSquared(b, c));
+            float span = side2 > 0 ? Math.abs(c.localT() - b.localT())
+                    * (float) Math.sqrt(lengthSquared(a, b) / side2) : 0;
+            float half = .5F * Math.min(1, span);
+            float mid = (a.localS() + b.localS()) * .5F;
+            // Indium sends 0-1-2-3 or 1-2-3-0 to Iris, which forms its tangent
+            // from the first three positions. Put the duplicated apex at BOTH
+            // ends so that neither order starts with a collapsed triangle.
+            int start = triangle ? (row + 2) % 3 : 0;
             for (int index = 0; index < primitive.size(); index++) {
                 var cell = primitive.get((start + index) % primitive.size());
                 var vertex = cell.vertex();
-                quad.add(new Vertex(vertex.x(), vertex.y(), vertex.z(), cell.localS(), cell.localT()));
+                float u = cell.localS() < mid ? .5F - half : .5F + half;
+                quad.add(new Vertex(vertex.x(), vertex.y(), vertex.z(), u, cell.localT()));
             }
             if (triangle) {
-                var bounds = ArchRepeatCtmRenderer.pomSafeTriangleGhost(primitive.get(start),
-                        primitive.get((start + 1) % 3), primitive.get((start + 2) % 3));
-                Vertex apex = quad.get(2);
-                quad.add(new Vertex(apex.x, apex.y, apex.z, bounds.localS(), apex.v));
+                Vertex apex = quad.get(0);
+                quad.add(new Vertex(apex.x, apex.y, apex.z, 1 - apex.u, apex.v));
             }
             result.add(List.copyOf(quad));
         }
         return List.copyOf(result);
     }
 
-    /** Put the single-V apex last so both render diagonals agree on the stripe's width. */
-    private static int ribbonTriangleStart(List<SpiralStairCtmGeometry.CellVertex> triangle) {
-        // POM triangles have two vertices on one V row. Duplicating the opposite
-        // apex lets its extra UV supply the missing bounds without changing V.
-        // Tile 14 is uniform in U, so Sodium's brightness-based quad rotation
-        // can use either corner at that position without moving the visible edge.
-        float a = triangle.get(0).localT();
-        float b = triangle.get(1).localT();
-        float c = triangle.get(2).localT();
+    private static float lengthSquared(SpiralStairCtmGeometry.CellVertex a, SpiralStairCtmGeometry.CellVertex b) {
+        float x = b.vertex().x() - a.vertex().x();
+        float y = b.vertex().y() - a.vertex().y();
+        float z = b.vertex().z() - a.vertex().z();
+        return x * x + y * y + z * z;
+    }
+
+    /** Find two adjacent vertices on the same V row of the POM rectangle or triangle. */
+    private static int ribbonRowStart(List<SpiralStairCtmGeometry.CellVertex> primitive) {
+        float a = primitive.get(0).localT();
+        float b = primitive.get(1).localT();
+        float c = primitive.get(2).localT();
         float ab = Math.abs(a - b), bc = Math.abs(b - c), ca = Math.abs(c - a);
+        if (primitive.size() == 4) return ab <= bc ? 0 : 1;
         if (ab <= bc && ab <= ca) return 0;
         return bc <= ca ? 1 : 2;
     }

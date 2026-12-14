@@ -259,8 +259,9 @@ the joins across block heights and the ends of partially touching side walls.
 The JSON templates still identify each material and rotation. The placed and
 inventory models use the exterior in `ShallowStairGeometry`. Counting cuboids
 in the templates alone will measure the old shape. The bottom section runs
-from −6 to 2 sixteenths and the top from 2 to 10. The next bottom begins one
-block higher, at 10. The straight underside must be one quad. A corner uses
+from −8 to 0 sixteenths and the top from 0 to 8. The next bottom begins one
+block higher, at 8. Both uphill ends must match a half slab exactly.
+The straight underside must be one quad. A corner uses
 two triangles with a shared inlay pattern across the diagonal.
 
 For a visual check, build a three-wide flight at least four blocks long.

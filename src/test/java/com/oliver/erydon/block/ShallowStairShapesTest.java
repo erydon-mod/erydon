@@ -16,11 +16,12 @@ class ShallowStairShapesTest {
     @Test
     void eachSectionMeetsTheNextSectionAtBothFlightJoins() {
         for (boolean upper : new boolean[]{false, true}) {
-            double start = upper ? 2 : -6;
+            double start = upper ? 0 : -8;
             double end = start + 8;
             VoxelShape volume = ShallowStairShapes.get(upper, Direction.NORTH, StairShape.STRAIGHT);
             assertEquals(start, ShallowStairProfile.underside(upper, 0));
             assertEquals(end, ShallowStairProfile.underside(upper, 16));
+            assertEquals(8, ShallowStairProfile.tread(upper, 16) - end);
             assertEquals(end, ShallowStairProfile.underside(!upper, 0) + (upper ? 16 : 0));
             for (int x = 0; x < 16; x++) {
                 assertEquals(start, hit(volume, x + .5, 15.99, false));
@@ -49,7 +50,7 @@ class ShallowStairShapesTest {
                                 case OUTER_RIGHT -> Math.min(ahead, 16 - left);
                             };
                             double top = (upper ? 8 : 0) + (distance < 8 ? 4 : 8);
-                            double bottom = (upper ? 2 : -6) + distance / 2;
+                            double bottom = (upper ? 0 : -8) + distance / 2;
                             assertEquals(top, hit(volume, x, z, true), 1e-8);
                             assertEquals(bottom, hit(volume, x, z, false), .5);
                         }

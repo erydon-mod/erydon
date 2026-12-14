@@ -1,5 +1,6 @@
 package com.oliver.erydon.client.model;
 
+import com.oliver.erydon.block.ShallowStairsBlockBase;
 import com.oliver.erydon.block.ShallowStairsBottomBlock;
 import com.oliver.erydon.block.ShallowStairsTopBlock;
 import net.minecraft.block.BlockState;
@@ -79,7 +80,7 @@ final class SynapheiaInlayStairConnections {
         return SynapheiaSlopeConnections.mask(face, local, (dx, dy, dz, edge) -> {
             Edge physicalEdge = shifted(edge, cx, cy, cz);
             int tx = cx + dx, ty = cy + dy, tz = cz + dz;
-            // A lower stair extends 6/16 below its owner. A DOWN projection keeps
+            // A lower stair extends 8/16 below its owner. A DOWN projection keeps
             // world X/Z and may meet the previous upper unit one owner below.
             int first = face == Direction.DOWN && physical.sloped()
                     && Math.min(physicalEdge.a().y(), physicalEdge.b().y()) < -EPS ? -1 : 0;
@@ -92,6 +93,10 @@ final class SynapheiaInlayStairConnections {
                 List<Surface> joined = new ArrayList<>();
                 for (Surface raw : surfaces(targetState, slopes)) {
                     if (raw.face == null || !rule.faces().contains(raw.face)) continue;
+                    // At slab height the underside can touch the top or wall of
+                    // another flight along one edge. Only join like surfaces there.
+                    if (targetState.getBlock() instanceof ShallowStairsBlockBase
+                            && (face == Direction.DOWN) != (raw.face == Direction.DOWN)) continue;
                     if (own && (raw.face != face || !differentTangentCell(face, cx, cy, cz, tx, ty, tz))) continue;
                     Surface target = clip(raw, 0, ty - oy, 0, face.getAxis());
                     if (target == null || !SynapheiaSlopeConnections.surfacesJoin(

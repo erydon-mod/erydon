@@ -800,7 +800,10 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                 if(!fragments.isEmpty()) SynapheiaDiagonalTrim.emit(emitter,fragments,vertices,face,
                         source.cullFace(),source.nominalFace(),source.tag(),overlay.material(),
                         SynapheiaService.sprites(snapshot,sourceOverlay.rule()).get(SynapheiaDiagonalTrim.EDGE_TILE),
-                        sourceOverlay.substrateRecord());
+                        state.getBlock() instanceof ShallowStairsBlockBase && sourceOverlay.cell() != null
+                                ? InlaySubstrateTransport.ribbonRecord(sourceOverlay.substrateRecord(),
+                                        sourceOverlay.cell().offsetY(face))
+                                : sourceOverlay.substrateRecord());
             }
         }
         recordOverlaySelection(pos, face, sourceOverlay.rule(), overlay);

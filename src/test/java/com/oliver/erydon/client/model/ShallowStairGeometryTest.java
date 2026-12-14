@@ -141,7 +141,7 @@ class ShallowStairGeometryTest {
         }
         assertEquals(24, unique.size());
         assertEquals(888, oldQuads);
-        assertEquals(596, newQuads);
+        assertEquals(556, newQuads);
     }
 
     private static void checkCoverage(List<Surface> mesh, boolean upper, Direction facing, StairShape shape) {
@@ -172,7 +172,7 @@ class ShallowStairGeometryTest {
 
     private static double height(boolean upper, Direction facing, StairShape shape, Point p) {
         float run = distance(facing, p);
-        return (upper ? 2 : -6) / 16d + .5 * switch (shape) {
+        return (upper ? 0 : -.5) + .5 * switch (shape) {
             case STRAIGHT -> run;
             case INNER_LEFT -> Math.max(run, distance(facing.rotateYCounterclockwise(), p));
             case INNER_RIGHT -> Math.max(run, distance(facing.rotateYClockwise(), p));

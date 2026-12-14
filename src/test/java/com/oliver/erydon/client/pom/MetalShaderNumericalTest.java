@@ -145,8 +145,14 @@ class MetalShaderNumericalTest {
                             if (testRibbon == 1) {
                                 vec2 delta = dcdx * (gl_FragCoord.x - 0.5) + dcdy * (gl_FragCoord.y - 0.5);
                                 texCoord += delta;
-                                erydonInlayBaseLocal = testBaseLocal + testRibbonToBase
-                                        * (delta * vec2(erydonMetalAtlas) / vec2(erydonMetalBounds.zw));
+                                vec2 plane = delta * vec2(erydonMetalAtlas) / vec2(erydonMetalBounds.zw);
+                                if (testMode == 15) {
+                                    // Constant-height centre tread. Run the actual projection through the
+                                    // derivative frame instead of supplying an already-correct matrix.
+                                    erydonInlayBaseLocal = erydonInlayProjectBase(
+                                            testProjectionWorld + vec3(plane.x, 0.0, plane.y),
+                                            testProjectionMidBlock, testProjectionNormal);
+                                } else erydonInlayBaseLocal = testBaseLocal + testRibbonToBase * plane;
                             }
                             vec2 sampledUv = testUv;
                             vec4 color = vec4(0.0);
@@ -154,7 +160,7 @@ class MetalShaderNumericalTest {
                             if (testMode == 8) result = color;
                             else if (testMode == 9) result = vec4(erydonInlayWallNormal, erydonInlayMetalCoverage);
                             else if (testMode == 11) result = vec4(vec3(erydonInlayShadow(testLight, 0.0)), erydonInlayMetalCoverage);
-                            else if (testMode == 12) result = vec4(erydonInlayNormalSample.rg, erydonInlaySpecularSample.g, erydonInlayNormalSample.a);
+                            else if (testMode == 12 || testMode == 15) result = vec4(erydonInlayNormalSample.rg, erydonInlaySpecularSample.g, erydonInlayNormalSample.a);
                             else if (testMode == 13) result = vec4(erydonInlayProjectBase(testProjectionWorld, testProjectionMidBlock, testProjectionNormal), 0.0, 1.0);
                             else if (testMode == 14) {
                                 int ribbon;
@@ -471,8 +477,9 @@ class MetalShaderNumericalTest {
             }
             GL20.glUniform1i(GL20.glGetUniformLocation(program, "testNeighbourPhases"), 0);
             // Iris's real signed mid-block packing must identify the same cell
-            // for all four side faces, including exact 0/1 and 0.001 safety edges.
-            for (float[] normal : List.of(new float[]{1, 0, 0}, new float[]{-1, 0, 0}, new float[]{0, 0, 1}, new float[]{0, 0, -1})) {
+            // for all six faces, including exact 0/1 and 0.001 safety edges.
+            for (float[] normal : List.of(new float[]{1, 0, 0}, new float[]{-1, 0, 0}, new float[]{0, 0, 1},
+                    new float[]{0, 0, -1}, new float[]{0, 1, 0}, new float[]{0, -1, 0})) {
                 for (float[] local : List.of(new float[]{.37F, .001F, .62F}, new float[]{0, 1, 0}, new float[]{1, 0, 1})) {
                     int packed = net.irisshaders.iris.vertices.ExtendedDataHelper.computeMidBlock(local[0], local[1], local[2], 0, 0, 0);
                     GL20.glUniform3f(GL20.glGetUniformLocation(program, "testProjectionWorld"), -17 + local[0], 63 + local[1], 28 + local[2]);
@@ -480,9 +487,22 @@ class MetalShaderNumericalTest {
                     GL20.glUniform3f(GL20.glGetUniformLocation(program, "testProjectionNormal"), normal[0], normal[1], normal[2]);
                     float u = normal[0] != 0 ? local[2] : local[0];
                     if (normal[0] > 0 || normal[2] < 0) u = 1 - u;
-                    assertArrayEquals(new float[]{u, 1 - local[1], 0, 1}, sample(program, 30.5f, 32.5f, .01F, 0, 0, .01F, 13), .00003F,
+                    float v = normal[1] > 0 ? local[2] : normal[1] < 0 ? 1 - local[2] : 1 - local[1];
+                    assertArrayEquals(new float[]{u, v, 0, 1}, sample(program, 30.5f, 32.5f, .01F, 0, 0, .01F, 13), .00003F,
                             "Full-position projection must retain Synapheia's face basis at integer boundaries");
                 }
+            }
+            GL20.glUniform3f(GL20.glGetUniformLocation(program, "testView"), 0, 0, -1);
+            GL20.glUniform3f(GL20.glGetUniformLocation(program, "testProjectionNormal"), 0, 1, 0);
+            GL20.glUniform3f(GL20.glGetUniformLocation(program, "testProjectionMidBlock"), 0, -16, -8);
+            for (int column = -1; column <= 1; column++) {
+                GL20.glUniform3f(GL20.glGetUniformLocation(program, "testProjectionWorld"), column + .5F, .75F, .625F);
+                assertArrayEquals(new float[]{179F / 255, 102F / 255, 10F / 255, 128F / 255},
+                        sample(program, 30.5F, 32.5F, .25F, 0, 0, .25F, 15), .00003F,
+                        "A level ribbon must preserve both stone normal axes and dielectric specular");
+                assertArrayEquals(new float[]{185F / 255, 128F / 255, 1, 1},
+                        sample(program, 31.5F, 32.5F, .25F, 0, 0, .25F, 15), .00003F,
+                        "The adjacent groove floor must retain the authored metal normal and specular");
             }
             for (int record : new int[]{0, 17, 8783, InlaySubstrateTransport.MAX_RECORD - 1}) {
                 for (boolean ribbon : new boolean[]{false, true}) {

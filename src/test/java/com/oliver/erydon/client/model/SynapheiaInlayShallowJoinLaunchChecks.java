@@ -63,7 +63,7 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
     private static final int[] TILE_CARDINALS = tileCardinals();
     private static final Map<String, BufferedImage[]> TRIM_MASKS = new HashMap<>();
     private static int layouts, sourceCalls, emittedQuads, checkedEdges, joinedEdges, boundaryEdges, ownContinuations, projectedSteps, bareRisers, floatingBoundaries, foldedCases;
-    private static int ownerBoundaryRisers, flightSideSources, leadingFrontSources, narrowBackSources, treadPerimeterSources, flightBoundarySamples, flightQuarterStepSamples, flightOpaqueSamples, retainedFlightControls;
+    private static int ownerBoundaryRisers, flightSideSources, leadingFrontSources, rearPerimeterSources, treadPerimeterSources, flightBoundarySamples, flightQuarterStepSamples, flightOpaqueSamples, retainedFlightControls;
 
     private SynapheiaInlayShallowJoinLaunchChecks() { }
 
@@ -96,7 +96,7 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
         for (Direction face : Direction.values()) require(FACES.getOrDefault(face, 0) > 0, "No real source-cell edge checks for " + face);
         require(layouts == 224 && ownContinuations > 0 && joinedEdges > 0 && boundaryEdges > 0 && projectedSteps > 0 && bareRisers > 0 && floatingBoundaries > 0 && foldedCases > 0
                         && ownerBoundaryRisers > 0 && flightSideSources > 0 && flightBoundarySamples > 0 && flightQuarterStepSamples > 0
-                        && flightOpaqueSamples > 0 && retainedFlightControls > 0 && leadingFrontSources > 0 && narrowBackSources > 0
+                        && flightOpaqueSamples > 0 && retainedFlightControls > 0 && leadingFrontSources > 0 && rearPerimeterSources > 0
                         && treadPerimeterSources > 0,
                 "Inlay shallow regression matrix incomplete");
         System.out.println("ERYDON_INLAY_SHALLOW_JOINS_OK layouts=" + layouts + " source_calls=" + sourceCalls
@@ -106,13 +106,13 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
                 + " floating_gap_boundaries=" + floatingBoundaries
                 + " owner_boundary_bare_risers=" + ownerBoundaryRisers + " flight_side_sources=" + flightSideSources
                 + " leading_front_sources=" + leadingFrontSources
-                + " narrow_back_sources=" + narrowBackSources
+                + " rear_perimeter_sources=" + rearPerimeterSources
                 + " individual_shallow_tread_perimeter_sources=" + treadPerimeterSources
                 + " flight_boundary_samples=" + flightBoundarySamples + " flight_opaque_samples=" + flightOpaqueSamples
                 + " opaque_quarter_step_samples=" + flightQuarterStepSamples
                 + " retained_flight_controls=" + retainedFlightControls
                 + " folded_back_cases=" + foldedCases + " faces=" + FACES
-                + " (Trim, Guilloche, Quatrefoil and Rosette; both metals; four facings; same-profile and complementary 2x2 flights)");
+                + " (Trim, Guilloche, Quatrefoil and Rosette; both metals; four facings; two- and four-wide flights)");
     }
 
     /** Real emitted base UVs must span a single cell, even when the physical surface bends. */
@@ -139,7 +139,7 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
                 boolean up = upper;
                 int dy = 0;
                 if (edge.a().y() == edge.b().y()) {
-                    boolean high = edge.a().y() > (upper ? .375 : -.125);
+                    boolean high = edge.a().y() > (upper ? .25 : -.25);
                     if (!high) direction = direction.getOpposite();
                     up = !upper;
                     dy = high ? (upper ? 1 : 0) : (upper ? 0 : -1);
@@ -206,22 +206,18 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
                 }
                 require(fragments > 0, "Visible native face emitted no overlay: " + context + "/" + patch.face);
                 boolean nativeHalfBoundary=halfBlockBoundary(owners,owner,patch);
-                // The full leading edge is 10/16 tall. Where 2/16 is hidden by a
-                // same-height unit the face is clipped and keeps ordinary CTM.
+                // Front and rear span 12/16 and 8/16 respectively. A neighbour
+                // can clip the front to a smaller exposed band with ordinary CTM.
                 boolean leadingFront=nativeHalfBoundary && patch.face==owner.state.get(StairsBlock.FACING).getOpposite()
                         && owners.stream().noneMatch(o -> o.pos.equals(owner.pos.offset(patch.face)));
-                if(family.motif.equals("trim") && patch.face==owner.state.get(StairsBlock.FACING)) {
-                    Object back=harness.select.invoke(renderer,cache,selected,owner.state,patch.face,rule,patch.vertices());
-                    require(!nativeHalfBoundary && value(back,"trimSurface")==null, "Narrow back incorrectly framed: "+context);
-                    narrowBackSources++;
-                }
+                boolean slabRear=nativeHalfBoundary && patch.face==owner.state.get(StairsBlock.FACING);
                 boolean fractionalTread=patch.face==Direction.UP && halfBlockSection(owners,owner,patch);
-                if(family.motif.equals("trim") && (flightSide(owners,matching,owner,patch) || leadingFront || fractionalTread)) {
+                if(family.motif.equals("trim") && (flightSide(owners,matching,owner,patch) || leadingFront || slabRear || fractionalTread)) {
                     Object chosen=harness.select.invoke(renderer,cache,selected,owner.state,patch.face,rule,patch.vertices());
-                    require(value(chosen,"trimSurface")!=null,"An eligible shallow side/front retained rectangular-cell borders: "+context+"/"+patch.face+"/"+owner.pos);
+                    require(value(chosen,"trimSurface")!=null,"An eligible shallow face retained rectangular-cell borders: "+context+"/"+patch.face+"/"+owner.pos);
                     checkFlightSide(builder.build(),family,owners,owner,patch,context);
                     sourceCalls++;if(fractionalTread)treadPerimeterSources++;else if(leadingFront)leadingFrontSources++;
-                    else flightSideSources++;continue;
+                    else if(slabRear)rearPerimeterSources++;else flightSideSources++;continue;
                 }
                 final int[] count = {0};
                 builder.build().forEach(quad -> {
@@ -529,10 +525,14 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
             result.add(new SideEdge(new P(rect.s0, rect.left), new P(rect.s1, rect.right)));
         for(double x:s)for(int i=1;i<t.size();i++) {
             double y=(t.get(i-1)+t.get(i))/2;
+            // The full-width diagonal crosses the riser grid at the midpoint of
+            // the lower cell. Only a real vertical edge can own a vertical border.
+            if (union.stream().noneMatch(r -> y < r.t1 && (x == r.s0 && y > r.left || x == r.s1 && y > r.right))) continue;
             if(inUnion(union,new P(x-.0002,y))!=inUnion(union,new P(x+.0002,y)))result.add(new SideEdge(new P(x,t.get(i-1)),new P(x,t.get(i))));
         }
         for(double y:t)for(int i=1;i<s.size();i++) {
             double x=(s.get(i-1)+s.get(i))/2;
+            if (union.stream().noneMatch(r -> x > r.s0 && x < r.s1 && (y == r.t1 || y == r.left && y == r.right))) continue;
             if(inUnion(union,new P(x,y-.0002))!=inUnion(union,new P(x,y+.0002)))result.add(new SideEdge(new P(s.get(i-1),y),new P(s.get(i),y)));
         }
         return result;
@@ -744,7 +744,9 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
 
     private static List<Owner> flight(Family family,Direction facing,int layout,boolean gaps,boolean untrimmed) {
         Direction width=facing.rotateYClockwise();List<Owner> owners=new ArrayList<>();int scale=gaps?2:1;
-        for(int row=0;row<2;row++)for(int column=0;column<2;column++) {
+        // Include two interior treads flanked on both sides, as well as the end pieces.
+        int columns = layout == 2 && !untrimmed && family.motif.equals("trim") ? 4 : 2;
+        for(int row=0;row<2;row++)for(int column=0;column<columns;column++) {
             String form=layout==0||layout==4?"stairs_shallow_bottom":layout==1?"stairs_shallow_top"
                     :layout==2?(row==0?"stairs_shallow_bottom":"stairs_shallow_top")
                     :(row==0?"stairs_shallow_top":"stairs_shallow_bottom");
@@ -763,13 +765,11 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
         double plane = face.getDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0;
         boolean upper = owner.state.getBlock() instanceof ShallowStairsTopBlock;
         boolean positive = owner.state.get(StairsBlock.FACING).getDirection() == Direction.AxisDirection.POSITIVE;
-        double[] cuts = upper ? new double[]{0, .5, 1}
-                : positive ? new double[]{0, .5, .75, 1} : new double[]{0, .25, .5, 1};
+        double[] cuts = {0, .5, 1};
         if (!upper) {
-            double a = positive ? 0 : .25, b = a + .75;
-            V mid = worldPoint(owner, face, plane, (a+b)/2, -.125);
+            V mid = worldPoint(owner, face, plane, .5, -.125);
             if (!solid(scene, mid.plus(normal(face).times(.0002)), null))
-                result.add(new Patch(face, plane, a, b, -.375, 0, 0, -1, positive ? -.375 : 0, positive ? 0 : -.375));
+                result.add(new Patch(face, plane, 0, 1, -.5, 0, 0, -1, positive ? -.5 : 0, positive ? 0 : -.5));
         }
         for (int i = 0; i + 1 < cuts.length; i++) {
             double a = cuts[i], b = cuts[i+1];
@@ -826,7 +826,7 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
         return false;
     }
     private record Owner(BlockPos pos,BlockState state,List<Box> boxes) {
-        double base(double run) { return (state.getBlock() instanceof ShallowStairsTopBlock ? .125 : -.375) + run * .5; }
+        double base(double run) { return (state.getBlock() instanceof ShallowStairsTopBlock ? 0 : -.5) + run * .5; }
         double base(double x, double z) {
             Direction f = state.get(StairsBlock.FACING);
             return base(.5 + (x-.5)*f.getOffsetX() + (z-.5)*f.getOffsetZ());
@@ -902,10 +902,10 @@ final class SynapheiaInlayShallowJoinLaunchChecks {
             String form = data.get("form").getAsString();
             if (!form.equals("stairs")) {
                 // Legacy models give tread footprints and heights. End planes now
-                // span 10/16 and 6/16. Owner.base handles the slope in between.
+                // span 12/16 and 8/16. Owner.base handles the slope in between.
                 double low = form.endsWith("top") ? .75 : .25;
                 boxes = boxes.stream().filter(b -> b.y1 >= low)
-                        .map(b -> new Box(b.x0, b.y1 - (b.y1 == low ? .625 : .375), b.z0, b.x1, b.y1, b.z1)).toList();
+                        .map(b -> new Box(b.x0, b.y1 - (b.y1 == low ? .75 : .5), b.z0, b.x1, b.y1, b.z1)).toList();
             }
             AUTHORED.put(new Key(form,facing,half),List.copyOf(boxes));
         }

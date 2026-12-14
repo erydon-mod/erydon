@@ -1,5 +1,6 @@
 package com.oliver.erydon.client.model;
 
+import com.oliver.erydon.client.pom.InlaySubstrateTransport;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadView;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.minecraft.util.Identifier;
@@ -19,6 +20,19 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InlaySubstrateProjectionTest {
+    @Test void lowerStairRibbonsCrossTheWorldCellOnlyOnce() {
+        assertEquals(-1, InlaySubstrateTransport.ribbonRecord(-1, -1));
+        for (var face : Direction.Type.HORIZONTAL) {
+            for (int x = -6; x < 6; x++) for (int y = -6; y < 6; y++) {
+                int family = 36 * 5;
+                int owner = family + ErydonCtmService.repeatTileIndex(x, y, -x, face);
+                int lip = family + ErydonCtmService.repeatTileIndex(x, y - 1, -x, face);
+                assertEquals(owner, InlaySubstrateTransport.ribbonRecord(owner, 0));
+                assertEquals(owner, InlaySubstrateTransport.ribbonRecord(lip, -1));
+            }
+        }
+    }
+
     @Test void masterOffCompositeSeparatesAlongTheTrueSlopeNormalWhileFallbackStaysUnchanged() {
         float[][] points = points(Direction.UP, false);
         float[][] original = java.util.Arrays.stream(points).map(float[]::clone).toArray(float[][]::new);

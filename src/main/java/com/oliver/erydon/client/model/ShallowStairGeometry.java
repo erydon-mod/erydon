@@ -92,13 +92,11 @@ final class ShallowStairGeometry {
                 wall(faces, face, x, z, mx, mz, a, mid, low);
                 wall(faces, face, mx, mz, ex, ez, mid, b, high);
                 if (!upper) {
-                    // Split once at the world-cell boundary. The whole lip below it is one triangle.
-                    int cut = Math.round(-16 * a / (b - a));
-                    int cx = x + cut * dx, cz = z + cut * dz;
-                    wall(split, face, x, z, cx, cz, a, 0, 0);
+                    // The slope reaches Y=0 exactly at the uphill end. Below that
+                    // plane one triangle spans the whole run, above it two treads.
+                    wall(split, face, x, z, ex, ez, a, b, 0);
                     wall(split, face, x, z, mx, mz, 0, 0, low);
-                    wall(split, face, mx, mz, cx, cz, 0, 0, high);
-                    wall(split, face, cx, cz, ex, ez, 0, b, high);
+                    wall(split, face, mx, mz, ex, ez, 0, 0, high);
                 }
             }
         }

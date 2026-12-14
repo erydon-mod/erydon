@@ -210,12 +210,16 @@ final class SynapheiaInlayRiserLaunchChecks {
                 (proxy, method, arguments) -> {
                     if (method.getName().equals("emit")) {
                         emitted[0]++;
-                        short expected = record >= 0 ? InlaySubstrateTransport.encodedRenderType(record,
-                                InlaySubstrateTransport.currentRibbon()) : 0;
+                        boolean ribbon = InlaySubstrateTransport.currentRibbon();
+                        int sent = InlaySubstrateTransport.currentRecord();
+                        short expected = record >= 0 ? InlaySubstrateTransport.encodedRenderType(sent, ribbon) : 0;
                         require(InlaySubstrateTransport.currentEncodedRenderType() == expected,
-                                "The enabled PBR payload was not the source's own record: " + context);
-                        require(InlaySubstrateTransport.currentRecord() == record,
-                                "The overlay/perimeter borrowed another substrate record: " + context);
+                                "PBR record encoding mismatch: " + context);
+                        // The shader advances one row at V >= 1 on a below-owner
+                        // ribbon. Test the tile actually sampled after that advance.
+                        int sampled = ribbon && sent >= 0 && cell.offsetY(face) == -1
+                                ? sent / 36 * 36 + (sent + 6) % 36 : sent;
+                        require(sampled == record, "The overlay/perimeter sampled a different tile: " + context);
                         if (record >= 0) pbrDraws++;
                     }
                     try {

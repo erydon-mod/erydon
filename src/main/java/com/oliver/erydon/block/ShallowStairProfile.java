@@ -23,7 +23,8 @@ public final class ShallowStairProfile {
         return (upper ? 8 : 0) + (run < 8 ? 4 : 8);
     }
 
+    /** The uphill end of each section meets an 8/16 slab. The next section starts at that height. */
     public static float underside(boolean upper, int run) {
-        return (upper ? 2 : -6) + run * 0.5F;
+        return (upper ? 0 : -8) + run * 0.5F;
     }
 }

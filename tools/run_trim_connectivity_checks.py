@@ -48,6 +48,9 @@ def main():
     sources.append(ROOT / "src/test/java/com/oliver/erydon/client/model/SynapheiaTrimFoldLaunchChecks.java")
     sources.append(ROOT / "src/test/java/com/oliver/erydon/client/model/SynapheiaMultifaceOverlayLaunchChecks.java")
     baseline_sources = []
+    sources.extend(ROOT / "src/main/java/com/oliver/erydon" / source for source in (
+        "block/ShallowStairProfile.java", "client/model/ShallowStairGeometry.java",
+        "client/pom/InlaySubstrateTransport.java"))
     for name in ("SynapheiaRepeatBakedModel", "SynapheiaMultifaceConnections", "SynapheiaDiagonalTrim",
                  "SynapheiaInlayStairConnections", "SynapheiaTrimHinges"):
         relative = f"src/main/java/com/oliver/erydon/client/model/{name}.java"

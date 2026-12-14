@@ -14,10 +14,10 @@ public final class OrdinaryTerrainShaders {
     private record Signature(String vertex, String stock, String ordinary) {}
 
     private static final Signature[] VERIFIED = {
-            new Signature("0fcd3a6fb503e2debc119336641c2f7489bfcd3498c162c47cee7c4456de6a4b",
+            new Signature("03a8fcbcba8a967f74c43760eb86e212f42710ac17451166b72c00b4597f9960",
                     "90c9a87d42a9c1e7c79eca705da6fd10b7014a8f3b73d275099a1b5a53b2b9d1",
                     "d6b5dec3113e9381fb00d7cb4f5edb18b374bbad136aea18d4cb6a72ed2b0bcf"),
-            new Signature("539bdf97586e77bb1b7fc01334610820aa2b19d59581e9e2b8759411bfd37a75",
+            new Signature("ac04e83b4d0e375c4cb44883e9084c21959eae972f9f97b3e824b8c151606465",
                     "d571380cf1fa8eb633ee3d0acc4a4ad718e1468f91431998feddc9530b9ee856",
                     "4842ea12ef80cf2a5c74d42ea1b49d479f0dd7fb9ec1fb0c9ac9f05f22dc3d6e")
     };

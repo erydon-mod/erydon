@@ -219,7 +219,7 @@ public final class SynapheiaTrimConnectivityLaunchChecks implements PreLaunchEnt
     }
 
     // The authored fallback remains the oracle for tread heights. The in-game
-    // underside instead rises 8/16 per block, starting at -6/16 or 2/16.
+    // underside instead rises 8/16 per block, starting at -8/16 or 0.
     private static double distance(double x, double z, Direction up) {
         return switch (up) {
             case NORTH -> 1 - z;
@@ -244,7 +244,7 @@ public final class SynapheiaTrimConnectivityLaunchChecks implements PreLaunchEnt
     }
 
     private static double underside(BlockState state, double x, double z) {
-        return (state.getBlock() instanceof ShallowStairsTopBlock ? .125 : -.375) + .5 * run(state, x, z);
+        return (state.getBlock() instanceof ShallowStairsTopBlock ? 0 : -.5) + .5 * run(state, x, z);
     }
 
     private static boolean occupied(BlockState state, List<double[]> boxes, double[] p) {
@@ -276,7 +276,7 @@ public final class SynapheiaTrimConnectivityLaunchChecks implements PreLaunchEnt
                     .mapToDouble(b -> b[4]).max().orElseThrow();
             require(surfaces.stream().anyMatch(s -> s.face == Direction.UP
                     && contains(s, new double[]{x, top, z}, 1)), "Tread diverged from its JSON " + context);
-            for (int k = -6; k < 16; k++) {
+            for (int k = -8; k < 16; k++) {
                 Point p = new Point((float)x, (k + .25F) / 16, (float)z);
                 boolean actual = SynapheiaMultifaceConnections.occludesEdge(state,
                         new SynapheiaSlopeConnections.Edge(p, p), 0, 0, 0, Direction.UP);

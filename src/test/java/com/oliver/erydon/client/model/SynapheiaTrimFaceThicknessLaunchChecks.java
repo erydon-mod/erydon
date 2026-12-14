@@ -68,14 +68,16 @@ final class SynapheiaTrimFaceThicknessLaunchChecks {
                             lower = state(family.lower, facing),
                             upper = state(family.upper, facing);
                     Direction front = facing.getOpposite();
-                    // Medium's front spans 10/16; the 6/16 rear is below the perimeter threshold.
+                    // The 12/16 front and slab-height rear both qualify for a perimeter.
                     completeFace(harness, family, lower, front,
-                            List.of(rect(front, 0, 1, -.375, 0), rect(front, 0, 1, 0, .25)), masks,
+                            List.of(rect(front, 0, 1, -.5, 0), rect(front, 0, 1, 0, .25)), masks,
                             "lower front spans two world cells");
                     completeFace(harness, family, upper, front,
-                            List.of(rect(front, 0, 1, .125, .75)), masks, "upper front");
-                    shallowRear(harness, family, lower, facing, .125);
-                    shallowRear(harness, family, upper, facing, .625);
+                            List.of(rect(front, 0, 1, 0, .75)), masks, "upper front");
+                    completeFace(harness, family, lower, facing,
+                            List.of(rect(facing, 0, 1, 0, .5)), masks, "lower slab-height rear");
+                    completeFace(harness, family, upper, facing,
+                            List.of(rect(facing, 0, 1, .5, 1)), masks, "upper slab-height rear");
                     completeFace(harness, family, standard, facing,
                             List.of(rect(facing, 0, 1, 0, .5), rect(facing, 0, 1, .5, 1)), masks,
                             "standard full rear: authored base plus step");
@@ -94,8 +96,8 @@ final class SynapheiaTrimFaceThicknessLaunchChecks {
                 actualPlacedCorner(harness, family, masks);
             }
         }
-        require(predicateCases > 0 && faceCases == 64 && sourceFragments > faceCases && opaqueEdges > 0
-                        && retainedNarrowFaces == 40 && bareFlightRisers == 8 && junctionScenes == 42
+        require(predicateCases > 0 && faceCases == 80 && sourceFragments > faceCases && opaqueEdges > 0
+                        && retainedNarrowFaces == 24 && bareFlightRisers == 8 && junctionScenes == 42
                         && placedCornerPlanes == 10
                         && junctionOpaqueSamples > 0 && junctionClearSamples > 0,
                 "Incomplete face-thickness matrix");
@@ -200,22 +202,6 @@ final class SynapheiaTrimFaceThicknessLaunchChecks {
         faceCases++;
     }
 
-    private static void shallowRear(Harness harness, Family family, BlockState state, Direction face, double low)
-            throws Exception {
-        Patch patch = rect(face, 0, 1, low, low + .375);
-        var cache = new SynapheiaNeighbourCache(
-                pos -> pos.equals(BlockPos.ORIGIN) ? state : Blocks.AIR.getDefaultState(), BlockPos.ORIGIN);
-        var rule = family.rule();
-        var renderer = harness.renderer(state, rule);
-        Object selected = harness.select.invoke(renderer, cache, new LinkedHashMap<>(), state, face, rule, patch.vertices());
-        require(value(selected, "trimSurface") == null, "Narrow rear acquired oversized perimeter " + state);
-        var builder = RendererAccess.INSTANCE.getRenderer().meshBuilder();
-        int emitted = (int) harness.emit.invoke(renderer, builder.getEmitter(), cache, new LinkedHashMap<>(),
-                state, BlockPos.ORIGIN, harness.source(patch, rule));
-        require(emitted > 0, "Narrow rear lost its inlay " + state);
-        retainedNarrowFaces++;
-    }
-
     /** Two separated narrow veneers cannot qualify through their shared bounding box. */
     private static void narrowExternalFaces(Harness harness, Family family) throws Exception {
         for (int depth = 1; depth <= 3; depth++) {
@@ -279,7 +265,7 @@ final class SynapheiaTrimFaceThicknessLaunchChecks {
         BlockPos previous = new BlockPos(front.getOffsetX(), -1, front.getOffsetZ());
         var cache = new SynapheiaNeighbourCache(pos -> pos.equals(BlockPos.ORIGIN) ? lower
                 : pos.equals(previous) ? upper : Blocks.AIR.getDefaultState(), BlockPos.ORIGIN);
-        // Upper rear world[-.375,0] overlaps lower front[-.375,.25]; visible riser[0,.25] stays bare.
+        // Upper rear world[-.5,0] overlaps lower front[-.5,.25]; visible riser[0,.25] stays bare.
         Patch exposed = rect(front, 0, 1, 0, .25);
         var rule = family.rule();
         var renderer = harness.renderer(lower, rule);

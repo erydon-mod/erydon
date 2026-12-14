@@ -46,6 +46,14 @@ public final class InlaySubstrateTransport {
 
     public static int recordForSprite(Identifier sprite) { return records.getOrDefault(sprite, -1); }
 
+    /** Ribbons use owner-relative UVs. For the part below Y=0 the shader will
+     * advance one row at V=1, so undo the cell's advance within its 6x6 family. */
+    public static int ribbonRecord(int cellRecord, int offsetY) {
+        if (cellRecord < 0 || offsetY != -1) return cellRecord;
+        final int phases = ErydonCuPomLookupLayout.PHASES_PER_FAMILY;
+        return cellRecord - 6 + (cellRecord % phases < 6 ? phases : 0);
+    }
+
     public static short tiledRenderType(Identifier stockSprite, int groutOrdinal, int orientation) {
         int record = recordForSprite(stockSprite);
         if (record < 0 || record >= TILED_STOCK_CAPACITY

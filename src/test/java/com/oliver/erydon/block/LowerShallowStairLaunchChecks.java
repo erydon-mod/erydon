@@ -132,8 +132,8 @@ final class LowerShallowStairLaunchChecks {
             var top = shape.raycast(new Vec3d(px, 2, pz), new Vec3d(px, -1, pz), ORIGIN);
             var bottom = shape.raycast(new Vec3d(px, -1, pz), new Vec3d(px, 2, pz), ORIGIN);
             double topY = offset + ((high & (1 << cell)) == 0 ? .25 : .5);
-            // Each tread is half a block thick at its midpoint.
-            double bottomY = topY - .5;
+            // Tread thickness decreases from 12/16 at its nose to 8/16 uphill.
+            double bottomY = topY - .625;
             require(top != null && bottom != null && top.getPos().y == topY && bottom.getPos().y == bottomY,
                     "Wrong shallow stair tread or underside after " + rotation + " " + mirror + " at " + px + "," + pz + ": " + state);
         }
