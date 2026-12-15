@@ -1,5 +1,6 @@
 package com.oliver.erydon.client.model;
 
+import com.oliver.erydon.block.GeorgianWallOblique;
 import com.oliver.erydon.block.GeorgianWallSlopeResolver;
 import com.oliver.erydon.block.GeorgianWallPierFooting;
 import com.oliver.erydon.block.GeorgianWallJunction;
@@ -42,6 +43,11 @@ final class GeorgianWallSlopeBakedModel implements BakedModel, FabricBakedModel 
                                BlockPos pos,
                                Supplier<Random> randomSupplier,
                                RenderContext context) {
+        if (models.obliqueArms != null) {
+            for (int bits = GeorgianWallOblique.visibleMask(view, pos, state); bits != 0; bits &= bits - 1) {
+                models.obliqueArms[Integer.numberOfTrailingZeros(bits)].emit(context, wrapped.getParticleSprite());
+            }
+        }
         GeorgianWallSlopeResolver.Mode mode = GeorgianWallSlopeResolver.resolve(view, state, pos);
         if (mode.isSlope()) {
             int arms = GeorgianWallJunction.levelArms(view, pos, state, mode);

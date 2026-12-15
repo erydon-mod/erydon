@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.oliver.erydon.block.GeorgianWallOblique;
 import com.oliver.erydon.block.GeorgianWallPierFooting;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
@@ -149,6 +150,71 @@ final class GeorgianWallSlopeGeometry {
         return new GeorgianWallSlopeGeometry(surfaces);
     }
 
+    /** Reuse the authored side for the two handed 2:1 spans. The normal multipart
+     * model still supplies the centre post, any pier, and any shorter connections. */
+    GeorgianWallSlopeGeometry obliqueArm(GeorgianWallOblique arm) {
+        float cos = (float) Math.cos(arm.angle()), sin = (float) Math.sin(arm.angle());
+        var result = new ArrayList<Surface>(surfaces.size());
+        for (Surface surface : surfaces) {
+            var vertices = surface.vertices;
+            // The ends of the courses are inside the post or touch the other
+            // half of the span. Do not draw coincident end faces at the seam.
+            if (surface.longRail && vertices[0].z == vertices[1].z && vertices[0].z == vertices[2].z) continue;
+            var points = new Vector3f[4];
+            for (int i = 0; i < points.length; i++) {
+                Vector3f point = vertices[i];
+                float dx = point.x - HALF;
+                float dz = (float) GeorgianWallOblique.northZ(point.z, surface.centre.z, surface.longRail) - HALF;
+                points[i] = new Vector3f(HALF + cos * dx + sin * dz, point.y, HALF + cos * dz - sin * dx);
+            }
+            result.add(surface.withVertices(points));
+        }
+        return new GeorgianWallSlopeGeometry(result);
+    }
+
+    // Integral block translations never move the texture boundaries in model space.
+    // Split once per orientation on resource reload. Synapheia still selects the
+    // material, tile and UV phase at the actual world position for every fragment.
+    PreparedArm prepareOblique(GeorgianWallOblique arm) {
+        var positions = new it.unimi.dsi.fastutil.floats.FloatArrayList();
+        var faces = new ArrayList<Direction>();
+        for (var surface : obliqueArm(arm).surfaces) {
+            var rotated = rotate(surface.vertices, arm.major);
+            // The narrow facets of a round baluster are real vertical faces even
+            // when the unnormalised cross product is very small.
+            Direction face = closestDirection(rotated, 0);
+            var vertices = new ArrayList<SpiralStairCtmGeometry.Vertex>(4);
+            for (var v : rotated) {
+                vertices.add(new SpiralStairCtmGeometry.Vertex(v.x, v.y, v.z, -1, 0, false, 0, 0, 0));
+            }
+            for (var part : SpiralStairCtmGeometry.split(face, vertices)) {
+                for (var quad : SynapheiaRepeatBakedModel.repeatPrimitives(part.vertices(), false)) {
+                    faces.add(face);
+                    for (int i = 0; i < 4; i++) {
+                        var v = quad.get(i == quad.size() ? 0 : i).vertex();
+                        positions.add(v.x());
+                        positions.add(v.y());
+                        positions.add(v.z());
+                    }
+                }
+            }
+        }
+        return new PreparedArm(positions.toFloatArray(), faces.toArray(Direction[]::new));
+    }
+
+    record PreparedArm(float[] positions, Direction[] faces) {
+        void emit(RenderContext context, Sprite sprite) {
+            var emitter = context.getEmitter();
+            int offset = 0;
+            for (Direction face : faces) {
+                for (int i = 0; i < 4; i++, offset += 3) {
+                    emitter.pos(i, positions[offset], positions[offset + 1], positions[offset + 2]);
+                }
+                finishSourceQuad(emitter, face, sprite);
+            }
+        }
+    }
+
     /** Keep the outer half-post and rails; a single shared post finishes their inner ends. */
     GeorgianWallSlopeGeometry levelArm(boolean diagonal, int centreRise) {
         return levelArm(diagonal, centreRise, centreRise != 0);
@@ -276,10 +342,14 @@ final class GeorgianWallSlopeGeometry {
     }
 
     private static Direction closestDirection(Vector3f[] vertices) {
+        return closestDirection(vertices, EPSILON);
+    }
+
+    private static Direction closestDirection(Vector3f[] vertices, float minimumAreaSquared) {
         Vector3f first = new Vector3f(vertices[1]).sub(vertices[0]);
         Vector3f second = new Vector3f(vertices[2]).sub(vertices[0]);
         Vector3f normal = first.cross(second);
-        if (normal.lengthSquared() <= EPSILON) {
+        if (normal.lengthSquared() <= minimumAreaSquared) {
             return Direction.UP;
         }
         return Direction.getFacing(normal.x, normal.y, normal.z);
@@ -293,6 +363,10 @@ final class GeorgianWallSlopeGeometry {
             Vector3f vertex = vertices[index];
             emitter.pos(index, vertex.x, vertex.y + rise, vertex.z);
         }
+        finishSourceQuad(emitter, face, sourceSprite);
+    }
+
+    private static void finishSourceQuad(QuadEmitter emitter, Direction face, Sprite sourceSprite) {
         // Keep the source coordinates safely inside the base sprite so the outer
         // Synapheia pass can identify the material. Synapheia then derives the
         // repeat UVs from the real vertex positions and performs the only split.

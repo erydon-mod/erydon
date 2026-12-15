@@ -73,6 +73,13 @@ section of a 45° or shallow ramp just as you would on stairs. Solid ramps,
 sloped framed glazing and stair sections can share a flight. The gallery also
 checks these placements in all four directions and compares 23,120 pairs of
 lower and upper landings in memory.
+
+For a shallow diagonal on level ground, place the next Georgian Wall two blocks
+along and one across. Leave both intervening cells clear. The gallery checks
+all eight directions across chunk boundaries, including mixed finishes,
+obstruction and removal, picking the rail through the gap, movement and
+recalculation.
+
 The gallery cycles all six pier settings at both ends of stairs, solid and
 glazed ramps, and slab flights. It checks that a level rail meets one pier
 at the joint, including straight, turned and diagonal landings, and that

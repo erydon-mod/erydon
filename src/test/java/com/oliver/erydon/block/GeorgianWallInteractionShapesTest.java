@@ -16,6 +16,33 @@ class GeorgianWallInteractionShapesTest {
     private static final double EPSILON = 0.000001D;
 
     @Test
+    void throughWallsSkipObliqueLookupsAndNearerConnectionsWinTheirQuadrant() {
+        for (int through : new int[]{5, 10}) {
+            assertEquals(0, GeorgianWallOblique.candidates(through, 0, false));
+            assertEquals(0, GeorgianWallOblique.candidates(through, 0, true));
+            assertEquals(0, GeorgianWallOblique.candidates(0, through, false));
+        }
+        for (var arm : GeorgianWallOblique.values()) {
+            int bit = 1 << arm.ordinal();
+            int x = arm.dx > 0 ? 2 : 8, z = arm.dz > 0 ? 4 : 1;
+            int diagonal = arm.dx > 0 ? (arm.dz > 0 ? 2 : 1) : (arm.dz > 0 ? 4 : 8);
+            for (int sides = 0; sides < 16; sides++) {
+                for (int corners = 0; corners < 16; corners++) {
+                    boolean allowed = (sides & (x | z)) == 0 && (corners & diagonal) == 0;
+                    assertEquals(allowed, (GeorgianWallOblique.candidates(sides, corners, true) & bit) != 0);
+                }
+            }
+            var shape = GeorgianWallFlatShapes.get(false, true, 0, 0, bit);
+            assertSame(shape, GeorgianWallFlatShapes.get(false, true, 0, 0, bit));
+            assertTrue(CollisionShapeBudget.limit(shape).getBoundingBoxes().size() <= 50);
+            for (var other : GeorgianWallOblique.values()) {
+                boolean turn = arm != other && (arm.dx != -other.dx || arm.dz != -other.dz);
+                assertEquals(turn, GeorgianWallOblique.turns(bit | (1 << other.ordinal())));
+            }
+        }
+    }
+
+    @Test
     void everyAuthoredSlopeSelectionHasAUsableShapeInEveryDirection() {
         for (Direction uphill : Direction.Type.HORIZONTAL) {
             for (GeorgianWallSlopeResolver.Part part : new GeorgianWallSlopeResolver.Part[]{

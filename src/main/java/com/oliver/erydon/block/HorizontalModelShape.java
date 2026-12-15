@@ -40,27 +40,36 @@ final class HorizontalModelShape {
         JsonArray[] models = new JsonArray[names.length];
         var levels = new TreeSet<Double>();
         for (int i = 0; i < names.length; i++) {
-            String resource = "assets/erydon/models/block/" + names[i] + ".json";
-            var stream = HorizontalModelShape.class.getClassLoader().getResourceAsStream(resource);
-            if (stream == null) throw new IllegalStateException("Missing interaction model " + resource);
-            try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-                models[i] = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("elements");
-                for (var value : models[i]) {
-                    var element = value.getAsJsonObject();
-                    levels.add(element.getAsJsonArray("from").get(1).getAsDouble() / 16);
-                    levels.add(element.getAsJsonArray("to").get(1).getAsDouble() / 16);
-                }
-            } catch (IOException exception) {
-                throw new IllegalStateException("Cannot read interaction model " + resource, exception);
+            models[i] = elements(names[i]);
+            for (var value : models[i]) {
+                var element = value.getAsJsonObject();
+                levels.add(element.getAsJsonArray("from").get(1).getAsDouble() / 16);
+                levels.add(element.getAsJsonArray("to").get(1).getAsDouble() / 16);
             }
         }
         double[] heights = levels.stream().mapToDouble(Double::doubleValue).toArray();
         var family = new HorizontalModelShape[names.length][];
-        for (int i = 0; i < names.length; i++) family[i] = rotations(models[i], names[i], heights);
+        for (int i = 0; i < names.length; i++) family[i] = rotations(models[i], names[i], heights, null);
         return family;
     }
 
-    private static HorizontalModelShape[] rotations(JsonArray elements, String name, double[] heights) {
+    private static JsonArray elements(String name) {
+        String resource = "assets/erydon/models/block/" + name + ".json";
+        var stream = HorizontalModelShape.class.getClassLoader().getResourceAsStream(resource);
+        if (stream == null) throw new IllegalStateException("Missing interaction model " + resource);
+        try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            return JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("elements");
+        } catch (IOException exception) {
+            throw new IllegalStateException("Cannot read interaction model " + resource, exception);
+        }
+    }
+
+    HorizontalModelShape[] obliqueWallArms(String name, GeorgianWallOblique arm) {
+        return rotations(elements(name), name, heights, arm);
+    }
+
+    private static HorizontalModelShape[] rotations(JsonArray elements, String name, double[] heights,
+                                                    GeorgianWallOblique arm) {
         HorizontalModelShape[] rotations = {new HorizontalModelShape(heights), new HorizontalModelShape(heights),
                 new HorizontalModelShape(heights), new HorizontalModelShape(heights)};
         for (var value : elements) {
@@ -81,8 +90,21 @@ final class HorizontalModelShape {
             double scale = rotation != null && rotation.has("rescale") && rotation.get("rescale").getAsBoolean()
                     ? 1 / Math.cos(angle) : 1;
             double cx = (x0 + x1) * .5 - ox, cz = (z0 + z1) * .5 - oz;
-            raster(rotations, ox + (c * cx + s * cz) * scale, oz + (c * cz - s * cx) * scale,
-                    (x1 - x0) * .5 * scale, (z1 - z0) * .5 * scale, c, s, y0, y1);
+            double x = ox + (c * cx + s * cz) * scale, z = oz + (c * cz - s * cx) * scale;
+            double halfLength = (z1 - z0) * .5 * scale;
+            if (arm != null) {
+                boolean rail = z1 - z0 > GRID / 2;
+                double start = GeorgianWallOblique.northZ((z - halfLength) / GRID, z / GRID, rail) * GRID;
+                double end = GeorgianWallOblique.northZ((z + halfLength) / GRID, z / GRID, rail) * GRID;
+                halfLength = (end - start) * .5;
+                double dx = x - GRID / 2, dz = (start + end - GRID) * .5;
+                double cos = Math.cos(arm.angle()), sin = Math.sin(arm.angle());
+                x = GRID / 2 + cos * dx + sin * dz;
+                z = GRID / 2 + cos * dz - sin * dx;
+                c = Math.cos(angle + arm.angle());
+                s = Math.sin(angle + arm.angle());
+            }
+            raster(rotations, x, z, (x1 - x0) * .5 * scale, halfLength, c, s, y0, y1);
         }
         return rotations;
     }

@@ -2,6 +2,7 @@ package com.oliver.erydon.client.model;
 
 import com.google.gson.JsonParser;
 import com.oliver.erydon.block.GeorgianWallJunction;
+import com.oliver.erydon.block.GeorgianWallOblique;
 import com.oliver.erydon.block.GeorgianWallPierFooting;
 import com.oliver.erydon.block.GeorgianWallSlopeResolver;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
@@ -226,6 +227,70 @@ class GeorgianWallSlopeGeometryTest {
     private static GeorgianWallSlopeGeometry flatModel(String suffix) throws Exception {
         return GeorgianWallSlopeGeometry.parse(readResource("assets/erydon/models/block/wall/georgian/wall_georgian_"
                 + suffix + ".json"), new Identifier("erydon", suffix));
+    }
+
+    @Test
+    void obliqueRailsAndWorldTextureCoordinatesMeetAtTheSameMidpoint() throws Exception {
+        var side = flatModel("side");
+        for (var arm : GeorgianWallOblique.values()) {
+            var geometry = side.obliqueArm(arm);
+            assertEquals(side.surfaceCount() - 8, geometry.surfaceCount()); // no internal end caps
+            var near = capture(geometry, arm.major);
+            var far = capture(geometry, arm.major.getOpposite());
+            var prepared = side.prepareOblique(arm);
+            var streamed = capture(context -> prepared.emit(context, null));
+            assertEquals(splitForRepeat(near), streamed.quads(), arm.toString());
+            for (var quad : streamed.quads()) {
+                assertEquals(1, SpiralStairCtmGeometry.split(quad.face(), quad.vertices()).size(),
+                        () -> arm + " still crosses a texture boundary");
+            }
+            var seam = railSeam(near, arm, 0, 0);
+            assertTrue(seam.size() >= 16, arm.toString());
+            assertEquals(seam, railSeam(far, arm, arm.dx, arm.dz), arm.toString());
+        }
+    }
+
+    private static List<SourceQuad> splitForRepeat(CapturedEmission authored) {
+        var result = new ArrayList<SourceQuad>();
+        for (var quad : authored.quads()) {
+            for (var part : SpiralStairCtmGeometry.split(quad.face(), quad.vertices())) {
+                for (var primitive : SynapheiaRepeatBakedModel.repeatPrimitives(part.vertices(), false)) {
+                    var vertices = primitive.stream().map(SpiralStairCtmGeometry.CellVertex::vertex).toList();
+                    if (vertices.size() == 3) vertices = SynapheiaRepeatBakedModel.padTriangle(
+                            vertices.get(0), vertices.get(1), vertices.get(2));
+                    result.add(new SourceQuad(quad.face(), vertices));
+                }
+            }
+        }
+        return result;
+    }
+
+    private record RailPoint(Direction face, int x, int y, int z, int s, int t) {}
+
+    private static Set<RailPoint> railSeam(CapturedEmission half, GeorgianWallOblique arm, int ox, int oz) {
+        var seam = new HashSet<RailPoint>();
+        for (var quad : half.quads()) {
+            var pieces = SpiralStairCtmGeometry.split(quad.face(), quad.vertices());
+            assertFalse(pieces.isEmpty(), () -> arm + " " + quad);
+            // The four long courses span more than half a block. Shorter faces
+            // are the rounded ornaments, whose halves have different bevels.
+            double length = Math.abs(localZ(quad.vertices().get(0), arm.major)
+                    - localZ(quad.vertices().get(2), arm.major));
+            if (length < 0.5) continue;
+            for (var piece : pieces) for (var cell : piece.vertices()) {
+                var v = cell.vertex();
+                float x = ox + v.x(), z = oz + v.z();
+                float along = (x - .5F) * arm.dx + (z - .5F) * arm.dz;
+                if (Math.abs(along - 2.5F) > .00001F) continue;
+                boolean horizontal = quad.face().getAxis() == Direction.Axis.Y;
+                int offsetS = quad.face().getAxis() == Direction.Axis.X ? oz : ox;
+                float s = offsetS + piece.cellS() + cell.localS();
+                float t = (horizontal ? oz : 0) + piece.cellT() + cell.localT();
+                seam.add(new RailPoint(quad.face(), Math.round(x * 10000), Math.round(v.y() * 10000),
+                        Math.round(z * 10000), Math.round(s * 10000), Math.round(t * 10000)));
+            }
+        }
+        return seam;
     }
 
     @Test

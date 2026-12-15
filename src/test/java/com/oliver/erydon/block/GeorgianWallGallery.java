@@ -128,6 +128,9 @@ public final class GeorgianWallGallery implements ModInitializer {
             }
             layout = "masonry and neighbouring blocks";
             int obstructionLayouts = GeorgianWallObstructionChecks.verify(world, wall, this::check);
+            layout = "level two-by-one diagonals";
+            int obliqueLayouts = GeorgianWallObliqueChecks.verify(world, wall,
+                    (DiagonalWallBlock) block("aganite_ashlar_wall_georgian"), this::check);
             layout = "flights sharing one wall";
             int directJunctions = GeorgianWallFlightJunctionChecks.verify(world, wall, this::check);
             layout = "solid smooth slopes and mixed stair flights";
@@ -146,7 +149,8 @@ public final class GeorgianWallGallery implements ModInitializer {
             }
             var summary = new StringBuilder().append(slopeRuns).append(" slope runs, ").append(cornerSupports)
                     .append(" corner supports, ").append(landings).append(" shared landings, 256 flat neighbourhoods, ")
-                    .append(obstructionLayouts).append(" obstruction layouts, ").append(directJunctions)
+                    .append(obliqueLayouts).append(" two-by-one diagonals, ").append(obstructionLayouts)
+                    .append(" obstruction layouts, ").append(directJunctions)
                     .append(" direct flight junction layouts, ").append(smoothSlopes).append(" solid smooth-slope layouts, ")
                     .append(glazedSlopes).append(" framed glazing layouts, ").append(pierLayouts)
                     .append(" slope-joint pier layouts, ").append(checks).append(" checks, ")
@@ -188,6 +192,7 @@ public final class GeorgianWallGallery implements ModInitializer {
                     Slope/level pier settings: Z=1210 onwards. The first rows show stairs, slabs, solid and glazed ramps.
                     Nine-block level walls with three piers: X=16, 40, 64, 88; Y=10, Z=1380.
                     Level corners with seven-block arms and spindle tips: X=16, 40, 64, 88; Y=10, Z=1408.
+                    Two-by-one diagonals with an Ashlar centre: X=16 to 128 in steps of 16, Y=10, near Z=1440.
                     """);
             if (failures == 0) passedReport = report;
             System.out.println(report);
@@ -523,6 +528,10 @@ public final class GeorgianWallGallery implements ModInitializer {
 
     static EnumProperty<WallShape> cardinal(Direction direction) {
         return CARDINALS.get(FACINGS.indexOf(direction));
+    }
+
+    static BooleanProperty diagonal(Direction direction) {
+        return DIAGONALS.get(FACINGS.indexOf(direction));
     }
 
     private static Block block(String path) {

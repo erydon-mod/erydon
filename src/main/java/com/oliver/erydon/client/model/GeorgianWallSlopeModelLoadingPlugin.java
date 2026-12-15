@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.Erydon;
+import com.oliver.erydon.block.GeorgianWallOblique;
 import com.oliver.erydon.block.GeorgianWallPierFooting;
 import com.oliver.erydon.block.GeorgianWallSlopeResolver;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
@@ -132,6 +133,7 @@ public final class GeorgianWallSlopeModelLoadingPlugin
         private final GeorgianWallSlopeGeometry steepOfframp;
         private final GeorgianWallSlopeGeometry[] flatSideArms;
         private final GeorgianWallSlopeGeometry[] diagonalArms;
+        final GeorgianWallSlopeGeometry.PreparedArm[] obliqueArms;
         final GeorgianWallSlopeGeometry post;
         final GeorgianWallSlopeGeometry pier;
         final GeorgianWallSlopeGeometry pierStub;
@@ -166,6 +168,10 @@ public final class GeorgianWallSlopeModelLoadingPlugin
             this.steepOfframp = steepOfframp;
             this.flatSideArms = levelArms(flatSide, false);
             this.diagonalArms = levelArms(diagonalSide, true);
+            this.obliqueArms = flatSide == null ? null : new GeorgianWallSlopeGeometry.PreparedArm[8];
+            if (flatSide != null) {
+                for (var arm : GeorgianWallOblique.values()) obliqueArms[arm.ordinal()] = flatSide.prepareOblique(arm);
+            }
             this.post = post;
             this.pier = pier;
             this.pierStub = pierStub;

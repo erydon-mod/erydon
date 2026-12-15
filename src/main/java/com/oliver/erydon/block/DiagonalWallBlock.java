@@ -156,7 +156,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         setPierSpacing(world, pos, inheritedPierSpacing(world, pos));
         updateDiagonalNeighbors(world, pos);
         scheduleWallRebuild(world, pos);
-        scheduleNearbyWallRebuilds(world, pos);
+        scheduleNearbyWallRebuilds(world, pos, false);
     }
 
     @Override
@@ -170,7 +170,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
                 clearPierSpacing(world, pos);
             }
             updateDiagonalNeighbors(world, pos);
-            scheduleNearbyWallRebuilds(world, pos);
+            scheduleNearbyWallRebuilds(world, pos, true);
         }
     }
 
@@ -265,7 +265,8 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             if (!(state.getBlock() instanceof DiagonalWallBlock)) {
                 continue;
             }
-            if (straightAxis(state) == null || isSlopeRunSection(world, pos, state)) {
+            if (straightAxis(state) == null || isSlopeRunSection(world, pos, state)
+                    || GeorgianWallOblique.visibleMask(world, pos, state) != 0) {
                 continue;
             }
             boolean selected = periodicPiers.contains(pos);
@@ -297,8 +298,9 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         int rails = GeorgianWallJunction.railConnections(world, pos);
         var mode = GeorgianWallSlopeResolver.resolve(world, state, pos, rails);
         boolean slope = mode.isSlope();
-        boolean isolated = !slope && rails == 0;
-        boolean terminal = !slope && Integer.bitCount(rails) == 1;
+        int oblique = slope ? 0 : GeorgianWallOblique.placementMask(world, pos, rails);
+        boolean isolated = !slope && rails == 0 && oblique == 0;
+        boolean terminal = !slope && Integer.bitCount(rails) == 1 && oblique == 0;
         BlockState connected = state;
         for (Direction direction : Direction.Type.HORIZONTAL) {
             var side = cardinalProperty(direction);
@@ -324,6 +326,16 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             boolean connects = realRail || acceptsMasonry
                     && connectsDiagonal(connected, world, pos, direction, direction.rotateYClockwise());
             connected = connected.with(diagonalProperty(direction), connects);
+        }
+        if (oblique != 0) {
+            // A pair of oblique arms shares a single post. A bend can use the
+            // existing isolated-pier or tall-cardinal marker, with no new states.
+            BlockState flat = normalizeCardinalShapes(connected);
+            if (spacing.piersEnabled() && (rails != 0 || GeorgianWallOblique.turns(oblique))) {
+                if (cardinalMask(flat) != 0) return markFirstCardinalTall(flat.with(UP, false));
+                if (!hasAnyDiagonal(flat)) return flat.with(UP, false);
+            }
+            return flat.with(UP, true);
         }
         return withPierState(connected, world, pos, spacing, preserveStartingPier, mode, rails);
     }
@@ -486,6 +498,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
 
     private static List<BlockPos> connectedNeighbours(BlockView world, BlockPos pos) {
         Set<BlockPos> neighbours = new LinkedHashSet<>(planarNeighbours(pos));
+        GeorgianWallOblique.addNeighbours(world, pos, neighbours);
         neighbours.addAll(GeorgianWallSlopeResolver.connectedSlopeNeighbours(world, pos));
         return List.copyOf(neighbours);
     }
@@ -533,11 +546,16 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         if (mode.isSlope()) {
             int arms = GeorgianWallJunction.levelArms(world, pos, state, mode);
             boolean pier = arms != 0 && GeorgianWallJunction.hasPier(state, mode);
-            return GeorgianWallInteractionShapes.shapeFor(mode, arms, pier,
+            VoxelShape shape = GeorgianWallInteractionShapes.shapeFor(mode, arms, pier,
                     pier ? GeorgianWallPierFooting.at(world, pos, mode) : GeorgianWallPierFooting.FLAT);
+            return culling ? shape : GeorgianWallFlatShapes.withObliqueLanding(shape,
+                    GeorgianWallOblique.visibleMask(world, pos, state));
         }
-        return culling ? cachedShape(state)
-                : GeorgianWallFlatShapes.get(isPierSection(state), showsPost(state), cardinalMask(state), diagonalMask(state));
+        if (culling) return cachedShape(state);
+        int cardinal = cardinalMask(state), diagonal = diagonalMask(state);
+        int candidates = GeorgianWallOblique.candidates(cardinal, diagonal, state.get(UP));
+        return GeorgianWallFlatShapes.get(isPierSection(state), showsPost(state), cardinal, diagonal,
+                GeorgianWallOblique.mask(world, pos, candidates));
     }
 
     private static VoxelShape createShape(BlockState state) {
@@ -814,7 +832,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
                 continue;
             }
             Direction.Axis axis = straightAxis(state);
-            if (axis == null) {
+            if (axis == null || GeorgianWallOblique.visibleMask(world, pos, state) != 0) {
                 if (isPierSection(state)) fixedPiers.add(pos);
             } else if (!GeorgianWallSlopeResolver.isPierFreeShallowStairEndpoint(world, state, pos)) {
                 candidates.put(pos, axis);
@@ -878,7 +896,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         if (stored != 0) {
             return GeorgianWallPierSpacing.fromStoredValue(stored);
         }
-        for (BlockPos neighbor : spacingNeighbours(pos)) {
+        for (BlockPos neighbor : spacingNeighbours(world, pos)) {
             if (!(world.getBlockState(neighbor).getBlock() instanceof DiagonalWallBlock)) {
                 continue;
             }
@@ -922,8 +940,9 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         }
     }
 
-    private static List<BlockPos> spacingNeighbours(BlockPos pos) {
+    private static List<BlockPos> spacingNeighbours(BlockView world, BlockPos pos) {
         Set<BlockPos> neighbours = new LinkedHashSet<>(planarNeighbours(pos));
+        GeorgianWallOblique.addNeighbours(world, pos, neighbours);
         for (Direction direction : Direction.Type.HORIZONTAL) {
             neighbours.add(pos.offset(direction).up());
             neighbours.add(pos.offset(direction).down());
@@ -931,9 +950,17 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         return List.copyOf(neighbours);
     }
 
-    private static void scheduleNearbyWallRebuilds(World world, BlockPos pos) {
+    private static void scheduleNearbyWallRebuilds(World world, BlockPos pos, boolean removed) {
         if (world.isClient || ClusterRecalcSafety.isActive()) {
             return;
+        }
+        // A two-by-one neighbour is outside vanilla's notifications, including
+        // after removal when the old run has already split into two components.
+        for (int bits = GeorgianWallOblique.mask(world, pos); bits != 0; bits &= bits - 1) {
+            BlockPos neighbour = GeorgianWallOblique.first(bits).target(pos);
+            refreshWallAt(world, neighbour);
+            // Placement already schedules the entire joined component.
+            if (removed) scheduleWallRebuild(world, neighbour);
         }
         for (Direction direction : Direction.Type.HORIZONTAL) {
             for (int distance = 1; distance <= 2; distance++) {
@@ -970,7 +997,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
                 cardinalMask(state), diagonalMask(state));
     }
 
-    private static int cardinalMask(BlockState state) {
+    static int cardinalMask(BlockState state) {
         int mask = 0;
         mask |= state.get(NORTH_SHAPE) != WallShape.NONE ? 1 : 0;
         mask |= state.get(EAST_SHAPE) != WallShape.NONE ? 1 << 1 : 0;
@@ -979,7 +1006,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         return mask;
     }
 
-    private static int diagonalMask(BlockState state) {
+    static int diagonalMask(BlockState state) {
         int mask = 0;
         mask |= state.get(NORTH_EAST) ? 1 : 0;
         mask |= state.get(SOUTH_EAST) ? 1 << 1 : 0;
