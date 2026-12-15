@@ -23,7 +23,8 @@ class ComplementaryCompatibilityMatrixTest {
             new Preset("installed-wsr", new InstalledShaderTestSupport.Options(true, 0, 120),
                     Map.of("WORLD_SPACE_REFLECTIONS", "1", "COLORED_LIGHTING", "256", "REFLECTION_RES", "1.0")),
             new Preset("filtered-wsr", new InstalledShaderTestSupport.Options(true, 8, 180),
-                    Map.of("WORLD_SPACE_REFLECTIONS", "1", "COLORED_LIGHTING", "512", "REFLECTION_RES", "1.0")),
+                    Map.of("WORLD_SPACE_REFLECTIONS", "1", "COLORED_LIGHTING", "512", "REFLECTION_RES", "1.0",
+                            "WORLD_SPACE_PLAYER_REF", "1", "DETAIL_QUALITY", "3", "SELECT_OUTLINE", "4", "SHADOW_QUALITY", "3")),
             new Preset("capture-screen-space", new InstalledShaderTestSupport.Options(true, 0, 120),
                     Map.of("WORLD_SPACE_REFLECTIONS", "-1", "COLORED_LIGHTING", "256", "REFLECTION_RES", "1.0")));
 
@@ -83,6 +84,7 @@ class ComplementaryCompatibilityMatrixTest {
                         }
                         HighPolishShaderAdapter.acceptMaterialIds(id -> false);
                         boolean metalSupported = true;
+                        String water = null, composite = null;
                         for (String program : MetallicShaderAdapter.PROGRAMS) {
                             var pom = ComplementaryUnboundDev5SourceTransformer.transformProgram(program,
                                     vertices.get(program), fragments.get(program), ErydonCuPomShaderBridge.vertexSource(),
@@ -90,6 +92,21 @@ class ComplementaryCompatibilityMatrixTest {
                             var finish = HighPolishShaderAdapter.adaptFragment(program, pom.fragmentText(), true);
                             var metal = MetallicShaderAdapter.adapt(program, pom.vertexText(), finish.text(), true);
                             metalSupported &= metal.changed();
+                            if ("gbuffers_water".equals(program)) water = metal.fragment();
+                            if ("composite".equals(program)) composite = metal.fragment();
+                        }
+                        boolean history = metalSupported && GlazingReflectionHistory.supported(water, composite);
+                        if (path.getFileName().toString().contains("r5.10_dev6")) {
+                            assertEquals(preset.label().endsWith("-wsr"), history, dimension + "/" + preset.label());
+                        }
+                        if (history) {
+                            assertFalse(GlazingReflectionHistory.supported(water + water, composite));
+                            assertFalse(GlazingReflectionHistory.supported(water, composite + composite));
+                            assertFalse(GlazingReflectionHistory.supported(water + "\nint used = 246;", composite));
+                            assertFalse(GlazingReflectionHistory.supported(water, composite.replace("getWSR", "otherTrace")));
+                            assertFalse(GlazingReflectionHistory.supported(water, composite.replace("gbufferPreviousProjection", "oldProj")));
+                            assertFalse(GlazingReflectionHistory.supported(
+                                    GlazingReflectionHistory.adapt("gbuffers_water", water), composite));
                         }
                         System.out.println(path.getFileName() + "/" + dimension + "/" + options
                                 + "/" + preset.label() + " metal preflight=" + metalSupported);
@@ -119,6 +136,12 @@ class ComplementaryCompatibilityMatrixTest {
                                 assertSame(polish.text(), metal.fragment(), label + ": atomic native metal fallback");
                             }
                             String finalVertex = metal.vertex(), finalFragment = metal.fragment();
+                            if (history) {
+                                finalFragment = GlazingReflectionHistory.adapt(program, finalFragment);
+                                assertEquals(program.equals("composite") || program.equals("gbuffers_water"),
+                                        finalFragment.contains("// ERYDON stationary glass reflections"), label);
+                                assertSame(finalFragment, GlazingReflectionHistory.adapt(program, finalFragment));
+                            }
                             if ("gbuffers_terrain".equals(program)) {
                                 finalVertex = HighPolishShaderAdapter.adaptSpiralPredicate(finalVertex);
                                 finalFragment = HighPolishShaderAdapter.adaptSpiralPredicate(finalFragment);

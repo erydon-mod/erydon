@@ -52,6 +52,32 @@ textures are unchanged. Circular-column reflections still depend on the pack
 providing its optional world-space voxelizer; older profiles may only provide
 screen-space reflections.
 
+## Stationary glass reflections
+
+On supported Complementary world-space reflection profiles, ERYDON smooths
+reflected scenery on glazing and the outward two-way coating while the camera
+is still. The view through the window, the reflection strength and the pane
+tint keep their existing calculations. A moving object in the reflection can
+take a moment to settle. Camera translation, turning or zooming immediately
+uses the current reflection.
+
+The adapter checks both shader stages after the shared metal pipeline passes
+preflight. The glass pass marks ordinary panes and coatings separately with
+material values 246 and 247. The composite pass checks the previous surface
+normal and a depth-dependent tag in the existing signed normal buffer.
+It averages reflected colour weighted by hit confidence, including misses,
+with a 150 ms half-life. This uses up to two history reads for matching
+stationary glass pixels and adds no reflection ray, render pass or buffer.
+Screen-space-only profiles and unmatched shader layouts keep their previous
+behaviour.
+
+For a visual check, face a row of Gothic Windows with reflected columns in
+front of a brightly lit room. Hold still, then walk, turn and zoom. Repeat
+with clear, tinted and two-way glass on both sides. Check for flashes, trails
+and changes to the visible room or the leading. Confirm the log reports
+“Stationary glass reflection smoothing enabled” for the active dimension.
+Driver tests do not establish in-world appearance or frame times.
+
 Source preflight is separate from driver compilation. If adapted source passes
 the structural checks but later fails to compile or link, normal Iris shader
 error handling applies; ERYDON does not retry the native program automatically.
@@ -85,7 +111,7 @@ only and are not redistributed by the tests. Set `ERYDON_CU_GL_VALIDATE=true`
 to enable the separate invisible OpenGL driver compiler.
 
 ```powershell
-.\gradlew.bat --no-daemon test --tests '*ComplementaryCompatibilityMatrixTest' --tests '*HighPolishShaderAdapterTest' verifyHighPolishMixinLaunch
+.\gradlew.bat --no-daemon test --tests '*ComplementaryCompatibilityMatrixTest' --tests '*HighPolishShaderAdapterTest' --tests '*GlazingReflection*' verifyHighPolishMixinLaunch
 ```
 
 To exercise both inlay sources and the spatial filter, select a single

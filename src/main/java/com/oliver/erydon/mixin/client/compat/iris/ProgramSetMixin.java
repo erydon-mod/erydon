@@ -1,11 +1,13 @@
 package com.oliver.erydon.mixin.client.compat.iris;
 
 import com.oliver.erydon.Erydon;
+import com.oliver.erydon.client.ErydonHighPolish;
 import com.oliver.erydon.client.pom.ComplementaryUnboundDev5SourceTransformer;
 import com.oliver.erydon.client.pom.ComplementaryStoneLightVoxels;
 import com.oliver.erydon.client.pom.ErydonCuPomShaderBridge;
 import com.oliver.erydon.client.pom.ErydonCuPomRuntimeState;
 import com.oliver.erydon.client.pom.ErydonIrisShaderPropertiesExtension;
+import com.oliver.erydon.client.pom.GlazingReflectionHistory;
 import com.oliver.erydon.client.pom.HighPolishShaderAdapter;
 import com.oliver.erydon.client.pom.MetallicShaderAdapter;
 import com.oliver.erydon.client.pom.ordinary.TerrainRouteProfile;
@@ -32,6 +34,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
     private static final AtomicBoolean ERYDON$TRANSFORM_LOGGED = new AtomicBoolean();
     private static final AtomicBoolean ERYDON$FAILURE_LOGGED = new AtomicBoolean();
     @Unique private boolean erydon$metalEligible;
+    @Unique private boolean erydon$glazingHistory;
     @Unique private boolean erydon$preserveTerrainSource;
     @Unique private boolean erydon$highPolishEligible;
     @Unique private boolean erydon$stoneLightEligible;
@@ -62,6 +65,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
         Erydon.LOGGER.info("[erydon] High polish/glazing source preflight passed for {} (terrain, deferred, glass).", root);
         erydon$preserveTerrainSource = TerrainRouteProfile.preserveTerrainSource();
         boolean recessSupported = false;
+        String water = null, composite = null;
         for (String program : MetallicShaderAdapter.PROGRAMS) {
             String vertex = sourceProvider.apply(root.resolve(program + ".vsh"));
             String fragment = sourceProvider.apply(root.resolve(program + ".fsh"));
@@ -77,8 +81,13 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
                 return;
             }
             if ("gbuffers_terrain".equals(program)) recessSupported = MetallicShaderAdapter.recessSupported(metal);
+            if ("gbuffers_water".equals(program)) water = metal.fragment();
+            if ("composite".equals(program)) composite = metal.fragment();
         }
         erydon$metalEligible = true;
+        erydon$glazingHistory = (ErydonHighPolish.activeSettings().glazingEnabled() || ErydonHighPolish.twoWayEnabled())
+                && GlazingReflectionHistory.supported(water, composite);
+        if (erydon$glazingHistory) Erydon.LOGGER.info("[erydon] Stationary glass reflection smoothing enabled for {}.", root);
         InlaySubstrateTransport.setSourceSupported(recessSupported);
         Erydon.LOGGER.info("[erydon] Metal response preflight passed for {} (all eight programs).", root);
         Erydon.LOGGER.info("[erydon] Recessed inlay support for {}: source={}, renderer={}; awaiting terrain compilation.",
@@ -86,6 +95,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
     }
 
     @Override public boolean erydon$isMetalEligible() { return erydon$metalEligible; }
+    @Override public boolean erydon$hasGlazingHistory() { return erydon$glazingHistory; }
     @Override public boolean erydon$preserveTerrainSource() { return erydon$preserveTerrainSource; }
     @Override public boolean erydon$isHighPolishEligible() { return erydon$highPolishEligible; }
     @Override public boolean erydon$isStoneLightEligible() { return erydon$stoneLightEligible; }
@@ -153,7 +163,8 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
                     programSet.erydon$preserveTerrainSource());
             if (metal.changed()) {
                 args.set(1, metal.vertex());
-                args.set(5, metal.fragment());
+                args.set(5, programSet.erydon$hasGlazingHistory()
+                        ? GlazingReflectionHistory.adapt(programName, metal.fragment()) : metal.fragment());
             } else if ("UNSUPPORTED_SOURCE".equals(metal.status())) {
                 // Preflight used these same sources. Never compile a partially adapted pipeline.
                 throw new IllegalStateException("ERYDON metal source changed after preflight: " + programName);
