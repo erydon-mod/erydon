@@ -707,6 +707,7 @@ public final class ErydonLoadProfiler {
         if (path.contains("_surround_")) {
             return "surrounds";
         }
+        if (path.endsWith("_window_gothic")) return "gothic_windows";
         if (path.contains("_window_french_georgian")) {
             return "french_georgian_windows";
         }

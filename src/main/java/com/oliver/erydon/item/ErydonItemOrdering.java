@@ -77,6 +77,7 @@ public final class ErydonItemOrdering {
             Map.entry("surround_gothic_ornate", 123),
             Map.entry("window_arch", 130),
             Map.entry("window_french_georgian", 131),
+            Map.entry("window_gothic", 132),
             Map.entry("light_modern", 140),
             Map.entry("light_wall", 141),
             Map.entry("light_pendant", 142),

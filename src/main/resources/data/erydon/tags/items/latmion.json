@@ -303,6 +303,9 @@
     "erydon:latmion_rock_slope_vertical_layer",
     "erydon:latmion_rusticated_slope_vertical_layer",
     "erydon:latmion_slope_vertical_layer",
-    "erydon:latmion_tiled_slope_vertical_layer"
+    "erydon:latmion_tiled_slope_vertical_layer",
+    "erydon:latmion_aged_window_gothic",
+    "erydon:latmion_ashlar_window_gothic",
+    "erydon:latmion_window_gothic"
   ]
 }

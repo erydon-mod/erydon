@@ -465,6 +465,9 @@
     "erydon:solistra_slope_vertical_layer",
     "erydon:solistra_tiled_slope_vertical_layer",
     "erydon:solistra_trim_bronze_slope_vertical_layer",
-    "erydon:solistra_trim_silver_slope_vertical_layer"
+    "erydon:solistra_trim_silver_slope_vertical_layer",
+    "erydon:solistra_aged_window_gothic",
+    "erydon:solistra_ashlar_window_gothic",
+    "erydon:solistra_window_gothic"
   ]
 }

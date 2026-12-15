@@ -182,6 +182,7 @@ tasks.register('auditErydonHighStateBlocks') {
 
         def counts = [
                 archArrangement: enumCount('block/ArchRomanesqueBlock.java', 'Arrangement', 48),
+                gothicJoin: enumCount('block/WindowGothicBlock.java', 'Join', 4),
                 frenchPiece: enumCount('block/WindowFrenchGeorgianBlock.java', 'Piece', 10),
                 frenchCorner: enumCount('block/WindowFrenchGeorgianBlock.java', 'Corner', 3),
                 frenchSillSide: enumCount('block/WindowFrenchGeorgianBlock.java', 'SillSide', 2),
@@ -283,6 +284,7 @@ tasks.register('auditErydonHighStateBlocks') {
             if (base.endsWith('_layer_multiface')) return 'LayerMultifaceBlock'
             if (base.endsWith('_light_modern')) return 'LightBlock'
             if (base.endsWith('_light_wall')) return 'WallLightBlock'
+            if (base.endsWith('_window_gothic')) return 'WindowGothicBlock'
             if (base.endsWith('_window_french_georgian')) return 'WindowFrenchGeorgianBlock'
             if (base.endsWith('_window_arch')) return 'WindowArchBlock'
             if (base.endsWith('_arch_romanesque')) return 'ArchRomanesqueBlock'
@@ -350,6 +352,9 @@ tasks.register('auditErydonHighStateBlocks') {
                 case 'ArchRomanesqueBlock':
                     return [states: 4 * counts.archArrangement * 3 * 2,
                             properties: "facing(4) * arrangement(${counts.archArrangement}) * width(3) * waterlogged(2)"]
+                case 'WindowGothicBlock':
+                    return [states: 4 * 2 * counts.gothicJoin * counts.windowGlass * counts.frenchSillSide,
+                            properties: "facing(4) * open(2) * join(${counts.gothicJoin}) * glass(${counts.windowGlass}) * sill_side(${counts.frenchSillSide})"]
                 case 'WindowFrenchGeorgianBlock':
                     return [states: 4 * 2 * 2 * counts.frenchPiece * 2 * counts.windowGlass * counts.frenchCorner * counts.frenchSillSide,
                             properties: "facing(4) * open(2) * hinge(2) * piece(${counts.frenchPiece}) * sill(2) * glass(${counts.windowGlass}) * corner(${counts.frenchCorner}) * sill_side(${counts.frenchSillSide})"]
@@ -451,6 +456,8 @@ tasks.register('auditErydonHighStateBlocks') {
                     return 'yes: arch window baked model'
                 case 'WindowFrenchGeorgianBlock':
                     return 'yes: French Georgian window baked model'
+                case 'WindowGothicBlock':
+                    return 'yes: Gothic window baked model'
                 default:
                     return 'no'
             }
@@ -538,7 +545,7 @@ tasks.register('auditErydonHighStateBlocks') {
                 }
         lines << ''
         lines << 'Spot-check examples'
-        ['aganite_slope', 'aganite_arch_romanesque', 'aganite_window_french_georgian', 'aganite_ashlar_wall_georgian'].each { id ->
+        ['aganite_slope', 'aganite_arch_romanesque', 'aganite_window_french_georgian', 'aganite_window_gothic', 'aganite_ashlar_wall_georgian'].each { id ->
             def row = rows.find { it.id == id }
             if (row != null) {
                 lines << "- ${id}: ${row.states} states; ${row.kind}; ${row.continuity}; ${row.dynamic}; ${row.worldEdit}"

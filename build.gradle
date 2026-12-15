@@ -48,6 +48,22 @@ tasks.register('verifyCatalogueTags', Exec) {
 }
 tasks.named('check') { dependsOn tasks.named('verifyCatalogueTags') }
 
+tasks.register('verifyGothicWindows', Exec) {
+    group = 'verification'
+    description = 'Checks Gothic window components, item models and repeat rules against every Georgian finish.'
+    inputs.file('tools/generate_gothic_windows.py')
+    inputs.files(fileTree('src/main/resources/assets') {
+        include 'erydon/blockstates/*_window_french_georgian.json'
+        include 'erydon/blockstates/*_window_gothic.json', 'erydon/models/item/*_window_gothic.json'
+        include 'erydon/models/block/internal/wrapped/*_window_gothic.json', 'erydon/models/block/window/gothic/*.json'
+        include 'minecraft/optifine/ctm/*/a_*_window_french_georgian.properties', 'minecraft/optifine/ctm/*/a_*_window_gothic.properties'
+    })
+    inputs.property('python', project.ext.verificationPython('python'))
+    project.ext.recordVerificationPass(delegate)
+    commandLine 'python', '-B', 'tools/generate_gothic_windows.py', '--check'
+}
+tasks.named('check') { dependsOn tasks.named('verifyGothicWindows') }
+
 tasks.register('verifyTranslations', Exec) {
     group = 'verification'
     description = 'Checks all five locales and deterministic French/Japanese catalogue names.'

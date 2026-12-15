@@ -421,6 +421,9 @@
     "erydon:aterzon_slope_vertical_layer",
     "erydon:aterzon_tiled_slope_vertical_layer",
     "erydon:aterzon_trim_bronze_slope_vertical_layer",
-    "erydon:aterzon_trim_silver_slope_vertical_layer"
+    "erydon:aterzon_trim_silver_slope_vertical_layer",
+    "erydon:aterzon_aged_window_gothic",
+    "erydon:aterzon_ashlar_window_gothic",
+    "erydon:aterzon_window_gothic"
   ]
 }

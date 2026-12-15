@@ -266,7 +266,7 @@ tasks.register('auditErydonAssets') {
                 [label: 'column baked model family', matcher: { String rel -> folderForModel(rel) == 'column' || rel.contains('_column_') }],
                 [label: 'cornice baked model family', matcher: { String rel -> folderForModel(rel) == 'cornice' || rel.contains('_cornice_') }],
                 [label: 'surround baked model family', matcher: { String rel -> folderForModel(rel) == 'surround' || rel.contains('_surround_') }],
-                [label: 'window baked model family', matcher: { String rel -> folderForModel(rel) == 'window' || rel.contains('_window_arch') || rel.contains('_window_french_georgian') }]
+                [label: 'window baked model family', matcher: { String rel -> folderForModel(rel) == 'window' || rel.contains('_window_arch') || rel.contains('_window_french_georgian') || rel.contains('_window_gothic') }]
         ]
         modelInfo.keySet().each { rel ->
             dynamicRules.each { rule ->

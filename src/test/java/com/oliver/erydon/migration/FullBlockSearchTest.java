@@ -20,7 +20,7 @@ class FullBlockSearchTest {
         for (String path : List.of("glacium_block", "glacium_slab", "glacium_arch_gothic", "glacium_arch_georgian",
                 "glacium_slope_steep_upper", "glacium_slope_vertical_layer", "glacium_coping_georgian", "glacium_coping_georgian_grand", "glacium_column_circular_double", "glacium_ektabron",
                 "glacium_cornice_byzantine", "glacium_cornice_guilloche", "latmion_block",
-                "psamatheon_window_arch", "kelastrion_light_wall")) {
+                "psamatheon_window_arch", "psamatheon_window_gothic", "kelastrion_light_wall")) {
             assertTrue(ErydonBlockCategories.isStandardFinish(path), path);
             assertTrue(ErydonBlockCategories.searchTerms(path).containsAll(List.of("polished", "honed", "ganosis", "mirror")), path);
         }
@@ -30,6 +30,7 @@ class FullBlockSearchTest {
                 "glacium_nerium_weave_bronze_block", "glacium_herringbone_grout_wall",
                 "glacium_trim_bronze_block", "glacium_block_bronzetrim", "glacium_guilloche_silver_block",
                 "glacium_quatrefoil_bronze_stairs", "glacium_rosette_silver_layer_multiface",
+                "psamatheon_aged_window_gothic", "psamatheon_ashlar_window_gothic",
                 "aganite_diaphanes_block", "glazing_clear", "cover_white")) {
             assertFalse(ErydonBlockCategories.isStandardFinish(path), path);
             for (String term : List.of("polished", "honed", "ganosis", "mirror")) {
@@ -56,7 +57,9 @@ class FullBlockSearchTest {
                 "Every Grand material has exactly one standard-finish coping");
         assertEquals(27, expected.stream().filter(path -> path.endsWith("_slope_vertical_layer")).count(),
                 "Every stone has exactly one standard-finish Vertical Slope Layer");
-        assertEquals(1440 + 27 + 27 + 27 + 27 + 27, expected.size());
+        assertEquals(27, expected.stream().filter(path -> path.endsWith("_window_gothic")).count(),
+                "Every stone has exactly one standard-finish Gothic Window");
+        assertEquals(1_575 + 27, expected.size());
         for (String kind : List.of("blocks", "items")) {
             for (String finish : List.of("polished", "honed", "mirror")) {
                 assertEquals(expected, tagMembers(kind, finish), kind + ": " + finish);

@@ -18,12 +18,14 @@ final class WorldAlignedYRotation implements RenderContext.QuadTransform {
     private final int turns;
     private final boolean clearCullFace;
     private final boolean diagonal;
+    private final boolean useBakedFace;
     private SpriteFinder spriteFinder;
 
-    private WorldAlignedYRotation(int turns, boolean clearCullFace, boolean diagonal) {
+    private WorldAlignedYRotation(int turns, boolean clearCullFace, boolean diagonal, boolean useBakedFace) {
         this.turns = turns;
         this.clearCullFace = clearCullFace;
         this.diagonal = diagonal;
+        this.useBakedFace = useBakedFace;
     }
 
     static void emit(RenderContext context, BakedModel model, int degrees) {
@@ -31,6 +33,17 @@ final class WorldAlignedYRotation implements RenderContext.QuadTransform {
     }
 
     static void emit(RenderContext context, BakedModel model, int degrees, boolean clearCullFace) {
+        emit(context, model, degrees, clearCullFace, false);
+    }
+
+    /** Clipping a 45-degree rib can change the longest-axis tie in the geometric
+     * normal. Use its baked UV direction just as the editor does, leaving light alone. */
+    static void emitUsingBakedFace(RenderContext context, BakedModel model, int degrees) {
+        emit(context, model, degrees, false, true);
+    }
+
+    private static void emit(RenderContext context, BakedModel model, int degrees,
+                             boolean clearCullFace, boolean useBakedFace) {
         if (model == null) {
             return;
         }
@@ -44,7 +57,7 @@ final class WorldAlignedYRotation implements RenderContext.QuadTransform {
             return;
         }
 
-        context.pushTransform(new WorldAlignedYRotation(turns, clearCullFace || diagonal, diagonal));
+        context.pushTransform(new WorldAlignedYRotation(turns, clearCullFace || diagonal, diagonal, useBakedFace));
         try {
             SharedGeometryChildModel.emit(context, model);
         } finally {
@@ -54,10 +67,10 @@ final class WorldAlignedYRotation implements RenderContext.QuadTransform {
 
     @Override
     public boolean transform(MutableQuadView quad) {
-        Direction sourceFace = quad.lightFace();
         // cullFace(...) also sets nominalFace in Fabric renderers. Capture it
         // before that setter so CTM and face classification rotate only once.
         Direction sourceNominalFace = quad.nominalFace();
+        Direction sourceFace = useBakedFace && sourceNominalFace != null ? sourceNominalFace : quad.lightFace();
         for (int vertex = 0; vertex < 4; vertex++) {
             float x = quad.x(vertex);
             float y = quad.y(vertex);

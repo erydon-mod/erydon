@@ -465,6 +465,9 @@
     "erydon:portorium_slope_vertical_layer",
     "erydon:portorium_tiled_slope_vertical_layer",
     "erydon:portorium_trim_bronze_slope_vertical_layer",
-    "erydon:portorium_trim_silver_slope_vertical_layer"
+    "erydon:portorium_trim_silver_slope_vertical_layer",
+    "erydon:portorium_aged_window_gothic",
+    "erydon:portorium_ashlar_window_gothic",
+    "erydon:portorium_window_gothic"
   ]
 }

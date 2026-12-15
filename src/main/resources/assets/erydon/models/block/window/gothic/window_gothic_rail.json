@@ -1,0 +1,40 @@
+{
+  "textures": {
+    "particle": "#stone"
+  },
+  "elements": [
+    {
+      "name": "Rail",
+      "from": [
+        0.012,
+        0,
+        0.012
+      ],
+      "to": [
+        15.988,
+        1.5,
+        3.988
+      ],
+      "faces": {
+        "north": {
+          "texture": "#stone"
+        },
+        "south": {
+          "texture": "#stone"
+        },
+        "east": {
+          "texture": "#stone"
+        },
+        "west": {
+          "texture": "#stone"
+        },
+        "up": {
+          "texture": "#stone"
+        },
+        "down": {
+          "texture": "#stone"
+        }
+      }
+    }
+  ]
+}

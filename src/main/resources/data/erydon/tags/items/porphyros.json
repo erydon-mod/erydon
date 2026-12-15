@@ -421,6 +421,9 @@
     "erydon:porphyros_slope_vertical_layer",
     "erydon:porphyros_tiled_slope_vertical_layer",
     "erydon:porphyros_trim_bronze_slope_vertical_layer",
-    "erydon:porphyros_trim_silver_slope_vertical_layer"
+    "erydon:porphyros_trim_silver_slope_vertical_layer",
+    "erydon:porphyros_aged_window_gothic",
+    "erydon:porphyros_ashlar_window_gothic",
+    "erydon:porphyros_window_gothic"
   ]
 }

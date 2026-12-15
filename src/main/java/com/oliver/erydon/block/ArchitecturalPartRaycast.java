@@ -34,6 +34,16 @@ public final class ArchitecturalPartRaycast {
             if (state.get(ArchRomanesqueBlock.ARRANGEMENT).isVoid()) return false;
             if (dx == 0 && dy == 0 && dz == 0) return true;
             shape = state.getCollisionShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN, ShapeContext.absent());
+        } else if (state.getBlock() instanceof WindowGothicBlock) {
+            // This is only a broad phase. The live outline resolves the bottom row.
+            var side = state.get(WindowGothicBlock.SILL_SIDE);
+            if (dy > 0 || side == WindowFrenchGeorgianBlock.SillSide.NONE) return false;
+            if (dx == 0 && dz == 0) return true;
+            if (side == WindowFrenchGeorgianBlock.SillSide.INWARD) return false;
+            Direction face = state.get(WindowGothicBlock.FACING);
+            Direction other = WindowGothicBlock.secondaryFacing(state);
+            return dx == face.getOffsetX() && dz == face.getOffsetZ()
+                    || other != null && dx == other.getOffsetX() && dz == other.getOffsetZ();
         } else if (dy > 0 || Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1) {
             return false;
         } else if (state.getBlock() instanceof WindowArchBlock || state.getBlock() instanceof WindowFrenchGeorgianBlock) {

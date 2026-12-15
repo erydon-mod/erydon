@@ -19,11 +19,13 @@ import com.oliver.erydon.client.model.SynapheiaModelLoadingPlugin;
 import com.oliver.erydon.client.profile.ErydonLoadProfiler;
 import com.oliver.erydon.client.tooltip.ErydonTooltipClient;
 import com.oliver.erydon.block.AlcoveBlock;
+import com.oliver.erydon.block.WindowGothicBlock;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
+import net.minecraft.block.Block;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.registry.Registries;
 
@@ -518,6 +520,14 @@ public final class ErydonClient implements ClientModInitializer {
             if (tintIndex != 0) return -1;
             return 0xFFFFFF;
         }, ModBlocks.AGANITE_WINDOW_ARCH, ModBlocks.AGANITE_WINDOW_ARCH_AGED);
+
+        Block[] gothicWindows = Registries.BLOCK.stream()
+                .filter(block -> block instanceof WindowGothicBlock
+                        && Registries.BLOCK.getId(block).getNamespace().equals(Erydon.MOD_ID))
+                .toArray(Block[]::new);
+        BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getTranslucent(), gothicWindows);
+        ColorProviderRegistry.BLOCK.register((state, world, pos, tint) -> tint == 0 ? 0xFFFFFF : -1, gothicWindows);
+        ColorProviderRegistry.ITEM.register((stack, tint) -> tint == 0 ? 0xFFFFFF : -1, gothicWindows);
 
         // Item tint now matches the fixed in-world window tint.
         ColorProviderRegistry.ITEM.register((stack, tintIndex) -> {

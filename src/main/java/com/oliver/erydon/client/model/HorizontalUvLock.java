@@ -128,6 +128,7 @@ public final class HorizontalUvLock {
                 || path.startsWith("block/column/square/")
                 || path.startsWith("block/stairs/spiral/")
                 || path.startsWith("block/window/arch/")
+                || path.startsWith("block/window/gothic/")
                 || path.startsWith("block/window/french_georgian/")) {
             return true;
         }

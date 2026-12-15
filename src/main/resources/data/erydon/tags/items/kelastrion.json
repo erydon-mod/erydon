@@ -303,6 +303,9 @@
     "erydon:kelastrion_rock_slope_vertical_layer",
     "erydon:kelastrion_rusticated_slope_vertical_layer",
     "erydon:kelastrion_slope_vertical_layer",
-    "erydon:kelastrion_tiled_slope_vertical_layer"
+    "erydon:kelastrion_tiled_slope_vertical_layer",
+    "erydon:kelastrion_aged_window_gothic",
+    "erydon:kelastrion_ashlar_window_gothic",
+    "erydon:kelastrion_window_gothic"
   ]
 }

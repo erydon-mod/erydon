@@ -34,12 +34,18 @@ public final class ErydonFamilyModelLoadingPlugin implements ModelLoadingPlugin 
     public void onInitializeModelLoader(Context pluginContext) {
         DynamicBakedModelCache cache = new DynamicBakedModelCache();
         CorniceFittedCache fittedQuads = new CorniceFittedCache();
+        var gothicWindows = new ConcurrentHashMap<String, WindowGothicBakedModel.Parts>();
         var corniceProfiles = new ConcurrentHashMap<String, List<BakedQuad>>();
         EktabronMeshGeometry ektabronGeometry = new EktabronMeshGeometry();
         pluginContext.addModels(extraModels());
 
         pluginContext.modifyModelAfterBake().register((model, context) -> {
             Identifier id = context.id();
+            if (model != null && !(id instanceof ModelIdentifier) && Erydon.MOD_ID.equals(id.getNamespace())
+                    && id.getPath().startsWith(WindowGothicBakedModel.MODEL_PATH)) {
+                WindowGothicBakedModel.prepare(gothicWindows, id, model);
+                return model;
+            }
             if (model != null && !(id instanceof ModelIdentifier) && Erydon.MOD_ID.equals(id.getNamespace())
                     && (id.getPath().startsWith("block/window/arch/")
                     || id.getPath().startsWith("block/window/french_georgian/"))
@@ -66,6 +72,11 @@ public final class ErydonFamilyModelLoadingPlugin implements ModelLoadingPlugin 
 
             String path = mid.getPath();
             boolean itemModel = "inventory".equals(mid.getVariant());
+            if (ErydonModelFamilyIndex.isWindowGothicBlock(path) && !itemModel) {
+                return wrap(cache, mid, model, wrapped -> new WindowGothicBakedModel(wrapped,
+                        gothicWindows.computeIfAbsent(path, WindowGothicBakedModel.Parts::new),
+                        com.oliver.erydon.client.ErydonHighPolish.twoWayEnabled()), "gothic_windows", false);
+            }
             if (path.endsWith("_ektabron")) {
                 return wrap(cache, mid, model, wrapped -> new EktabronBakedModel(wrapped, ektabronGeometry),
                         "ektabrons", itemModel);
@@ -190,6 +201,11 @@ public final class ErydonFamilyModelLoadingPlugin implements ModelLoadingPlugin 
         for (String blockPath : index.frenchGeorgianWindows()) {
             for (String suffix : WindowFrenchGeorgianBakedModel.MODEL_SUFFIXES) {
                 models.add(WindowFrenchGeorgianBakedModel.modelId(blockPath, suffix));
+            }
+        }
+        for (String blockPath : index.gothicWindows()) {
+            for (String suffix : WindowGothicBakedModel.MODEL_SUFFIXES) {
+                models.add(WindowGothicBakedModel.modelId(blockPath, suffix));
             }
         }
         for (String blockPath : index.romanesqueArches()) {

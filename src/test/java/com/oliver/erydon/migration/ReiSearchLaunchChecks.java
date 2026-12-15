@@ -36,6 +36,7 @@ public final class ReiSearchLaunchChecks {
                 ReiSearchLaunchChecks.class.getResourceAsStream("/assets/erydon/lang/en_us.json"),
                 StandardCharsets.UTF_8)).getAsJsonObject();
         int full=0,copings=0,standard=0,checked=0,georgianArches=0,tiled=0,ektabrons=0,pilasters=0;
+        int gothicWindows=0,standardGothicWindows=0;
         int slopeLayers=0,standardSlopeLayers=0,tiledSlopeLayers=0;
         var copingDesigns=new java.util.EnumMap<CopingDesign,Integer>(CopingDesign.class);
         for(var name:language.entrySet()) {
@@ -73,6 +74,12 @@ public final class ReiSearchLaunchChecks {
             }
             if(standardFinish) standard++;
             if(path.endsWith("_arch_georgian")) georgianArches++;
+            if(path.endsWith("_window_gothic")) {
+                if(!indexed.contains("tracery") || !indexed.contains("lancet") || indexed.contains("full block"))
+                    throw new AssertionError("Wrong Gothic Window search classification: "+path);
+                gothicWindows++;
+                if(standardFinish) standardGothicWindows++;
+            }
             if(path.endsWith("_ektabron")) ektabrons++;
             if(path.endsWith("_slope_vertical_layer")) {
                 String sourceKey=name.getKey().substring(0,name.getKey().length()-"_layer".length());
@@ -103,14 +110,17 @@ public final class ReiSearchLaunchChecks {
         int expectedSlopeLayers = 486;
         int expectedStandardSlopeLayers = 27;
         int expectedTiledSlopeLayers = 54;
-        if(full!=440+54 || copings!=270 || standard!=1440+27+27+27+27+expectedStandardSlopeLayers
-                || checked!=9698+162+135+expectedStockTiled+expectedEktabrons+expectedPilasters+expectedSlopeLayers
+        int expectedGothicWindows = 27 * 3;
+        if(full!=440+54 || copings!=270 || standard!=1440+27+27+27+27+expectedStandardSlopeLayers+27
+                || checked!=9698+162+135+expectedStockTiled+expectedEktabrons+expectedPilasters+expectedSlopeLayers+expectedGothicWindows
+                || gothicWindows!=expectedGothicWindows || standardGothicWindows!=27
                 || georgianArches!=162 || tiled!=expectedStockTiled+expectedTiledSlopeLayers
                 || ektabrons!=expectedEktabrons || pilasters!=expectedPilasters
                 || slopeLayers!=expectedSlopeLayers || standardSlopeLayers!=expectedStandardSlopeLayers
                 || tiledSlopeLayers!=expectedTiledSlopeLayers
                 || java.util.Arrays.stream(CopingDesign.values()).anyMatch(design -> !Integer.valueOf(135).equals(copingDesigns.get(design))))
             throw new AssertionError("Incomplete REI catalogue check: full="+full+" coping="+copings+" standard="+standard
+                    +" gothicWindows="+gothicWindows+" standardGothicWindows="+standardGothicWindows
                     +" catalogue="+checked+" georgianArches="+georgianArches+" tiled="+tiled+" ektabrons="+ektabrons
                     +" pilasters="+pilasters+" slopeLayers="+slopeLayers+" standardSlopeLayers="+standardSlopeLayers
                     +" tiledSlopeLayers="+tiledSlopeLayers+" copingDesigns="+copingDesigns);

@@ -1,0 +1,596 @@
+{
+  "textures": {
+    "particle": "#stone",
+    "pane": "erydon:block/glazing_crystal",
+    "lead": "erydon:block/lead_black"
+  },
+  "elements": [
+    {
+      "name": "Stile",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        1.5,
+        16,
+        4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#stone"
+        },
+        "south": {
+          "texture": "#stone"
+        },
+        "east": {
+          "texture": "#stone"
+        },
+        "west": {
+          "texture": "#stone"
+        },
+        "down": {
+          "texture": "#stone"
+        }
+      }
+    },
+    {
+      "name": "Stile",
+      "from": [
+        14.5,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#stone"
+        },
+        "south": {
+          "texture": "#stone"
+        },
+        "west": {
+          "texture": "#stone"
+        },
+        "east": {
+          "texture": "#stone"
+        },
+        "down": {
+          "texture": "#stone"
+        }
+      }
+    },
+    {
+      "name": "Stile bead",
+      "from": [
+        1.5,
+        0,
+        0.39
+      ],
+      "to": [
+        2.05,
+        16,
+        3.61
+      ],
+      "faces": {
+        "north": {
+          "texture": "#stone"
+        },
+        "south": {
+          "texture": "#stone"
+        },
+        "east": {
+          "texture": "#stone"
+        },
+        "down": {
+          "texture": "#stone"
+        }
+      }
+    },
+    {
+      "name": "Stile bead",
+      "from": [
+        13.95,
+        0,
+        0.39
+      ],
+      "to": [
+        14.5,
+        16,
+        3.61
+      ],
+      "faces": {
+        "north": {
+          "texture": "#stone"
+        },
+        "south": {
+          "texture": "#stone"
+        },
+        "west": {
+          "texture": "#stone"
+        },
+        "down": {
+          "texture": "#stone"
+        }
+      }
+    },
+    {
+      "name": "Mullion",
+      "from": [
+        7.55,
+        0,
+        0.54
+      ],
+      "to": [
+        8.45,
+        16,
+        3.46
+      ],
+      "faces": {
+        "north": {
+          "texture": "#stone"
+        },
+        "south": {
+          "texture": "#stone"
+        },
+        "east": {
+          "texture": "#stone"
+        },
+        "west": {
+          "texture": "#stone"
+        },
+        "down": {
+          "texture": "#stone"
+        }
+      }
+    },
+    {
+      "name": "Crystal",
+      "from": [
+        2.05,
+        0,
+        1.375
+      ],
+      "to": [
+        13.95,
+        16,
+        1.625
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pane",
+          "tintindex": 0
+        },
+        "south": {
+          "texture": "#pane",
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "name": "Diamond lead",
+      "from": [
+        10.048382,
+        1.646667,
+        1.334
+      ],
+      "to": [
+        14.748285,
+        1.816667,
+        1.666
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": 45.0,
+        "origin": [
+          12.398333,
+          1.731667,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Diamond lead",
+      "from": [
+        3.610479,
+        4.313333,
+        1.334
+      ],
+      "to": [
+        15.852854,
+        4.483333,
+        1.666
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": 45.0,
+        "origin": [
+          9.731667,
+          4.398333,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Diamond lead",
+      "from": [
+        -0.570134,
+        7.915,
+        1.334
+      ],
+      "to": [
+        16.570134,
+        8.085,
+        1.666
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": 45.0,
+        "origin": [
+          8.0,
+          8.0,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Diamond lead",
+      "from": [
+        0.118151,
+        11.586667,
+        1.334
+      ],
+      "to": [
+        12.558516,
+        11.756667,
+        1.666
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": 45.0,
+        "origin": [
+          6.338333,
+          11.671667,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Diamond lead",
+      "from": [
+        1.22272,
+        14.253333,
+        1.334
+      ],
+      "to": [
+        6.120613,
+        14.423333,
+        1.666
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": 45.0,
+        "origin": [
+          3.671667,
+          14.338333,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Diamond lead",
+      "from": [
+        1.251715,
+        1.646667,
+        1.31
+      ],
+      "to": [
+        5.951618,
+        1.816667,
+        1.69
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": -45.0,
+        "origin": [
+          3.601667,
+          1.731667,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Diamond lead",
+      "from": [
+        0.147146,
+        4.313333,
+        1.31
+      ],
+      "to": [
+        12.389521,
+        4.483333,
+        1.69
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": -45.0,
+        "origin": [
+          6.268333,
+          4.398333,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Diamond lead",
+      "from": [
+        -0.570134,
+        7.915,
+        1.31
+      ],
+      "to": [
+        16.570134,
+        8.085,
+        1.69
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": -45.0,
+        "origin": [
+          8.0,
+          8.0,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Diamond lead",
+      "from": [
+        3.441484,
+        11.586667,
+        1.31
+      ],
+      "to": [
+        15.881849,
+        11.756667,
+        1.69
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": -45.0,
+        "origin": [
+          9.661667,
+          11.671667,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Diamond lead",
+      "from": [
+        9.879387,
+        14.253333,
+        1.31
+      ],
+      "to": [
+        14.77728,
+        14.423333,
+        1.69
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#lead",
+          "uv": [
+            1,
+            1,
+            15,
+            2
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": -45.0,
+        "origin": [
+          12.328333,
+          14.338333,
+          2
+        ]
+      }
+    }
+  ]
+}

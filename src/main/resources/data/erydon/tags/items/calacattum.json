@@ -553,6 +553,9 @@
     "erydon:chalstrom_calacattum_weave_bronze_slope_vertical_layer",
     "erydon:chalstrom_calacattum_weave_grout_slope_vertical_layer",
     "erydon:laurentium_calacattum_weave_bronze_slope_vertical_layer",
-    "erydon:laurentium_calacattum_weave_grout_slope_vertical_layer"
+    "erydon:laurentium_calacattum_weave_grout_slope_vertical_layer",
+    "erydon:calacattum_aged_window_gothic",
+    "erydon:calacattum_ashlar_window_gothic",
+    "erydon:calacattum_window_gothic"
   ]
 }

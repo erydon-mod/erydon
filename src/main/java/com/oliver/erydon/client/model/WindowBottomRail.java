@@ -37,6 +37,62 @@ public final class WindowBottomRail {
 
     private WindowBottomRail() { }
 
+    /** Cut only the bottom cell where its rail is present. Middle cells stay reusable. */
+    static List<BakedQuad> gothicBase(List<BakedQuad> source, String suffix) {
+        return clipChild(source, suffix.equals("lower")
+                ? new Box(.012F / 16, 0, .012F / 16, 15.988F / 16, 1.5F / 16, 3.988F / 16)
+                : suffix.endsWith("_lh") ? LEFT_SASH : RIGHT_SASH);
+    }
+
+    /** Cut reciprocal halves of a corner at model load, before any world rotation.
+     * For a projecting sill, extend the end back to the same diagonal instead of
+     * leaving a square notch. The inward sill will be reversed after this cut. */
+    static List<BakedQuad> gothicMitre(List<BakedQuad> source, boolean right, boolean sill, boolean inward) {
+        List<BakedQuad> result = new ArrayList<>(source.size());
+        for (BakedQuad quad : source) {
+            List<Vertex> polygon = vertices(quad);
+            if (sill) {
+                int moved = 0;
+                for (Vertex v : polygon) {
+                    if ((v.coordinate(0) > .5F) != right) continue;
+                    float depth = inward ? FRAME_DEPTH - v.coordinate(2) : v.coordinate(2);
+                    v.data[0] = Float.floatToRawIntBits(right ? 1 - depth : depth);
+                    moved++;
+                }
+                if (moved == 0) result.add(quad);
+                else if (moved < 4) addQuads(result, quad, polygon);
+                continue;
+            }
+            int kept = 0;
+            for (Vertex v : polygon) if (distance(v, right) >= 0) kept++;
+            if (kept == 4) {
+                result.add(quad);
+            } else if (kept != 0) {
+                List<Vertex> cut = new ArrayList<>(5);
+                Vertex a = polygon.get(3);
+                double da = distance(a, right);
+                for (Vertex b : polygon) {
+                    double db = distance(b, right);
+                    if (da * db < 0) {
+                        double t = da / (da - db);
+                        float z = (float) (a.coordinate(2) + (b.coordinate(2) - (double) a.coordinate(2)) * t);
+                        cut.add(a.interpolate(b, t, 0, right ? 1 - z : z));
+                    }
+                    if (db >= 0) cut.add(b);
+                    a = b;
+                    da = db;
+                }
+                addQuads(result, quad, cut);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static double distance(Vertex vertex, boolean right) {
+        double x = vertex.coordinate(0);
+        return (right ? 1 - x : x) - vertex.coordinate(2);
+    }
+
     /** The input has already received conditional missing-bottom caps. */
     public static BakedModel wrapChild(BakedModel originalAlreadyCaps, BlockState seed) {
         if (!(seed.getBlock() instanceof WindowFrenchGeorgianBlock)) return originalAlreadyCaps;

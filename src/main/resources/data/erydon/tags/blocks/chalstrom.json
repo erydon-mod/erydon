@@ -465,6 +465,9 @@
     "erydon:chalstrom_slope_vertical_layer",
     "erydon:chalstrom_tiled_slope_vertical_layer",
     "erydon:chalstrom_trim_bronze_slope_vertical_layer",
-    "erydon:chalstrom_trim_silver_slope_vertical_layer"
+    "erydon:chalstrom_trim_silver_slope_vertical_layer",
+    "erydon:chalstrom_aged_window_gothic",
+    "erydon:chalstrom_ashlar_window_gothic",
+    "erydon:chalstrom_window_gothic"
   ]
 }

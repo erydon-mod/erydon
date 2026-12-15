@@ -67,7 +67,7 @@ public final class SynapheiaModelLoadingPlugin
     public void onInitializeModelLoader(SynapheiaManifest.Prepared prepared,
                                         ModelLoadingPlugin.Context pluginContext) {
         SynapheiaService.Snapshot snapshot = SynapheiaService.publish(prepared);
-        DynamicBakedModelCache verticalLayerModels = new DynamicBakedModelCache();
+        DynamicBakedModelCache sharedStateModels = new DynamicBakedModelCache();
         pluginContext.modifyModelAfterBake().addPhaseOrdering(
                 ErydonSlopeModelLoadingPlugin.MINI_CTM_PHASE, CTM_PHASE);
         pluginContext.modifyModelAfterBake().addPhaseOrdering(
@@ -88,9 +88,10 @@ public final class SynapheiaModelLoadingPlugin
                 SynapheiaManifest.Rule groutRule = plan.previewGroutRule();
                 return groutRule == null ? model : new SynapheiaGroutPreviewModel(model, groutRule);
             }
-            if (ErydonSlopeModelClassifier.isVerticalLayerPath(blockId.getPath())) {
-                // The layered model reads its geometry, waterlogging and connectivity from the render state.
-                return verticalLayerModels.wrap(modelId, model,
+            if (ErydonSlopeModelClassifier.isVerticalLayerPath(blockId.getPath())
+                    || model instanceof WindowGothicBakedModel) {
+                // These families select their parts from the live render state and neighbours.
+                return sharedStateModels.wrap(modelId, model,
                         wrapped -> new SynapheiaRepeatBakedModel(wrapped, modelId, plan, snapshot));
             }
             return new SynapheiaRepeatBakedModel(model, modelId, plan, snapshot);

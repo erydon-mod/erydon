@@ -509,6 +509,9 @@
     "erydon:nerium_trim_bronze_slope_vertical_layer",
     "erydon:nerium_trim_silver_slope_vertical_layer",
     "erydon:striatus_nerium_weave_bronze_slope_vertical_layer",
-    "erydon:striatus_nerium_weave_grout_slope_vertical_layer"
+    "erydon:striatus_nerium_weave_grout_slope_vertical_layer",
+    "erydon:nerium_aged_window_gothic",
+    "erydon:nerium_ashlar_window_gothic",
+    "erydon:nerium_window_gothic"
   ]
 }

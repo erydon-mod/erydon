@@ -23,6 +23,7 @@ FORMS = {
     "Georgian Grand Coping": ("Grande couvertine géorgienne", "ジョージアン様式の大型笠石", "f"),
     "Georgian Coping": ("Couvertine géorgienne", "ジョージアン様式の笠石", "f"),
     "French Georgian Window": ("Fenêtre géorgienne à la française", "ジョージアン様式の両開き窓", "f"),
+    "Gothic Window": ("Fenêtre gothique", "ゴシック様式の窓", "f"),
     "Gothic Ornate Surround": ("Encadrement gothique orné", "装飾ゴシック様式の囲み枠", "m"),
     "Large Circular Column": ("Grande colonne circulaire", "大型の円柱", "f"),
     "Large Spiral Stairs": ("Grand escalier en colimaçon", "大型のらせん階段", "m"),

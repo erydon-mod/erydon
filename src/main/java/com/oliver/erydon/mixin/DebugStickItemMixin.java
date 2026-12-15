@@ -16,6 +16,7 @@ import com.oliver.erydon.block.StairsSpiralLargeBlock;
 import com.oliver.erydon.block.SurroundBlock;
 import com.oliver.erydon.block.WindowArchBlock;
 import com.oliver.erydon.block.WindowFrenchGeorgianBlock;
+import com.oliver.erydon.block.WindowGothicBlock;
 import com.oliver.erydon.compat.daedalon.CapitalDebugControls;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -71,9 +72,10 @@ public abstract class DebugStickItemMixin {
         List<Property<?>> visible = manager.getProperties().stream()
                 .filter(property -> !erydon$isHidden(block, property))
                 .sorted(Comparator.comparingInt(property ->
-                        (block instanceof WindowArchBlock || block instanceof WindowFrenchGeorgianBlock)
+                        (block instanceof WindowArchBlock || block instanceof WindowFrenchGeorgianBlock
+                                || block instanceof WindowGothicBlock)
                                 && property == WindowArchBlock.GLASS ? 0
-                                : (block instanceof WindowFrenchGeorgianBlock
+                                : ((block instanceof WindowFrenchGeorgianBlock || block instanceof WindowGothicBlock)
                                 && property == WindowFrenchGeorgianBlock.SILL_SIDE
                                 || block instanceof WindowArchBlock && property == WindowArchBlock.SILL_ENABLED) ? 1 : 2))
                 .toList();
@@ -114,6 +116,7 @@ public abstract class DebugStickItemMixin {
         if (block instanceof WindowArchBlock) {
             return property == WindowArchBlock.PIECE || property == WindowArchBlock.SILL;
         }
+        if (block instanceof WindowGothicBlock) return property == WindowGothicBlock.JOIN;
         if (block instanceof WindowFrenchGeorgianBlock) {
             return property == WindowFrenchGeorgianBlock.PIECE
                     || property == WindowFrenchGeorgianBlock.SILL

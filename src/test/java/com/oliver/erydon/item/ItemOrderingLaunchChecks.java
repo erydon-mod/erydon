@@ -25,6 +25,7 @@ public final class ItemOrderingLaunchChecks implements PreLaunchEntrypoint {
             Bootstrap.initialize();
             com.oliver.erydon.ModBlocks.registerModBlocks();
             checkCircularPilasters();
+            checkGothicWindows();
             com.oliver.erydon.client.StoneFinishLabelsLaunchChecks.run();
             run();
             com.oliver.erydon.compat.rei.ReiRegistrationLaunchChecks.run();
@@ -34,6 +35,36 @@ public final class ItemOrderingLaunchChecks implements PreLaunchEntrypoint {
             failure.printStackTrace();
             System.exit(1);
         }
+    }
+
+    private static void checkGothicWindows() {
+        var expected = new java.util.TreeSet<String>();
+        for (var id : Registries.BLOCK.getIds()) {
+            if (id.getNamespace().equals("erydon") && id.getPath().endsWith("_window_french_georgian")) {
+                expected.add(id.getPath().replace("_window_french_georgian", "_window_gothic"));
+            }
+        }
+        require(expected.size() == 81, "Unexpected French Georgian material list");
+        for (var ids : List.of(Registries.BLOCK.getIds(), Registries.ITEM.getIds())) {
+            var found = new java.util.TreeSet<String>();
+            for (var id : ids) {
+                if (id.getNamespace().equals("erydon") && id.getPath().endsWith("_window_gothic"))
+                    found.add(id.getPath());
+            }
+            require(found.equals(expected), "Gothic window registry mismatch: " + found);
+        }
+        for (String path : expected) {
+            var id = new net.minecraft.util.Identifier("erydon", path);
+            Block block = Registries.BLOCK.get(id);
+            Item item = Registries.ITEM.get(id);
+            require(block instanceof com.oliver.erydon.block.WindowGothicBlock
+                    && block.getStateManager().getStates().size() == 192, "Wrong Gothic window: " + id);
+            require(item instanceof net.minecraft.item.BlockItem bi && bi.getBlock() == block
+                    && block.asItem() == item, "Wrong window item: " + id);
+            require(ErydonBlockCategories.isWindow(path)
+                    && ErydonBlockCategories.searchTerms(path).contains("tracery"), "Window search: " + id);
+        }
+        System.out.println("ERYDON_GOTHIC_CATALOGUE_OK finishes=" + expected.size() + " states=192");
     }
 
     private static void checkCircularPilasters() throws java.io.IOException {

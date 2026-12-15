@@ -153,6 +153,7 @@ tasks.register('auditErydonDynamicModels') {
         (sourceText('ErydonRawModelLoadingPlugin.java') =~ /Map\.entry\("arch_georgian\/([^"]+)"/).each { match ->
             georgianArchSuffixes << match[1]
         }
+        def windowGothicSuffixes = stringArray(sourceText('WindowGothicBakedModel.java'), 'MODEL_SUFFIXES')
         def windowFrenchSuffixes = stringArray(sourceText('WindowFrenchGeorgianBakedModel.java'), 'MODEL_SUFFIXES')
         def windowArchSuffixes = stringArray(sourceText('WindowArchBakedModel.java'), 'MODEL_SUFFIXES')
         def columnSuffixes = stringArray(sourceText('ColumnBakedModel.java'), 'MODEL_SUFFIXES')
@@ -367,6 +368,19 @@ tasks.register('auditErydonDynamicModels') {
                             georgianArchSuffixes.collect { suffix -> 'block/arch/georgian/' + blockId + '_' + suffix }
                         },
                         note: 'Fixed authored component profiles are prederived for widths 1-6; unpublished child resources use canonical block IDs directly.'
+                ],
+                [
+                        key: 'window_gothic',
+                        label: 'Gothic windows',
+                        plugin: 'ErydonFamilyModelLoadingPlugin',
+                        bakedSources: ['WindowGothicBakedModel.java'],
+                        matches: { String blockId -> blockId.endsWith('_window_gothic') },
+                        folderMatches: { String path -> path.startsWith('block/window/gothic/') },
+                        familyParent: { String parent -> parent != null && parent.startsWith('erydon:block/window/gothic/') },
+                        expectedModels: { String blockId ->
+                            windowGothicSuffixes.collect { suffix -> 'block/window/gothic/' + blockId + '_' + suffix }
+                        },
+                        note: 'One anchor per finish. The head, panels and rails are selected from neighbouring cells.'
                 ],
                 [
                         key: 'window_french_georgian',
@@ -700,7 +714,7 @@ tasks.register('auditErydonDynamicModels') {
         }
         lines << ''
         lines << 'Spot checks'
-        ['aganite_slope', 'aganite_arch_romanesque', 'aganite_arch_modern', 'aganite_arch_gothic', 'aganite_arch_georgian', 'aganite_window_french_georgian', 'aganite_column_square', 'aganite_cornice_georgian'].each { blockId ->
+        ['aganite_slope', 'aganite_arch_romanesque', 'aganite_arch_modern', 'aganite_arch_gothic', 'aganite_arch_georgian', 'aganite_window_french_georgian', 'aganite_window_gothic', 'aganite_column_square', 'aganite_cornice_georgian'].each { blockId ->
             def family = familyRows.find { row -> row.blocks.contains(blockId) }
             if (family == null) {
                 lines << "${blockId}: not found"

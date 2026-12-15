@@ -1,0 +1,6 @@
+{
+  "parent": "erydon:block/window/gothic/window_gothic_sill_rh",
+  "textures": {
+    "stone": "erydon:block/latmion_block"
+  }
+}

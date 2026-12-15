@@ -46,6 +46,7 @@ public final class ErydonTooltipRegistry {
             family("slope_shallow_lower", "_slope_shallow_lower"),
             family("slope_shallow_upper", "_slope_shallow_upper"),
             family("window_french_georgian", "_window_french_georgian"),
+            family("window_gothic", "_window_gothic"),
             family("window_arch", "_window_arch"),
             family("arch_romanesque", "_arch_romanesque"),
             family("arch_modern", "_arch_modern"),

@@ -132,6 +132,7 @@ tasks.register('auditErydonModelPerformance') {
             if (base.contains('_surround_')) {
                 return 'surrounds'
             }
+            if (base.endsWith('_window_gothic')) return 'gothic_windows'
             if (base.contains('_window_french_georgian')) {
                 return 'french_georgian_windows'
             }
@@ -167,6 +168,7 @@ tasks.register('auditErydonModelPerformance') {
                 'surrounds',
                 'arch_windows',
                 'french_georgian_windows',
+                'gothic_windows',
                 'romanesque_arches',
                 'modern_arches',
                 'gothic_arches',
@@ -215,6 +217,7 @@ tasks.register('auditErydonModelPerformance') {
                 surrounds: 'ErydonFamilyModelLoadingPlugin',
                 arch_windows: 'ErydonFamilyModelLoadingPlugin',
                 french_georgian_windows: 'ErydonFamilyModelLoadingPlugin',
+                gothic_windows: 'ErydonFamilyModelLoadingPlugin',
                 romanesque_arches: 'ErydonFamilyModelLoadingPlugin',
                 modern_arches: 'ErydonFamilyModelLoadingPlugin',
                 gothic_arches: 'ErydonFamilyModelLoadingPlugin',

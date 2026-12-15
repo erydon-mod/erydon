@@ -1,6 +1,7 @@
 package com.oliver.erydon;
 
 import com.oliver.erydon.block.*;
+import com.oliver.erydon.item.ErydonMaterialSources;
 import com.oliver.erydon.migration.ErydonIdMigration;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
@@ -26428,6 +26429,19 @@ public final class ModBlocks {
                         : AlcoveBlock.GeometryProfile.MODERN));
     }
 
+    private static void registerGothicWindows() {
+        for (String material : ErydonMaterialSources.materialPrefixes()) {
+            Block stone = sourceBlock(material + "_block");
+            registerGothicWindow(material + "_window_gothic", stone);
+            registerGothicWindow(material + "_aged_window_gothic", stone);
+            registerGothicWindow(material + "_ashlar_window_gothic", sourceBlock(material + "_ashlar_block"));
+        }
+    }
+
+    private static void registerGothicWindow(String name, Block stone) {
+        registerBlock(name, new WindowGothicBlock(AbstractBlock.Settings.copy(stone).nonOpaque().dynamicBounds()));
+    }
+
     private static void registerGothicCornices() {
         for (String material : CORNICE_GOTHIC_MATERIALS) {
             registerGothicCornice(material + "_cornice_gothic", material + "_cornice_georgian");
@@ -26617,6 +26631,7 @@ public final class ModBlocks {
         registerAlcoves("modern");
         registerGothicCornices();
         registerGothicColumns();
+        registerGothicWindows();
         registerGeorgianWalls();
         registerDoubleCircularColumns();
         registerEktabrons();

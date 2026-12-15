@@ -18,6 +18,7 @@ final class ErydonModelFamilyIndex {
     private final List<String> surrounds;
     private final List<String> archWindows;
     private final List<String> frenchGeorgianWindows;
+    private final List<String> gothicWindows;
     private final List<String> romanesqueArches;
     private final List<String> modernArches;
     private final List<String> gothicArches;
@@ -31,6 +32,7 @@ final class ErydonModelFamilyIndex {
                                    List<String> surrounds,
                                    List<String> archWindows,
                                    List<String> frenchGeorgianWindows,
+                                   List<String> gothicWindows,
                                    List<String> romanesqueArches,
                                    List<String> modernArches,
                                    List<String> gothicArches,
@@ -43,6 +45,7 @@ final class ErydonModelFamilyIndex {
         this.surrounds = List.copyOf(surrounds);
         this.archWindows = List.copyOf(archWindows);
         this.frenchGeorgianWindows = List.copyOf(frenchGeorgianWindows);
+        this.gothicWindows = List.copyOf(gothicWindows);
         this.romanesqueArches = List.copyOf(romanesqueArches);
         this.modernArches = List.copyOf(modernArches);
         this.gothicArches = List.copyOf(gothicArches);
@@ -90,6 +93,10 @@ final class ErydonModelFamilyIndex {
 
     List<String> frenchGeorgianWindows() {
         return frenchGeorgianWindows;
+    }
+
+    List<String> gothicWindows() {
+        return gothicWindows;
     }
 
     List<String> romanesqueArches() {
@@ -155,6 +162,10 @@ final class ErydonModelFamilyIndex {
         return ErydonIdMigration.legacyResourcePath(path).contains("_window_french_georgian");
     }
 
+    static boolean isWindowGothicBlock(String path) {
+        return path.endsWith("_window_gothic");
+    }
+
     static boolean isArchRomanesqueBlock(String path) {
         return ErydonIdMigration.legacyResourcePath(path).contains("_arch_romanesque");
     }
@@ -195,6 +206,7 @@ final class ErydonModelFamilyIndex {
         List<String> surrounds = new ArrayList<>();
         List<String> archWindows = new ArrayList<>();
         List<String> frenchGeorgianWindows = new ArrayList<>();
+        List<String> gothicWindows = new ArrayList<>();
         List<String> romanesqueArches = new ArrayList<>();
         List<String> modernArches = new ArrayList<>();
         List<String> gothicArches = new ArrayList<>();
@@ -228,6 +240,9 @@ final class ErydonModelFamilyIndex {
             if (isWindowFrenchGeorgianBlock(path)) {
                 frenchGeorgianWindows.add(path);
             }
+            if (isWindowGothicBlock(path)) {
+                gothicWindows.add(path);
+            }
             if (isArchRomanesqueBlock(path)) {
                 romanesqueArches.add(path);
             }
@@ -253,6 +268,7 @@ final class ErydonModelFamilyIndex {
                 surrounds,
                 archWindows,
                 frenchGeorgianWindows,
+                gothicWindows,
                 romanesqueArches,
                 modernArches,
                 gothicArches,

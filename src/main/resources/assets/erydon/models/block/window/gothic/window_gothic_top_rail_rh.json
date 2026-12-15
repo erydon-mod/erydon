@@ -1,0 +1,37 @@
+{
+  "textures": {
+    "particle": "#stone"
+  },
+  "elements": [
+    {
+      "name": "Hinged top rail",
+      "from": [
+        0,
+        0,
+        4
+      ],
+      "to": [
+        3,
+        1.52,
+        16
+      ],
+      "faces": {
+        "south": {
+          "texture": "#stone"
+        },
+        "west": {
+          "texture": "#stone"
+        },
+        "east": {
+          "texture": "#stone"
+        },
+        "up": {
+          "texture": "#stone"
+        },
+        "down": {
+          "texture": "#stone"
+        }
+      }
+    }
+  ]
+}

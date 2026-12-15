@@ -465,6 +465,9 @@
     "erydon:chrysonyx_slope_vertical_layer",
     "erydon:chrysonyx_tiled_slope_vertical_layer",
     "erydon:chrysonyx_trim_bronze_slope_vertical_layer",
-    "erydon:chrysonyx_trim_silver_slope_vertical_layer"
+    "erydon:chrysonyx_trim_silver_slope_vertical_layer",
+    "erydon:chrysonyx_aged_window_gothic",
+    "erydon:chrysonyx_ashlar_window_gothic",
+    "erydon:chrysonyx_window_gothic"
   ]
 }

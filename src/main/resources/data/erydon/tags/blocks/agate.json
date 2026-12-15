@@ -421,6 +421,9 @@
     "erydon:aganite_slope_vertical_layer",
     "erydon:aganite_tiled_slope_vertical_layer",
     "erydon:aganite_trim_bronze_slope_vertical_layer",
-    "erydon:aganite_trim_silver_slope_vertical_layer"
+    "erydon:aganite_trim_silver_slope_vertical_layer",
+    "erydon:aganite_aged_window_gothic",
+    "erydon:aganite_ashlar_window_gothic",
+    "erydon:aganite_window_gothic"
   ]
 }

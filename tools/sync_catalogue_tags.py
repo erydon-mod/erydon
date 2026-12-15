@@ -123,8 +123,9 @@ def synchronise(check=False):
                  "slope_vertical", "slope_vertical_shallow_broad", "slope_vertical_shallow_narrow", "vertical_diagonal",
                  "stairs_shallow_bottom", "stairs_shallow_top", "stairs_spiral_large", "column_square", "column_gothic", "column_circular_pilaster",
                  "arch_modern", "arch_gothic", "arch_romanesque", "arch_georgian", "alcove_georgian", "alcove_gothic", "alcove_modern",
-                 "chimney_circular", "window_arch", "window_french_georgian", "post", "ektabron"):
+                 "chimney_circular", "window_arch", "window_french_georgian", "window_gothic", "post", "ektabron"):
         extend(blocks, form, {path for path in ids if path.endswith("_" + form)})
+    blocks.setdefault("gothic_window", {"replace": False, "values": ["#erydon:window_gothic"]})
     # Ektabron is a circular architectural base, not a full cube or a column.
     for name in ("plinth", "pedestal", "round", "expandable", "reeded", "fluted"):
         tag = blocks.setdefault(name, {"replace": False, "values": []})

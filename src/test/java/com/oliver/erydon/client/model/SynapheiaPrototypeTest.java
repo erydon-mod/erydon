@@ -634,6 +634,7 @@ final class SynapheiaPrototypeTest {
         int verticalLayerCutoutOverlays = 0;
         int verticalLayerCutoutMippedOverlays = 0;
         Set<Identifier> georgianArches = new java.util.HashSet<>();
+        Set<Identifier> gothicWindows = new java.util.HashSet<>();
         Set<Identifier> grandCopings = new java.util.HashSet<>();
         try (var paths = Files.walk(namespaceRoot.resolve("optifine/ctm"))) {
             for (Path path : paths.filter(file -> file.toString().endsWith(".properties")).toList()) {
@@ -682,6 +683,16 @@ final class SynapheiaPrototypeTest {
                     assertEquals("6", properties.getProperty("width"), relative);
                     assertEquals("6", properties.getProperty("height"), relative);
                 }
+                if (relative.endsWith("_window_gothic.properties")) {
+                    assertEquals(SynapheiaManifest.Method.REPEAT, rule.method(), relative);
+                    assertEquals(1, blocks.size(), relative);
+                    Identifier block = blocks.iterator().next();
+                    assertTrue(block.getPath().endsWith("_window_gothic"), relative);
+                    assertTrue(gothicWindows.add(block), "Duplicate Gothic window rule: " + block);
+                    assertEquals("6", properties.getProperty("width"), relative);
+                    assertEquals("6", properties.getProperty("height"), relative);
+                    assertEquals(36, rule.tiles().size(), relative);
+                }
                 if (relative.endsWith("/coping_georgian_grand.properties")) {
                     assertEquals(SynapheiaManifest.Method.REPEAT, rule.method(), relative);
                     assertEquals(1, blocks.size(), relative);
@@ -718,7 +729,8 @@ final class SynapheiaPrototypeTest {
         }
         assertEquals(27 * 6, georgianArches.size(), "Every Georgian material and finish needs its own native rule");
         assertEquals(27 * 5, grandCopings.size(), "Every Grand Coping material and finish needs its own native rule");
-        assertEquals(1322 + 27 * 6 + 27 * 5 + 268 + 54 + 27 * 2, repeatRules); // Includes isolated Ektabron rules and one rule per fresh or aged circular pilaster.
+        assertEquals(27 * 3, gothicWindows.size(), "Every Gothic window finish needs its own native rule");
+        assertEquals(1322 + 27 * 6 + 27 * 5 + 268 + 54 + 27 * 2 + gothicWindows.size(), repeatRules); // Includes isolated Ektabron rules and one rule per fresh or aged circular pilaster.
         assertEquals(27 * 2 * 2, staggeredRepeatRules); // Tiled materials and their dedicated layer/slice/post contracts.
         assertEquals(192, overlayRules);
         assertEquals(192, sourceOverlayRules);

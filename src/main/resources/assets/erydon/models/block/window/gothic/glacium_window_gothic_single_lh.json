@@ -1,0 +1,6 @@
+{
+  "parent": "erydon:block/window/gothic/window_gothic_single_lh",
+  "textures": {
+    "stone": "erydon:block/glacium_block"
+  }
+}

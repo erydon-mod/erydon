@@ -970,6 +970,12 @@
     "erydon:borealis_slope_vertical_layer",
     "erydon:borealis_tiled_slope_vertical_layer",
     "erydon:borealis_trim_bronze_slope_vertical_layer",
-    "erydon:borealis_trim_silver_slope_vertical_layer"
+    "erydon:borealis_trim_silver_slope_vertical_layer",
+    "erydon:aganite_aged_window_gothic",
+    "erydon:aganite_ashlar_window_gothic",
+    "erydon:aganite_window_gothic",
+    "erydon:borealis_aged_window_gothic",
+    "erydon:borealis_ashlar_window_gothic",
+    "erydon:borealis_window_gothic"
   ]
 }

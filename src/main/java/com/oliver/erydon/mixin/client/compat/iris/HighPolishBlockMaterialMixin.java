@@ -9,6 +9,7 @@ import com.oliver.erydon.util.ErydonLightUpdateQueue;
 import com.oliver.erydon.block.CoverBlock;
 import com.oliver.erydon.block.WindowArchBlock;
 import com.oliver.erydon.block.WindowFrenchGeorgianBlock;
+import com.oliver.erydon.block.WindowGothicBlock;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.block.BlockState;
 import net.minecraft.registry.Registries;
@@ -71,7 +72,8 @@ abstract class HighPolishBlockMaterialMixin {
             }
             boolean stone = PolishedStoneMaterials.includes(id.getNamespace(), id.getPath());
             var level = stone ? PolishedStoneMaterials.level(ErydonHighPolish.activeSettings(), id.getPath()) : null;
-            boolean window = erydon && (block instanceof WindowArchBlock || block instanceof WindowFrenchGeorgianBlock);
+            boolean window = erydon && (block instanceof WindowArchBlock || block instanceof WindowFrenchGeorgianBlock
+                    || block instanceof WindowGothicBlock);
             boolean mirror = HighPolishShaderAdapter.profile() == HighPolishShaderAdapter.Profile.COMPLEMENTARY
                     && ErydonHighPolish.twoWayEnabled() && window;
             boolean glazing = ErydonHighPolish.activeSettings().glazingEnabled()

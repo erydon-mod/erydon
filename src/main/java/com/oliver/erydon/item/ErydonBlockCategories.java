@@ -217,6 +217,10 @@ public final class ErydonBlockCategories {
         }
         if (isWindow(path)) {
             addAll(terms, "window", "frame");
+            if (path.endsWith("_window_gothic")) {
+                addAll(terms, "gothic window", "pointed arch", "lancet", "tracery", "leaded glass", "diamond panes");
+                terms.add(Text.translatable("search.erydon.window_gothic").getString());
+            }
         }
         if (isLight(path)) {
             addAll(terms, "lamp", "glow");

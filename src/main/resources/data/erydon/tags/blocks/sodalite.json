@@ -465,6 +465,9 @@
     "erydon:hesperion_slope_vertical_layer",
     "erydon:hesperion_tiled_slope_vertical_layer",
     "erydon:hesperion_trim_bronze_slope_vertical_layer",
-    "erydon:hesperion_trim_silver_slope_vertical_layer"
+    "erydon:hesperion_trim_silver_slope_vertical_layer",
+    "erydon:hesperion_aged_window_gothic",
+    "erydon:hesperion_ashlar_window_gothic",
+    "erydon:hesperion_window_gothic"
   ]
 }

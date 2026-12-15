@@ -465,6 +465,9 @@
     "erydon:laurentium_slope_vertical_layer",
     "erydon:laurentium_tiled_slope_vertical_layer",
     "erydon:laurentium_trim_bronze_slope_vertical_layer",
-    "erydon:laurentium_trim_silver_slope_vertical_layer"
+    "erydon:laurentium_trim_silver_slope_vertical_layer",
+    "erydon:laurentium_aged_window_gothic",
+    "erydon:laurentium_ashlar_window_gothic",
+    "erydon:laurentium_window_gothic"
   ]
 }

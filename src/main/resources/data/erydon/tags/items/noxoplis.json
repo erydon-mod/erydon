@@ -421,6 +421,9 @@
     "erydon:noxoplis_slope_vertical_layer",
     "erydon:noxoplis_tiled_slope_vertical_layer",
     "erydon:noxoplis_trim_bronze_slope_vertical_layer",
-    "erydon:noxoplis_trim_silver_slope_vertical_layer"
+    "erydon:noxoplis_trim_silver_slope_vertical_layer",
+    "erydon:noxoplis_aged_window_gothic",
+    "erydon:noxoplis_ashlar_window_gothic",
+    "erydon:noxoplis_window_gothic"
   ]
 }

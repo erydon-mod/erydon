@@ -303,6 +303,9 @@
     "erydon:psamatheon_rock_slope_vertical_layer",
     "erydon:psamatheon_rusticated_slope_vertical_layer",
     "erydon:psamatheon_slope_vertical_layer",
-    "erydon:psamatheon_tiled_slope_vertical_layer"
+    "erydon:psamatheon_tiled_slope_vertical_layer",
+    "erydon:psamatheon_aged_window_gothic",
+    "erydon:psamatheon_ashlar_window_gothic",
+    "erydon:psamatheon_window_gothic"
   ]
 }
