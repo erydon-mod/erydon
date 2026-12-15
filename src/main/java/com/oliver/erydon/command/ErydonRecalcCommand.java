@@ -10,9 +10,13 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.command.argument.BlockPosArgumentType;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.ClickEvent;
+import net.minecraft.text.HoverEvent;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 
@@ -36,7 +40,7 @@ public final class ErydonRecalcCommand {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             // Keep the literal registered so changing the setting at runtime is
             // safe; the live predicate controls whether the alias is visible.
-            dispatcher.register(createRecalcCommand("recalc", true));
+            dispatcher.register(createRecalcCommand(true));
             register(dispatcher);
         });
     }
@@ -47,38 +51,74 @@ public final class ErydonRecalcCommand {
                         .requires(source -> source.hasPermissionLevel(2))
                         .then(ErydonSwapCommand.createCommand())
                         .then(ErydonShowcaseCommand.createCommand())
-                        .then(createRecalcCommand("recalc", false))
+                        .then(createRecalcCommand(false))
         );
     }
 
-    private static LiteralArgumentBuilder<ServerCommandSource> createRecalcCommand(String name, boolean shortAlias) {
-        return literal(name)
+    static LiteralArgumentBuilder<ServerCommandSource> createRecalcCommand(boolean shortAlias) {
+        var root = addAreas(literal("recalc"), RecalcType.ALL)
                 .requires(source -> source.hasPermissionLevel(2)
                         && (!shortAlias || ErydonConfig.recalcShortCommandEnabled()))
-                .executes(ctx -> executeHere(ctx.getSource()))
+                .then(literal("list").executes(ctx -> listTypes(ctx.getSource(), shortAlias)))
+                .then(literal("cancel").executes(ctx -> cancelScans(ctx.getSource())));
+        for (RecalcType type : RecalcType.values()) {
+            if (type != RecalcType.ALL) {
+                root.then(addAreas(literal(type.key), type));
+            }
+        }
+        return root;
+    }
+
+    private static LiteralArgumentBuilder<ServerCommandSource> addAreas(
+            LiteralArgumentBuilder<ServerCommandSource> root, RecalcType type) {
+        return root.executes(ctx -> executeRadius(ctx.getSource(), type, ErydonConfig.recalcDefaultRadius()))
                 .then(literal("here")
-                        .executes(ctx -> executeHere(ctx.getSource())))
-                .then(literal("chunk")
-                        .executes(ctx -> executeChunk(ctx.getSource())))
-                .then(literal("cancel")
-                        .executes(ctx -> cancelScans(ctx.getSource())))
+                        .executes(ctx -> executeRadius(ctx.getSource(), type, ErydonConfig.recalcDefaultRadius())))
+                .then(literal("chunk").executes(ctx -> executeChunk(ctx.getSource(), type)))
                 .then(literal("radius")
                         .then(argument("radius", IntegerArgumentType.integer(
-                                ErydonConfig.MIN_RECALC_RADIUS,
-                                ErydonConfig.MAX_RECALC_RADIUS))
-                                .executes(ctx -> executeRadius(
-                                        ctx.getSource(),
-                                        IntegerArgumentType.getInteger(ctx, "radius")))));
+                                ErydonConfig.MIN_RECALC_RADIUS, ErydonConfig.MAX_RECALC_RADIUS))
+                                .executes(ctx -> executeRadius(ctx.getSource(), type,
+                                        IntegerArgumentType.getInteger(ctx, "radius")))))
+                .then(literal("box")
+                        .then(argument("from", BlockPosArgumentType.blockPos())
+                                .then(argument("to", BlockPosArgumentType.blockPos())
+                                        .executes(ctx -> executeBox(ctx.getSource(), type,
+                                                BlockPosArgumentType.getValidBlockPos(ctx, "from"),
+                                                BlockPosArgumentType.getValidBlockPos(ctx, "to"))))));
     }
 
-    private static int executeHere(ServerCommandSource source) {
-        return executeRadius(source, ErydonConfig.recalcDefaultRadius());
+    private static int listTypes(ServerCommandSource source, boolean shortAlias) {
+        String prefix = shortAlias ? "/recalc " : "/erydon recalc ";
+        var message = Text.translatable("command.erydon.recalc.list").append("\n");
+        for (RecalcType type : RecalcType.values()) {
+            if (type == RecalcType.ALL) continue;
+            String command = prefix + type.key + " ";
+            message.append(type.label().formatted(Formatting.AQUA, Formatting.UNDERLINE)
+                    .styled(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command))
+                            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal(command)))))
+                    .append("  ");
+        }
+        source.sendFeedback(() -> message, false);
+        return 1;
     }
 
-    private static int executeChunk(ServerCommandSource source) {
+    private static int executeBox(ServerCommandSource source, RecalcType type, BlockPos first, BlockPos second) {
+        var box = ClusterRecalcSupport.Box.fromCorners(first, second);
+        // Bound even very thin boxes before allocating the queue of intersecting chunks.
+        int maxSide = 2 * ErydonConfig.recalcMaxRadius() + 1;
+        if (!box.fitsWithin(maxSide)) {
+            source.sendError(Text.translatable("command.erydon.recalc.box_too_large", maxSide));
+            return 0;
+        }
+        Text scope = Text.translatable("command.erydon.recalc.scope.box", first.toShortString(), second.toShortString());
+        return queueScan(source, type, scope, box);
+    }
+
+    private static int executeChunk(ServerCommandSource source, RecalcType type) {
         ChunkPos chunkPos = new ChunkPos(BlockPos.ofFloored(source.getPosition()));
         return queueScan(
-                source,
+                source, type,
                 Text.translatable("command.erydon.recalc.scope.chunk", chunkPos.x, chunkPos.z),
                 new ClusterRecalcSupport.Box(
                         chunkPos.getStartX(),
@@ -91,7 +131,7 @@ public final class ErydonRecalcCommand {
         );
     }
 
-    private static int executeRadius(ServerCommandSource source, int radius) {
+    private static int executeRadius(ServerCommandSource source, RecalcType type, int radius) {
         int currentMax = ErydonConfig.recalcMaxRadius();
         if (radius < ErydonConfig.MIN_RECALC_RADIUS || radius > currentMax) {
             source.sendError(Text.translatable("command.erydon.recalc.radius_too_large", radius, currentMax));
@@ -106,7 +146,7 @@ public final class ErydonRecalcCommand {
                 origin.getZ()
         );
         return queueScan(
-                source,
+                source, type,
                 scope,
                 new ClusterRecalcSupport.Box(
                         origin.getX() - radius,
@@ -119,7 +159,7 @@ public final class ErydonRecalcCommand {
         );
     }
 
-    private static int queueScan(ServerCommandSource source, Text scope, ClusterRecalcSupport.Box box) {
+    private static int queueScan(ServerCommandSource source, RecalcType type, Text area, ClusterRecalcSupport.Box box) {
         String ownerKey = ownerKey(source);
         if (QUEUED_SCANS.stream().anyMatch(queued -> queued.ownerKey().equals(ownerKey))) {
             source.sendError(Text.translatable("command.erydon.recalc.already_queued"));
@@ -129,11 +169,13 @@ public final class ErydonRecalcCommand {
             source.sendError(Text.translatable("command.erydon.recalc.queue_full"));
             return 0;
         }
+        Text scope = type == RecalcType.ALL ? area
+                : Text.translatable("command.erydon.recalc.scope.filtered", area, type.label());
         QUEUED_SCANS.addLast(new QueuedScan(
                 source,
                 ownerKey,
                 scope,
-                ClusterRecalcSupport.stagedBox(source.getWorld(), box)
+                ClusterRecalcSupport.stagedBox(source.getWorld(), box, type.filter)
         ));
         source.sendFeedback(() -> Text.translatable("command.erydon.recalc.queued", scope), false);
         return 1;
@@ -176,7 +218,7 @@ public final class ErydonRecalcCommand {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> QUEUED_SCANS.clear());
     }
 
-    private static void tickQueuedScan() {
+    static void tickQueuedScan() {
         QueuedScan queued = QUEUED_SCANS.peekFirst();
         if (queued == null) {
             return;

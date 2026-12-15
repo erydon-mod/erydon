@@ -38,6 +38,27 @@ official project pages.
 IntelliJ's development client includes REI for testing Creative/recipe searches.
 Reload the Gradle project after dependency changes, then restart the client.
 
+## Recalculating connected blocks
+
+Operators can use `/recalc list` to choose a cluster type. Click a name to fill
+in the command, then press Tab to choose an area. If the server has disabled
+the shortcut, use `/erydon recalc` with the same options.
+
+| Command | What it selects |
+| --- | --- |
+| `/recalc columns chunk` | Columns in the current chunk at any height |
+| `/recalc windows box ~ ~ ~ ~9 ~5 ~9` | Windows in a 10 × 6 × 10 box starting at your feet |
+| `/recalc arches radius 12` | Arches up to 12 blocks away on each axis |
+| `/recalc walls here` | Georgian Walls within the server's default radius |
+
+Both box corners count and either can come first. Each side can span up to
+twice the server's maximum radius plus one block (65 blocks by default).
+Touching one member selects its whole connected cluster, even across a box
+or chunk boundary. Manual locks and safety limits still apply.
+
+Omit the area to use the default radius or omit the type to include every
+supported cluster. Use `/recalc cancel` to stop a queued or running scan.
+
 ## Build prerequisites
 
 - A 64-bit JDK 17

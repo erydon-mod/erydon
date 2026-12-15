@@ -2,6 +2,7 @@ package com.oliver.erydon.util;
 
 import com.oliver.erydon.block.ClusterRebuildableBlock;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -11,8 +12,10 @@ import net.minecraft.world.chunk.WorldChunk;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public final class ClusterRecalcSupport {
+    private static final Predicate<Block> ALL = block -> true;
 
     private ClusterRecalcSupport() {
     }
@@ -45,16 +48,25 @@ public final class ClusterRecalcSupport {
     }
 
     public static StagedScan stagedBox(ServerWorld world, Box box) {
-        return new StagedScan(world, box.clampY(world));
+        return stagedBox(world, box, ALL);
+    }
+
+    public static StagedScan stagedBox(ServerWorld world, Box box, Predicate<Block> filter) {
+        return new StagedScan(world, box.clampY(world), filter);
     }
 
     public static ScanOutcome recalcAt(ServerWorld world, BlockPos pos, Set<BlockPos> processed) {
+        return recalcAt(world, pos, processed, ALL);
+    }
+
+    private static ScanOutcome recalcAt(ServerWorld world, BlockPos pos, Set<BlockPos> processed,
+                                        Predicate<Block> filter) {
         if (processed.contains(pos)) {
             return ScanOutcome.EMPTY;
         }
 
         BlockState state = world.getBlockState(pos);
-        if (!(state.getBlock() instanceof ClusterRebuildableBlock rebuildable)) {
+        if (!(state.getBlock() instanceof ClusterRebuildableBlock rebuildable) || !filter.test(state.getBlock())) {
             return ScanOutcome.EMPTY;
         }
 
@@ -127,6 +139,19 @@ public final class ClusterRecalcSupport {
     }
 
     public record Box(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+
+        public static Box fromCorners(BlockPos first, BlockPos second) {
+            return new Box(
+                    Math.min(first.getX(), second.getX()), Math.min(first.getY(), second.getY()),
+                    Math.min(first.getZ(), second.getZ()), Math.max(first.getX(), second.getX()),
+                    Math.max(first.getY(), second.getY()), Math.max(first.getZ(), second.getZ())
+            );
+        }
+
+        public boolean fitsWithin(int maxSide) {
+            // Both endpoints count. Widen before subtracting user-supplied coordinates.
+            return (long) maxX - minX < maxSide && (long) maxY - minY < maxSide && (long) maxZ - minZ < maxSide;
+        }
 
         public Box expand(int radius) {
             return new Box(
@@ -220,6 +245,7 @@ public final class ClusterRecalcSupport {
     public static final class StagedScan {
         private final ServerWorld world;
         private final Box bounds;
+        private final Predicate<Block> filter;
         private final Set<BlockPos> processed = new HashSet<>();
         private final LongArrayFIFOQueue pendingChunks = new LongArrayFIFOQueue();
         private final LongArrayFIFOQueue candidates = new LongArrayFIFOQueue();
@@ -227,9 +253,10 @@ public final class ClusterRecalcSupport {
         private final int totalChunks;
         private int scannedChunks;
 
-        private StagedScan(ServerWorld world, Box bounds) {
+        private StagedScan(ServerWorld world, Box bounds, Predicate<Block> filter) {
             this.world = world;
             this.bounds = bounds;
+            this.filter = filter;
             if (bounds.isEmpty()) {
                 totalChunks = 0;
                 return;
@@ -259,7 +286,7 @@ public final class ClusterRecalcSupport {
                     continue;
                 }
                 chunk.forEachBlockMatchingPredicate(
-                        state -> state.getBlock() instanceof ClusterRebuildableBlock,
+                        state -> state.getBlock() instanceof ClusterRebuildableBlock && filter.test(state.getBlock()),
                         (pos, state) -> {
                             if (bounds.contains(pos) && !processed.contains(pos)) {
                                 candidates.enqueue(pos.asLong());
@@ -273,7 +300,8 @@ public final class ClusterRecalcSupport {
             while (handled < candidateBudget && !candidates.isEmpty()) {
                 BlockPos pos = BlockPos.fromLong(candidates.dequeueLong());
                 if (!processed.contains(pos) && world.isChunkLoaded(pos)) {
-                    ScanOutcome outcome = recalcAt(world, pos, processed);
+                    // A player may have replaced this candidate since the chunk was scanned.
+                    ScanOutcome outcome = recalcAt(world, pos, processed, filter);
                     total.add(outcome);
                     if (outcome.seenClusters() > 0 && ++clusters >= 1) {
                         break;

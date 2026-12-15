@@ -1,6 +1,7 @@
 package com.oliver.erydon.block;
 
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
+import com.oliver.erydon.command.RecalcCommandLaunchChecks;
 import com.oliver.erydon.util.ClusterRecalcSafety;
 import com.oliver.erydon.util.ClusterRecalcSupport;
 import net.minecraft.Bootstrap;
@@ -124,6 +125,7 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
                     "Oversized recalc was not bounded");
             require(oversized.states.equals(before),"Oversized recalc partially changed the column"); cases++;
             commandScans();
+            filteredCommandScans();
             commandEdits();
             transforms();
             if (Boolean.getBoolean("erydon.large_column_test.axiom"))
@@ -167,6 +169,50 @@ public final class DoubleColumnRepairLaunchProbe implements PreLaunchEntrypoint 
         require(world.states.values().stream().allMatch(state -> state.get(BASE) == ColumnBlock.BaseStyle.NARROW
                         && state.get(CAPITAL) == ColumnBlock.CapitalStyle.NONE),
                 "Queued /recalc reset the selected large-column styles");
+        cases++;
+    }
+
+    private void filteredCommandScans() throws Exception {
+        TestWorld world = world();
+        column(world, new BlockPos(2, 0, 0), 6, true);
+        var adjacent = Map.copyOf(world.states);
+        column(world, BlockPos.ORIGIN, 6, true);
+        BlockState chimney = new ChimneyBlock(AbstractBlock.Settings.create()).getDefaultState()
+                .with(ChimneyBlock.PART, ChimneyBlock.ChimneyPart.LARGE_UPPER);
+        BlockPos chimneyPos = new BlockPos(1, 3, 2);
+        world.states.put(chimneyPos, chimney);
+        RecalcCommandLaunchChecks.selectColumns(world);
+        assertLayout(world, 6);
+        require(world.getBlockState(chimneyPos) == chimney && world.states.entrySet().containsAll(adjacent.entrySet()),
+                "Command touched a different type inside the box or a separate column outside it");
+        cases++;
+
+        var oneCell = new ClusterRecalcSupport.Box(1, 3, 1, 1, 3, 1);
+        var excluded = ClusterRecalcSupport.stagedBox(world, oneCell, ChimneyBlock.class::isInstance);
+        excluded.advance(1, 0); // Discover candidates without consuming any.
+        require(excluded.isComplete() && excluded.outcome().equals(ClusterRecalcSupport.ScanOutcome.EMPTY),
+                "A chimney-only scan queued an unrelated column");
+        cases++;
+
+        var columns = ClusterRecalcSupport.stagedBox(world, oneCell, DoubleCircularColumnBlock.class::isInstance);
+        columns.advance(1, 1);
+        require(columns.isComplete() && columns.outcome().rebuiltClusters() == 1
+                        && columns.outcome().touchedBlocks() == 24,
+                "A one-cell selection failed to rebuild its entire column exactly once");
+        assertLayout(world, 6);
+        require(world.states.entrySet().containsAll(adjacent.entrySet()),
+                "A filtered scan changed a separate column outside the selected area");
+        cases++;
+
+        var queued = ClusterRecalcSupport.stagedBox(world, oneCell, DoubleCircularColumnBlock.class::isInstance);
+        queued.advance(1, 0);
+        require(queued.pendingCandidates() == 1, "Expected one queued column cell");
+        BlockPos seed = new BlockPos(1, 3, 1);
+        world.states.put(seed, chimney); // Simulate a paste before the next tick.
+        queued.advance(1, 1);
+        require(queued.isComplete() && queued.outcome().equals(ClusterRecalcSupport.ScanOutcome.EMPTY)
+                        && world.getBlockState(seed) == chimney,
+                "A column scan recalculated a chimney that replaced the queued cell");
         cases++;
     }
 
