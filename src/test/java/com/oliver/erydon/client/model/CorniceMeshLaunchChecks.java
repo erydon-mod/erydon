@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.google.gson.JsonParser;
+import com.oliver.erydon.block.CollisionShapeChecks;
 import com.oliver.erydon.block.CorniceBlock;
 import com.oliver.erydon.block.CorniceConnections;
 import com.oliver.erydon.migration.ErydonIdMigration;
@@ -63,7 +64,7 @@ public final class CorniceMeshLaunchChecks {
             List<BakedQuad> volumes = CorniceProfileVolumes.bake(model, ignored -> sprite, new Identifier("erydon", path));
             var shape = state.getOutlineShape(world, owner);
             var outlineBoxes = shape.getBoundingBoxes();
-            require(shape == state.getCollisionShape(world, owner), "Cornice outline/collision differ");
+            CollisionShapeChecks.check(shape, state.getCollisionShape(world, owner));
             var builder = IndigoRenderer.INSTANCE.meshBuilder();
             var emitter = builder.getEmitter();
             var components = CorniceConnections.components(world, state, owner);

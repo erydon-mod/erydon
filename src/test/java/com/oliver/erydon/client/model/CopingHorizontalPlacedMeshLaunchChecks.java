@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.google.gson.JsonParser;
+import com.oliver.erydon.block.CollisionShapeChecks;
 import com.oliver.erydon.block.CopingBlock;
 import com.oliver.erydon.block.CopingConnections;
 import net.minecraft.block.BlockState;
@@ -41,7 +42,7 @@ public final class CopingHorizontalPlacedMeshLaunchChecks {
             var state=entry.getValue(); var owner=entry.getKey(); var profile=state.get(CopingBlock.SURFACE);
             var facing=CopingConnections.facing(view,state,owner); var joins=CopingConnections.resolve(view,state,owner,facing);
             var shape=state.getOutlineShape(view,owner);
-            if(shape!=state.getCollisionShape(view,owner)) throw new AssertionError("Physical junction outline and collision differ");
+            CollisionShapeChecks.check(shape, state.getCollisionShape(view, owner));
             var transform=new CopingHorizontalTransform(profile.fit.pose(facing));
             var fitted=FITTED.computeIfAbsent(profile.fit,geometry()::fitted);
             for(var surface:fitted.joined(profile,joins)) for(var vertex:surface.vertices()) {

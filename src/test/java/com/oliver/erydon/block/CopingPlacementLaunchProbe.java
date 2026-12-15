@@ -104,7 +104,7 @@ public final class CopingPlacementLaunchProbe implements PreLaunchEntrypoint {
                     require(placed.get(CopingBlock.FACING)==(index==0 ? Direction.EAST : facing),"Wrong slope direction");
                     require((placed.getFluidState().getFluid()==Fluids.WATER)==water,"Lost waterlogging");
                     var shape=placed.getOutlineShape(view,BlockPos.ORIGIN.up());
-                    require(shape==placed.getCollisionShape(view,BlockPos.ORIGIN.up()),"Outline/collision diverged");
+                    CollisionShapeChecks.check(shape, placed.getCollisionShape(view, BlockPos.ORIGIN.up()));
                     for (BlockRotation rotation:BlockRotation.values()) {
                         require(placed.rotate(rotation).get(CopingBlock.FACING)==rotation.rotate(placed.get(CopingBlock.FACING)),"Wrong Axiom/world rotation");
                     }
@@ -206,9 +206,9 @@ public final class CopingPlacementLaunchProbe implements PreLaunchEntrypoint {
                     access(states,Blocks.AIR.getDefaultState()),owner,BlockPos.ORIGIN);
             require(retained==cap,"Removed steep support changed its offset upper coping");
             var free=coping.getOutlineShape(cap,null,owner,net.minecraft.block.ShapeContext.absent());
-            require(retained.getOutlineShape(view(states),owner)==free
-                            && retained.getCollisionShape(view(states),owner)==free,
-                    "Unsupported offset steep-upper outline/collision lost its saved pose");
+            require(retained.getOutlineShape(view(states),owner)==free,
+                    "Unsupported offset steep-upper outline lost its saved pose");
+            CollisionShapeChecks.check(free, retained.getCollisionShape(view(states), owner));
             require(CopingBlock.supportPos(retained,owner).equals(BlockPos.ORIGIN)
                             && retained.getFluidState().getFluid()==Fluids.WATER,
                     "Removed steep support lost coping ownership or waterlogging");

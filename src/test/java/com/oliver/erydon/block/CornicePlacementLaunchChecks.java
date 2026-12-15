@@ -58,8 +58,8 @@ public final class CornicePlacementLaunchChecks {
                     com.oliver.erydon.client.model.CorniceMeshLaunchChecks.verify(view, placed, target.pos());
                     require(states.get(supportPos) == support && states.get(supportPos.up()).isOf(Blocks.STONE),
                             "Cornice placement replaced the slope or the occupied ceiling");
-                    require(placed.getOutlineShape(view, target.pos()) == placed.getCollisionShape(view, target.pos()),
-                            "Angled selection/collision diverged");
+                    CollisionShapeChecks.check(placed.getOutlineShape(view, target.pos()),
+                            placed.getCollisionShape(view, target.pos()));
                     CorniceRun run = CorniceSlopePlacement.run(placed);
                     for (double u : new double[]{0, .25, .5, .75, 1}) {
                         CorniceRun.Point sample = run.point(u, .125);

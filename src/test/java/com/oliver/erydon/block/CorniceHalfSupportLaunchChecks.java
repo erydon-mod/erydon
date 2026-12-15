@@ -112,8 +112,8 @@ public final class CorniceHalfSupportLaunchChecks {
         require(Math.abs(run.length() - rear.length()) < .000001, "Half-width support was stretched to a full block");
         var centre = run.point(.5, .125);
         VoxelShape outline = placed.getOutlineShape(world, owner);
-        require(outline == placed.getCollisionShape(world, owner) && contains(outline, centre.x(), .96875, centre.z()),
-                "Fitted half-face geometry lost its cached collision/outline");
+        CollisionShapeChecks.check(outline, placed.getCollisionShape(world, owner));
+        require(contains(outline, centre.x(), .96875, centre.z()), "Fitted half-face lost its centre");
         Vec3d edge = Vec3d.of(owner).add(run.point(.5, 0).x(), .96875, run.point(.5, 0).z());
         var marker = new net.minecraft.entity.MarkerEntity(net.minecraft.entity.EntityType.MARKER, null);
         var ray = world.raycast(new net.minecraft.world.RaycastContext(edge.add(run.normalX(), 0, run.normalZ()),

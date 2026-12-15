@@ -132,7 +132,7 @@ final class CopingHalfHeightPlacementLaunchChecks {
                 var actual = half.getOutlineShape(empty, BlockPos.ORIGIN);
                 require(!VoxelShapes.matchesAnywhere(expected, actual, BooleanBiFunction.NOT_SAME),
                         "Half-height outline is not the exact translated full profile");
-                require(actual == half.getCollisionShape(empty, BlockPos.ORIGIN), "Half-height collision differs from its outline");
+                CollisionShapeChecks.check(actual, half.getCollisionShape(empty, BlockPos.ORIGIN));
                 require(!VoxelShapes.matchesAnywhere(coping.getBreakParticleShape(full).offset(0, -.5, 0),
                                 coping.getBreakParticleShape(half), BooleanBiFunction.NOT_SAME),
                         "Break-particle bounds did not follow the lowered cap");

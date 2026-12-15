@@ -136,8 +136,9 @@ public final class CorniceAssemblyLaunchChecks {
             world.states.put(owner, angled);
             VoxelShape standalone = angled.getOutlineShape(world, owner);
             world.states.put(neighbourPos, neighbour);
-            require(angled.getOutlineShape(world, owner) == standalone && angled.getCollisionShape(world, owner) == standalone,
+            require(angled.getOutlineShape(world, owner) == standalone,
                     "Reciprocal support query changed the standalone cornice: " + direction);
+            CollisionShapeChecks.check(standalone, angled.getCollisionShape(world, owner));
             require(!neighbour.isSideSolidFullSquare(world, neighbourPos, direction.getOpposite()),
                     "Standalone cornice was mistaken for a supporting wall: " + direction);
 
@@ -357,6 +358,8 @@ public final class CorniceAssemblyLaunchChecks {
                 "Unchanged carrier state cached collision instead of following its new fourth paid part");
         add(world, pos, ceiling());
         var contents = CorniceAssembly.contents(world, pos);
+        CollisionShapeChecks.check(carrier.getCollisionShape(samePose, world, pos, ShapeContext.absent()),
+                samePose.getCollisionShape(world, pos, ShapeContext.absent()));
         require(contents.cornices().size() == 4 && contents.parts().size() == 5, "Four paid cornices and cover do not fit");
         require(!CorniceAssembly.canAdd(world, pos, cornice("georgian").getDefaultState()), "Fifth paid cornice entered a full owner");
         require(!CorniceAssembly.canAdd(world, pos, ceiling()), "A second cover entered the same owner");

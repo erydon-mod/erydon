@@ -59,7 +59,7 @@ final class CopingHorizontalPlacementLaunchChecks {
                         try { com.oliver.erydon.client.model.CopingHorizontalPlacedMeshLaunchChecks.verifyPair(view,first,second,other); }
                         catch(Exception failure) { throw new AssertionError(failure); }
                         var shape=first.getOutlineShape(view,BlockPos.ORIGIN);
-                        require(shape==first.getCollisionShape(view,BlockPos.ORIGIN),"Joined outline/collision differ");
+                        CollisionShapeChecks.check(shape, first.getCollisionShape(view, BlockPos.ORIGIN));
                         var pose=a.fit.pose(af);
                         for(var end:result.horizontal()) for(int side:new int[]{-1,1}) {
                             double lateral=side*(end.halfWidth()+.125),run=end.cut(lateral,side);

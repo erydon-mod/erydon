@@ -39,7 +39,8 @@ final class GrandCopingPlacementLaunchChecks {
                         .with(CopingBlock.OFFSET,offset).with(CopingBlock.WATERLOGGED,water);
                 var view=CopingPlacementLaunchProbe.view(Map.of(BlockPos.ORIGIN,after));
                 var shape=after.getOutlineShape(view,BlockPos.ORIGIN);
-                require(!shape.isEmpty() && shape==after.getCollisionShape(view,BlockPos.ORIGIN),"Grand collision diverged from targeting");
+                require(!shape.isEmpty(), "Grand coping lost its outline");
+                CollisionShapeChecks.check(shape, after.getCollisionShape(view, BlockPos.ORIGIN));
                 require(shape==after.getOutlineShape(view,BlockPos.ORIGIN),"Unjoined Grand outlines are rebuilt per query");
                 require(before.getOutlineShape(CopingPlacementLaunchProbe.view(Map.of(BlockPos.ORIGIN,before)),BlockPos.ORIGIN)!=shape,
                         "Old and Grand designs share the same cached outline");

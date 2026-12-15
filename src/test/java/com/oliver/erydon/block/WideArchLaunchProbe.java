@@ -7,6 +7,7 @@ import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.ShapeContext;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
@@ -19,6 +20,7 @@ import net.minecraft.util.BlockRotation;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.EmptyBlockView;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.ActionResult;
@@ -169,6 +171,15 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
         System.out.println("ERYDON_SHARED_ARCH_TRANSFORMS_OK keys=" + checked);
     }
 
+    // Keep the exact authored assembly and mirror checks independent of the movement approximation.
+    private static VoxelShape checkedGeometry(BlockState state, BlockPos owner) {
+        var view = EmptyBlockView.INSTANCE;
+        var geometry = state.getBlock().getCollisionShape(state, view, owner, ShapeContext.absent());
+        CollisionShapeChecks.check(geometry, state.getCollisionShape(view, owner));
+        CollisionShapeChecks.check(geometry, state.getCollisionShape(view, owner, ShapeContext.absent()));
+        return geometry;
+    }
+
     private void compareApprovedShape(BlockState state) {
         if (!comparedShapes.add(List.of(state.getBlock().getClass(), state.get(ARRANGEMENT), state.get(WIDTH),
                 state.get(FACING), state.get(REFLECTED)))) return;
@@ -180,7 +191,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
         int turns = switch (state.get(FACING)) { case EAST -> 1; case SOUTH -> 2; case WEST -> 3; default -> 0; };
         for (var component : WideArchLayout.components(arrangement)) {
             var source = state.with(ARRANGEMENT, component.arrangement()).with(WIDTH, 3).with(FACING, Direction.NORTH);
-            source.getCollisionShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN).forEachBox((x0,y0,z0,x1,y1,z1) -> {
+            checkedGeometry(source, BlockPos.ORIGIN).forEachBox((x0,y0,z0,x1,y1,z1) -> {
                 double left = Math.max(0, WideArchLayout.x(x0, component, arrangement, width));
                 double right = Math.min(1, WideArchLayout.x(x1, component, arrangement, width));
                 double bottom = Math.max(0, WideArchLayout.y(y0, component, arrangement, width));
@@ -193,7 +204,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                 boxes.add(box);
             });
         }
-        var actual = state.getCollisionShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN);
+        var actual = checkedGeometry(state, BlockPos.ORIGIN);
         require(!net.minecraft.util.shape.VoxelShapes.matchesAnywhere(AlcoveVoxelShapes.fromBoxes(boxes), actual,
                 net.minecraft.util.function.BooleanBiFunction.NOT_SAME), "Optimized collision changed: " + state);
     }
@@ -587,12 +598,12 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                         bounds[1] -= row; bounds[4] -= row;
                         authored.add(georgianRotateBox(bounds, facing));
                     }
-                    var collision = state.getCollisionShape(EmptyBlockView.INSTANCE, owner);
+                    var collision = checkedGeometry(state, owner);
                     collision.forEachBox((x0,y0,z0,x1,y1,z1) -> placed.add(new double[]{
                             x0 + owner.getX(), y0 + owner.getY(), z0 + owner.getZ(),
                             x1 + owner.getX(), y1 + owner.getY(), z1 + owner.getZ()}));
                     require(!net.minecraft.util.shape.VoxelShapes.matchesAnywhere(collision,
-                            state.with(REFLECTED, true).getCollisionShape(EmptyBlockView.INSTANCE, owner),
+                            checkedGeometry(state.with(REFLECTED, true), owner),
                             net.minecraft.util.function.BooleanBiFunction.NOT_SAME),
                             "Paired Georgian geometry applied a second reflection");
                 }
@@ -614,7 +625,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                         BlockPos old = entry.getKey();
                         BlockPos owner = axis == 0 ? new BlockPos(-old.getX(), old.getY(), old.getZ())
                                 : new BlockPos(old.getX(), old.getY(), -old.getZ());
-                        entry.getValue().mirror(mirror).getCollisionShape(EmptyBlockView.INSTANCE, owner)
+                        checkedGeometry(entry.getValue().mirror(mirror), owner)
                                 .forEachBox((x0,y0,z0,x1,y1,z1) -> actual.add(new double[]{
                                         x0 + owner.getX(), y0 + owner.getY(), z0 + owner.getZ(),
                                         x1 + owner.getX(), y1 + owner.getY(), z1 + owner.getZ()}));
