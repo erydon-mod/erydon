@@ -2,6 +2,7 @@ package com.oliver.erydon.client.model;
 
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
+import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
@@ -60,6 +61,7 @@ class SlopePomQuadsTest {
     @Test
     void trapezoidSplitPreservesAreaAndVisibleUvMapping() {
         Capture capture = new Capture();
+        capture.emitter.cullFace(null).nominalFace(Direction.DOWN);
         float[][] source = {{0, 0, 0, 0, 0}, {1, 0, 0, 16, 0},
                 {1, 0.001F, 0, 16, 0.016F}, {0, 1, 0, 0, 16}};
         for (int i = 0; i < 4; i++) {
@@ -68,6 +70,7 @@ class SlopePomQuadsTest {
         }
         SlopePomQuads.emit(capture.emitter, null);
         assertEquals(2, capture.quads.size());
+        assertEquals(List.of(Direction.DOWN, Direction.DOWN), capture.faces);
         double area = 0;
         for (float[][] quad : capture.quads) {
             validate(quad, "side trapezoid");
@@ -120,6 +123,7 @@ class SlopePomQuadsTest {
         float[][] data = new float[4][8];
         boolean[] normals = new boolean[4];
         final List<float[][]> quads = new ArrayList<>();
+        final List<Direction> faces = new ArrayList<>();
         final List<float[][]> sources = new ArrayList<>();
         final Map<String, Object> properties = new HashMap<>();
         final QuadEmitter emitter = (QuadEmitter) Proxy.newProxyInstance(
@@ -127,6 +131,7 @@ class SlopePomQuadsTest {
                     String name = method.getName();
                     int count = args == null ? 0 : args.length;
                     if (name.equals("emit")) {
+                        faces.add((Direction) properties.get("nominalFace"));
                         quads.add(Arrays.stream(data).map(float[]::clone).toArray(float[][]::new));
                         data = new float[4][8];
                         normals = new boolean[4];
@@ -139,7 +144,10 @@ class SlopePomQuadsTest {
                         return data[(int) args[0]][List.of("x", "y", "z", "u", "v", "normalX", "normalY", "normalZ").indexOf(name)];
                     } else if (name.equals("hasNormal")) return normals[(int) args[0]];
                     else if (List.of("material", "nominalFace", "cullFace", "colorIndex", "tag").contains(name)) {
-                        if (count == 1) properties.put(name, args[0]);
+                        if (count == 1) {
+                            properties.put(name, args[0]);
+                            if (name.equals("cullFace")) properties.put("nominalFace", args[0]);
+                        }
                         else return properties.getOrDefault(name, method.getReturnType() == int.class ? 0 : null);
                     } else if (name.equals("color") && count == 4) {
                         sourceQuads++;

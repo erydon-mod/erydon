@@ -63,6 +63,7 @@ public final class SlopeShapeLaunchChecks {
                     for(BlockState state:block.getStateManager().getStates()) {
                         boolean top=state.get(Properties.BLOCK_HALF)==BlockHalf.TOP;
                         List<float[][]> placed=capture.emit(model,state);
+                        checkLightEndpoints(form, state, top, placed);
                         List<float[][]> preview=model.getQuads(state,null,Random.create(0)).stream()
                                 .map(SlopeShapeLaunchChecks::points).toList();
                         require(!preview.isEmpty(),"Slope preview emitted no geometry: "+state);
@@ -103,6 +104,27 @@ public final class SlopeShapeLaunchChecks {
         require(configurations==400,"Expected all 400 wet/dry pitched states, got "+configurations);
         System.out.println("ERYDON_SLOPE_SHAPES_OK: "+configurations+" wet/dry standard/shallow/steep states, 1024 independent height samples each; actual FRAPI/POM mesh, Axiom preview, outline/collision and "+transforms+" spatial transforms");
         return configurations;
+    }
+
+    private static void checkLightEndpoints(String form, BlockState state, boolean top, List<float[][]> placed) {
+        int step = form.startsWith("slope_steep") ? 1 : 2;
+        for (int sx = -1; sx <= 1; sx += step) for (int sz = -1; sz <= 1; sz += step) {
+            double x = (sx + 1) * .5, z = (sz + 1) * .5;
+            double height = expectedHeight(form, state, x, z);
+            // The lower steep model stops halfway across the block. Its missing
+            // footprint also has zero height, but has no edge to light.
+            double[] bounds = {Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+            for (float[][] quad : placed) {
+                intersect(quad, 0, 1, 2, x, z, bounds);
+                intersect(quad, 0, 2, 3, x, z, bounds);
+            }
+            boolean present = Double.isFinite(bounds[0]);
+            int dy = top ? -1 : 1;
+            require(SlopeLightSurface.reaches(state, dy, sx, sz, -1) == (height == 0 && present),
+                    "Incorrect thin edge at " + x + "," + z + " on " + state);
+            require(SlopeLightSurface.reaches(state, dy, sx, sz, 1) == (height == 1),
+                    "Incorrect full-height edge at " + x + "," + z + " on " + state);
+        }
     }
 
     /** Describes the requested corner directly; deliberately uses no shared orientation or mesh helper. */

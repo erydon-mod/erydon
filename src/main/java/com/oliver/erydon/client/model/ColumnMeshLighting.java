@@ -1,5 +1,6 @@
 package com.oliver.erydon.client.model;
 
+import com.oliver.erydon.block.SlopeSteepBlock;
 import com.oliver.erydon.block.StoneLightOcclusion;
 import com.oliver.erydon.client.pom.ColumnMeshNormalTransport;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
@@ -55,6 +56,7 @@ public final class ColumnMeshLighting {
         frame.validSamples = 0;
         frame.validCapStates = 0;
         frame.validCapConnections = 0;
+        frame.validRoofLights = 0;
         frame.sampleCount = 0;
         frame.ownerChecked = false;
         frame.ownerEmissive = false;
@@ -118,11 +120,9 @@ public final class ColumnMeshLighting {
             state.quad = null;
             frame.quadDepth--;
             if (state.roof && !emissive && mutable != null && frame.roofExposed() && !frame.ownerEmissive()) {
-                // Native inset shading blends the light inside and outside a sloped face.
-                // Keep native sky and AO, but use only the exposed plane for block light.
-                int dy = frame.roofFace.getOffsetY();
+                // Preserve native sky and AO, replacing only block light on the exposed face.
                 for (int vertex = 0; vertex < 4; vertex++) {
-                    int exposed = frame.capLight(quad.x(vertex) - .5, dy, quad.z(vertex) - .5) & 255;
+                    int exposed = frame.roofLight(quad.x(vertex), quad.z(vertex));
                     int authored = (state.authoredBlockLight >>> (vertex * 8)) & 255;
                     mutable.lightmap(vertex, (quad.lightmap(vertex) & ~255) | Math.max(exposed, authored));
                 }
@@ -185,7 +185,9 @@ public final class ColumnMeshLighting {
     private static final class Frame {
         final int[] samples = new int[27];
         final BlockState[] capStates = new BlockState[27];
-        final byte[] capConnections = new byte[8];
+        final byte[] capConnections = new byte[12];
+        final int[] roofLights = new int[9];
+        int validRoofLights;
         final BlockPos.Mutable cursor = new BlockPos.Mutable();
         final BlockPos.Mutable nextCursor = new BlockPos.Mutable();
         final List<QuadState> quads = new ArrayList<>(1);
@@ -196,24 +198,71 @@ public final class ColumnMeshLighting {
 
         boolean roofExposed() {
             if (!roofChecked) {
-                int dy = roofFace.getOffsetY();
-                BlockState neighbour = capState(0, dy, 0);
-                cursor.set(x, y + dy, z);
-                // Light can reach a ramp from the side beneath a solid overhang.
-                roofExposed = !neighbour.isOpaqueFullCube(world, cursor)
-                        && !StoneLightOcclusion.blocksFace(neighbour, roofFace.getOpposite());
+                roofExposed = openRoofCell(0, roofFace.getOffsetY(), 0);
                 roofChecked = true;
             }
             return roofExposed;
         }
 
+        private boolean openRoofCell(int dx, int dy, int dz) {
+            BlockState neighbour = capState(dx, dy, dz);
+            cursor.set(x + dx, y + dy, z + dz);
+            // Light can reach a ramp from the side beneath a solid overhang.
+            return !neighbour.isOpaqueFullCube(world, cursor)
+                    && !StoneLightOcclusion.blocksFace(neighbour, roofFace.getOpposite());
+        }
+
         boolean ownerEmissive() {
             if (!ownerChecked) {
                 cursor.set(x, y, z);
-                ownerEmissive = world.getBlockState(cursor).hasEmissiveLighting(world, cursor);
+                ownerEmissive = capState(0, 0, 0).hasEmissiveLighting(world, cursor);
                 ownerChecked = true;
             }
             return ownerEmissive;
+        }
+
+        int roofLight(float x, float z) {
+            // Straight faces span a whole block. Give the strips in a bend the same
+            // interpolated edge as the long face next to them. Steep pairs also
+            // meet on the half-block line, directly above/below one another.
+            int step = capState(0, 0, 0).getBlock() instanceof SlopeSteepBlock ? 1 : 2;
+            double u = Math.max(0, Math.min(2, x * 2));
+            double v = Math.max(0, Math.min(2, z * 2));
+            int x0 = (int) u / step * step, z0 = (int) v / step * step;
+            double fx = (u - x0) / step, fz = (v - z0) / step;
+            int a = roofPoint(x0 - 1, z0 - 1);
+            if (fx == 0 && fz == 0) return a;
+            int b = fx == 0 ? a : roofPoint(x0 + step - 1, z0 - 1);
+            int c = fz == 0 ? a : roofPoint(x0 - 1, z0 + step - 1);
+            int d = fx == 0 || fz == 0 ? a : roofPoint(x0 + step - 1, z0 + step - 1);
+            return (int) Math.round((a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz);
+        }
+
+        private int roofPoint(int sx, int sz) {
+            int index = (sx + 1) * 3 + sz + 1;
+            int bit = 1 << index;
+            if ((validRoofLights & bit) == 0) {
+                int dy = roofFace.getOffsetY();
+                // At a change of level, the next slope's exterior is in our own
+                // row. Both meshes must use that same connected set of samples.
+                if (SlopeLightSurface.reaches(capState(0, 0, 0), dy, sx, sz, -1)
+                        && joinsNextLevel(sx, dy, sz)) dy = 0;
+                roofLights[index] = capLight(sx * .5, dy, sz * .5) & 255;
+                validRoofLights |= bit;
+            }
+            return roofLights[index];
+        }
+
+        private boolean joinsNextLevel(int sx, int dy, int sz) {
+            for (int corner = 0; corner < 4; corner++) {
+                int dx = (corner & 1) != 0 ? sx : 0;
+                int dz = (corner & 2) != 0 ? sz : 0;
+                if ((sx == 0 && (corner & 1) != 0) || (sz == 0 && (corner & 2) != 0)) continue;
+                if (!SlopeLightSurface.reaches(capState(dx, -dy, dz), dy, sx - 2 * dx, sz - 2 * dz, 1)) continue;
+                if (!openRoofCell(dx, 0, dz)) continue;
+                if ((capConnections(sx < 0 ? -1 : 1, 0, sz < 0 ? -1 : 1) & (1 << corner)) != 0) return true;
+            }
+            return false;
         }
 
         int capLight(double x, int dy, double z) {
@@ -240,7 +289,7 @@ public final class ColumnMeshLighting {
         }
 
         private int capConnections(int dx, int dy, int dz) {
-            int index = (dy > 0 ? 4 : 0) | (dx > 0 ? 2 : 0) | (dz > 0 ? 1 : 0);
+            int index = ((dy + 1) << 2) | (dx > 0 ? 2 : 0) | (dz > 0 ? 1 : 0);
             int bit = 1 << index;
             if ((validCapConnections & bit) == 0) {
                 Direction alongX = dx > 0 ? Direction.EAST : Direction.WEST;

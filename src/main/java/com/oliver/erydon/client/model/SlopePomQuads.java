@@ -43,8 +43,9 @@ final class SlopePomQuads {
         }
         for (var primitive : ArchRepeatCtmRenderer.pomSafePrimitives(source)) {
             emitter.material(material);
-            emitter.nominalFace(nominalFace);
             emitter.cullFace(cullFace);
+            // Setting the cull face also resets the nominal face, even for an unculled incline.
+            emitter.nominalFace(nominalFace);
             emitter.colorIndex(colorIndex);
             emitter.tag(tag);
             for (int index = 0; index < 4; index++) {

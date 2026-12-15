@@ -7,6 +7,8 @@ import com.oliver.erydon.block.EktabronBlock;
 import com.oliver.erydon.block.EktabronLayout;
 import com.oliver.erydon.block.LayerVerticalBlock;
 import com.oliver.erydon.block.ShallowSlopeBlock;
+import com.oliver.erydon.block.SlopeBlock;
+import com.oliver.erydon.block.SlopeSteepBlock;
 import com.oliver.erydon.block.StoneLightOcclusion;
 import link.infra.indium.renderer.IndiumRenderer;
 import link.infra.indium.renderer.aocalc.AoCalculator;
@@ -22,7 +24,10 @@ import net.fabricmc.fabric.impl.client.indigo.renderer.IndigoRenderer;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.SlabBlock;
 import net.minecraft.block.enums.BlockHalf;
+import net.minecraft.block.enums.SlabType;
+import net.minecraft.state.property.Properties;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -115,6 +120,7 @@ public final class ColumnMeshLightingLaunchChecks {
         plinthCapsUseExteriorLight();
         plinthCapsRespectExteriorObstructions();
         roofSurfacesUseExteriorLight();
+        pitchedRoofJoins();
         System.out.println("ERYDON_COLUMN_LIGHTING_OK shared="+shared+" variableFieldFlatStepsObserved="+flatSteps+" rejectedForcedAoVariableSteps="+smoothSteps
                 +" chosenFlatUniformSteps="+uniformProblems[1]+" rejectedForcedAoUniformSteps="+uniformProblems[3]
                 +" actualIndiumShadeQuad=true lightCache=actualBlockStates voxelOwnership=cell meshArchitecture=unchanged");
@@ -123,7 +129,92 @@ public final class ColumnMeshLightingLaunchChecks {
     private static int difference(int a,int b) {return Math.max(Math.abs((a&255)-(b&255)),Math.abs(((a>>>16)&255)-((b>>>16)&255)));}
 
     private enum Field { STEP, AFFINE, FULL_SKY, DARK, TORCH_ROOF, EMISSIVE_STATE, PLINTH_CAPS,
-        PLINTH_OPEN, PLINTH_VENEER, PLINTH_PILLAR, ROOF_SEALED, ROOF_OPEN, COVERED_RAMP }
+        PLINTH_OPEN, PLINTH_VENEER, PLINTH_PILLAR, ROOF_SEALED, ROOF_OPEN, COVERED_RAMP, ROOF_JOIN }
+
+    private static void pitchedRoofJoins() throws Exception {
+        var standard = new SlopeBlock(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque());
+        var shallowLow = new ShallowSlopeBlock(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque(), ShallowSlopeBlock.Variant.LOWER);
+        var shallowHigh = new ShallowSlopeBlock(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque(), ShallowSlopeBlock.Variant.UPPER);
+        var steepLow = new SlopeSteepBlock(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque(), SlopeSteepBlock.Variant.LOWER);
+        var steepHigh = new SlopeSteepBlock(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque(), SlopeSteepBlock.Variant.UPPER);
+        var slab = new SlabBlock(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque());
+        for (var block : java.util.List.of(standard, shallowLow, shallowHigh, steepLow, steepHigh, slab)) {
+            StoneLightOcclusion.register("test_roof", block);
+        }
+        record Run(BlockState first, BlockState second, float start, float end, float rise, float nextEnd) { }
+        var runs = java.util.List.of(
+                new Run(standard.getDefaultState(), standard.getDefaultState(), 0, 1, 1, 1),
+                new Run(shallowLow.getDefaultState(), shallowHigh.getDefaultState(), 0, 1, .5f, 1),
+                new Run(steepHigh.getDefaultState(), steepLow.getDefaultState(), .5f, 1, 1, .5f),
+                new Run(steepLow.getDefaultState(), steepHigh.getDefaultState(), 0, .5f, 1, 1));
+        int checks = 0;
+        for (BlockHalf half : BlockHalf.values()) for (int yaw = 0; yaw < 360; yaw += 90) {
+            var turn = FixedSlopeRotation.of(half == BlockHalf.TOP ? 180 : 0, yaw);
+            Direction facing = turn.mapFace(Direction.EAST);
+            Direction outside = turn.mapFace(Direction.UP);
+            BlockPos p = new BlockPos(15, 16, -17);
+            for (Run run : runs) {
+                boolean stacked = run.end == .5f;
+                BlockPos next = (stacked ? p : p.offset(facing)).offset(outside.getOpposite());
+                var first = run.first.with(Properties.HORIZONTAL_FACING, facing).with(Properties.BLOCK_HALF, half);
+                var second = run.second.with(Properties.HORIZONTAL_FACING, facing).with(Properties.BLOCK_HALF, half);
+                var fixture = new Fixture("pillar", true, Field.ROOF_JOIN, p);
+                fixture.roof.put(p, first);
+                fixture.roof.put(next, second);
+                RealQuad a = roofPlane(turn, run.start, run.end, run.rise, 0);
+                RealQuad b = roofPlane(turn, stacked ? .5f : 0, run.nextEnd, 1, 1 - run.rise);
+                for (boolean smooth : new boolean[]{false, true}) {
+                    var context = new LightContext(fixture.world, new Cache(fixture.world));
+                    RealQuad near = shadeRoof(context, fixture.world, p, a, smooth);
+                    RealQuad far = shadeRoof(context, fixture.world, next, b, smooth);
+                    for (int i = 0; i < 2; i++) {
+                        int light = near.lightmap(3 - i) & 255;
+                        require(light == 8 * 16 && light == (far.lightmap(i) & 255),
+                                "Mismatched light at " + first + " / " + second + " smooth=" + smooth);
+                        require((near.lightmap(i) & 255) == (8 + outside.getOffsetY()) * 16,
+                                "Fix flattened the gradient across a slope");
+                        checks++;
+                    }
+                }
+                if (stacked) continue;
+                // A slab sealing the next slope must not turn the current cell into an exterior sample.
+                fixture.roof.put(p.offset(facing), slab.getDefaultState().with(SlabBlock.TYPE,
+                        half == BlockHalf.TOP ? SlabType.TOP : SlabType.BOTTOM));
+                var covered = shadeRoof(new LightContext(fixture.world, new Cache(fixture.world)), fixture.world, p, a, true);
+                require((covered.lightmap(2) & 255) == (8 + outside.getOffsetY()) * 16,
+                        "Lighting crossed the solid side of a slab");
+            }
+        }
+        System.out.println("ERYDON_PITCHED_ROOF_JOINS_OK shared=" + checks);
+    }
+
+    private static RealQuad roofPlane(FixedSlopeRotation turn, float x0, float x1, float y0, float y1) {
+        RealQuad q = new RealQuad();
+        q.cullFace(null).nominalFace(turn.mapFace(Direction.UP));
+        turn.writePosition(q, 0, x0, y0, 0);
+        turn.writePosition(q, 1, x0, y0, 1);
+        turn.writePosition(q, 2, x1, y1, 1);
+        turn.writePosition(q, 3, x1, y1, 0);
+        return q;
+    }
+
+    private static RealQuad shadeRoof(LightContext context, BlockRenderView view, BlockPos p, RealQuad plane, boolean smooth) {
+        RealQuad original = context.shade(plane, p, smooth);
+        BlockState state = view.getBlockState(p);
+        int scope = smooth ? SynapheiaRepeatBakedModel.pushReplayLighting(view, state, p)
+                : ColumnMeshLighting.pushRoof(view, p, state.get(Properties.BLOCK_HALF));
+        try {
+            RealQuad result = context.shade(plane, p, smooth);
+            for (int i = 0; i < 4; i++) {
+                require((original.lightmap(i) >>> 16) == (result.lightmap(i) >>> 16)
+                        && original.color(i) == result.color(i), "Roof join changed sky or AO");
+            }
+            require(ColumnMeshLighting.sampleCount() <= 18, "Roof drew outside the two exterior sample planes");
+            return result;
+        } finally {
+            ColumnMeshLighting.restore(scope);
+        }
+    }
 
     private static void roofSurfacesUseExteriorLight() throws Exception {
         BlockPos owner = new BlockPos(15, 5, -17);
@@ -401,6 +492,7 @@ public final class ColumnMeshLightingLaunchChecks {
 
     private static final class Fixture {
         final BlockRenderView world;
+        final Map<BlockPos, BlockState> roof = new HashMap<>();
         int lightReads;
         boolean failLightReads;
         Fixture(String suffix,boolean shaft,boolean uniform) {
@@ -420,6 +512,7 @@ public final class ColumnMeshLightingLaunchChecks {
                     (proxy,method,args)->switch(method.getName()) {
                         case "getBlockState" -> {
                             BlockPos pos=(BlockPos)args[0];
+                            if (field == Field.ROOF_JOIN) yield roof.getOrDefault(pos, Blocks.AIR.getDefaultState());
                             pos=pos.subtract(origin);
                             if (field == Field.COVERED_RAMP && pos.getY() == 1) yield Blocks.STONE.getDefaultState();
                             if(field==Field.PLINTH_CAPS && pos.getY()!=0)yield Blocks.AIR.getDefaultState();
@@ -447,6 +540,7 @@ public final class ColumnMeshLightingLaunchChecks {
                             BlockPos p=(BlockPos)args[1];
                             p=p.subtract(origin);
                             int level=switch(field) {
+                                case ROOF_JOIN -> args[0] == LightType.SKY ? 10 - p.getX() : 8 + p.getY();
                                 case FULL_SKY->args[0]==LightType.SKY?15:0;
                                 case DARK,EMISSIVE_STATE->0;
                                 case AFFINE->args[0]==LightType.SKY?8+p.getX()+p.getY()-p.getZ():5+p.getX()-p.getY();
