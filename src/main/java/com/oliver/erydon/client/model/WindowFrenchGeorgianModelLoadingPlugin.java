@@ -26,7 +26,7 @@ public final class WindowFrenchGeorgianModelLoadingPlugin implements ModelLoadin
                 return model;
             }
 
-            return cache.wrap(mid, model, WindowFrenchGeorgianBakedModel::new,
+            return cache.wrap(mid, model, wrapped -> new WindowFrenchGeorgianBakedModel(wrapped, mid.getPath(), false),
                     ErydonLoadProfiler.customWrapObserver("french_georgian_windows", "inventory".equals(mid.getVariant())));
         });
     }

@@ -58,7 +58,7 @@ final class WindowBottomCapsLaunchChecks {
                             case 2 -> WindowArchBlock.Piece.LOWER_RIGHT;
                             case 3 -> WindowArchBlock.Piece.LOWER_SINGLE;
                             default -> WindowArchBlock.Piece.LOWER_GLASS;
-                        }) : french.getDefaultState().with(WindowFrenchGeorgianBlock.SILL, true)
+                        }) : french.getDefaultState()
                         .with(WindowFrenchGeorgianBlock.SILL_SIDE, WindowFrenchGeorgianBlock.SillSide.NONE);
                 BlockState defaultSill = isArch ? state.with(WindowArchBlock.SILL_ENABLED, true)
                         : state.with(WindowFrenchGeorgianBlock.SILL_SIDE, WindowFrenchGeorgianBlock.SillSide.OUTWARD);

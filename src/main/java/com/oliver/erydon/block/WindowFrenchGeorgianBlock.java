@@ -1,6 +1,8 @@
 package com.oliver.erydon.block;
 
 import com.oliver.erydon.state.ClusterManualLockState;
+import com.oliver.erydon.state.AuthoredBlockSettings;
+import net.minecraft.server.world.ServerWorld;
 import com.oliver.erydon.util.ClusterRecalcSafety;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -37,11 +39,9 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.item.Items;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
 
@@ -54,8 +54,6 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
     public static final BooleanProperty OPEN = Properties.OPEN;
     public static final EnumProperty<DoorHinge> HINGE = Properties.DOOR_HINGE;
-    public static final EnumProperty<Piece> PIECE = EnumProperty.of("piece", Piece.class);
-    public static final BooleanProperty SILL = BooleanProperty.of("sill");
     public static final EnumProperty<SillSide> SILL_SIDE = EnumProperty.of("sill_side", SillSide.class);
     public static final EnumProperty<WindowArchBlock.Glass> GLASS = WindowArchBlock.GLASS;
     public static final EnumProperty<Corner> CORNER = EnumProperty.of("corner", Corner.class);
@@ -84,11 +82,6 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         return Boolean.TRUE.equals(SYNCING.get());
     }
 
-
-    
-
-
-
     private enum ShapeKey {
         CLOSED_FRAME,
 
@@ -108,16 +101,14 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         SILL,
         MOVING_RAIL_LH,
         MOVING_RAIL_RH,
-        CLOSED_BOTTOM_RAIL,
         CORNER_POST,
         CORNER_FANLIGHT
     }
 
     private static final EnumMap<ShapeKey, VoxelShape[]> SHAPES = new EnumMap<>(ShapeKey.class);
     private static final VoxelShape[] OPEN_CORNER_SHAPES = new VoxelShape[32];
-    // Material-independent, immutable shapes are populated once as vanilla initializes states.
-    private static final VoxelShape[] SASH_BOTTOM_SHAPES = new VoxelShape[128];
-    private static final VoxelShape[] CLOSED_BOTTOM_SHAPES = new VoxelShape[96];
+    private static final VoxelShape[] SASH_SHAPES = new VoxelShape[8 * 2 * 4 * 3];
+    private static final VoxelShape[] FRAMES = new VoxelShape[3 * 4];
 
     static {
         register(ShapeKey.CLOSED_FRAME, VoxelShapes.cuboid(0, 0, 0, 1, 1, FRAME_DEPTH));
@@ -138,7 +129,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         register(ShapeKey.SILL, VoxelShapes.cuboid(0, 0, 0, 1, 1 / 32.0, FRAME_DEPTH));
         register(ShapeKey.MOVING_RAIL_LH, VoxelShapes.cuboid(13.032 / 16, 0, 1 / 16.0, 15.968 / 16, 1.5 / 16, 15 / 16.0));
         register(ShapeKey.MOVING_RAIL_RH, VoxelShapes.cuboid(.048 / 16, 0, 1 / 16.0, 2.952 / 16, 1.5 / 16, 15 / 16.0));
-        register(ShapeKey.CLOSED_BOTTOM_RAIL, VoxelShapes.cuboid(0, 0, 0, 1, 1.5 / 16, FRAME_DEPTH));
+        prepareShapes();
         register(ShapeKey.CORNER_POST, VoxelShapes.cuboid(0, 0, 0, FRAME_DEPTH, 1, FRAME_DEPTH));
         VoxelShape fanlight = VoxelShapes.cuboid(0, 4.846 / 16, 0, 1, 1, FRAME_DEPTH);
         register(ShapeKey.CORNER_FANLIGHT, fanlight);
@@ -186,14 +177,82 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         };
     }
 
+    // The old piece x sill combinations are shared layouts, never saved block properties.
+    public record Layout(Piece piece, boolean bottom) {
+        public int code() { return 1 + piece.ordinal() * 2 + (bottom ? 1 : 0); }
+    }
+
+    private static final Layout[] LAYOUTS = new Layout[16];
+    private static final ThreadLocal<BlockPos.Mutable> PROBE = ThreadLocal.withInitial(BlockPos.Mutable::new);
+    static {
+        for (Piece piece : Piece.values()) {
+            LAYOUTS[2 * piece.ordinal()] = new Layout(piece, false);
+            LAYOUTS[2 * piece.ordinal() + 1] = new Layout(piece, true);
+        }
+    }
+
+    public static Layout layout(Piece piece, boolean bottom) {
+        return LAYOUTS[2 * piece.ordinal() + (bottom ? 1 : 0)];
+    }
+
+    public static Layout layout(BlockState state, BlockView world, BlockPos pos) {
+        return resolve(state, world, pos, true);
+    }
+
+    public static Layout renderLayout(BlockState state, BlockView world, BlockPos pos) {
+        // Straight closed windows always have a single-width head, regardless of the run.
+        return resolve(state, world, pos, state.get(OPEN) || state.get(CORNER) != Corner.NONE);
+    }
+
+    private static Layout resolve(BlockState state, BlockView world, BlockPos pos, boolean sides) {
+        if (world == null || pos == null) return layout(Piece.UPPER_SINGLE, true);
+        ClusterManualLockState locks = null;
+        if (world instanceof ServerWorld server) {
+            if (server.getServer() != null && !server.getServer().isOnThread())
+                return layout(Piece.UPPER_SINGLE, true);
+            locks = ClusterManualLockState.get(server);
+        }
+        int manual = manualLayout(locks, world, pos);
+        if (manual > 0 && manual <= LAYOUTS.length) return LAYOUTS[manual - 1];
+        Block block = state.getBlock();
+        Direction face = state.get(FACING);
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        var probe = PROBE.get();
+        boolean top = !connected(world, probe.set(x, y + 1, z), block, face, locks, manual);
+        boolean bottom = !connected(world, probe.set(x, y - 1, z), block, face, locks, manual);
+        if (!sides) return layout(top ? Piece.UPPER_SINGLE : Piece.LOWER_SINGLE, bottom);
+        Direction right = face.rotateYClockwise();
+        int dx = right.getOffsetX(), dz = right.getOffsetZ();
+        boolean left = connected(world, probe.set(x - dx, y, z - dz), block, face, locks, manual);
+        boolean next = connected(world, probe.set(x + dx, y, z + dz), block, face, locks, manual);
+        return layout(rowPiece(top, left, next), bottom);
+    }
+
+    private static int manualLayout(ClusterManualLockState locks, BlockView world, BlockPos pos) {
+        return locks != null ? locks.georgianLayout(pos) : AuthoredBlockSettings.windowLayout(world, pos);
+    }
+
+    private static boolean connected(BlockView view, BlockPos pos, Block block, Direction face,
+                                     ClusterManualLockState locks, int manual) {
+        BlockState neighbour;
+        if (view instanceof ServerWorld server && server.getServer() != null) {
+            // Collision queries at chunk edges must never load a neighbour.
+            var chunk = server.getChunkManager().getWorldChunk(pos.getX() >> 4, pos.getZ() >> 4);
+            if (chunk == null) return false;
+            neighbour = chunk.getBlockState(pos);
+        } else {
+            neighbour = view.getBlockState(pos);
+        }
+        return neighbour.isOf(block) && occupiesFacing(neighbour, face)
+                && (manualLayout(locks, view, pos) == 0) == (manual == 0);
+    }
+
     public WindowFrenchGeorgianBlock(Settings settings) {
-        super(settings);
+        super(settings.dynamicBounds());
         this.setDefaultState(this.getStateManager().getDefaultState()
                 .with(FACING, Direction.NORTH)
                 .with(OPEN, false)
                 .with(HINGE, DoorHinge.LEFT)
-                .with(PIECE, Piece.LOWER_SINGLE)
-                .with(SILL, false)
                 .with(SILL_SIDE, SillSide.OUTWARD)
                 .with(GLASS, WindowArchBlock.Glass.NORMAL)
                 .with(CORNER, Corner.NONE)
@@ -202,7 +261,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
 
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        builder.add(FACING, OPEN, HINGE, PIECE, SILL, SILL_SIDE, GLASS, CORNER);
+        builder.add(FACING, OPEN, HINGE, SILL_SIDE, GLASS, CORNER);
     }
 
     @Override
@@ -212,7 +271,8 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
 
     private static Corner placementCorner(BlockState state, ItemPlacementContext ctx) {
         if (state.get(CORNER) != Corner.NONE) return Corner.NONE;
-        Corner corner = Corner.forPlacement(state.get(FACING), primaryPiece(state),
+        Corner corner = Corner.forPlacement(state.get(FACING),
+                primaryPiece(state, layout(state, ctx.getWorld(), ctx.getBlockPos())),
                 ctx.getHorizontalPlayerFacing().getOpposite(), ctx.getSide(),
                 ctx.canReplaceExisting(), ctx.shouldCancelInteraction());
         if (corner == Corner.NONE) return corner;
@@ -293,12 +353,21 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         if (world.isClient()) return;
 
         clearManualLock(world, pos);
-        reflowConnectedAutoComponent(world, pos);
         if (state.get(CORNER) != Corner.NONE) {
-            applyOpenToCluster(world, pos, state.get(OPEN));
-            applyGlassToCluster(world, pos, state.get(GLASS));
-            applySillSideToCluster(world, pos, state.get(SILL_SIDE));
+            syncSettings(world, pos, state.get(OPEN), state.get(GLASS), state.get(SILL_SIDE));
+        } else if (differentColumnSettings(world, pos.down(), state)
+                || differentColumnSettings(world, pos.up(), state)) {
+            // Extending a run normally inherits its settings. Only reconciling
+            // two different columns requires a walk, never a routine row change.
+            recalcCluster(world, pos);
         }
+    }
+
+    private boolean differentColumnSettings(World world, BlockPos pos, BlockState state) {
+        BlockState neighbour = ClusterRecalcSafety.getBlockState(world, pos);
+        return neighbour.isOf(this) && occupiesFacing(neighbour, state.get(FACING))
+                && (neighbour.get(OPEN) != state.get(OPEN) || neighbour.get(GLASS) != state.get(GLASS)
+                || neighbour.get(HINGE) != state.get(HINGE));
     }
 
     @Override
@@ -306,17 +375,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         super.onStateReplaced(state, world, pos, newState, moved);
         if (world.isClient()) return;
 
-        if (!state.isOf(newState.getBlock())) {
-            clearManualLock(world, pos);
-            for (Direction facing : facings(state)) {
-                for (BlockPos n : planeNeighbours(pos, facing)) {
-                    BlockState ns = world.getBlockState(n);
-                    if (ns.isOf(this) && occupiesFacing(ns, facing)) {
-                        reflowConnectedAutoComponent(world, n);
-                    }
-                }
-            }
-        }
+        if (!state.isOf(newState.getBlock())) clearManualLock(world, pos);
     }
 
     @Override
@@ -331,30 +390,12 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         boolean openChanged = state.get(OPEN) != oldState.get(OPEN);
         boolean glassChanged = state.get(GLASS) != oldState.get(GLASS);
         boolean sillSideChanged = state.get(SILL_SIDE) != oldState.get(SILL_SIDE);
-        boolean cornerChanged = state.get(CORNER) != oldState.get(CORNER);
-        if (!openChanged && !glassChanged && !sillSideChanged && !cornerChanged) return;
-
-        boolean started = beginSync();
-        try {
-            if (openChanged) applyOpenToCluster(world, pos, state.get(OPEN));
-            if (glassChanged) applyGlassToCluster(world, pos, state.get(GLASS));
-            if (sillSideChanged) applySillSideToCluster(world, pos, state.get(SILL_SIDE));
-            if (cornerChanged) {
-                reflowConnectedAutoComponent(world, pos);
-                Direction oldSecondary = secondaryFacing(oldState);
-                if (oldSecondary != null && !occupiesFacing(state, oldSecondary)) {
-                    for (BlockPos neighbour : planeNeighbours(pos, oldSecondary)) {
-                        BlockState adjacent = world.getBlockState(neighbour);
-                        if (adjacent.isOf(this) && occupiesFacing(adjacent, oldSecondary)) {
-                            reflowConnectedAutoComponent(world, neighbour);
-                        }
-                    }
-                }
-            }
-        } finally {
-            endSync(started);
+        if (openChanged || glassChanged || sillSideChanged) {
+            syncSettings(world, pos, openChanged ? state.get(OPEN) : null,
+                    glassChanged ? state.get(GLASS) : null, sillSideChanged ? state.get(SILL_SIDE) : null);
         }
     }
+
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos,
                               PlayerEntity player, Hand hand, BlockHitResult hit) {
@@ -376,10 +417,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         if (world.isClient) return ActionResult.SUCCESS;
 
         boolean newOpen = !state.get(OPEN);
-        // Refresh saved 1.5.44 single-column layouts before opening the whole run.
-        // Manual pieces remain governed by their existing layout locks.
-        reflowConnectedAutoComponent(world, pos);
-        applyOpenToCluster(world, pos, newOpen);
+        syncSettings(world, pos, newOpen, null, null);
 
         world.playSound(
                 null,
@@ -402,28 +440,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
 
         // Preserve player-toggled open state when unpowered; redstone only forces opening.
         if (world.isReceivingRedstonePower(pos) && !state.get(OPEN)) {
-            applyOpenToCluster(world, pos, true);
-        }
-    }
-
-    private void applyGlassToCluster(World world, BlockPos anchor, WindowArchBlock.Glass glass) {
-        BlockState anchorState = world.getBlockState(anchor);
-        if (!anchorState.isOf(this)) return;
-        for (BlockPos p : collectConnectedComponent(world, anchor)) {
-            BlockState state = world.getBlockState(p);
-            if (state.isOf(this) && state.get(GLASS) != glass) {
-                world.setBlockState(p, state.with(GLASS, glass), Block.NOTIFY_LISTENERS);
-            }
-        }
-    }
-
-    private void applySillSideToCluster(World world, BlockPos anchor, SillSide side) {
-        if (!world.getBlockState(anchor).isOf(this)) return;
-        for (BlockPos pos : collectConnectedComponent(world, anchor)) {
-            BlockState state = world.getBlockState(pos);
-            if (state.isOf(this) && state.get(SILL_SIDE) != side) {
-                world.setBlockState(pos, state.with(SILL_SIDE, side), Block.NOTIFY_LISTENERS);
-            }
+            syncSettings(world, pos, true, null, null);
         }
     }
 
@@ -436,108 +453,95 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         }
     }
 
-    private void applyOpenToCluster(World world, BlockPos anchor, boolean open) {
+    /** Manual locks freeze geometry but still share the opening, glass and sill controls. */
+    private void syncSettings(World world, BlockPos anchor, Boolean open, WindowArchBlock.Glass glass, SillSide side) {
         boolean started = beginSync();
         try {
-
-        BlockState anchorState = world.getBlockState(anchor);
-        if (!anchorState.isOf(this)) return;
-
-        // Open/closed is cluster-level (door-like), even if some blocks are MANUAL.
-        Set<BlockPos> component = collectConnectedComponent(world, anchor);
-
-        for (BlockPos p : component) {
-            BlockState s = world.getBlockState(p);
-            if (!s.isOf(this)) continue;
-
-            BlockState ns = s.with(OPEN, open);
-            if (!Objects.equals(ns, s)) {
-                world.setBlockState(p, ns, Block.NOTIFY_ALL);
+            Set<BlockPos> component = collectConnectedComponent(world, anchor);
+            if (ClusterRecalcSafety.unsafeResult(component) != null) return;
+            for (BlockPos pos : component) {
+                BlockState before = world.getBlockState(pos);
+                if (!before.isOf(this)) continue;
+                BlockState after = before;
+                if (open != null) after = after.with(OPEN, open);
+                if (glass != null) after = after.with(GLASS, glass);
+                if (side != null) after = after.with(SILL_SIDE, side);
+                if (before != after) world.setBlockState(pos, after,
+                        open != null ? Block.NOTIFY_ALL : Block.NOTIFY_LISTENERS);
             }
-        }
-    
         } finally {
             endSync(started);
         }
-}
+    }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, net.minecraft.block.ShapeContext context) {
-        return getWindowShape(state);
+        return getWindowShape(state, world, pos);
     }
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        VoxelShape shape = getWindowShape(state);
+        VoxelShape shape = getWindowShape(state, world, pos);
         // A completely empty centre sash still provides its original selection plane for closing the window.
         return shape.isEmpty() ? getCullingShape(state, world, pos) : shape;
     }
 
     @Override
     public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
-        VoxelShape primary = SHAPES.get(ShapeKey.CLOSED_FRAME)[facingIndex(state.get(FACING))];
-        Direction secondary = secondaryFacing(state);
-        return secondary == null ? primary : VoxelShapes.combine(primary,
-                SHAPES.get(ShapeKey.CLOSED_FRAME)[facingIndex(secondary)], BooleanBiFunction.OR);
+        return FRAMES[state.get(CORNER).ordinal() * 4 + facingIndex(state.get(FACING))];
     }
 
-    private VoxelShape getWindowShape(BlockState state) {
-        if (state.get(SILL) && !state.get(OPEN) && state.get(SILL_SIDE) == SillSide.NONE) {
-            int index = (state.get(PIECE).ordinal() * 3 + state.get(CORNER).ordinal()) * 4 + facingIndex(state.get(FACING));
-            VoxelShape cached = CLOSED_BOTTOM_SHAPES[index];
-            if (cached != null) return cached;
-            synchronized (CLOSED_BOTTOM_SHAPES) {
-                cached = CLOSED_BOTTOM_SHAPES[index];
-                if (cached == null) {
-                    cached = VoxelShapes.combine(windowBaseShape(state), SHAPES.get(ShapeKey.CLOSED_BOTTOM_RAIL)[facingIndex(state.get(FACING))], BooleanBiFunction.OR);
-                    Direction secondary = secondaryFacing(state);
-                    if (secondary != null) cached = VoxelShapes.combine(cached, SHAPES.get(ShapeKey.CLOSED_BOTTOM_RAIL)[facingIndex(secondary)], BooleanBiFunction.OR);
-                    CLOSED_BOTTOM_SHAPES[index] = cached = cached.simplify();
+    private VoxelShape getWindowShape(BlockState state, BlockView world, BlockPos pos) {
+        // The closed sill and bottom rail lie entirely inside the frame.
+        if (!state.get(OPEN)) return getCullingShape(state, world, pos);
+        Corner corner = state.get(CORNER);
+        Layout row = resolve(state, world, pos, corner == Corner.NONE);
+        Direction facing = state.get(FACING);
+        boolean sill = hasSill(state, row);
+        if (corner != Corner.NONE) {
+            boolean upper = row.piece().single() == Piece.UPPER_SINGLE;
+            return OPEN_CORNER_SHAPES[openCornerShapeIndex(upper, facing, corner, sill)];
+        }
+        int index = shapeIndex(row.piece(), state.get(HINGE), facing, row.bottom(), sill);
+        return SASH_SHAPES[index];
+    }
+
+    private static int shapeIndex(Piece piece, DoorHinge hinge, Direction face, boolean bottom, boolean sill) {
+        return ((piece.ordinal() * 2 + hinge.ordinal()) * 4 + facingIndex(face)) * 3
+                + (sill ? 2 : bottom ? 1 : 0);
+    }
+
+    private static void prepareShapes() {
+        for (Direction face : Direction.Type.HORIZONTAL) {
+            int f = facingIndex(face);
+            var frame = SHAPES.get(ShapeKey.CLOSED_FRAME)[f];
+            for (Corner turn : Corner.values()) {
+                Direction other = turn.secondaryFacing(face);
+                FRAMES[turn.ordinal() * 4 + f] = other == null ? frame : VoxelShapes.union(frame,
+                        SHAPES.get(ShapeKey.CLOSED_FRAME)[facingIndex(other)]);
+            }
+            for (Piece piece : Piece.values()) {
+                for (DoorHinge hinge : DoorHinge.values()) {
+                    ShapeKey key = shapeKeyForState(piece, hinge);
+                    ShapeKey rail = switch (piece) {
+                        case UPPER_SINGLE, LOWER_SINGLE -> hinge == DoorHinge.LEFT
+                                ? ShapeKey.MOVING_RAIL_LH : ShapeKey.MOVING_RAIL_RH;
+                        case UPPER_MULTI_LH, LOWER_MULTI_LH -> ShapeKey.MOVING_RAIL_LH;
+                        case UPPER_MULTI_RH, LOWER_MULTI_RH -> ShapeKey.MOVING_RAIL_RH;
+                        default -> null;
+                    };
+                    VoxelShape base = key == null ? VoxelShapes.empty() : SHAPES.get(key)[f];
+                    int index = shapeIndex(piece, hinge, face, false, false);
+                    SASH_SHAPES[index] = base;
+                    SASH_SHAPES[index + 1] = rail == null ? base : VoxelShapes.union(base, SHAPES.get(rail)[f]);
+                    SASH_SHAPES[index + 2] = VoxelShapes.union(SASH_SHAPES[index + 1], SHAPES.get(ShapeKey.SILL)[f]);
                 }
             }
-            return cached;
         }
-        if (!state.get(SILL) || !state.get(OPEN) || state.get(CORNER) != Corner.NONE) return windowBaseShape(state);
-        int index = ((state.get(PIECE).ordinal() * 2 + state.get(HINGE).ordinal()) * 2
-                + (hasSill(state) ? 1 : 0)) * 4 + facingIndex(state.get(FACING));
-        VoxelShape cached = SASH_BOTTOM_SHAPES[index];
-        if (cached != null) return cached;
-        synchronized (SASH_BOTTOM_SHAPES) {
-            cached = SASH_BOTTOM_SHAPES[index];
-            if (cached == null) {
-                Piece piece = primaryPiece(state);
-                ShapeKey rail = switch (piece) {
-                    case UPPER_SINGLE, LOWER_SINGLE -> state.get(HINGE) == DoorHinge.LEFT ? ShapeKey.MOVING_RAIL_LH : ShapeKey.MOVING_RAIL_RH;
-                    case UPPER_MULTI_LH, LOWER_MULTI_LH -> ShapeKey.MOVING_RAIL_LH;
-                    case UPPER_MULTI_RH, LOWER_MULTI_RH -> ShapeKey.MOVING_RAIL_RH;
-                    default -> null;
-                };
-                VoxelShape base = windowBaseShape(state);
-                cached = rail == null ? base : VoxelShapes.combine(base, SHAPES.get(rail)[facingIndex(state.get(FACING))], BooleanBiFunction.OR).simplify();
-                SASH_BOTTOM_SHAPES[index] = cached;
-            }
-        }
-        return cached;
     }
 
-    private VoxelShape windowBaseShape(BlockState state) {
-        if (state.get(OPEN) && state.get(CORNER) != Corner.NONE) {
-            boolean upper = state.get(PIECE).single() == Piece.UPPER_SINGLE;
-            return OPEN_CORNER_SHAPES[openCornerShapeIndex(upper, state.get(FACING), state.get(CORNER), hasSill(state))];
-        }
-        VoxelShape shape = getWindowFaceShape(state, state.get(FACING), primaryPiece(state),
-                state.get(HINGE), hasSill(state));
-        Direction secondary = secondaryFacing(state);
-        if (secondary != null) {
-            shape = VoxelShapes.combine(shape, getWindowFaceShape(state, secondary,
-                    cornerPiece(state), state.get(HINGE), hasSill(state)),
-                    BooleanBiFunction.OR);
-        }
-        return shape;
-    }
-
-    public static boolean hasSill(BlockState state) {
-        return state.get(SILL) && state.get(SILL_SIDE) != SillSide.NONE;
+    public static boolean hasSill(BlockState state, Layout row) {
+        return row.bottom() && state.get(SILL_SIDE) != SillSide.NONE;
     }
 
     private static int openCornerShapeIndex(boolean upper, Direction facing, Corner corner, boolean sill) {
@@ -562,31 +566,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         return shape;
     }
 
-    private VoxelShape getWindowFaceShape(BlockState state, Direction facing, Piece piece,
-                                          DoorHinge hinge, boolean sill) {
-        int idx = facingIndex(facing);
-
-        VoxelShape base = VoxelShapes.empty();
-        ShapeKey key = shapeKeyForState(state.get(OPEN), piece, hinge);
-
-        if (key != null) {
-            base = SHAPES.get(key)[idx];
-        }
-
-        if (sill) {
-            // Avoid simplify-heavy unions while Minecraft rebuilds the global shape cache.
-            base = VoxelShapes.combine(base, SHAPES.get(ShapeKey.SILL)[idx], BooleanBiFunction.OR);
-        }
-
-        return base;
-    }
-
-    private ShapeKey shapeKeyForState(boolean open, Piece piece, DoorHinge hinge) {
-
-        if (!open) {
-            return ShapeKey.CLOSED_FRAME;
-        }
-
+    private static ShapeKey shapeKeyForState(Piece piece, DoorHinge hinge) {
         return switch (piece) {
             case UPPER_SINGLE -> (hinge == DoorHinge.LEFT) ? ShapeKey.OPEN_UPPER_SINGLE_LH : ShapeKey.OPEN_UPPER_SINGLE_RH;
             case LOWER_SINGLE -> (hinge == DoorHinge.LEFT) ? ShapeKey.OPEN_LOWER_SINGLE_LH : ShapeKey.OPEN_LOWER_SINGLE_RH;
@@ -602,43 +582,17 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         };
     }
 
-    private void reflowConnectedAutoComponent(World world, BlockPos seed) {
-        reflowConnectedAutoComponent(world, seed, null);
-    }
-
-    private void reflowConnectedAutoComponent(World world, BlockPos seed, Set<BlockPos> component) {
-        boolean started = beginSync();
-        try {
-            BlockState seedState = world.getBlockState(seed);
-            if (!seedState.isOf(this)) return;
-            reflowPlane(world, seed, seedState.get(FACING), component);
-            Direction secondary = secondaryFacing(seedState);
-            if (secondary != null) reflowPlane(world, seed, secondary, null);
-    
-        } finally {
-            endSync(started);
+    private void applyColumnSettings(World world, Set<BlockPos> component, Direction facing) {
+        for (BlockPos bottomPos : component) {
+            if (component.contains(bottomPos.down())) continue;
+            BlockState bottom = world.getBlockState(bottomPos);
+            for (BlockPos pos = bottomPos.up(); component.contains(pos); pos = pos.up()) {
+                BlockState state = world.getBlockState(pos);
+                BlockState next = state.with(OPEN, bottom.get(OPEN)).with(GLASS, bottom.get(GLASS));
+                if (facing == state.get(FACING)) next = next.with(HINGE, bottom.get(HINGE));
+                if (next != state) world.setBlockState(pos, next, ClusterRecalcSafety.updateFlags(Block.NOTIFY_ALL));
+            }
         }
-}
-
-    private void reflowPlane(World world, BlockPos seed, Direction facing, Set<BlockPos> component) {
-        if (component == null) component = collectPlaneComponent(world, seed, facing);
-        if (component.isEmpty() || ClusterRecalcSafety.unsafeResult(component) != null) return;
-
-        for (Rect column : partitionColumns(component, facing)) {
-            applyColumnLayout(world, column, component);
-        }
-    }
-
-    /** Independent vertical runs avoid wide fanlights and artificial tops in ragged clusters. */
-    static List<Rect> partitionColumns(Set<BlockPos> component, Direction facing) {
-        List<Rect> columns = new ArrayList<>();
-        for (BlockPos bottom : component) {
-            if (component.contains(bottom.down())) continue;
-            int height = 1;
-            while (component.contains(bottom.up(height))) height++;
-            columns.add(new Rect(bottom, 1, height, facing));
-        }
-        return columns;
     }
 
     @Override
@@ -650,39 +604,28 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
 
         Direction facing = seedState.get(FACING);
         Direction secondary = secondaryFacing(seedState);
-        if (isManualLocked(world, seed)) {
-            Set<BlockPos> lockedComponent = collectPlaneComponentWithLock(world, seed, facing, true);
-            if (secondary != null) {
-                lockedComponent.addAll(collectPlaneComponentWithLock(world, seed, secondary, true));
-            }
-            if (lockedComponent.isEmpty()) {
-                return ClusterRecalcResult.none();
-            }
-            ClusterRecalcResult unsafe = ClusterRecalcSafety.unsafeResult(lockedComponent);
-            if (unsafe != null) {
-                return unsafe;
-            }
-            return new ClusterRecalcResult(lockedComponent, false);
+        boolean locked = isManualLocked(world, seed);
+        Set<BlockPos> primary = collectPlaneComponentWithLock(world, seed, facing, locked);
+        Set<BlockPos> other = secondary == null ? Set.of()
+                : collectPlaneComponentWithLock(world, seed, secondary, locked);
+        Set<BlockPos> component = primary;
+        if (!other.isEmpty()) {
+            component = new HashSet<>(primary);
+            component.addAll(other);
         }
-
-        Set<BlockPos> component = collectPlaneComponentWithLock(world, seed, facing, false);
-        if (secondary != null) {
-            component.addAll(collectPlaneComponentWithLock(world, seed, secondary, false));
-        }
-        if (component.isEmpty()) {
-            return ClusterRecalcResult.none();
-        }
+        if (component.isEmpty()) return ClusterRecalcResult.none();
         ClusterRecalcResult unsafe = ClusterRecalcSafety.unsafeResult(component);
-        if (unsafe != null) {
-            return unsafe;
+        if (unsafe != null) return unsafe;
+        if (!locked) {
+            boolean started = beginSync();
+            try {
+                applyColumnSettings(world, primary, facing);
+                if (secondary != null) applyColumnSettings(world, other, secondary);
+            } finally {
+                endSync(started);
+            }
         }
-
-        reflowConnectedAutoComponent(world, seed);
-        unsafe = ClusterRecalcSafety.unsafeResult(component);
-        if (unsafe != null) {
-            return unsafe;
-        }
-        return new ClusterRecalcResult(component, true);
+        return new ClusterRecalcResult(component, !locked);
     }
 
     @Override
@@ -693,39 +636,17 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
     @Override
     public BlockState mirror(BlockState state, BlockMirror mirror) {
         Direction facing = state.get(FACING);
-        Piece piece = state.get(PIECE);
         DoorHinge hinge = state.get(HINGE);
         Corner corner = state.get(CORNER);
 
         if (mirrorSwapsLeftRight(facing, mirror)) {
-            piece = swapLeftRight(piece);
             hinge = hinge == DoorHinge.LEFT ? DoorHinge.RIGHT : DoorHinge.LEFT;
             corner = corner == Corner.LEFT ? Corner.RIGHT : corner == Corner.RIGHT ? Corner.LEFT : Corner.NONE;
         }
 
         return rotate(state, mirror.getRotation(facing))
-                .with(PIECE, piece)
                 .with(HINGE, hinge)
                 .with(CORNER, corner);
-    }
-
-    private void applyColumnLayout(World world, Rect column, Set<BlockPos> component) {
-        BlockState bottom = world.getBlockState(column.bottomLeft);
-        for (int row = 0; row < column.height; row++) {
-            BlockPos pos = column.bottomLeft.up(row);
-            BlockState state = world.getBlockState(pos);
-            if (!state.isOf(this) || !occupiesFacing(state, column.facing)) continue;
-            BlockState next = state.with(OPEN, bottom.get(OPEN)).with(GLASS, bottom.get(GLASS));
-            if (column.facing == state.get(FACING)) {
-                // Height follows this column, including at a turn. The actual neighbours
-                // on each row determine which opening leaves belong at the outer edges.
-                boolean left = component.contains(pos.offset(column.rightDir.getOpposite()));
-                boolean right = component.contains(pos.offset(column.rightDir));
-                Piece piece = rowPiece(row == column.height - 1, left, right);
-                next = next.with(PIECE, piece).with(SILL, row == 0).with(HINGE, bottom.get(HINGE));
-            }
-            if (next != state) world.setBlockState(pos, next, ClusterRecalcSafety.updateFlags(Block.NOTIFY_ALL));
-        }
     }
 
     private static Piece rowPiece(boolean top, boolean left, boolean right) {
@@ -736,10 +657,6 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
     }
 
     
-
-    private Set<BlockPos> collectPlaneComponent(World world, BlockPos start, Direction facing) {
-        return collectPlaneComponentWithLock(world, start, facing, false);
-    }
 
     private Set<BlockPos> collectConnectedComponent(World world, BlockPos start) {
         Set<BlockPos> out = new HashSet<>();
@@ -804,29 +721,8 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         return out;
     }
 
-    private void handleManualLockChanged(World world, BlockPos pos, boolean locked) {
-        if (!locked) {
-            reflowConnectedAutoComponent(world, pos);
-            return;
-        }
-
-        BlockState state = world.getBlockState(pos);
-        for (Direction plane : facings(state)) {
-            for (BlockPos neighbourPos : planeNeighbours(pos, plane)) {
-                BlockState neighbourState = world.getBlockState(neighbourPos);
-                if (!neighbourState.isOf(this) || !occupiesFacing(neighbourState, plane)
-                        || isManualLocked(world, neighbourPos)) continue;
-                reflowConnectedAutoComponent(world, neighbourPos);
-            }
-        }
-    }
-
     private static boolean isManualLocked(World world, BlockPos pos) {
         return ClusterManualLockState.isLocked(world, MANUAL_LOCK_SCOPE, pos);
-    }
-
-    private static boolean toggleManualLock(World world, BlockPos pos) {
-        return ClusterManualLockState.toggleLocked(world, MANUAL_LOCK_SCOPE, pos);
     }
 
     private static void clearManualLock(World world, BlockPos pos) {
@@ -850,13 +746,13 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         return state.get(CORNER).secondaryFacing(state.get(FACING));
     }
 
-    public static Piece cornerPiece(BlockState state) {
-        return state.get(CORNER).pieceFor(state.get(PIECE), state.get(OPEN));
+    public static Piece cornerPiece(BlockState state, Layout layout) {
+        return state.get(CORNER).pieceFor(layout.piece(), state.get(OPEN));
     }
 
     /** Closed tops stay one wide; open pieces retain the cluster's outer-edge placement. */
-    public static Piece primaryPiece(BlockState state) {
-        Piece saved = state.get(PIECE);
+    public static Piece primaryPiece(BlockState state, Layout layout) {
+        Piece saved = layout.piece();
         return state.get(CORNER) == Corner.NONE && !state.get(OPEN) ? saved.single() : saved;
     }
 
@@ -873,6 +769,11 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         return mirror != BlockMirror.NONE;
     }
 
+    public static int mirroredLayoutCode(int code) {
+        Layout row = LAYOUTS[code - 1];
+        return layout(swapLeftRight(row.piece()), row.bottom()).code();
+    }
+
     private static Piece swapLeftRight(Piece piece) {
         return switch (piece) {
             case UPPER_MULTI_LH -> Piece.UPPER_MULTI_RH;
@@ -881,33 +782,6 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
             case LOWER_MULTI_RH -> Piece.LOWER_MULTI_LH;
             default -> piece;
         };
-    }
-
-    static final class Rect {
-        final BlockPos bottomLeft;
-        final int width;
-        final int height;
-        final Direction facing;
-        final Direction rightDir;
-
-        Rect(BlockPos bottomLeft, int width, int height, Direction facing) {
-            this.bottomLeft = bottomLeft;
-            this.width = width;
-            this.height = height;
-            this.facing = facing;
-            this.rightDir = facing.rotateYClockwise();
-        }
-
-        Iterable<BlockPos> iterate() {
-            ArrayList<BlockPos> out = new ArrayList<>(width * height);
-            for (int dy = 0; dy < height; dy++) {
-                int y = bottomLeft.getY() + dy;
-                for (int dx = 0; dx < width; dx++) {
-                    out.add(bottomLeft.offset(rightDir, dx).withY(y));
-                }
-            }
-            return out;
-        }
     }
 
     private DoorHinge getDoorLikeHinge(ItemPlacementContext ctx, Direction facing) {

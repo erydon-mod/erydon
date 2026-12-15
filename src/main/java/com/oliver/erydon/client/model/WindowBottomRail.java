@@ -93,10 +93,18 @@ public final class WindowBottomRail {
         return (right ? 1 - x : x) - vertex.coordinate(2);
     }
 
+    /** The parent has the render view. A vanilla child receives only the saved state,
+     * so it must be handed its authored geometry above the bottom row. */
+    static BakedModel georgianRow(BakedModel child, boolean bottom) {
+        if (bottom) return child;
+        if (child instanceof VariantModel variant) child = variant.original;
+        return WindowBottomCaps.withoutGeorgianCaps(child);
+    }
+
     /** The input has already received conditional missing-bottom caps. */
     public static BakedModel wrapChild(BakedModel originalAlreadyCaps, BlockState seed) {
         if (!(seed.getBlock() instanceof WindowFrenchGeorgianBlock)) return originalAlreadyCaps;
-        BlockState sample = seed.with(WindowFrenchGeorgianBlock.SILL, true).with(WindowFrenchGeorgianBlock.OPEN, true)
+        BlockState sample = seed.with(WindowFrenchGeorgianBlock.OPEN, true)
                 .with(WindowFrenchGeorgianBlock.SILL_SIDE, WindowFrenchGeorgianBlock.SillSide.NONE);
         List<BakedQuad> stream = sourceQuads(originalAlreadyCaps, sample);
         Box sash = movingRail(stream);
@@ -264,7 +272,7 @@ public final class WindowBottomRail {
     private static boolean noSill(BlockState state, boolean arch) {
         if (state == null) return false;
         if (arch) return state.getBlock() instanceof WindowArchBlock && state.get(WindowArchBlock.SILL) && !state.get(WindowArchBlock.SILL_ENABLED);
-        return state.getBlock() instanceof WindowFrenchGeorgianBlock && state.get(WindowFrenchGeorgianBlock.SILL)
+        return state.getBlock() instanceof WindowFrenchGeorgianBlock
                 && state.get(WindowFrenchGeorgianBlock.SILL_SIDE) == WindowFrenchGeorgianBlock.SillSide.NONE;
     }
 
@@ -302,7 +310,6 @@ public final class WindowBottomRail {
         @Override public List<BakedQuad> getQuads(BlockState state, Direction face, Random random) {
             boolean active = sill ? noSill(state, state != null && state.getBlock() instanceof WindowArchBlock)
                     : state != null && state.getBlock() instanceof WindowFrenchGeorgianBlock
-                    && state.get(WindowFrenchGeorgianBlock.SILL)
                     && (closed ? !state.get(WindowFrenchGeorgianBlock.OPEN) && noSill(state, false)
                     : state.get(WindowFrenchGeorgianBlock.OPEN)
                     && state.get(WindowFrenchGeorgianBlock.CORNER) == WindowFrenchGeorgianBlock.Corner.NONE);

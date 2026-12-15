@@ -259,6 +259,10 @@ public final class WindowBottomCaps {
     private record Polygon(List<Vertex> vertices, double plane) { }
     private record Candidate(BakedQuad quad, Polygon polygon, int priority) { }
 
+    static BakedModel withoutGeorgianCaps(BakedModel child) {
+        return child instanceof CappedModel caps && !caps.arch ? caps.original : child;
+    }
+
     /** A vanilla child adapter lets the existing family renderer and CTM see these quads. */
     private static final class CappedModel implements BakedModel {
         private final BakedModel original;
@@ -288,7 +292,6 @@ public final class WindowBottomCaps {
             if (arch) return state.getBlock() instanceof WindowArchBlock && state.get(WindowArchBlock.SILL)
                     && !state.get(WindowArchBlock.SILL_ENABLED);
             return state.getBlock() instanceof WindowFrenchGeorgianBlock
-                    && state.get(WindowFrenchGeorgianBlock.SILL)
                     && state.get(WindowFrenchGeorgianBlock.SILL_SIDE) == WindowFrenchGeorgianBlock.SillSide.NONE;
         }
 

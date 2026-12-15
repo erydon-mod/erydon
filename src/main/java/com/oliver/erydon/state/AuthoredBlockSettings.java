@@ -52,6 +52,24 @@ public final class AuthoredBlockSettings {
 
     private static ClientLookup clientLookup = (world, pos) -> 0;
 
+    // Snapshots used by mesh workers are not ClientWorld instances. This separate
+    // lookup publishes only the sparse manual window overrides to those workers.
+    private static ClientLookup windowLookup = (world, pos) -> 0;
+
+    public static void setWindowLookup(ClientLookup lookup) {
+        windowLookup = lookup;
+    }
+
+    public static int windowLayout(BlockView world, BlockPos pos) {
+        return windowLookup.get(world, pos);
+    }
+
+    public static int windowLayout(int packed) {
+        if ((packed >>> 8) != Family.WINDOW_FRENCH.wireId || (packed & 1) == 0) return 0;
+        int layout = (packed & 255) >>> 1;
+        return layout > 0 && layout <= 16 ? layout : 17;
+    }
+
     public static void setClientLookup(ClientLookup lookup) {
         clientLookup = lookup;
     }
@@ -76,6 +94,11 @@ public final class AuthoredBlockSettings {
     }
 
     private static int read(ClusterManualLockState storage, BlockPos pos, Family family) {
+        if (family == Family.WINDOW_FRENCH) {
+            int layout = storage.georgianLayout(pos);
+            // Existing packets use 1 for a lock without geometry.
+            return layout == 0 ? 0 : layout > 16 ? 1 : 1 | (layout << 1);
+        }
         int value = family.lock ? (storage.isLocked(family.scope, pos) ? 1 : 0)
                 : storage.getIntInternal(family.scope, pos);
         int span = family == Family.ALCOVE ? storage.getIntInternal(ALCOVE_SPAN, pos) : 0;
@@ -102,7 +125,11 @@ public final class AuthoredBlockSettings {
         }
         NbtCompound tag = new NbtCompound();
         tag.putString("family", family.scope);
-        tag.putByte("value", (byte)(value & 15));
+        tag.putByte("value", (byte)(value & (family == Family.WINDOW_FRENCH ? 1 : 15)));
+        if (family == Family.WINDOW_FRENCH && (value >>> 1) != 0) {
+            tag.putByte("layout", (byte)(value >>> 1));
+            tag.putString("display_hinge", state.get(WindowFrenchGeorgianBlock.HINGE).asString());
+        }
         if (family == Family.ALCOVE && value >>> 4 != 0) {
             tag.putByte("span", (byte)(value >>> 4));
             tag.putByte("display_span", (byte)state.get(AlcoveBlock.SPAN).storedValue());
@@ -115,11 +142,22 @@ public final class AuthoredBlockSettings {
         Family family = family(state.getBlock());
         if (family == null) return;
         int value = 0;
+        int layout = 0;
         AlcoveSpan span = null;
         if (tag != null) {
             if (!family.scope.equals(tag.getString("family")) || !tag.contains("value", NbtElement.BYTE_TYPE)) return;
             value = tag.getByte("value");
             if (value < 0 || value > family.maximum) return;
+            if (tag.contains("layout")) {
+                if (family != Family.WINDOW_FRENCH || value != 1 || !tag.contains("layout", NbtElement.BYTE_TYPE)) return;
+                layout = tag.getByte("layout");
+                if (layout < 1 || layout > 16) return;
+                String hinge = tag.getString("display_hinge");
+                if (!hinge.equals("left") && !hinge.equals("right")) return;
+                if (!hinge.equals(state.get(WindowFrenchGeorgianBlock.HINGE).asString())) {
+                    layout = WindowFrenchGeorgianBlock.mirroredLayoutCode(layout);
+                }
+            }
             if (tag.contains("span")) {
                 if (family != Family.ALCOVE || !tag.contains("span", NbtElement.BYTE_TYPE)
                         || !tag.contains("display_span", NbtElement.BYTE_TYPE)) return;
@@ -132,6 +170,8 @@ public final class AuthoredBlockSettings {
         }
         if (family.lock) {
             ClusterManualLockState.setLocked(world, family.scope, pos, value != 0);
+            if (layout != 0) ClusterManualLockState.setInt(world,
+                    ClusterManualLockState.WINDOW_FRENCH_GEORGIAN_LAYOUT_SCOPE, pos, layout);
         } else {
             ClusterManualLockState.setInt(world, family.scope, pos, value);
         }

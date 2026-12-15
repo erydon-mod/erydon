@@ -26,12 +26,14 @@ final class ArchitecturalInteractionChecks {
 
     static void run() {
         var marker = new MarkerEntity(EntityType.MARKER, null);
-        var sash = new WindowFrenchGeorgianBlock(Block.Settings.copy(Blocks.STONE)).getDefaultState()
-                .with(WindowFrenchGeorgianBlock.PIECE, WindowFrenchGeorgianBlock.Piece.LOWER_SINGLE)
+        var sash = new WindowFrenchGeorgianBlock(Block.Settings.copy(Blocks.STONE).nonOpaque().dynamicBounds())
+                .getDefaultState()
                 .with(WindowFrenchGeorgianBlock.FACING, Direction.NORTH).with(WindowFrenchGeorgianBlock.OPEN, true)
-                .with(WindowFrenchGeorgianBlock.HINGE, net.minecraft.block.enums.DoorHinge.LEFT)
-                .with(WindowFrenchGeorgianBlock.SILL, false);
-        var windowView = CopingPlacementLaunchProbe.view(Map.of(ORIGIN, sash));
+                .with(WindowFrenchGeorgianBlock.HINGE, net.minecraft.block.enums.DoorHinge.LEFT);
+        var windowView = CopingPlacementLaunchProbe.view(Map.of(ORIGIN, sash, ORIGIN.up(), sash, ORIGIN.down(), sash));
+        require(WindowFrenchGeorgianBlock.layout(sash, windowView, ORIGIN).equals(
+                WindowFrenchGeorgianBlock.layout(WindowFrenchGeorgianBlock.Piece.LOWER_SINGLE, false)),
+                "French passage should be a lower sash with no sill");
         var leaf = windowView.raycast(new RaycastContext(new Vec3d(.5, .5, .8), new Vec3d(1.2, .5, .8),
                 RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, marker));
         require(leaf.getType() == HitResult.Type.BLOCK && leaf.getSide() == Direction.WEST

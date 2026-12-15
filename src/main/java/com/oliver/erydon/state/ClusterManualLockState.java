@@ -1,5 +1,6 @@
 package com.oliver.erydon.state;
 
+import com.oliver.erydon.block.WindowFrenchGeorgianBlock;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -30,6 +31,7 @@ public final class ClusterManualLockState extends PersistentState {
     public static final String SURROUND_SCOPE = "surround";
     public static final String WINDOW_ARCH_SCOPE = "window_arch";
     public static final String WINDOW_FRENCH_GEORGIAN_SCOPE = "window_french_georgian";
+    public static final String WINDOW_FRENCH_GEORGIAN_LAYOUT_SCOPE = "window_french_georgian_layout";
     public static final String ALCOVE_SCOPE = "alcove";
     public static final String GEORGIAN_WALL_SCOPE = "georgian_wall";
 
@@ -100,6 +102,15 @@ public final class ClusterManualLockState extends PersistentState {
         }
 
         ClusterManualLockState state = get(serverWorld);
+        if (locked && WINDOW_FRENCH_GEORGIAN_SCOPE.equals(scope)
+                && !state.isLocked(scope, pos) && serverWorld.isChunkLoaded(pos)) {
+            // Capture the automatic row before the new lock changes the boundary.
+            var block = serverWorld.getBlockState(pos);
+            if (block.getBlock() instanceof WindowFrenchGeorgianBlock) {
+                var row = WindowFrenchGeorgianBlock.layout(block, serverWorld, pos);
+                state.setIntInternal(WINDOW_FRENCH_GEORGIAN_LAYOUT_SCOPE, pos, row.code());
+            }
+        }
         if (state.setLockedInternal(scope, pos, locked)) {
             state.changed(pos);
         }
@@ -255,6 +266,21 @@ public final class ClusterManualLockState extends PersistentState {
         return nbt;
     }
 
+    /** Zero is automatic, 1..16 preserve a piece and sill, 17 is a lock without a saved row. */
+    public int georgianLayout(BlockPos pos) {
+        if (!isLocked(WINDOW_FRENCH_GEORGIAN_SCOPE, pos)) return 0;
+        int saved = getIntInternal(WINDOW_FRENCH_GEORGIAN_LAYOUT_SCOPE, pos);
+        return saved >= 1 && saved <= 16 ? saved : 17;
+    }
+
+    boolean hasGeorgianLocks() {
+        return lockedPositionsByScope.containsKey(WINDOW_FRENCH_GEORGIAN_SCOPE);
+    }
+
+    void rememberGeorgianLayout(BlockPos pos, int code) {
+        if (setIntInternal(WINDOW_FRENCH_GEORGIAN_LAYOUT_SCOPE, pos, code)) changed(pos);
+    }
+
     boolean isLocked(String scope, BlockPos pos) {
         Set<Long> positions = lockedPositionsByScope.get(scope);
         return positions != null && positions.contains(pos.asLong());
@@ -273,7 +299,9 @@ public final class ClusterManualLockState extends PersistentState {
             return lockedPositionsByScope.computeIfAbsent(scope, ignored -> new HashSet<>()).add(pos.asLong());
         }
         Set<Long> positions = lockedPositionsByScope.get(scope);
-        if (positions == null || !positions.remove(pos.asLong())) return false;
+        boolean removedLayout = WINDOW_FRENCH_GEORGIAN_SCOPE.equals(scope)
+                && setIntInternal(WINDOW_FRENCH_GEORGIAN_LAYOUT_SCOPE, pos, 0);
+        if (positions == null || !positions.remove(pos.asLong())) return removedLayout;
         if (positions.isEmpty()) lockedPositionsByScope.remove(scope);
         return true;
     }

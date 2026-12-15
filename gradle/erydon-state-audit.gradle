@@ -183,7 +183,6 @@ tasks.register('auditErydonHighStateBlocks') {
         def counts = [
                 archArrangement: enumCount('block/ArchRomanesqueBlock.java', 'Arrangement', 48),
                 gothicJoin: enumCount('block/WindowGothicBlock.java', 'Join', 4),
-                frenchPiece: enumCount('block/WindowFrenchGeorgianBlock.java', 'Piece', 10),
                 frenchCorner: enumCount('block/WindowFrenchGeorgianBlock.java', 'Corner', 3),
                 frenchSillSide: enumCount('block/WindowFrenchGeorgianBlock.java', 'SillSide', 2),
                 windowGlass: enumCount('block/WindowArchBlock.java', 'Glass', 2),
@@ -356,8 +355,8 @@ tasks.register('auditErydonHighStateBlocks') {
                     return [states: 4 * 2 * counts.gothicJoin * counts.windowGlass * counts.frenchSillSide,
                             properties: "facing(4) * open(2) * join(${counts.gothicJoin}) * glass(${counts.windowGlass}) * sill_side(${counts.frenchSillSide})"]
                 case 'WindowFrenchGeorgianBlock':
-                    return [states: 4 * 2 * 2 * counts.frenchPiece * 2 * counts.windowGlass * counts.frenchCorner * counts.frenchSillSide,
-                            properties: "facing(4) * open(2) * hinge(2) * piece(${counts.frenchPiece}) * sill(2) * glass(${counts.windowGlass}) * corner(${counts.frenchCorner}) * sill_side(${counts.frenchSillSide})"]
+                    return [states: 4 * 2 * 2 * counts.windowGlass * counts.frenchCorner * counts.frenchSillSide,
+                            properties: "facing(4) * open(2) * hinge(2) * glass(${counts.windowGlass}) * corner(${counts.frenchCorner}) * sill_side(${counts.frenchSillSide})"]
                 case 'WindowArchBlock':
                     return [states: 4 * 2 * counts.archWindowPiece * 2 * counts.windowGlass,
                             properties: "facing(4) * open(2) * piece(${counts.archWindowPiece}) * sill(2) * glass(${counts.windowGlass})"]

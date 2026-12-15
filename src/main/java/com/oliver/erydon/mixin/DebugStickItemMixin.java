@@ -118,9 +118,7 @@ public abstract class DebugStickItemMixin {
         }
         if (block instanceof WindowGothicBlock) return property == WindowGothicBlock.JOIN;
         if (block instanceof WindowFrenchGeorgianBlock) {
-            return property == WindowFrenchGeorgianBlock.PIECE
-                    || property == WindowFrenchGeorgianBlock.SILL
-                    || property == WindowFrenchGeorgianBlock.HINGE
+            return property == WindowFrenchGeorgianBlock.HINGE
                     || property == WindowFrenchGeorgianBlock.CORNER;
         }
         return false;

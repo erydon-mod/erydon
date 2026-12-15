@@ -89,7 +89,7 @@ public final class SynapheiaModelLoadingPlugin
                 return groutRule == null ? model : new SynapheiaGroutPreviewModel(model, groutRule);
             }
             if (ErydonSlopeModelClassifier.isVerticalLayerPath(blockId.getPath())
-                    || model instanceof WindowGothicBakedModel) {
+                    || model instanceof WindowGothicBakedModel || model instanceof WindowFrenchGeorgianBakedModel) {
                 // These families select their parts from the live render state and neighbours.
                 return sharedStateModels.wrap(modelId, model,
                         wrapped -> new SynapheiaRepeatBakedModel(wrapped, modelId, plan, snapshot));

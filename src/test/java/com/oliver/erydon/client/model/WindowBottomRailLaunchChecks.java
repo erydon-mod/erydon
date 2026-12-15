@@ -36,10 +36,10 @@ final class WindowBottomRailLaunchChecks {
     private record Point(double x, double z) { }
     private record Rect(double x0, double z0, double x1, double z1) { }
 
-    static void check(BlockState state, List<BakedQuad> actual, List<BakedQuad> oldFrame) {
+    static void check(BlockState state, WindowFrenchGeorgianBlock.Piece piece, List<BakedQuad> actual, List<BakedQuad> oldFrame) {
         boolean arch = state.getBlock() instanceof WindowArchBlock;
         Direction facing = arch ? state.get(WindowArchBlock.FACING) : state.get(WindowFrenchGeorgianBlock.FACING);
-        List<Rect> boxes = movingRail(state);
+        List<Rect> boxes = movingRail(state, piece);
         double height = 1.5 / 16;
         if (!boxes.isEmpty()) {
             double expected = boxes.stream().mapToDouble(box -> (box.x1 - box.x0) * (box.z1 - box.z0)).sum();
@@ -85,7 +85,7 @@ final class WindowBottomRailLaunchChecks {
         cases++;
     }
 
-    private static List<Rect> movingRail(BlockState state) {
+    private static List<Rect> movingRail(BlockState state, WindowFrenchGeorgianBlock.Piece piece) {
         if (!(state.getBlock() instanceof WindowFrenchGeorgianBlock)) return List.of();
         if (!state.get(WindowFrenchGeorgianBlock.OPEN)) {
             List<Rect> result = new ArrayList<>();
@@ -98,7 +98,6 @@ final class WindowBottomRailLaunchChecks {
             return result;
         }
         if (state.get(WindowFrenchGeorgianBlock.CORNER) != WindowFrenchGeorgianBlock.Corner.NONE) return List.of();
-        var piece = state.get(WindowFrenchGeorgianBlock.PIECE);
         boolean left;
         switch (piece) {
             case UPPER_SINGLE, LOWER_SINGLE -> left = state.get(WindowFrenchGeorgianBlock.HINGE) == net.minecraft.block.enums.DoorHinge.LEFT;
@@ -137,32 +136,32 @@ final class WindowBottomRailLaunchChecks {
             String block = family.equals("arch") ? "aganite_window_arch" : "aganite_window_french_georgian";
             BlockState seed = net.minecraft.registry.Registries.BLOCK.get(new Identifier("erydon", block)).getDefaultState();
             BlockState noSill = family.equals("arch") ? seed.with(WindowArchBlock.SILL, true).with(WindowArchBlock.SILL_ENABLED, false)
-                    : seed.with(WindowFrenchGeorgianBlock.SILL, true).with(WindowFrenchGeorgianBlock.SILL_SIDE, WindowFrenchGeorgianBlock.SillSide.NONE);
+                    : seed.with(WindowFrenchGeorgianBlock.SILL_SIDE, WindowFrenchGeorgianBlock.SillSide.NONE);
             BakedModel sill = GeorgianWindowRenderingLaunchChecks.component(family, "sill", sprite);
             require(sill.getQuads(family.equals("arch") ? noSill : noSill.with(WindowFrenchGeorgianBlock.OPEN, true), null, Random.create(0)).isEmpty(), "Open no-sill model still adds a fixed threshold");
             if (family.equals("french_georgian")) {
                 List<BakedQuad> closed = sill.getQuads(noSill, null, Random.create(0));
                 require(!closed.isEmpty() && closed == sill.getQuads(noSill, null, Random.create(0)), "Closed sash rail missing or rebuilt per query");
-                require(sill.getQuads(noSill.with(WindowFrenchGeorgianBlock.SILL, false), null, Random.create(0))
+                require(WindowBottomRail.georgianRow(sill, false).getQuads(noSill, null, Random.create(0))
                         == sill.getQuads(null, null, Random.create(0)), "Non-bottom row acquired a closed sash rail");
             }
             require(sill.getQuads(seed, null, Random.create(0)) == sill.getQuads(null, null, Random.create(0)), "Default/item sill changed");
         }
         BlockState seed = net.minecraft.registry.Registries.BLOCK.get(new Identifier("erydon", "aganite_window_french_georgian")).getDefaultState();
-        BlockState closedBase = seed.with(WindowFrenchGeorgianBlock.SILL, true).with(WindowFrenchGeorgianBlock.OPEN, false)
+        BlockState closedBase = seed.with(WindowFrenchGeorgianBlock.OPEN, false)
                 .with(WindowFrenchGeorgianBlock.SILL_SIDE, WindowFrenchGeorgianBlock.SillSide.NONE);
         for (String suffix : new String[]{"closed_lower_single", "closed_upper_single", "closed_lower_multi_lh", "closed_lower_multi_mid",
                 "closed_lower_multi_rh", "closed_upper_multi_lh", "closed_upper_multi_mid", "closed_upper_multi_rh"}) {
             BakedModel leaf = GeorgianWindowRenderingLaunchChecks.component("french_georgian", suffix, sprite);
             List<BakedQuad> cached = leaf.getQuads(closedBase, null, Random.create(0));
             require(cached == leaf.getQuads(closedBase, null, Random.create(0)), "Closed sash clipping was rebuilt per query " + suffix);
-            require(leaf.getQuads(null, null, Random.create(0)) == leaf.getQuads(closedBase.with(WindowFrenchGeorgianBlock.SILL, false), null, Random.create(0)),
+            require(leaf.getQuads(null, null, Random.create(0)) == WindowBottomRail.georgianRow(leaf, false).getQuads(closedBase, null, Random.create(0)),
                     "Closed non-bottom/item geometry changed " + suffix);
             for (BakedQuad quad : cached) if (quad.getColorIndex() == 0)
                 for (int vertex = 0; vertex < 4; vertex++) require(value(quad, vertex, 1) >= 1.5 / 16 - EPS,
                         "Closed pane extends through its opaque lower sash frame " + suffix);
         }
-        BlockState state = seed.with(WindowFrenchGeorgianBlock.OPEN, true).with(WindowFrenchGeorgianBlock.SILL, true);
+        BlockState state = seed.with(WindowFrenchGeorgianBlock.OPEN, true);
         for (String suffix : new String[]{"open_lower_single_lh", "open_lower_single_rh", "open_lower_multi_lh", "open_lower_multi_rh",
                 "open_upper_single_lh", "open_upper_single_rh", "open_upper_single_edge_lh", "open_upper_single_edge_rh"}) {
             BakedModel moving = GeorgianWindowRenderingLaunchChecks.component("french_georgian", suffix, sprite);
@@ -175,13 +174,13 @@ final class WindowBottomRailLaunchChecks {
             for (BakedQuad quad : cached) if (quad.getColorIndex() == 0 && quad.getFace() == Direction.DOWN
                     && value(quad, 0, 1) < 1.5 / 16 - EPS) {
                 List<Point> points = horizontal(quad, Direction.NORTH, value(quad, 0, 1));
-                require(points == null || insideArea(points, movingRail(wing)) < 1e-10,
+                require(points == null || insideArea(points, movingRail(wing, WindowFrenchGeorgianBlock.Piece.LOWER_SINGLE)) < 1e-10,
                         "Upper fanlight concealed the base-reaching sash pane from clipping " + suffix);
             }
         }
         // The previous wrong model was a full-width horizontal strip: it is neither a cap nor a moving-wing boundary.
         double[] inventedThreshold = {.5, 1 / 16.0, 1.5 / 16};
-        require(!onMovingRail(inventedThreshold, Direction.NORTH, movingRail(state)), "Wrong-threshold negative control was accepted");
+        require(!onMovingRail(inventedThreshold, Direction.NORTH, movingRail(state, WindowFrenchGeorgianBlock.Piece.LOWER_SINGLE)), "Wrong-threshold negative control was accepted");
         require(cases == 896 && exteriorSamples > 10000 && negativeControl, "Missing no-sill assembled states " + cases);
         materialAtlasChecks(sprite);
         System.out.println("ERYDON_WINDOW_BOTTOM_RAIL_OK cases=" + cases + " exteriorSamples=" + exteriorSamples
@@ -247,7 +246,7 @@ final class WindowBottomRailLaunchChecks {
             BlockState seed = net.minecraft.registry.Registries.BLOCK.get(new Identifier("erydon", family.equals("arch")
                     ? "aganite_window_arch" : "aganite_window_french_georgian")).getDefaultState();
             BlockState state = family.equals("arch") ? seed.with(WindowArchBlock.SILL, true).with(WindowArchBlock.SILL_ENABLED, false)
-                    : seed.with(WindowFrenchGeorgianBlock.SILL, true).with(WindowFrenchGeorgianBlock.SILL_SIDE, WindowFrenchGeorgianBlock.SillSide.NONE);
+                    : seed.with(WindowFrenchGeorgianBlock.SILL_SIDE, WindowFrenchGeorgianBlock.SillSide.NONE);
             BakedModel original = GeorgianWindowRenderingLaunchChecks.component(family, "sill", fixtureSprite, false);
             for (Path wrapperPath : wrappers) {
                 String filename = wrapperPath.getFileName().toString();

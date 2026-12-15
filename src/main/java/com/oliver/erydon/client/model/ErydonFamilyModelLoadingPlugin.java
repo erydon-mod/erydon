@@ -121,8 +121,7 @@ public final class ErydonFamilyModelLoadingPlugin implements ModelLoadingPlugin 
                         com.oliver.erydon.client.ErydonHighPolish.twoWayEnabled()), "arch_windows", itemModel);
             }
             if (ErydonModelFamilyIndex.isWindowFrenchGeorgianBlock(path)) {
-                return wrap(cache, mid, model, wrapped -> new WindowFrenchGeorgianBakedModel(wrapped,
-                        com.oliver.erydon.client.ErydonHighPolish.usesHighPolish(mid.getNamespace(), path),
+                return wrap(cache, mid, model, wrapped -> new WindowFrenchGeorgianBakedModel(wrapped, path,
                         com.oliver.erydon.client.ErydonHighPolish.twoWayEnabled()), "french_georgian_windows", itemModel);
             }
             if (ErydonModelFamilyIndex.isArchRomanesqueBlock(path)) {

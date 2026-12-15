@@ -44,10 +44,12 @@ public final class WindowDebugControlsLaunchChecks {
         use.setAccessible(true);
         for (Block block : new Block[]{french, arch}) {
             String id = Registries.BLOCK.getId(block).toString();
-            for (boolean staleInternal : new boolean[]{false, true}) {
+            String[] remembered = block == french ? new String[]{"", "piece", "sill", "hinge", "corner"}
+                    : new String[]{"", "piece", "sill"};
+            for (String stale : remembered) {
                 states.put(BlockPos.ORIGIN, block.getDefaultState());
                 ItemStack stick = Items.DEBUG_STICK.getDefaultStack();
-                if (staleInternal) stick.getOrCreateSubNbt("DebugProperty").putString(id, "piece");
+                if (!stale.isEmpty()) stick.getOrCreateSubNbt("DebugProperty").putString(id, stale);
                 use.invoke(Items.DEBUG_STICK, player, states.get(BlockPos.ORIGIN), world, BlockPos.ORIGIN, false, stick);
                 require(stick.getOrCreateSubNbt("DebugProperty").getString(id).equals("glass"),
                         "Glass was not the first visible window control");

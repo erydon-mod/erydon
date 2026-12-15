@@ -28,6 +28,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.EmptyBlockView;
+import net.minecraft.world.BlockRenderView;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
@@ -62,6 +63,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
                 Identifier id = WindowFrenchGeorgianBakedModel.modelId("aganite_window_french_georgian", suffix);
                 BakedModel model = component(suffix, sprite);
                 models.put(id, model); ids.put(model, id);
+                ids.put(WindowBottomRail.georgianRow(model, false), id);
             }
             BakedModel wrapped = models.values().iterator().next();
             models.put(WindowArchBakedModel.MIRROR_MATERIAL_MODEL, wrapped);
@@ -71,7 +73,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
             field(BakedModelManager.class, "missingModel").set(manager, wrapped);
             field(MinecraftClient.class, "bakedModelManager").set(client, manager);
             singleton.set(null, client);
-            var renderer = new WindowFrenchGeorgianBakedModel(wrapped);
+            var renderer = new WindowFrenchGeorgianBakedModel(wrapped, "aganite_window_french_georgian", false);
             List<Identifier> fabric = new ArrayList<>();
             BlockState[] renderedState = {null};
             var transforms = new ArrayDeque<RenderContext.QuadTransform>();
@@ -111,20 +113,35 @@ public final class GeorgianWindowRenderingLaunchChecks {
                         }
                         return null;
                     });
-            Map<BlockState, List<FrameQuad>> fabricFrames = new HashMap<>();
+            Map<FrameKey, List<FrameQuad>> fabricFrames = new HashMap<>();
             var alignmentLayer = new LayerVerticalBlock(net.minecraft.block.Block.Settings.copy(Blocks.STONE));
             int alignedFrames = 0, outwardSills = 0;
-            int checked = 0;
-            for (BlockState state : block.getStateManager().getStates()) {
+            var neighbours = new HashMap<BlockPos, BlockState>();
+            var view = (BlockRenderView) Proxy.newProxyInstance(BlockRenderView.class.getClassLoader(),
+                    new Class<?>[]{BlockRenderView.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("getBlockState"))
+                            return neighbours.getOrDefault(args[0], Blocks.AIR.getDefaultState());
+                        throw new AssertionError(method.getName());
+                    });
+            int checked = 0, previews = 0;
+            for (Layout row : rows()) for (BlockState state : block.getStateManager().getStates()) {
+                arrange(neighbours, state, row);
+                require(layout(state, view, BlockPos.ORIGIN).equals(row), "Wrong Georgian neighbour layout " + row);
                 renderedState[0] = state;
                 models.lookups.clear();
-                List<BakedQuad> actual = renderer.getQuads(state, null, Random.create(0));
+                List<BakedQuad> actual = renderer.getQuads(state, row, null, Random.create(0));
                 List<Identifier> axiom = List.copyOf(models.lookups);
+                if (row.piece() == Piece.UPPER_SINGLE && row.bottom()) {
+                    same(actual, renderer.getQuads(state, null, Random.create(0)));
+                    for (Direction side : Direction.values())
+                        same(renderer.getQuads(state, row, side, Random.create(0)), renderer.getQuads(state, side, Random.create(0)));
+                    previews++;
+                }
                 boolean clearCentre = state.get(CORNER) == Corner.NONE && state.get(OPEN)
-                        && state.get(PIECE) == Piece.LOWER_MULTI_MID && !expectedSillVisible(state);
+                        && row.piece() == Piece.LOWER_MULTI_MID && !expectedSillVisible(state, row);
                 require(actual.isEmpty() == clearCentre, "A window disappeared or a lower centre retained geometry: " + state);
                 fabric.clear();
-                renderer.emitBlockQuads(null, state, BlockPos.ORIGIN, () -> Random.create(0), context);
+                renderer.emitBlockQuads(view, state, BlockPos.ORIGIN, () -> Random.create(0), context);
                 require(transforms.isEmpty(), "Georgian rendering leaked a transform");
                 List<float[]> emitted = new ArrayList<>();
                 List<float[]> emittedUvs = new ArrayList<>();
@@ -147,36 +164,36 @@ public final class GeorgianWindowRenderingLaunchChecks {
                     emittedFaces.add(quad.lightFace());
                     emittedTints.add(quad.colorIndex());
                 });
-                List<Identifier> expected = expected(state);
+                List<Identifier> expected = expected(state, row);
                 require(fabric.equals(expected), "Fabric selected wrong components: " + state + " " + fabric);
                 require(axiom.equals(expected), "Axiom selected different components: " + state + " " + axiom);
-                if (state.get(CORNER) != Corner.NONE && (!state.get(OPEN) || state.get(PIECE).single() == Piece.UPPER_SINGLE)
-                        && !state.get(SILL) && state.get(SILL_SIDE) == SillSide.OUTWARD
+                if (state.get(CORNER) != Corner.NONE && (!state.get(OPEN) || row.piece().single() == Piece.UPPER_SINGLE)
+                        && !row.bottom() && state.get(SILL_SIDE) == SillSide.OUTWARD
                         && state.get(GLASS) == com.oliver.erydon.block.WindowArchBlock.Glass.NORMAL) {
                     oneWideCornerGeometry(state, models, expected, actual, emitted);
                 }
-                boolean[] sourcePanes = sillGeometryAndUnchangedFrame(renderer, state, actual, expected, models,
+                boolean[] sourcePanes = sillGeometryAndUnchangedFrame(renderer, state, row, actual, expected, models,
                         emitted, emittedUvs, emittedFaces, fabricFrames);
                 fabricAxiomParity(state, actual, emitted, emittedUvs, emittedFaces, emittedTints, sourcePanes);
-                if (bottomRail(state)) WindowBottomRailLaunchChecks.check(state, actual,
-                        renderer.getQuads(state.with(SILL, false), null, Random.create(0)));
+                if (bottomRail(state, row)) WindowBottomRailLaunchChecks.check(state, row.piece(), actual,
+                        renderer.getQuads(state, layout(row.piece(), false), null, Random.create(0)));
                 if (state.get(CORNER) == Corner.NONE) {
                     if (!state.get(OPEN)) {
                         // Closing a wide run retains the exact one-wide appearance from 1.5.44,
                         // including the culled buckets consumed by Axiom and ordinary rendering.
-                        same(actual, renderer.getQuads(state.with(PIECE, state.get(PIECE).single()), null, Random.create(0)));
+                        same(actual, renderer.getQuads(state, layout(row.piece().single(), row.bottom()), null, Random.create(0)));
                         for (Direction side : Direction.values()) {
-                            same(renderer.getQuads(state, side, Random.create(0)),
-                                    renderer.getQuads(state.with(PIECE, state.get(PIECE).single()), side, Random.create(0)));
+                            same(renderer.getQuads(state, row, side, Random.create(0)),
+                                    renderer.getQuads(state, layout(row.piece().single(), row.bottom()), side, Random.create(0)));
                         }
                     } else {
-                        openStraightGeometry(renderer, state, models.get(WindowFrenchGeorgianBakedModel.modelId(
+                        openStraightGeometry(renderer, state, row, models.get(WindowFrenchGeorgianBakedModel.modelId(
                                 "aganite_window_french_georgian", "sill")));
                     }
-                } else if (state.get(OPEN) && !state.get(SILL)) {
+                } else if (state.get(OPEN) && !row.bottom()) {
                     int postStart = actual.size() - 6;
                     require(postStart >= 0, "Missing corner mullion");
-                    if (state.get(PIECE).single() == Piece.LOWER_SINGLE)
+                    if (row.piece().single() == Piece.LOWER_SINGLE)
                         require(postStart == 0, "Open lower corner retained leaf/frame/glass geometry");
                     for (BakedQuad quad : actual.subList(0, postStart)) {
                         for (int vertex = 0; vertex < 4; vertex++)
@@ -203,23 +220,24 @@ public final class GeorgianWindowRenderingLaunchChecks {
                                     && Math.abs(maxZ - minZ - FIXED_FRAME_DEPTH) <= .000002,
                             "Corner post did not fill its four-by-four-pixel square");
                 }
-                if (state.get(OPEN) && state.get(PIECE).single() == Piece.UPPER_SINGLE) {
-                    fixedFrameSurfaces(state, actual, emitted);
+                if (state.get(OPEN) && row.piece().single() == Piece.UPPER_SINGLE) {
+                    fixedFrameSurfaces(state, row, actual, emitted);
                 }
                 if (!state.get(OPEN) && state.get(CORNER) == Corner.NONE && state.get(HINGE) == DoorHinge.LEFT
                         && state.get(GLASS) == com.oliver.erydon.block.WindowArchBlock.Glass.NORMAL
                         && state.get(SILL_SIDE) == SillSide.OUTWARD
-                        && (state.get(PIECE) == Piece.LOWER_SINGLE || state.get(PIECE) == Piece.UPPER_SINGLE)) {
-                    if (!state.get(SILL)) {
+                        && (row.piece() == Piece.LOWER_SINGLE || row.piece() == Piece.UPPER_SINGLE)) {
+                    if (!row.bottom()) {
                         fixedLayerPlaneAlignment(state, alignmentLayer, actual, emitted);
                         alignedFrames++;
-                    } else if (state.get(PIECE) == Piece.LOWER_SINGLE) {
+                    } else if (row.piece() == Piece.LOWER_SINGLE) {
                         outwardSillMount(state, actual, emitted);
                         outwardSills++;
                     }
                 }
                 checked++;
             }
+            require(checked == 4608 && previews == 288, "Missing saved states or render layouts");
             require(alignedFrames == 8 && outwardSills == 4, "Missing Georgian layer-plane/sill facing cases");
             System.out.println("ERYDON_GEORGIAN_FRAME_DEPTH_OK alignedFrames=" + alignedFrames
                     + " outwardSills=" + outwardSills + " fixedDepth=4px cornerPost=4x4px Fabric+Axiom=bothPlanes");
@@ -270,7 +288,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
                             "Arch no-sill Fabric/Axiom visual geometry differs");
                 if (state.get(com.oliver.erydon.block.WindowArchBlock.SILL)
                         && !state.get(com.oliver.erydon.block.WindowArchBlock.SILL_ENABLED))
-                    WindowBottomRailLaunchChecks.check(state, actual,
+                    WindowBottomRailLaunchChecks.check(state, null, actual,
                             archRenderer.getQuads(state.with(com.oliver.erydon.block.WindowArchBlock.SILL, false), null, Random.create(0)));
                 archChecked++;
             }
@@ -279,11 +297,36 @@ public final class GeorgianWindowRenderingLaunchChecks {
             WindowBottomCapsLaunchChecks.run(arch, block, sprite);
             WindowBottomRailLaunchChecks.finish(sprite);
             sillUvGuards();
-            System.out.println("ERYDON_GEORGIAN_WINDOW_RENDERING_OK states=" + checked
+            System.out.println("ERYDON_GEORGIAN_WINDOW_RENDERING_OK states=" + previews + " layouts=" + checked
                     + " FabricAxiomComponents=exact closedStraightQuads=exact openCentres=clear openOuterWings=retained openCornerPost=6quads"
-                    + " oneWideCornerPanels=bothFaces+allSavedPieces+allFacings fixedFanlightJambs=FabricMesh+AxiomAllFacings inwardSills=mirrorAboutFrame+UVGuards twoWayDirection=sillSide+FabricAxiomParity noSill=bothRenderPaths+unchangedFrameGeometry");
+                    + " oneWideCornerPanels=bothFaces+allRowPieces+allFacings fixedFanlightJambs=FabricMesh+AxiomAllFacings inwardSills=mirrorAboutFrame+UVGuards twoWayDirection=sillSide+FabricAxiomParity noSill=bothRenderPaths+unchangedFrameGeometry");
         } finally {
             singleton.set(null, previous);
+        }
+    }
+
+    private static List<Layout> rows() {
+        List<Layout> rows = new ArrayList<>();
+        for (Piece piece : Piece.values()) {
+            rows.add(layout(piece, false));
+            rows.add(layout(piece, true));
+        }
+        return rows;
+    }
+
+    private static void arrange(Map<BlockPos, BlockState> neighbours, BlockState state, Layout row) {
+        neighbours.clear();
+        Direction right = state.get(FACING).rotateYClockwise();
+        if (row.piece().single() == Piece.LOWER_SINGLE) neighbours.put(BlockPos.ORIGIN.up(), state);
+        if (!row.bottom()) neighbours.put(BlockPos.ORIGIN.down(), state);
+        switch (row.piece()) {
+            case UPPER_MULTI_LH, LOWER_MULTI_LH -> neighbours.put(BlockPos.ORIGIN.offset(right.getOpposite()), state);
+            case UPPER_MULTI_RH, LOWER_MULTI_RH -> neighbours.put(BlockPos.ORIGIN.offset(right), state);
+            case UPPER_MULTI_MID, LOWER_MULTI_MID -> {
+                neighbours.put(BlockPos.ORIGIN.offset(right), state);
+                neighbours.put(BlockPos.ORIGIN.offset(right.getOpposite()), state);
+            }
+            default -> { }
         }
     }
 
@@ -295,7 +338,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
         int at = 0;
         // With the sill disabled, the two authored window faces come first. The open mullion follows.
         for (int leg = 0; leg < 2; leg++) {
-            BakedModel reference = models.get(expected.get(leg));
+            BakedModel reference = WindowBottomRail.georgianRow(models.get(expected.get(leg)), false);
             Direction facing = leg == 0 ? primary : secondary;
             for (int bucket = -1; bucket < 6; bucket++) {
                 Direction side = bucket < 0 ? null : Direction.values()[bucket];
@@ -355,21 +398,21 @@ public final class GeorgianWindowRenderingLaunchChecks {
         }
     }
 
-    private static boolean[] sillGeometryAndUnchangedFrame(WindowFrenchGeorgianBakedModel renderer, BlockState state,
+    private static boolean[] sillGeometryAndUnchangedFrame(WindowFrenchGeorgianBakedModel renderer, BlockState state, Layout row,
                                                        List<BakedQuad> actual, List<Identifier> components, Lookup models,
                                                        List<float[]> emitted, List<float[]> uvs, List<Direction> faces,
-                                                       Map<BlockState, List<FrameQuad>> fabricFrames) {
+                                                       Map<FrameKey, List<FrameQuad>> fabricFrames) {
         List<BakedQuad> frame = new ArrayList<>();
         List<FrameQuad> fabricFrame = new ArrayList<>();
         List<Boolean> framePanes = new ArrayList<>();
         boolean[] sourcePanes = new boolean[actual.size()];
         int at = 0, sillFace = 0;
-        boolean rail = state.get(SILL) && state.get(OPEN) && state.get(CORNER) == Corner.NONE
-                && state.get(PIECE) != Piece.UPPER_MULTI_MID && state.get(PIECE) != Piece.LOWER_MULTI_MID;
-        rail |= state.get(SILL) && !state.get(OPEN) && state.get(SILL_SIDE) == SillSide.NONE;
+        boolean rail = row.bottom() && state.get(OPEN) && state.get(CORNER) == Corner.NONE
+                && row.piece() != Piece.UPPER_MULTI_MID && row.piece() != Piece.LOWER_MULTI_MID;
+        rail |= row.bottom() && !state.get(OPEN) && state.get(SILL_SIDE) == SillSide.NONE;
         Direction facing = state.get(FACING);
         for (Identifier id : components) {
-            BakedModel source = models.get(id);
+            BakedModel source = WindowBottomRail.georgianRow(models.get(id), row.bottom());
             var authored = java.util.Collections.newSetFromMap(new IdentityHashMap<BakedQuad, Boolean>());
             authored.addAll(source.getQuads(null, null, Random.create(0)));
             for (Direction face : Direction.values()) authored.addAll(source.getQuads(null, face, Random.create(0)));
@@ -385,7 +428,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
                 if (!sill) {
                     if (rail) continue; // The separate assembled-mesh oracle checks the clipped base and untouched exterior.
                     if (!authored.contains(sourceQuad)) {
-                        require(sourceQuad.getFace() == Direction.DOWN && state.get(SILL)
+                        require(sourceQuad.getFace() == Direction.DOWN && row.bottom()
                                         && state.get(SILL_SIDE) == SillSide.NONE,
                                 "Synthetic caps escaped the explicit no-sill base");
                         continue;
@@ -413,11 +456,11 @@ public final class GeorgianWindowRenderingLaunchChecks {
         require(at == actual.size(), "Unexpected geometry outside authored components");
         if (rail) return sourcePanes;
         boolean reversibleCoating = state.get(GLASS) == com.oliver.erydon.block.WindowArchBlock.Glass.TWO_WAY;
-        sameFrame(frame, renderer.getQuads(state.with(SILL, false).with(SILL_SIDE, SillSide.OUTWARD), null,
+        sameFrame(frame, renderer.getQuads(state.with(SILL_SIDE, SillSide.OUTWARD), layout(row.piece(), false), null,
                 Random.create(0)), framePanes, reversibleCoating);
-        sameFrame(frame, renderer.getQuads(state.with(SILL, false).with(SILL_SIDE, SillSide.INWARD), null,
+        sameFrame(frame, renderer.getQuads(state.with(SILL_SIDE, SillSide.INWARD), layout(row.piece(), false), null,
                 Random.create(0)), framePanes, reversibleCoating);
-        BlockState baselineState = state.with(SILL, false).with(SILL_SIDE, SillSide.OUTWARD);
+        FrameKey baselineState = new FrameKey(state.with(SILL_SIDE, SillSide.OUTWARD), row.piece());
         List<FrameQuad> baseline = fabricFrames.putIfAbsent(baselineState, fabricFrame);
         if (baseline != null) {
             require(baseline.size() == fabricFrame.size(), "Sill side changed Fabric frame/glass quad count");
@@ -432,6 +475,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
         return sourcePanes;
     }
 
+    private record FrameKey(BlockState state, Piece piece) { }
     private record FrameQuad(float[] positions, float[] uvs, Direction face, boolean pane) { }
 
     private static void sameFrame(List<BakedQuad> a, List<BakedQuad> b, List<Boolean> panes,
@@ -452,12 +496,12 @@ public final class GeorgianWindowRenderingLaunchChecks {
     }
 
     /** Real emitted faces, not component IDs, must close both sides of each fixed fanlight. */
-    private static void fixedFrameSurfaces(BlockState state, List<BakedQuad> actual,
+    private static void fixedFrameSurfaces(BlockState state, Layout row, List<BakedQuad> actual,
                                            List<float[]> emitted) {
         List<float[]> fallback = positions(actual);
-        checkJambs(state, state.get(FACING), fallback, emitted);
+        checkJambs(state, row, state.get(FACING), fallback, emitted);
         if (state.get(CORNER) != Corner.NONE)
-            checkJambs(state, secondaryFacing(state), fallback, emitted);
+            checkJambs(state, row, secondaryFacing(state), fallback, emitted);
     }
 
     private static List<float[]> positions(List<BakedQuad> quads) {
@@ -517,7 +561,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
         }), "The outward sill lost its projection from the wall: " + state);
     }
 
-    private static void checkJambs(BlockState state, Direction facing, List<float[]> fallback, List<float[]> emitted) {
+    private static void checkJambs(BlockState state, Layout row, Direction facing, List<float[]> fallback, List<float[]> emitted) {
         for (double x : new double[]{.75, 15.25}) for (double y : new double[]{6.5, 10, 14}) {
             double[] horizontal = rotate(x / 16, FIXED_FRAME_DEPTH, facing);
             double[] point = {horizontal[0], y / 16, horizontal[1]};
@@ -526,7 +570,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
             require(fallback.stream().anyMatch(quad -> covers(quad, point)), "Axiom lost fixed fanlight jamb at "
                     + Arrays.toString(point) + " " + state);
         }
-        if (state.get(CORNER) != Corner.NONE || state.get(PIECE) != Piece.UPPER_SINGLE) {
+        if (state.get(CORNER) != Corner.NONE || row.piece() != Piece.UPPER_SINGLE) {
             double[] horizontal = rotate(.75 / 16, 1.5 / 16, facing);
             double[] point = {horizontal[0], 5.852 / 16, horizontal[1]};
             require(emitted.stream().anyMatch(quad -> covers(quad, point)), "Fabric lost the clipped jamb's internal bottom cap");
@@ -560,32 +604,32 @@ public final class GeorgianWindowRenderingLaunchChecks {
 
     private static double dot(double[] a, double[] b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
-    private static boolean expectedSillVisible(BlockState state) {
-        return state.get(SILL) && state.get(SILL_SIDE) != SillSide.NONE;
+    private static boolean expectedSillVisible(BlockState state, Layout row) {
+        return row.bottom() && state.get(SILL_SIDE) != SillSide.NONE;
     }
 
-    private static List<Identifier> expected(BlockState state) {
+    private static List<Identifier> expected(BlockState state, Layout row) {
         List<Identifier> result = new ArrayList<>();
         boolean corner = state.get(CORNER) != Corner.NONE;
-        Piece primary = corner || state.get(OPEN) ? state.get(PIECE) : state.get(PIECE).single();
-        face(result, primary, state, corner);
-        if (state.get(SILL) && !state.get(OPEN) && state.get(SILL_SIDE) == SillSide.NONE) add(result, "sill");
+        Piece primary = corner || state.get(OPEN) ? row.piece() : row.piece().single();
+        face(result, primary, state, row, corner);
+        if (row.bottom() && !state.get(OPEN) && state.get(SILL_SIDE) == SillSide.NONE) add(result, "sill");
         if (corner) {
             boolean left = (state.get(CORNER) == Corner.LEFT) != state.get(OPEN);
-            boolean upper = state.get(PIECE).asString().startsWith("upper");
+            boolean upper = row.piece().asString().startsWith("upper");
             Piece secondary = upper ? left ? Piece.UPPER_MULTI_LH : Piece.UPPER_MULTI_RH
                     : left ? Piece.LOWER_MULTI_LH : Piece.LOWER_MULTI_RH;
-            face(result, secondary, state, true);
+            face(result, secondary, state, row, true);
             if (state.get(OPEN)) add(result, "open_corner_post");
         }
         return result;
     }
 
-    private static boolean bottomRail(BlockState state) {
-        return state.get(SILL) && state.get(SILL_SIDE) == SillSide.NONE;
+    private static boolean bottomRail(BlockState state, Layout row) {
+        return row.bottom() && state.get(SILL_SIDE) == SillSide.NONE;
     }
 
-    private static void face(List<Identifier> result, Piece piece, BlockState state, boolean corner) {
+    private static void face(List<Identifier> result, Piece piece, BlockState state, Layout row, boolean corner) {
         boolean open = state.get(OPEN);
         String hinge = state.get(HINGE) == DoorHinge.LEFT ? "lh" : "rh";
         String suffix;
@@ -602,23 +646,23 @@ public final class GeorgianWindowRenderingLaunchChecks {
             case LOWER_MULTI_MID -> null;
         };
         if (suffix != null) add(result, suffix);
-        if (state.get(SILL) && open && !corner) {
+        if (row.bottom() && open && !corner) {
             String cap = piece == Piece.LOWER_SINGLE || piece == Piece.UPPER_SINGLE ? hinge
                     : piece == Piece.LOWER_MULTI_LH || piece == Piece.UPPER_MULTI_LH ? "lh"
                     : piece == Piece.LOWER_MULTI_RH || piece == Piece.UPPER_MULTI_RH ? "rh" : null;
             if (cap != null) add(result, "sill_" + cap);
         }
-        if (expectedSillVisible(state)) add(result, "sill");
+        if (expectedSillVisible(state, row)) add(result, "sill");
     }
 
-    private static void openStraightGeometry(WindowFrenchGeorgianBakedModel renderer, BlockState state, BakedModel authoredSill) {
-        Piece piece = state.get(PIECE);
-        List<BakedQuad> quads = new ArrayList<>(renderer.getQuads(state, null, Random.create(0)));
-        for (Direction side : Direction.values()) quads.addAll(renderer.getQuads(state, side, Random.create(0)));
+    private static void openStraightGeometry(WindowFrenchGeorgianBakedModel renderer, BlockState state, Layout row, BakedModel authoredSill) {
+        Piece piece = row.piece();
+        List<BakedQuad> quads = new ArrayList<>(renderer.getQuads(state, row, null, Random.create(0)));
+        for (Direction side : Direction.values()) quads.addAll(renderer.getQuads(state, row, side, Random.create(0)));
         if (piece == Piece.LOWER_MULTI_MID) {
-            if (!state.get(SILL)) require(quads.isEmpty(), "An open lower centre still has a culled frame/glass face");
+            if (!row.bottom()) require(quads.isEmpty(), "An open lower centre still has a culled frame/glass face");
             List<BakedQuad> expected = new ArrayList<>();
-            if (expectedSillVisible(state)) {
+            if (expectedSillVisible(state, row)) {
                 int rotation = switch (state.get(FACING)) {
                     case EAST -> 90; case SOUTH -> 180; case WEST -> 270; default -> 0;
                 };
@@ -637,9 +681,9 @@ public final class GeorgianWindowRenderingLaunchChecks {
             // Sills are independently checked against their reflected authored geometry.
             // An inward sill can project beyond this fanlight-only depth bound; do not
             // discard stone/two-way faces by tint, since that could hide a real wing.
-            BlockState withoutSill = state.with(SILL, false);
-            List<BakedQuad> fanlight = new ArrayList<>(renderer.getQuads(withoutSill, null, Random.create(0)));
-            for (Direction side : Direction.values()) fanlight.addAll(renderer.getQuads(withoutSill, side, Random.create(0)));
+            Layout withoutSill = layout(row.piece(), false);
+            List<BakedQuad> fanlight = new ArrayList<>(renderer.getQuads(state, withoutSill, null, Random.create(0)));
+            for (Direction side : Direction.values()) fanlight.addAll(renderer.getQuads(state, withoutSill, side, Random.create(0)));
             for (BakedQuad quad : fanlight) for (int vertex = 0; vertex < 4; vertex++) {
                 require(depth(quad, vertex, state.get(FACING)) <= .250001,
                         "A centre fanlight retained a deep hinged pane");
