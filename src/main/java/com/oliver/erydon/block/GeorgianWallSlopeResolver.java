@@ -18,7 +18,6 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.chunk.WorldChunk;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -216,6 +215,10 @@ public final class GeorgianWallSlopeResolver {
         boolean sawShallowGrade = false;
         GeorgianWallSupport incline = GeorgianWallSupport.of(support);
         boolean fullLanding = part == Part.LOWER && incline == GeorgianWallSupport.OTHER;
+        // On a full landing a same-height half-support can only be the end of
+        // a shallow flight (a flat continuation). Without a wall a level up
+        // or down there is no incline to resolve, even at a junction.
+        if (fullLanding && !hasVerticalNeighbour(world, pos)) return null;
         boolean shallowCorner = incline.shallow() && GeorgianWallSupport.turn(support) != StairShape.STRAIGHT;
         boolean hasDescendingStair = false;
         for (Direction direction : Direction.Type.HORIZONTAL) {
@@ -260,6 +263,15 @@ public final class GeorgianWallSlopeResolver {
             return gradeChange;
         }
         return sawShallowGrade ? SlopeCandidate.AMBIGUOUS : level;
+    }
+
+    private static boolean hasVerticalNeighbour(BlockView world, BlockPos pos) {
+        BlockPos.Mutable probe = new BlockPos.Mutable();
+        for (Direction side : Direction.Type.HORIZONTAL) {
+            probe.set(pos).move(side).move(Direction.DOWN);
+            if (isWall(world, probe) || isWall(world, probe.move(Direction.UP, 2))) return true;
+        }
+        return false;
     }
 
     private static SlopeCandidate sharedLanding(BlockView world, BlockPos pos, BlockState support, Part part) {
@@ -598,33 +610,28 @@ public final class GeorgianWallSlopeResolver {
     }
 
     /**
-     * Returns only the vertical-run neighbours which belong to the same
-     * incline. Flat neighbours remain the wall block's normal responsibility.
+     * The caller has already included every same-height neighbour. Only
+     * resolve flights when an actual wall is present one level away.
      * The reverse check is important at a flat endpoint: that endpoint has no
      * slope model of its own, but the adjacent onramp/offramp still points to it.
      */
-    static List<BlockPos> connectedSlopeNeighbours(BlockView world, BlockPos pos) {
-        BlockState state = loadedState(world, pos);
-        if (!(state.getBlock() instanceof DiagonalWallBlock)) {
-            return List.of();
-        }
-
-        Set<BlockPos> result = new LinkedHashSet<>();
-        addExistingWalls(world, result, directSlopeNeighbours(world, state, pos));
-
+    static void addVerticalNeighbours(BlockView world, BlockPos pos, Set<BlockPos> result) {
+        List<BlockPos> direct = null;
+        BlockPos.Mutable probe = new BlockPos.Mutable();
         for (Direction direction : Direction.Type.HORIZONTAL) {
-            for (int yOffset = -1; yOffset <= 1; yOffset++) {
-                BlockPos candidatePos = pos.offset(direction).add(0, yOffset, 0);
-                BlockState candidate = loadedState(world, candidatePos);
-                if (!(candidate.getBlock() instanceof DiagonalWallBlock)) {
-                    continue;
+            for (int yOffset = -1; yOffset <= 1; yOffset += 2) {
+                probe.set(pos).move(direction).move(0, yOffset, 0);
+                BlockState candidate = loadedState(world, probe);
+                if (!(candidate.getBlock() instanceof DiagonalWallBlock)) continue;
+                if (direct == null) {
+                    direct = directSlopeNeighbours(world, loadedState(world, pos), pos);
                 }
-                if (directSlopeNeighbours(world, candidate, candidatePos).contains(pos)) {
-                    result.add(candidatePos.toImmutable());
+                BlockPos candidatePos = probe.toImmutable();
+                if (direct.contains(candidatePos) || directSlopeNeighbours(world, candidate, candidatePos).contains(pos)) {
+                    result.add(candidatePos);
                 }
             }
         }
-        return List.copyOf(result);
     }
 
     static BlockPos uphillNeighbourPos(BlockPos pos, Mode mode) {
@@ -670,16 +677,6 @@ public final class GeorgianWallSlopeResolver {
                 downhillNeighbourPos(pos, mode),
                 uphillNeighbourPos(pos, mode)
         );
-    }
-
-    private static void addExistingWalls(BlockView world,
-                                         Set<BlockPos> target,
-                                         List<BlockPos> candidates) {
-        for (BlockPos candidate : candidates) {
-            if (loadedState(world, candidate).getBlock() instanceof DiagonalWallBlock) {
-                target.add(candidate.toImmutable());
-            }
-        }
     }
 
     /**

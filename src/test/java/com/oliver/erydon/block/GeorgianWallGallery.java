@@ -279,6 +279,39 @@ public final class GeorgianWallGallery implements ModInitializer {
                         "nine-block run should have piers on sections 1, 5 and 9, checking section " + (index + 1));
             }
         }
+        // A burst of scheduled ticks visits this run once. A later edit in
+        // the same tick must still be able to repair a missing centre pier.
+        check(DiagonalWallBlock.rebuildScheduledRun(world, start), "first scheduled rebuild skipped at " + start);
+        for (int i = 1; i < length; i++) {
+            check(!DiagonalWallBlock.rebuildScheduledRun(world, start.offset(facing, i)),
+                    "duplicate scheduled rebuild at " + start.offset(facing, i));
+        }
+        BlockPos centre = start.offset(facing, 4);
+        BlockState pier = world.getBlockState(centre);
+        world.setBlockState(centre, pier.with(cardinal(facing), WallShape.LOW)
+                        .with(cardinal(facing.getOpposite()), WallShape.LOW),
+                Block.FORCE_STATE | Block.NOTIFY_LISTENERS);
+        check(DiagonalWallBlock.rebuildScheduledRun(world, start.offset(facing, 8))
+                        && world.getBlockState(centre) == pier,
+                "same-tick edit did not restore the centre pier at " + centre);
+        GeorgianWallObstructionChecks.recalc(world, wall, start, supports.keySet(), this::check);
+        check(DiagonalWallBlock.rebuildScheduledRun(world, centre), "explicit recalc did not invalidate the run");
+
+        // Moving a pier one block can clear its new marker if the old one is
+        // removed afterwards. Check the first click result, before any ticks.
+        GeorgianWallPierSpacing spacing = GeorgianWallPierSpacing.EVERY_4;
+        do {
+            GeorgianWallSlopePierChecks.click(world, wall, start, this::check);
+            spacing = spacing.next();
+            int interval = spacing.interval();
+            for (int i = 0; i < length; i++) {
+                BlockPos pos = start.offset(facing, i);
+                int fromLowEnd = facing.getDirection() == Direction.AxisDirection.POSITIVE ? i : length - 1 - i;
+                boolean expected = interval > 0 && fromLowEnd % interval == 0;
+                check(DiagonalWallBlock.isPierSection(world.getBlockState(pos)) == expected,
+                        "wrong pier immediately after switching to " + spacing + " at " + pos);
+            }
+        } while (spacing != GeorgianWallPierSpacing.EVERY_4);
     }
 
     private void flatCornerPierSpacing(ServerWorld world, DiagonalWallBlock wall, BlockPos joint, Direction facing) {

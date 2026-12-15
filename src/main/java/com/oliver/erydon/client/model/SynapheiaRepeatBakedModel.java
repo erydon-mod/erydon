@@ -121,6 +121,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         boolean transportTiled = plan.previewGroutRule() != null && InlaySubstrateTransport.supportsTileLocalContext(context);
         RenderCallState renderCall = new RenderCallState(plan.hasOverlay(), metricsEnabled);
         boolean noExternalTransforms = !context.hasTransform();
+        boolean shareWallSplits = wrapped instanceof GeorgianWallSlopeBakedModel && noExternalTransforms
+                && !plan.hasOverlay() && plan.previewGroutRule() == null;
         context.pushTransform(quad -> {
             renderCall.recordInputSurface();
             Sprite capturedSprite = spriteFinder().find(quad);
@@ -151,7 +153,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                     ? null : SynapheiaCellGeometry.singleCell(face, quad);
             RepeatDisposition disposition = repeatDisposition(repeatRule, cell);
             if (disposition == RepeatDisposition.CAPTURE_CROSS_CELL) {
-                renderCall.captureCrossCell(capture(quad, repeatRule, face));
+                renderCall.captureCrossCell(capture(quad, repeatRule, face, null, shareWallSplits));
                 return false;
             }
             Sprite baseSprite = disposition == RepeatDisposition.STREAM_SINGLE_CELL
@@ -190,7 +192,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         int lighting = renderCall.hasDeferredQuads() ? pushReplayLighting(view, state, pos) : -1;
         try {
             for (CapturedQuad quad : renderCall.crossCellQuads()) {
-                emitted += emitRepeat(emitter, quad, quad.repeatRule(), state, pos, geometryPomFallback, transportTiled);
+                emitted += emitRepeat(emitter, quad, shareWallSplits, state, pos, geometryPomFallback, transportTiled);
             }
             for (GroutQuad grout : renderCall.groutQuads()) {
                 CapturedQuad quad = grout.source();
@@ -289,6 +291,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
 
     static void clearCaches() {
         spriteFinder = null;
+        GeorgianWallCtmSplits.clear();
         SynapheiaSlopeConnections.clear();
         SynapheiaDiagonalTrim.clear();
         for (int index = 0; index < OVERLAY_MATERIALS.length(); index++) {
@@ -451,28 +454,33 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
 
     private static CapturedQuad capture(MutableQuadView quad,
                                         SynapheiaManifest.Rule repeatRule) {
-        return capture(quad, repeatRule, quad.lightFace());
-    }
-
-    private static CapturedQuad capture(MutableQuadView quad,
-                                        SynapheiaManifest.Rule repeatRule, Direction projectionFace) {
-        return capture(quad, repeatRule, projectionFace, null);
+        return capture(quad, repeatRule, quad.lightFace(), null);
     }
 
     private static CapturedQuad capture(MutableQuadView quad,
                                         SynapheiaManifest.Rule repeatRule, Direction projectionFace,
                                         Sprite normalizeTo) {
+        return capture(quad, repeatRule, projectionFace, normalizeTo, false);
+    }
+
+    private static CapturedQuad capture(MutableQuadView quad,
+                                        SynapheiaManifest.Rule repeatRule, Direction projectionFace,
+                                        Sprite normalizeTo, boolean shareWallSplits) {
         List<SpiralStairCtmGeometry.Vertex> vertices = new ArrayList<>(4);
         for (int vertexIndex = 0; vertexIndex < 4; vertexIndex++) {
             boolean hasNormal = quad.hasNormal(vertexIndex);
+            // Plain repeat projects UVs from the final position. Leave atlas coordinates
+            // out of the wall geometry key so different stone finishes share the split.
+            float u = shareWallSplits ? Float.NaN : quad.u(vertexIndex);
+            float v = shareWallSplits ? Float.NaN : quad.v(vertexIndex);
             vertices.add(new SpiralStairCtmGeometry.Vertex(
                     quad.x(vertexIndex), quad.y(vertexIndex), quad.z(vertexIndex),
                     quad.color(vertexIndex), quad.lightmap(vertexIndex), hasNormal,
                     hasNormal ? quad.normalX(vertexIndex) : 0.0F,
                     hasNormal ? quad.normalY(vertexIndex) : 0.0F,
                     hasNormal ? quad.normalZ(vertexIndex) : 0.0F,
-                    normalizeTo == null ? quad.u(vertexIndex) : normalizeU(normalizeTo, quad.u(vertexIndex)),
-                    normalizeTo == null ? quad.v(vertexIndex) : normalizeV(normalizeTo, quad.v(vertexIndex))
+                    normalizeTo == null ? u : normalizeU(normalizeTo, u),
+                    normalizeTo == null ? v : normalizeV(normalizeTo, v)
             ));
         }
         return new CapturedQuad(projectionFace, quad.nominalFace(), quad.cullFace(),
@@ -526,13 +534,15 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
 
     private int emitRepeat(QuadEmitter emitter,
                            CapturedQuad quad,
-                           SynapheiaManifest.Rule rule,
+                           boolean shareWallSplits,
                            BlockState state,
                            BlockPos pos,
                            boolean geometryPomFallback,
                            boolean transportTiled) {
-        List<SpiralStairCtmGeometry.Fragment> fragments =
-                SpiralStairCtmGeometry.split(quad.lightFace(), quad.vertices());
+        var rule = quad.repeatRule();
+        List<SpiralStairCtmGeometry.Fragment> fragments = shareWallSplits
+                ? GeorgianWallCtmSplits.split(quad.lightFace(), quad.vertices())
+                : SpiralStairCtmGeometry.split(quad.lightFace(), quad.vertices());
         if (fragments.isEmpty()) {
             if (!SpiralStairCtmGeometry.hasProjectedArea(quad.lightFace(), quad.vertices())) {
                 return 0;

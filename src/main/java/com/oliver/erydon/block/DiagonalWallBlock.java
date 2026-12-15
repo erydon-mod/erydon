@@ -29,6 +29,7 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -68,6 +69,13 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
     private static final VoxelShape SOUTH_WEST_SHAPE = createSouthWestShape(14.0D);
     private static final VoxelShape NORTH_WEST_SHAPE = createNorthWestShape(14.0D);
     private static final VoxelShape[] SHAPE_CACHE = new VoxelShape[2 * 3 * 3 * 3 * 3 * 2 * 2 * 2 * 2];
+
+    // A placement queues ticks at several positions on the same run. Remember
+    // only the last successful component on this server thread (at most 512
+    // positions) and discard it on any intervening block edit.
+    private record ScheduledRun(WeakReference<ServerWorld> world, int tick,
+                                GeorgianWallPierSpacing spacing, Set<BlockPos> positions) {}
+    private static final ThreadLocal<ScheduledRun> LAST_RUN = new ThreadLocal<>();
 
     public DiagonalWallBlock(Settings settings) {
         // Incline geometry is derived from the live stair/slab support, so the
@@ -193,6 +201,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         }
 
         GeorgianWallPierSpacing next = pierSpacing(world, pos).next();
+        LAST_RUN.remove();
         ClusterRecalcResult result = ClusterRecalcSafety.run(
                 serverWorld,
                 () -> rebuildComponent(world, pos, next, false)
@@ -210,7 +219,21 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
 
     @Override
     public void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
-        ClusterRecalcSafety.run(world, () -> rebuildComponent(world, pos, pierSpacing(world, pos), false));
+        rebuildScheduledRun(world, pos);
+    }
+
+    static boolean rebuildScheduledRun(ServerWorld world, BlockPos pos) {
+        int tick = world.getServer().getTicks();
+        GeorgianWallPierSpacing spacing = pierSpacing(world, pos);
+        ScheduledRun previous = LAST_RUN.get();
+        if (previous != null && previous.tick == tick && previous.world.get() == world
+                && previous.spacing == spacing && previous.positions.contains(pos)) return false;
+        LAST_RUN.remove();
+        var result = ClusterRecalcSafety.run(world, () -> rebuildComponent(world, pos.toImmutable(), spacing, false));
+        if (result.recalculated()) {
+            LAST_RUN.set(new ScheduledRun(new WeakReference<>(world), tick, spacing, result.positions()));
+        }
+        return result.recalculated();
     }
 
     /** Preserve the previous occlusion used by face culling and lighting. */
@@ -236,6 +259,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
 
     @Override
     public ClusterRecalcResult recalcCluster(World world, BlockPos seed) {
+        LAST_RUN.remove();
         return rebuildComponent(world, seed, pierSpacing(world, seed), true);
     }
 
@@ -255,30 +279,33 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         }
 
         setPierSpacing(world, component, spacing);
-        for (BlockPos pos : component) {
-            refreshWallAt(world, pos, spacing, repairCardinals);
-        }
-
-        Set<BlockPos> periodicPiers = periodicPierPositions(world, component, spacing);
+        // Connectivity depends on the walls and supports present, not on
+        // temporary pier markers. Plan all the markers before notifying the
+        // world so a settled pier isn't removed and put back on every edit.
+        Map<BlockPos, BlockState> planned = new HashMap<>();
         for (BlockPos pos : component) {
             BlockState state = world.getBlockState(pos);
-            if (!(state.getBlock() instanceof DiagonalWallBlock)) {
-                continue;
-            }
-            if (straightAxis(state) == null || isSlopeRunSection(world, pos, state)
-                    || GeorgianWallOblique.visibleMask(world, pos, state) != 0) {
-                continue;
-            }
-            boolean selected = periodicPiers.contains(pos);
-            if (selected && isStartingPierMarker(state)) {
-                continue;
-            }
-            BlockState updated = withPeriodicPierMarker(state, selected);
-            if (!updated.equals(state)) {
-                world.setBlockState(pos, updated, ClusterRecalcSafety.updateFlags(Block.NOTIFY_ALL));
+            if (state.getBlock() instanceof DiagonalWallBlock block) {
+                BlockState sides = repairCardinals ? block.rebuildCardinalSides(state, world, pos) : state;
+                planned.put(pos, block.withDiagonalProperties(sides, world, pos, spacing, isStartingPierMarker(state)));
             }
         }
+
+        Set<BlockPos> selected = planPeriodicPiers(world, planned, spacing);
+        // Even listener-only writes run vanilla neighbour shape updates.
+        // Remove old markers first or they can clear an adjacent new pier.
+        for (BlockPos pos : component) {
+            if (!selected.contains(pos)) applyWallState(world, pos, planned.get(pos));
+        }
+        for (BlockPos pos : selected) applyWallState(world, pos, planned.get(pos));
         return new ClusterRecalcResult(component, true);
+    }
+
+    private static void applyWallState(World world, BlockPos pos, BlockState updated) {
+        BlockState state = world.getBlockState(pos);
+        if (updated != null && state.isOf(updated.getBlock()) && updated != state) {
+            world.setBlockState(pos, updated, ClusterRecalcSafety.updateFlags(Block.NOTIFY_ALL));
+        }
     }
 
     @Override
@@ -405,33 +432,31 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
     }
 
     public static void refreshAroundChangedBlock(World world, BlockPos pos) {
-        if (!world.isClient && !ClusterRecalcSafety.isActive()) {
-            updateDiagonalNeighbors(world, pos);
-        }
+        if (world.isClient) return;
+        LAST_RUN.remove();
+        if (!ClusterRecalcSafety.isActive()) updateDiagonalNeighbors(world, pos);
     }
 
     private static void updateDiagonalNeighbor(World world, BlockPos pos) {
-        refreshWallAt(world, pos);
-        scheduleWallRebuild(world, pos);
+        // This hook runs four times for every block edit, including worlds
+        // without Georgian walls. Avoid even opening the spacing data there.
+        BlockState state = world.getBlockState(pos);
+        if (state.getBlock() instanceof DiagonalWallBlock block) {
+            block.refreshWallAt(world, pos, state);
+            scheduleWallRebuild(world, pos);
+        }
     }
 
     private static boolean refreshWallAt(World world, BlockPos pos) {
-        return refreshWallAt(world, pos, pierSpacing(world, pos), false);
+        BlockState state = world.getBlockState(pos);
+        return state.getBlock() instanceof DiagonalWallBlock block && block.refreshWallAt(world, pos, state);
     }
 
-    private static boolean refreshWallAt(World world, BlockPos pos, GeorgianWallPierSpacing spacing,
-                                         boolean repairCardinals) {
-        BlockState state = world.getBlockState(pos);
-        if (state.getBlock() instanceof DiagonalWallBlock block) {
-            BlockState sides = repairCardinals ? block.rebuildCardinalSides(state, world, pos) : state;
-            BlockState updated = block.withDiagonalProperties(sides, world, pos, spacing, isStartingPierMarker(state));
-            if (!updated.equals(state)) {
-                world.setBlockState(pos.toImmutable(), updated,
-                        ClusterRecalcSafety.updateFlags(Block.NOTIFY_ALL));
-                return true;
-            }
-        }
-        return false;
+    private boolean refreshWallAt(World world, BlockPos pos, BlockState state) {
+        BlockState updated = withDiagonalProperties(state, world, pos, pierSpacing(world, pos), isStartingPierMarker(state));
+        if (updated == state) return false;
+        world.setBlockState(pos.toImmutable(), updated, ClusterRecalcSafety.updateFlags(Block.NOTIFY_ALL));
+        return true;
     }
 
     private BlockState rebuildCardinalSides(BlockState saved, World world, BlockPos pos) {
@@ -496,11 +521,11 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         );
     }
 
-    private static List<BlockPos> connectedNeighbours(BlockView world, BlockPos pos) {
+    private static Set<BlockPos> connectedNeighbours(BlockView world, BlockPos pos) {
         Set<BlockPos> neighbours = new LinkedHashSet<>(planarNeighbours(pos));
         GeorgianWallOblique.addNeighbours(world, pos, neighbours);
-        neighbours.addAll(GeorgianWallSlopeResolver.connectedSlopeNeighbours(world, pos));
-        return List.copyOf(neighbours);
+        GeorgianWallSlopeResolver.addVerticalNeighbours(world, pos, neighbours);
+        return neighbours;
     }
 
     private static VoxelShape cachedShape(BlockState state) {
@@ -816,28 +841,41 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
                 || state.get(NORTH_WEST);
     }
 
-    private static Set<BlockPos> periodicPierPositions(World world, Set<BlockPos> component,
-                                                       GeorgianWallPierSpacing spacing) {
-        if (spacing.interval() <= 0) {
-            return Set.of();
-        }
-
+    private static Set<BlockPos> planPeriodicPiers(World world, Map<BlockPos, BlockState> planned,
+                                                   GeorgianWallPierSpacing spacing) {
         Map<BlockPos, Direction.Axis> candidates = new HashMap<>();
         Set<BlockPos> fixedPiers = new HashSet<>();
-        for (BlockPos pos : component) {
-            BlockState state = world.getBlockState(pos);
+        for (var entry : planned.entrySet()) {
+            BlockPos pos = entry.getKey();
+            BlockState state = entry.getValue();
+            Direction.Axis axis = straightAxis(state);
+            if (axis == null && spacing.interval() <= 0) continue;
             var mode = GeorgianWallSlopeResolver.resolve(world, state, pos);
             if (mode.isSlope()) {
                 if (GeorgianWallJunction.hasPier(state, mode)) fixedPiers.add(pos);
                 continue;
             }
-            Direction.Axis axis = straightAxis(state);
             if (axis == null || GeorgianWallOblique.visibleMask(world, pos, state) != 0) {
                 if (isPierSection(state)) fixedPiers.add(pos);
             } else if (!GeorgianWallSlopeResolver.isPierFreeShallowStairEndpoint(world, state, pos)) {
                 candidates.put(pos, axis);
             }
         }
+        if (candidates.isEmpty()) return Set.of();
+        Set<BlockPos> selected = spacing.interval() <= 0 ? Set.of()
+                : periodicPierPositions(world, planned, spacing, candidates, fixedPiers);
+        for (BlockPos pos : candidates.keySet()) {
+            BlockState state = planned.get(pos);
+            boolean pier = selected.contains(pos);
+            if (pier && isStartingPierMarker(state)) continue;
+            planned.put(pos, withPeriodicPierMarker(state, pier));
+        }
+        return selected;
+    }
+
+    private static Set<BlockPos> periodicPierPositions(World world, Map<BlockPos, BlockState> planned,
+                                                       GeorgianWallPierSpacing spacing,
+                                                       Map<BlockPos, Direction.Axis> candidates, Set<BlockPos> fixedPiers) {
         Set<BlockPos> besideFixedPier = new HashSet<>();
         for (BlockPos pier : fixedPiers) {
             besideFixedPier.addAll(connectedNeighbours(world, pier));
@@ -871,7 +909,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             for (int index = 0; index < run.size(); index++) {
                 BlockPos pos = run.get(index);
                 blocked[index] = besideFixedPier.contains(pos);
-                if (jointCount == 0 && startingPier < 0 && isStartingPierMarker(world.getBlockState(pos))) {
+                if (jointCount == 0 && startingPier < 0 && isStartingPierMarker(planned.get(pos))) {
                     startingPier = index;
                 }
             }
