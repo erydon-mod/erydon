@@ -186,12 +186,17 @@ it can run with FerriteCore too, separating JAR paths with the platform separato
 Emissive rendering still requires a live client check.
 Arch model identifiers are shared per registered material, since the family
 wrapper renders the supplied state at runtime. Immutable Minecraft shape caches
-are shared only when collision, side, culling and outline shapes plus fluid,
-opacity and offset inputs match. The probe compares every cached field against a fresh vanilla
-cache across its layout cases, and compares batched collision geometry with the
-original per-piece unions, including reflections and every facing. It reports unique model and shape counts in the
-full startup check. Saved state values and the authored component geometry remain
-unchanged.
+are shared within an exact block class when collision, sides, outline, fluid,
+opacity, offset and any cached culling faces match. The probe compares every
+cached field against a fresh vanilla cache across its layout cases. It compares
+batched collision geometry with the original per-piece unions, including
+reflections and every facing. The full startup check reports unique model and
+shape counts. Saved state values and authored geometry remain unchanged.
+
+The default `verifyWideArches` run also compares Georgian alcove crests and all
+82 saved layouts of a decorated Georgian ceiling against fresh vanilla caches.
+It checks reuse across materials, light levels and finishes, and keeps
+waterlogged states separate. This check also runs with `erydon.arch.testMods`.
 Texture phase, lighting, shader relief and Axiom's live preview still require
 the restarted-client visual check.
 

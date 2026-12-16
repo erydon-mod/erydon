@@ -132,6 +132,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
             com.oliver.erydon.client.model.WideArchMeshLaunchChecks.run(java.util.Arrays.copyOf(families, 3));
             com.oliver.erydon.client.model.ArchContinuityLaunchChecks.run();
             WindowFrenchGeorgianLaunchProbe.run();
+            alcoveAndCeilingCaches();
             System.out.println("ERYDON_WIDE_ARCHES_OK cases=" + cases);
             System.exit(0);
         } catch (Throwable failure) { failure.printStackTrace(); System.exit(1); }
@@ -209,7 +210,48 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                 net.minecraft.util.function.BooleanBiFunction.NOT_SAME), "Optimized collision changed: " + state);
     }
 
+    private static BlockState georgianCrest(String material) {
+        return Registry.register(Registries.BLOCK, new Identifier("erydon", material + "_alcove_georgian"),
+                new AlcoveBlock(AbstractBlock.Settings.create().nonOpaque(), 3, AlcoveBlock.GeometryProfile.GEORGIAN))
+                .getDefaultState().with(AlcoveBlock.PART, AlcoveBlock.AlcovePart.TOP);
+    }
+
+    private static BlockState georgianPanel(String material) {
+        var id = new Identifier("erydon", material + "_ceiling_coffered_georgian_white_small");
+        return Registry.register(Registries.BLOCK, id,
+                new CeilingBlock(AbstractBlock.Settings.create().nonOpaque().luminance(CeilingBlock::luminance)))
+                .getDefaultState();
+    }
+
+    private static void alcoveAndCeilingCaches() throws Exception {
+        var crest = georgianCrest("aganite");
+        Object dryCrest = verifiedShapeCache(crest);
+        require(dryCrest == verifiedShapeCache(georgianCrest("aterzon")), "Alcove material split the cache");
+        require(dryCrest != verifiedShapeCache(crest.with(AlcoveBlock.WATERLOGGED, true)),
+                "Waterlogged alcove reused dry metadata");
+
+        var matte = georgianPanel("aganite");
+        var bright = georgianPanel("aterzon").with(CeilingBlock.LIGHT, CeilingBlock.CeilingLight.BRIGHT)
+                .with(CeilingBlock.FINISH, CeilingBlock.CeilingFinish.GLOSS);
+        for (var layout : CeilingBlock.CeilingHiddenState.values()) {
+            var dry = bright.with(CeilingBlock.UNUSED, layout);
+            Object cache = verifiedShapeCache(dry);
+            require(cache == verifiedShapeCache(matte.with(CeilingBlock.UNUSED, layout)),
+                    "Ceiling material, finish or light split the cache for " + layout);
+            require(cache != verifiedShapeCache(dry.with(CeilingBlock.WATERLOGGED, true)),
+                    "Waterlogged ceiling reused dry metadata for " + layout);
+        }
+    }
+
     private static void sharedShapeCache(BlockState state) throws Exception {
+        verifiedShapeCache(state);
+        var id = net.minecraft.client.render.block.BlockModels.getModelId(state);
+        require(id.getVariant().isEmpty(), "Arch still allocates a model ID per state");
+        require(id == net.minecraft.client.render.block.BlockModels.getModelId(state.getBlock().getDefaultState()),
+                "Arch model identifiers are not shared by material");
+    }
+
+    private static Object verifiedShapeCache(BlockState state) throws Exception {
         state.initShapeCache();
         var cacheField = AbstractBlock.AbstractBlockState.class.getDeclaredField("shapeCache");
         cacheField.setAccessible(true);
@@ -239,10 +281,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                         "Shared collision geometry changed: " + field.getName());
             } else require(java.util.Objects.equals(expected, actual), "Shared shape/light field changed: " + field.getName());
         }
-        var id = net.minecraft.client.render.block.BlockModels.getModelId(state);
-        require(id.getVariant().isEmpty(), "Arch still allocates a model ID per state");
-        require(id == net.minecraft.client.render.block.BlockModels.getModelId(state.getBlock().getDefaultState()),
-                "Arch model identifiers are not shared by material");
+        return shared;
     }
 
     private void transitions(ArchRomanesqueBlock block) throws Exception {
