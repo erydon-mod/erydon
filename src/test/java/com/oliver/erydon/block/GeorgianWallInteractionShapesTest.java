@@ -43,6 +43,31 @@ class GeorgianWallInteractionShapesTest {
     }
 
     @Test
+    void columnEndsExtendTheRailCoursesWithoutFillingTheGapBetweenThem() {
+        for (Direction facing : Direction.Type.HORIZONTAL) {
+            int end = GeorgianWallJunction.bit(facing);
+            int flatSide = 1 << (facing.getHorizontal() ^ 2);
+            var flat = GeorgianWallFlatShapes.get(false, true, flatSide, 0);
+            var joined = GeorgianWallInteractionShapes.withColumnEnds(flat, end);
+            assertSame(flat, GeorgianWallInteractionShapes.withColumnEnds(flat, 0));
+            assertSame(joined, GeorgianWallInteractionShapes.withColumnEnds(flat, end));
+            var mode = mode(GeorgianWallSlopeResolver.Part.UPPER, facing,
+                    GeorgianWallSlopeResolver.Profile.SHALLOW_27, GeorgianWallSlopeResolver.Variant.OFFRAMP);
+            var slope = GeorgianWallInteractionShapes.shapeFor(mode, end, end, false, GeorgianWallPierFooting.FLAT);
+            for (var shape : java.util.List.of(joined, slope)) {
+                double x = .5 + facing.getOffsetX() * (12.9 / 16);
+                double z = .5 + facing.getOffsetZ() * (12.9 / 16);
+                for (double y : new double[]{.75, 13.75, 14.25, 14.75}) {
+                    assertTrue(shape.getBoundingBoxes().stream().anyMatch(box -> box.contains(x, y / 16, z)));
+                }
+                assertFalse(shape.getBoundingBoxes().stream().anyMatch(box -> box.contains(x, .5, z)));
+                // In particular, the shallow handoff must not leave a full landing under a column.
+                assertFalse(shape.getBoundingBoxes().stream().anyMatch(box -> box.contains(x, -.25, z)));
+            }
+        }
+    }
+
+    @Test
     void everyAuthoredSlopeSelectionHasAUsableShapeInEveryDirection() {
         for (Direction uphill : Direction.Type.HORIZONTAL) {
             for (GeorgianWallSlopeResolver.Part part : new GeorgianWallSlopeResolver.Part[]{

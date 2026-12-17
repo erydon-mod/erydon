@@ -561,9 +561,10 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
     private static VoxelShape interactionShape(BlockState state, BlockView world, BlockPos pos, boolean culling) {
         GeorgianWallSlopeResolver.Mode mode = GeorgianWallSlopeResolver.resolve(world, state, pos);
         if (mode.isSlope()) {
-            int arms = GeorgianWallJunction.levelArms(world, pos, state, mode);
+            var joins = GeorgianWallJunction.slopeArms(world, pos, state, mode);
+            int arms = joins.rails();
             boolean pier = arms != 0 && GeorgianWallJunction.hasPier(state, mode);
-            VoxelShape shape = GeorgianWallInteractionShapes.shapeFor(mode, arms, pier,
+            VoxelShape shape = GeorgianWallInteractionShapes.shapeFor(mode, arms, joins.columns(), pier,
                     pier ? GeorgianWallPierFooting.at(world, pos, mode) : GeorgianWallPierFooting.FLAT);
             return culling ? shape : GeorgianWallFlatShapes.withObliqueLanding(shape,
                     GeorgianWallOblique.visibleMask(world, pos, state));
@@ -576,8 +577,9 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         boolean post = up && !pier;
         if (culling) return cachedCullingShape(pier, post, cardinal, diagonal);
         int candidates = GeorgianWallOblique.candidates(cardinal, diagonal, up);
-        return GeorgianWallFlatShapes.get(pier, post, cardinal, diagonal,
+        VoxelShape shape = GeorgianWallFlatShapes.get(pier, post, cardinal, diagonal,
                 GeorgianWallOblique.mask(world, pos, candidates));
+        return GeorgianWallInteractionShapes.withColumnEnds(shape, GeorgianWallJunction.flatColumnEnds(world, pos, state));
     }
 
     static VoxelShape jointPierShape(int arms) {

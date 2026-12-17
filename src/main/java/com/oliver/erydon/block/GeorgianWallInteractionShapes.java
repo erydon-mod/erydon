@@ -1,5 +1,8 @@
 package com.oliver.erydon.block;
 
+import com.google.common.cache.CacheBuilder;
+import com.google.common.cache.CacheLoader;
+import com.google.common.cache.LoadingCache;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.block.enums.StairShape;
@@ -41,6 +44,38 @@ final class GeorgianWallInteractionShapes {
     private GeorgianWallInteractionShapes() {
     }
 
+    private record ColumnJoin(VoxelShape wall, int sides) {}
+
+    // Level and inclined rails share this bounded, material-independent cache.
+    private static final class ColumnEnds {
+        private static final int REACH = GeorgianWallJunction.COLUMN_REACH;
+        private static final VoxelShape NORTH = VoxelShapes.union(
+                box(4.75, 0, -REACH, 11.25, 1.5, 0),
+                box(5.5, 13.5, -REACH, 10.5, 14, 0),
+                box(5.25, 14, -REACH, 10.75, 14.5, 0),
+                box(5, 14.5, -REACH, 11, 15, 0));
+        private static final LoadingCache<ColumnJoin, VoxelShape> CACHE = CacheBuilder.newBuilder()
+                .maximumSize(256).build(CacheLoader.from(ColumnEnds::join));
+
+        private static final LoadingCache<ShapeKey, VoxelShape> SLOPES = CacheBuilder.newBuilder()
+                .maximumSize(256).build(CacheLoader.from(key -> join(
+                        new ColumnJoin(railShape(key), key.columns()))));
+
+        private static VoxelShape join(ColumnJoin key) {
+            VoxelShape joined = key.wall();
+            for (Direction side : Direction.Type.HORIZONTAL) {
+                if ((key.sides() & GeorgianWallJunction.bit(side)) != 0) {
+                    joined = VoxelShapes.union(joined, rotateNorthTo(NORTH, side));
+                }
+            }
+            return joined;
+        }
+    }
+
+    static VoxelShape withColumnEnds(VoxelShape wall, int columns) {
+        return columns == 0 ? wall : ColumnEnds.CACHE.getUnchecked(new ColumnJoin(wall, columns));
+    }
+
     static VoxelShape shapeFor(GeorgianWallSlopeResolver.Mode mode, int flatArmMask) {
         return shapeFor(mode, flatArmMask, false);
     }
@@ -51,17 +86,23 @@ final class GeorgianWallInteractionShapes {
 
     static VoxelShape shapeFor(GeorgianWallSlopeResolver.Mode mode, int flatArmMask, boolean pier,
                                GeorgianWallPierFooting footing) {
+        return shapeFor(mode, flatArmMask, 0, pier, footing);
+    }
+
+    static VoxelShape shapeFor(GeorgianWallSlopeResolver.Mode mode, int flatArmMask, int columns, boolean pier,
+                               GeorgianWallPierFooting footing) {
         if (!mode.isSlope()) {
             return VoxelShapes.empty();
         }
-        return CACHE.computeIfAbsent(
-                new ShapeKey(mode, flatArmMask, pier, footing),
-                GeorgianWallInteractionShapes::createShape
-        );
+        ShapeKey key = new ShapeKey(mode, flatArmMask, columns, pier, footing);
+        return columns == 0 ? CACHE.computeIfAbsent(key, GeorgianWallInteractionShapes::railShape)
+                : ColumnEnds.SLOPES.getUnchecked(key);
     }
 
-    private static VoxelShape createShape(ShapeKey key) {
+    private static VoxelShape railShape(ShapeKey key) {
         GeorgianWallSlopeResolver.Mode mode = key.mode();
+        // A column does not need a full block of landing filler underneath it.
+        int landingArms = key.flatArmMask() & ~key.columns();
         int centreRise = GeorgianWallJunction.centreRise(mode);
         boolean junction = (key.flatArmMask() != 0 || key.pier())
                 && mode.variant() != GeorgianWallSlopeResolver.Variant.REGULAR;
@@ -71,11 +112,11 @@ final class GeorgianWallInteractionShapes {
             for (Direction outward : Direction.Type.HORIZONTAL) {
                 GeorgianWallSlopeResolver.Mode flight = mode.flight(outward);
                 if (flight.isSlope()) {
-                    shape = VoxelShapes.union(shape, baseShape(flight, true, key.flatArmMask()));
+                    shape = VoxelShapes.union(shape, baseShape(flight, true, landingArms));
                 }
             }
         } else {
-            shape = baseShape(mode, junction, key.flatArmMask());
+            shape = baseShape(mode, junction, landingArms);
         }
         boolean usePierStubs = key.pier() && centreRise == 0;
         for (Direction direction : Direction.Type.HORIZONTAL) {
@@ -429,7 +470,7 @@ final class GeorgianWallInteractionShapes {
     private record Post(double minZ, double maxZ, double minY, double maxY) {
     }
 
-    private record ShapeKey(GeorgianWallSlopeResolver.Mode mode, int flatArmMask, boolean pier, GeorgianWallPierFooting footing) {
+    private record ShapeKey(GeorgianWallSlopeResolver.Mode mode, int flatArmMask, int columns, boolean pier, GeorgianWallPierFooting footing) {
     }
 
     private record FootingKey(GeorgianWallPierFooting footing, int rise) {}

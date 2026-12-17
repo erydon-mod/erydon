@@ -128,6 +128,37 @@ class GeorgianWallSlopeResolverTest {
     }
 
     @Test
+    void columnEndsRespectDiagonalRunsAndTheSlopeAtBothEnds() {
+        for (Direction facing : Direction.Type.HORIZONTAL) {
+            int ahead = GeorgianWallJunction.bit(facing);
+            int behind = GeorgianWallJunction.bit(facing.getOpposite());
+            int right = GeorgianWallJunction.bit(facing.rotateYClockwise());
+            int diagonal = GeorgianWallJunction.diagonalBit(facing);
+            var crossing = GeorgianWallJunction.withColumnEnds(diagonal, ahead | right | behind);
+            assertEquals(behind, crossing.columns());
+            assertEquals(diagonal | behind, crossing.rails());
+            var columns = GeorgianWallJunction.withColumnEnds(0, ahead | behind);
+            for (var profile : List.of(GeorgianWallSlopeResolver.Profile.STEEP_45,
+                    GeorgianWallSlopeResolver.Profile.SHALLOW_27)) {
+                var lower = GeorgianWallSlopeResolver.Part.LOWER;
+                var upper = profile == GeorgianWallSlopeResolver.Profile.STEEP_45
+                        ? lower : GeorgianWallSlopeResolver.Part.UPPER;
+                var low = new GeorgianWallSlopeResolver.Mode(lower, facing, profile,
+                        GeorgianWallSlopeResolver.Variant.ONRAMP);
+                var high = new GeorgianWallSlopeResolver.Mode(upper, facing, profile,
+                        GeorgianWallSlopeResolver.Variant.OFFRAMP);
+                for (boolean pier : List.of(false, true)) {
+                    assertEquals(behind, columns.forSlope(low, pier).columns());
+                    assertEquals(ahead, columns.forSlope(high, pier).columns());
+                    var turned = GeorgianWallJunction.withColumnEnds(behind, right).forSlope(low, pier);
+                    assertEquals(right, turned.columns());
+                    assertEquals(behind | right, turned.rails());
+                }
+            }
+        }
+    }
+
+    @Test
     void shallowTransitionsSelectOnlyTheModelsThatExist() {
         assertEquals(
                 GeorgianWallSlopeResolver.Variant.ONRAMP,

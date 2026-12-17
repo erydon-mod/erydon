@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.oliver.erydon.block.GeorgianWallJunction;
 import com.oliver.erydon.block.GeorgianWallOblique;
 import com.oliver.erydon.block.GeorgianWallPierFooting;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
@@ -148,6 +149,24 @@ final class GeorgianWallSlopeGeometry {
             }
         }
         return new GeorgianWallSlopeGeometry(surfaces);
+    }
+
+    /** Continue only the four stone courses into a recessed shaft. No extra baluster at the column. */
+    GeorgianWallSlopeGeometry columnEnd() {
+        float reach = GeorgianWallJunction.COLUMN_REACH / 16F;
+        var courses = new ArrayList<Surface>();
+        for (var face : surfaces) {
+            if (!face.longRail) continue;
+            // The inner end is flush with the existing terminal. Omit its coincident face.
+            if (face.vertices[0].z > HALF && face.vertices[1].z > HALF && face.vertices[2].z > HALF) continue;
+            var points = new Vector3f[4];
+            for (int i = 0; i < points.length; i++) {
+                var v = face.vertices[i];
+                points[i] = new Vector3f(v.x, v.y, v.z > HALF ? 0 : -reach);
+            }
+            courses.add(face.withVertices(points));
+        }
+        return new GeorgianWallSlopeGeometry(courses);
     }
 
     /** Reuse the authored side for the two handed 2:1 spans. The normal multipart

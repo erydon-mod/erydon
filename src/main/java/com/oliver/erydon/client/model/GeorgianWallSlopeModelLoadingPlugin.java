@@ -134,6 +134,7 @@ public final class GeorgianWallSlopeModelLoadingPlugin
         private final GeorgianWallSlopeGeometry[] flatSideArms;
         private final GeorgianWallSlopeGeometry[] diagonalArms;
         final GeorgianWallSlopeGeometry.PreparedArm[] obliqueArms;
+        final GeorgianWallSlopeGeometry columnEnd;
         final GeorgianWallSlopeGeometry post;
         final GeorgianWallSlopeGeometry pier;
         final GeorgianWallSlopeGeometry pierStub;
@@ -172,6 +173,7 @@ public final class GeorgianWallSlopeModelLoadingPlugin
             if (flatSide != null) {
                 for (var arm : GeorgianWallOblique.values()) obliqueArms[arm.ordinal()] = flatSide.prepareOblique(arm);
             }
+            this.columnEnd = flatSide == null ? null : flatSide.columnEnd();
             this.post = post;
             this.pier = pier;
             this.pierStub = pierStub;

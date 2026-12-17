@@ -50,16 +50,24 @@ final class GeorgianWallSlopeBakedModel implements BakedModel, FabricBakedModel 
         }
         GeorgianWallSlopeResolver.Mode mode = GeorgianWallSlopeResolver.resolve(view, state, pos);
         if (mode.isSlope()) {
-            int arms = GeorgianWallJunction.levelArms(view, pos, state, mode);
+            var joins = GeorgianWallJunction.slopeArms(view, pos, state, mode);
+            int arms = joins.rails();
             // Keep the active material and resource pack's particle sprite for every component.
             boolean pier = arms != 0 && GeorgianWallJunction.hasPier(state, mode);
             var footing = pier ? GeorgianWallPierFooting.at(view, pos, mode) : GeorgianWallPierFooting.FLAT;
-            if (emitResolved(mode, arms, pier, footing, context, wrapped.getParticleSprite())) return;
+            if (emitResolved(mode, arms, joins.columns(), pier, footing, context, wrapped.getParticleSprite())) return;
+        } else {
+            emitColumnEnds(GeorgianWallJunction.flatColumnEnds(view, pos, state), context, wrapped.getParticleSprite());
         }
         context.fallbackConsumer().accept(wrapped);
     }
 
     boolean emitResolved(GeorgianWallSlopeResolver.Mode mode, int arms, boolean pier,
+                         GeorgianWallPierFooting footing, RenderContext context, Sprite sprite) {
+        return emitResolved(mode, arms, 0, pier, footing, context, sprite);
+    }
+
+    boolean emitResolved(GeorgianWallSlopeResolver.Mode mode, int arms, int columns, boolean pier,
                          GeorgianWallPierFooting footing, RenderContext context, Sprite sprite) {
         boolean sharedLanding = mode.isJunction();
         GeorgianWallSlopeGeometry geometry = sharedLanding ? null : models.forMode(mode);
@@ -80,17 +88,25 @@ final class GeorgianWallSlopeBakedModel implements BakedModel, FabricBakedModel 
             if (sharedLanding) {
                 for (Direction outward : Direction.Type.HORIZONTAL) {
                     GeorgianWallSlopeResolver.Mode flight = mode.flight(outward);
-                    if (flight.isSlope()) emitEndpoint(flight, outward == flight.uphill(), arms, context, sprite);
+                    if (flight.isSlope()) emitEndpoint(flight, outward == flight.uphill(), arms & ~columns, context, sprite);
                 }
             } else {
-                emitEndpoint(mode, GeorgianWallJunction.hasUphillIncline(mode), arms, context, sprite);
+                emitEndpoint(mode, GeorgianWallJunction.hasUphillIncline(mode), arms & ~columns, context, sprite);
             }
         }
         GeorgianWallSlopeGeometry sideArm = pier && centreRise == 0
                 ? models.pierStub : models.levelArm(false, centreRise, throughFlight);
         emitLevelArms(arms, sideArm,
                 models.levelArm(true, centreRise, throughFlight), context, sprite);
+        emitColumnEnds(columns, context, sprite);
         return true;
+    }
+
+    private void emitColumnEnds(int columns, RenderContext context, Sprite sprite) {
+        if (models.columnEnd == null) return;
+        for (int bits = columns; bits != 0; bits &= bits - 1) {
+            models.columnEnd.emit(context, Direction.fromHorizontal(Integer.numberOfTrailingZeros(bits)), sprite);
+        }
     }
 
     private void emitEndpoint(GeorgianWallSlopeResolver.Mode mode, boolean rising, int arms,

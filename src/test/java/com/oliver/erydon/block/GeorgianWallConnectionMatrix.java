@@ -3,6 +3,7 @@ package com.oliver.erydon.block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.enums.SlabType;
 import net.minecraft.block.enums.WallShape;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.registry.Registries;
@@ -42,7 +43,67 @@ final class GeorgianWallConnectionMatrix {
             }
         }
         if (layouts != 5 * 4 * 34 * 34) throw new AssertionError("Unexpected number of wall layouts " + layouts);
+        verifyGlaciumAndColumns();
         return layouts;
+    }
+
+    // Use registered blocks here. A predicate-only test cannot catch a different registration or material.
+    private static void verifyGlaciumAndColumns() {
+        for (String finish : List.of("glacium", "glacium_aged")) {
+            BlockState slab = registered(finish + "_slab");
+            BlockState wall = registered(finish + "_wall_georgian");
+            View surface = new View();
+            surface.origin = BlockPos.ORIGIN;
+            for (SlabType type : SlabType.values()) {
+                surface.states.put(surface.origin, slab.with(Properties.SLAB_TYPE, type));
+                Part expected = switch (type) {
+                    case BOTTOM -> Part.UPPER;
+                    case DOUBLE -> Part.LOWER;
+                    case TOP -> Part.NONE;
+                };
+                if (partForSupport(surface, surface.origin) != expected) throw new AssertionError(finish + " " + type);
+            }
+            for (Direction uphill : Direction.Type.HORIZONTAL) {
+                for (boolean steep : List.of(false, true)) {
+                    View view = new View();
+                    var run = new BlockPos[4];
+                    for (int i = 0; i < run.length; i++) {
+                        run[i] = BlockPos.ORIGIN.offset(uphill, i).up(steep ? i : (i + 1) / 2);
+                        view.states.put(run[i], wall);
+                        BlockState support = steep && i > 0 ? supportState(Support.STEEP_STAIRS, uphill, i)
+                                : slab.with(Properties.SLAB_TYPE, (i & 1) == 0 ? SlabType.DOUBLE : SlabType.BOTTOM);
+                        view.states.put(run[i].down(), support);
+                    }
+                    for (int end : new int[]{0, 3}) {
+                        BlockPos pos = view.origin = run[end];
+                        boolean low = end == 0;
+                        Direction straight = low ? uphill.getOpposite() : uphill;
+                        Mode expected = new Mode(steep || low ? Part.LOWER : Part.UPPER, uphill,
+                                steep ? Profile.STEEP_45 : Profile.SHALLOW_27, low ? Variant.ONRAMP : Variant.OFFRAMP);
+                        for (Direction side : List.of(straight, straight.rotateYClockwise(), straight.rotateYCounterclockwise())) {
+                            for (String family : List.of("square", "circular", "gothic")) {
+                                view.states.put(pos.offset(side), registered(finish + "_column_" + family));
+                                Mode mode = resolve(view, wall, pos);
+                                var arms = GeorgianWallJunction.slopeArms(view, pos, wall, mode);
+                                if (!mode.equals(expected) || arms.rails() != GeorgianWallJunction.bit(side)
+                                        || arms.columns() != arms.rails()) {
+                                    throw new AssertionError(finish + " " + family + " " + expected + " to " + side
+                                            + " got " + mode + " " + arms);
+                                }
+                                view.states.remove(pos.offset(side));
+                                if (GeorgianWallJunction.railConnections(view, pos) != 0) {
+                                    throw new AssertionError("Stale column arm at " + pos);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static BlockState registered(String id) {
+        return Registries.BLOCK.getOrEmpty(new Identifier("erydon", id)).orElseThrow().getDefaultState();
     }
 
     private static void verifyLayout(DiagonalWallBlock wall, Support support, Direction facing, int low, int high) {

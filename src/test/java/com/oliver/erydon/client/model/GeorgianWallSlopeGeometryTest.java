@@ -230,6 +230,43 @@ class GeorgianWallSlopeGeometryTest {
     }
 
     @Test
+    void columnEndsKeepTheFourAuthoredCoursesAndDoNotSendALandingThroughTheShaft() throws Exception {
+        var side = flatModel("side");
+        var models = new GeorgianWallSlopeModelLoadingPlugin.PreparedModels(parsed("27_upper"), parsed("27_lower"),
+                parsed("27_lower_onramp"), parsed("27_upper_offramp"), parsed("45"), parsed("45_onramp"),
+                parsed("45_offramp"), side, flatModel("side_diagonal"), flatModel("post"),
+                flatModel("pier"), flatModel("pier_stub"));
+        var model = new GeorgianWallSlopeBakedModel(null, models);
+        for (Direction facing : Direction.Type.HORIZONTAL) {
+            var end = capture(models.columnEnd, facing);
+            assertEquals(18, end.emitted());
+            var seam = seam(capture(side, facing).quads(), facing, true);
+            var joined = seam(end.quads(), facing, true);
+            joined.removeIf(vertex -> localZ(vertex, facing) != 0);
+            assertEquals(16, joined.size());
+            assertTrue(seam.containsAll(joined));
+            for (var quad : end.quads()) {
+                assertEquals(1, SpiralStairCtmGeometry.split(quad.face(), quad.vertices()).size());
+                for (var vertex : quad.vertices()) {
+                    float depth = -localZ(vertex, facing) * 16;
+                    assertTrue(depth == 0 || depth == GeorgianWallJunction.COLUMN_REACH);
+                    assertTrue(vertex.y() <= 1.5F / 16 || vertex.y() >= 13.5F / 16);
+                }
+            }
+            var high = new GeorgianWallSlopeResolver.Mode(GeorgianWallSlopeResolver.Part.UPPER, facing,
+                    GeorgianWallSlopeResolver.Profile.SHALLOW_27, GeorgianWallSlopeResolver.Variant.OFFRAMP);
+            int mask = GeorgianWallJunction.bit(facing);
+            for (boolean pier : List.of(false, true)) {
+                var actual = capture(ctx -> assertTrue(model.emitResolved(high, mask, mask, pier,
+                        GeorgianWallPierFooting.FLAT, ctx, null)));
+                assertTrue(actual.quads().containsAll(end.quads()));
+                assertTrue(actual.quads().stream().flatMap(q -> q.vertices().stream())
+                        .allMatch(v -> localZ(v, facing) >= -GeorgianWallJunction.COLUMN_REACH / 16F));
+            }
+        }
+    }
+
+    @Test
     void obliqueRailsAndWorldTextureCoordinatesMeetAtTheSameMidpoint() throws Exception {
         var side = flatModel("side");
         for (var arm : GeorgianWallOblique.values()) {

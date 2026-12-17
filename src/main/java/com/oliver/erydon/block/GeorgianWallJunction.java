@@ -2,16 +2,33 @@ package com.oliver.erydon.block;
 
 import net.minecraft.block.BlockState;
 import net.minecraft.block.enums.WallShape;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.BlockView;
+import net.minecraft.world.EmptyBlockView;
 
 /** Level arms that actually meet the centre of an inclined Georgian wall. */
 public final class GeorgianWallJunction {
+    // The deepest recess across the 6.5 px bottom course is 4.752 px on the fluted round shaft.
+    public static final int COLUMN_REACH = 5;
+
     private GeorgianWallJunction() {}
 
+    public record Arms(int rails, int columns) {
+        Arms forSlope(GeorgianWallSlopeResolver.Mode mode, boolean pier) {
+            // An axial column also needs the short level arm, even with piers switched off.
+            int visible = levelArms(rails, mode, pier || columns != 0);
+            return new Arms(visible, visible & columns);
+        }
+    }
+
+    public static Arms slopeArms(BlockView world, BlockPos pos, BlockState state, GeorgianWallSlopeResolver.Mode mode) {
+        return connections(world, pos).forSlope(mode, hasPier(state, mode));
+    }
+
     public static int levelArms(BlockView world, BlockPos pos, BlockState state, GeorgianWallSlopeResolver.Mode mode) {
-        return levelArms(railConnections(world, pos), mode, hasPier(state, mode));
+        return slopeArms(world, pos, state, mode).rails();
     }
 
     /** Inclines use their existing UP bit to distinguish the ordinary post from a joint pier. */
@@ -37,9 +54,15 @@ public final class GeorgianWallJunction {
     }
 
     static int railConnections(BlockView world, BlockPos pos) {
-        int rails = 0;
+        return connections(world, pos).rails();
+    }
+
+    private static Arms connections(BlockView world, BlockPos pos) {
+        int rails = 0, columns = 0;
         for (Direction side : Direction.Type.HORIZONTAL) {
-            if (GeorgianWallSlopeResolver.isWall(world, pos.offset(side))) rails |= bit(side);
+            BlockState neighbour = GeorgianWallSlopeResolver.loadedState(world, pos.offset(side));
+            if (neighbour.getBlock() instanceof DiagonalWallBlock) rails |= bit(side);
+            else if (isColumn(neighbour)) columns |= bit(side);
         }
         for (Direction side : Direction.Type.HORIZONTAL) {
             Direction next = side.rotateYClockwise();
@@ -50,7 +73,32 @@ public final class GeorgianWallJunction {
                 rails |= diagonalBit(side);
             }
         }
-        return rails;
+        return withColumnEnds(rails, columns);
+    }
+
+    // A column terminates a level arm but cannot displace an actual diagonal wall,
+    // form an incline, or become part of a wall cluster.
+    static Arms withColumnEnds(int rails, int columns) {
+        int diagonal = rails >>> 4;
+        int occupied = diagonal | ((diagonal << 1) & 15) | (diagonal >>> 3);
+        int ends = columns & ~occupied;
+        return new Arms(rails | ends, ends);
+    }
+
+    private static boolean isColumn(BlockState state) {
+        return state.getBlock() instanceof ColumnBlock && !(state.getBlock() instanceof CircularPilasterBlock);
+    }
+
+    public static int flatColumnEnds(BlockView world, BlockPos pos, BlockState state) {
+        if (world == EmptyBlockView.INSTANCE
+                || world instanceof ServerWorld server && !server.getServer().isOnThread()) return 0;
+        int columns = 0;
+        // Use only the sides already present in the placed multipart model.
+        for (int bits = DiagonalWallBlock.cardinalMask(state); bits != 0; bits &= bits - 1) {
+            Direction side = Direction.fromHorizontal(Integer.numberOfTrailingZeros(bits) ^ 2);
+            if (isColumn(GeorgianWallSlopeResolver.loadedState(world, pos.offset(side)))) columns |= bit(side);
+        }
+        return columns;
     }
 
     public static int levelArms(BlockState state, GeorgianWallSlopeResolver.Mode mode) {

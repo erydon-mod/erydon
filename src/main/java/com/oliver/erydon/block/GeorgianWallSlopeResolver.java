@@ -85,8 +85,9 @@ public final class GeorgianWallSlopeResolver {
             int rails = railConnections < 0 ? GeorgianWallJunction.railConnections(world, pos) : railConnections;
             int axial = GeorgianWallJunction.bit(candidate.uphill()) | GeorgianWallJunction.bit(candidate.uphill().getOpposite());
             boolean hasFlatCorner = (rails & ~axial) != 0;
-            flatAbove = !continuesUphill && isWall(world, pos.offset(candidate.uphill()));
-            flatBelow = !continuesDownhill && isWall(world, pos.offset(candidate.uphill().getOpposite()).down());
+            flatAbove = !continuesUphill && (rails & GeorgianWallJunction.bit(candidate.uphill())) != 0;
+            flatBelow = !continuesDownhill && ((rails & GeorgianWallJunction.bit(candidate.uphill().getOpposite())) != 0
+                    || isWall(world, pos.offset(candidate.uphill().getOpposite()).down()));
             flatBelow |= isLowCornerBoundary(hasFlatCorner, continuesUphill, continuesDownhill);
             flatAbove |= isHighCornerBoundary(hasFlatCorner, continuesUphill, continuesDownhill);
         } else if (supportPart == Part.UPPER && continuesUphill) {
