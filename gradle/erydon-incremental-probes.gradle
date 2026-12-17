@@ -16,7 +16,7 @@ def prepareProbeClasses = tasks.register('prepareVerificationProbeClasses', Sync
 
 def plainChecks = [
         'validateSlopeWorldUvs', 'validateSteepSlopeGeometry', 'verifyAlcoveRunPartition',
-        'verifyDiagonalWallRefresh', 'verifyFixedSlopeRotation', 'verifyGeorgianShowcaseStructure',
+        'verifyDiagonalWallRefresh', 'verifyFixedSlopeRotation', 'verifyShowcaseStructures',
         'verifyGothicArchCtmGeometry', 'verifyHorizontalUvLock', 'verifyModernArchCtmGeometry'
 ]
 def fabricChecks = [
@@ -107,8 +107,8 @@ def remapClasspath = file('.gradle/loom-cache/remapClasspath.txt')
 tasks.named('verifyCopingPlacement') {
     inputs.files(configurations.viewerProbeEmi).withPropertyName('fullEmiDependency').withNormalizer(ClasspathNormalizer)
 }
-tasks.named('verifyGeorgianShowcaseStructure') {
-    inputs.file('src/main/resources/data/erydon/structures/showcase/blocktypes/georgian.nbt')
+tasks.named('verifyShowcaseStructures') {
+    inputs.dir('src/main/resources/data/erydon/structures/showcase/blocktypes')
 }
 def paletteReports = ['baseline', 'candidate'].collectEntries { variant ->
     [(variant): layout.buildDirectory.file("save-palette-probe/${variant}/palette-report.txt")]

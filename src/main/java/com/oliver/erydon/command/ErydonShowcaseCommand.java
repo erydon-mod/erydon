@@ -6,6 +6,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.oliver.erydon.Erydon;
+import com.oliver.erydon.command.ErydonBlockTypeShowcase.Style;
 import com.oliver.erydon.migration.ErydonIdMigration;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -22,6 +23,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -51,8 +53,6 @@ public final class ErydonShowcaseCommand {
 
     private static final SimpleCommandExceptionType NO_TEXTURE_BLOCKS =
             new SimpleCommandExceptionType(Text.literal("No ERYDON texture blocks were found for the showcase."));
-    private static final SimpleCommandExceptionType NO_GEORGIAN_BLOCK_TYPES =
-            new SimpleCommandExceptionType(Text.literal("The Georgian showcase blocks are not available in the registry."));
     private static final SimpleCommandExceptionType NO_PENDING_SHOWCASE =
             new SimpleCommandExceptionType(Text.literal("No matching showcase placement is pending. Run the showcase command again."));
     private static final SimpleCommandExceptionType SHOWCASE_CONFIRMATION_EXPIRED =
@@ -66,29 +66,25 @@ public final class ErydonShowcaseCommand {
     }
 
     public static LiteralArgumentBuilder<ServerCommandSource> createCommand() {
-        return literal("showcase")
-                .then(literal("texture")
-                        .executes(ctx -> prepareTextureShowcase(ctx.getSource()))
-                        .then(argument("confirmation_code", IntegerArgumentType.integer(10, 99))
-                                .suggests(NO_SUGGESTIONS)
-                                .executes(ctx -> confirmShowcase(
-                                        ctx.getSource(),
-                                        IntegerArgumentType.getInteger(ctx, "confirmation_code"),
-                                        ShowcaseType.TEXTURE))))
-                .then(literal("blocktypes")
-                        .then(literal("georgian")
-                                .executes(ctx -> prepareGeorgianShowcase(ctx.getSource()))
-                                .then(argument("confirmation_code", IntegerArgumentType.integer(10, 99))
-                                        .suggests(NO_SUGGESTIONS)
-                                        .executes(ctx -> confirmShowcase(
-                                                ctx.getSource(),
-                                                IntegerArgumentType.getInteger(ctx, "confirmation_code"),
-                                                ShowcaseType.BLOCKTYPES_GEORGIAN)))));
+        var blockTypes = literal("blocktypes");
+        for (Style style : Style.values()) {
+            blockTypes.then(choice(style.key, style));
+        }
+        return literal("showcase").then(choice("texture", null)).then(blockTypes);
+    }
+
+    // Only the material grid has no architectural style.
+    private static LiteralArgumentBuilder<ServerCommandSource> choice(String name, @Nullable Style style) {
+        return literal(name)
+                .executes(ctx -> style == null ? prepareTextureShowcase(ctx.getSource())
+                        : prepareBlockTypes(ctx.getSource(), style))
+                .then(argument("confirmation_code", IntegerArgumentType.integer(10, 99))
+                        .suggests(NO_SUGGESTIONS)
+                        .executes(ctx -> confirmShowcase(ctx.getSource(),
+                                IntegerArgumentType.getInteger(ctx, "confirmation_code"), style)));
     }
 
     private static int prepareTextureShowcase(ServerCommandSource source) throws CommandSyntaxException {
-        pruneExpiredPendingShowcases();
-
         TextureShowcasePlan plan = buildTexturePlan();
         if (plan.totalPads() == 0) {
             throw NO_TEXTURE_BLOCKS.create();
@@ -99,28 +95,21 @@ public final class ErydonShowcaseCommand {
                 + " blocks, " + plan.familyColumns() + " columns x " + plan.textureRows() + " variant rows"
                 + (plan.includesGlazing() ? " plus glazing." : ".");
         String note = "Empty white cells mean that variant does not exist for that material.";
-        return prepareShowcase(source, ShowcaseType.TEXTURE, plan, details, note);
+        return prepareShowcase(source, null, plan, Text.literal(details), Text.literal(note));
     }
 
-    private static int prepareGeorgianShowcase(ServerCommandSource source) throws CommandSyntaxException {
-        pruneExpiredPendingShowcases();
-
-        ShowcasePlacementPlan plan = ErydonBlockTypeShowcase.buildGeorgianPlan();
-        if (plan == null || plan.displayCount() == 0) {
-            throw NO_GEORGIAN_BLOCK_TYPES.create();
-        }
-
-        String details = "Footprint: " + plan.width() + "x" + plan.height() + "x" + plan.depth()
-                + " blocks, with " + plan.displayCount() + " assembled Georgian block types.";
-        String note = "Glacium keeps the material consistent so the shapes are easy to compare; use /erydon showcase texture for material variants.";
-        return prepareShowcase(source, ShowcaseType.BLOCKTYPES_GEORGIAN, plan, details, note);
+    private static int prepareBlockTypes(ServerCommandSource source, Style style) throws CommandSyntaxException {
+        var plan = style.prepare(source.getWorld(), BlockPos.ofFloored(source.getPosition()).getY());
+        return prepareShowcase(source, style, plan, Text.translatable("showcase.erydon.blocktypes.details",
+                        plan.width(), plan.height(), plan.depth(), plan.displayCount()),
+                Text.translatable("showcase.erydon.blocktypes.note"));
     }
 
     private static int prepareShowcase(ServerCommandSource source,
-                                       ShowcaseType type,
+                                       @Nullable Style type,
                                        ShowcasePlacementPlan plan,
-                                       String detailsMessage,
-                                       String noteMessage) throws CommandSyntaxException {
+                                       Text detailsMessage,
+                                       Text noteMessage) throws CommandSyntaxException {
         pruneExpiredPendingShowcases();
 
         int confirmationCode = ThreadLocalRandom.current().nextInt(10, 100);
@@ -137,14 +126,15 @@ public final class ErydonShowcaseCommand {
         ));
 
         BlockPos outerMax = outerMin.add(plan.width() - 1, plan.height() - 1, plan.depth() - 1);
-        String command = type.commandBase() + " " + confirmationCode;
-        Text header = Text.literal(type.readyMessage())
-                .formatted(Formatting.GOLD);
-        Text details = Text.literal(detailsMessage).formatted(Formatting.YELLOW);
+        String command = "/erydon showcase " + (type == null ? "texture" : "blocktypes " + type.key)
+                + " " + confirmationCode;
+        Text header = (type == null ? Text.literal("Texture showcase ready.")
+                : Text.translatable("showcase.erydon.blocktypes.ready", type.title())).formatted(Formatting.GOLD);
+        Text details = detailsMessage.copy().formatted(Formatting.YELLOW);
         Text bounds = Text.literal("Area: " + formatPos(outerMin) + " to " + formatPos(outerMax)
                 + ". Existing non-air blocks replaced in this volume: " + replacedBlocks + ".")
                 .formatted(Formatting.YELLOW);
-        Text note = Text.literal(noteMessage).formatted(Formatting.YELLOW);
+        Text note = noteMessage.copy().formatted(Formatting.YELLOW);
         Text confirm = Text.literal("To place within 5 minutes: " + command)
                 .formatted(Formatting.GREEN)
                 .styled(style -> style
@@ -162,7 +152,7 @@ public final class ErydonShowcaseCommand {
 
     private static int confirmShowcase(ServerCommandSource source,
                                        int confirmationCode,
-                                       ShowcaseType expectedType) throws CommandSyntaxException {
+                                       @Nullable Style expectedType) throws CommandSyntaxException {
         pruneExpiredPendingShowcases();
 
         ServerPlayerEntity player = source.getPlayerOrThrow();
@@ -189,11 +179,14 @@ public final class ErydonShowcaseCommand {
                 pending.plan().width() - 1,
                 pending.plan().height() - 1,
                 pending.plan().depth() - 1);
-        String message = "Placed " + expectedType.resultName() + " with "
-                + pending.plan().displayCount() + " " + expectedType.resultUnits() + " from "
-                + formatPos(pending.outerMin()) + " to " + formatPos(outerMax) + ".";
-        source.sendFeedback(() -> Text.literal(message), false);
-        return pending.plan().displayCount();
+        int count = pending.plan().displayCount();
+        Text message = expectedType == null
+                ? Text.literal("Placed texture showcase with " + count + " pads from "
+                        + formatPos(pending.outerMin()) + " to " + formatPos(outerMax) + ".")
+                : Text.translatable("showcase.erydon.blocktypes.placed", expectedType.title(), count,
+                        formatPos(pending.outerMin()), formatPos(outerMax));
+        source.sendFeedback(() -> message, false);
+        return count;
     }
 
     private static TextureShowcasePlan buildTexturePlan() {
@@ -489,7 +482,7 @@ public final class ErydonShowcaseCommand {
         return pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
     }
 
-    private record PendingShowcase(ShowcaseType type,
+    private record PendingShowcase(@Nullable Style type,
                                    RegistryKey<World> worldKey,
                                    BlockPos outerMin,
                                    ShowcasePlacementPlan plan,
@@ -517,44 +510,6 @@ public final class ErydonShowcaseCommand {
         @Override
         public void place(ServerWorld world, BlockPos outerMin) {
             placeTextureShowcase(world, outerMin, this);
-        }
-    }
-
-    private enum ShowcaseType {
-        TEXTURE("/erydon showcase texture", "Texture showcase ready.", "texture showcase", "pads"),
-        BLOCKTYPES_GEORGIAN(
-                "/erydon showcase blocktypes georgian",
-                "Georgian block-type showcase ready.",
-                "Georgian block-type showcase",
-                "block types"
-        );
-
-        private final String commandBase;
-        private final String readyMessage;
-        private final String resultName;
-        private final String resultUnits;
-
-        ShowcaseType(String commandBase, String readyMessage, String resultName, String resultUnits) {
-            this.commandBase = commandBase;
-            this.readyMessage = readyMessage;
-            this.resultName = resultName;
-            this.resultUnits = resultUnits;
-        }
-
-        private String commandBase() {
-            return commandBase;
-        }
-
-        private String readyMessage() {
-            return readyMessage;
-        }
-
-        private String resultName() {
-            return resultName;
-        }
-
-        private String resultUnits() {
-            return resultUnits;
         }
     }
 

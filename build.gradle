@@ -860,13 +860,19 @@ tasks.named('build') {
     finalizedBy tasks.named('auditErydonJar')
 }
 
-tasks.register('verifyGeorgianShowcaseStructure', JavaExec) {
+tasks.register('verifyShowcaseStructures', JavaExec) {
     group = 'verification'
-    description = 'Checks the packaged Georgian block-type showcase structure.'
+    description = 'Checks the packaged Georgian and Gothic block-type showcases.'
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'com.oliver.erydon.command.GeorgianShowcaseStructureAudit'
-    args file('src/main/resources/data/erydon/structures/showcase/blocktypes/georgian.nbt').absolutePath
+    mainClass = 'com.oliver.erydon.command.ShowcaseStructureAudit'
+    args file('src/main/resources/data/erydon/structures/showcase/blocktypes').absolutePath
+}
+
+tasks.register('verifyGeorgianShowcaseStructure') {
+    group = 'verification'
+    description = 'Compatibility alias for verifyShowcaseStructures.'
+    dependsOn tasks.named('verifyShowcaseStructures')
 }
 
 tasks.register('verifyAlcoveRunPartition', JavaExec) {
@@ -921,7 +927,7 @@ tasks.register('nameSharedGeometryBenchmarkWorld', JavaExec) {
 }
 
 tasks.named('check') {
-    dependsOn tasks.named('verifyGeorgianShowcaseStructure')
+    dependsOn tasks.named('verifyShowcaseStructures')
     dependsOn tasks.named('verifyAlcoveRunPartition')
 }
 

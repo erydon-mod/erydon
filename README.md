@@ -38,6 +38,24 @@ official project pages.
 IntelliJ's development client includes REI for testing Creative/recipe searches.
 Reload the Gradle project after dependency changes, then restart the client.
 
+## Touring the block showcases
+
+With operator permission, stand just northwest of a clear area and run one
+of these commands. The entrances face north.
+
+| Command | Build | Width × height × depth |
+| --- | --- | --- |
+| `/erydon showcase blocktypes georgian` | A pavilion with a balustraded court, nine labelled features and two coffered ceiling finishes | 29 × 12 × 21 |
+| `/erydon showcase blocktypes gothic` | A hall with pointed arches, traceried windows and six labelled features including the Gothic Ornate Surround | 21 × 17 × 25 |
+
+The floor starts one block east and south of your feet at the same height.
+Check the coordinates and replacement count in chat. **Confirming clears the
+entire box**, including the space between displays. Click the green suggestion
+to fill in the command with its two-digit code and send it within five minutes.
+Preparing another showcase replaces the pending choice.
+
+For the separate material comparison grid, use `/erydon showcase texture`.
+
 ## Recalculating connected blocks
 
 Operators can use `/recalc list` to choose a cluster type. Click a name to fill

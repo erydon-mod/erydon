@@ -61,8 +61,20 @@ disposable dedicated-server test for saved chunks and cross-border selection.
 The public `build` task retains the production checks that operate only on the
 current source, generated build output, or small redistributable fixtures.
 These include Java tests, ID migration, CTM path and isolation checks,
-texture-alias validation, Mod Menu checks, model performance checks, Georgian
+texture-alias validation, Mod Menu checks, model performance checks, block showcase
 structure checks, and the final JAR audit.
+
+`./gradlew verifyShowcaseStructures` checks the Georgian and Gothic structure
+files, their command footprints, assembled forms, translated signs and clear
+central aisles. The older `verifyGeorgianShowcaseStructure` task runs this
+same check.
+
+To edit the architecture, change `ShowcaseLayouts`, then run the opt-in
+`./gradlew generateShowcaseStructures` task. It uses the registered blocks
+in a disposable local server and checks a second placement of each build.
+Inspect the results in `build/showcase-gallery` before replacing the two
+templates in `src/main/resources/data/erydon/structures/showcase/blocktypes`.
+The server task does not overwrite source files.
 
 `./gradlew verifyGeorgianWallGallery` builds the Georgian wall railing gallery
 with registered wall items on a local dedicated server. It checks level walls,

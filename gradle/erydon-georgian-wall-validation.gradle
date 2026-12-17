@@ -1,9 +1,9 @@
 // Builds an inspectable world. This headless server is opt-in and binds only to loopback.
-tasks.register('verifyGeorgianWallGallery', JavaExec) {
+def galleryServer = { String directory, String entrypoint, String goal -> { ->
     group = 'verification'
-    description = 'Places Georgian wall junctions in a disposable world and verifies their connections.'
+    description = goal
     dependsOn tasks.named('testClasses')
-    def gallery = layout.buildDirectory.dir('georgian-wall-gallery')
+    def gallery = layout.buildDirectory.dir(directory)
     classpath = sourceSets.test.runtimeClasspath + files(gallery.map { it.dir('probe-mod') })
     mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotServer'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
@@ -15,8 +15,8 @@ tasks.register('verifyGeorgianWallGallery', JavaExec) {
         def mod = new File(root, 'probe-mod')
         mod.mkdirs()
         new File(mod, 'fabric.mod.json').text = groovy.json.JsonOutput.toJson([
-                schemaVersion: 1, id: 'erydon_georgian_wall_gallery', version: '1.0.0',
-                environment: 'server', entrypoints: [main: ['com.oliver.erydon.block.GeorgianWallGallery']]
+                schemaVersion: 1, id: 'erydon_' + directory.replace('-', '_'), version: '1.0.0',
+                environment: 'server', entrypoints: [main: [entrypoint]]
         ])
         def terrain = groovy.json.JsonOutput.toJson([biome: 'minecraft:plains', layers: [
                 [block: 'minecraft:bedrock', height: 1], [block: 'minecraft:stone', height: 66],
@@ -46,7 +46,14 @@ tasks.register('verifyGeorgianWallGallery', JavaExec) {
     }
     doLast {
         if (!new File(gallery.get().asFile, 'verified.txt').isFile()) {
-            throw new GradleException('Georgian wall gallery verification failed; see the server log and gallery-report.txt.')
+            throw new GradleException("Verification failed in ${directory}. See the server log.")
         }
     }
-}
+} }
+
+tasks.register('verifyGeorgianWallGallery', JavaExec, galleryServer(
+        'georgian-wall-gallery', 'com.oliver.erydon.block.GeorgianWallGallery',
+        'Places Georgian wall junctions in a disposable world and verifies their connections.'))
+tasks.register('generateShowcaseStructures', JavaExec, galleryServer(
+        'showcase-gallery', 'com.oliver.erydon.command.ShowcaseGallery',
+        'Builds both block showcases in a disposable world and exports their templates under build/showcase-gallery.'))
