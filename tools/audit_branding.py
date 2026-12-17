@@ -117,7 +117,7 @@ def audit(root: Path) -> dict:
                     f"Runtime branding must be an 8-bit RGBA export: {relative}")
             if asset["role"] == "static_icon":
                 require(info["size"][0] == info["size"][1] and info["size"][0] <= 512,
-                        f"Static icon must be a purpose-sized square emblem: {relative}")
+                        f"Static icon must be a purpose-sized square PNG: {relative}")
             elif asset["role"] in ("creative_emblem", "gui_logo", "gui_emblem"):
                 frame_width, frame_height = asset["frame_size"]
                 width, height = info["size"]
