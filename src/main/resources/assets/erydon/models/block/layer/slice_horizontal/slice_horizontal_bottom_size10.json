@@ -20,10 +20,12 @@
           "texture": "#texture"
         },
         "east": {
-          "texture": "#texture"
+          "texture": "#texture",
+          "cullface": "east"
         },
         "west": {
-          "texture": "#texture"
+          "texture": "#texture",
+          "cullface": "west"
         },
         "up": {
           "texture": "#texture"

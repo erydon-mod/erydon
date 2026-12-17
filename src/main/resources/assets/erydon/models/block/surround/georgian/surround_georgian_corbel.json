@@ -40,9 +40,6 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
                                                     "texture":  "#stone"
                                                 }
@@ -127,8 +124,7 @@
                                                     "texture":  "#stone"
                                                 },
                                        "up":  {
-                                                  "texture":  "#stone",
-                                                  "cullface":  "up"
+                                                  "texture":  "#stone"
                                               },
                                        "down":  {
                                                     "texture":  "#stone"
@@ -212,12 +208,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -254,12 +244,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -295,12 +279,6 @@
                                                      "texture":  "#stone"
                                                  },
                                        "west":  {
-                                                    "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
                                                     "texture":  "#stone"
                                                 }
                                    }
@@ -339,12 +317,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -380,12 +352,6 @@
                                                      "texture":  "#stone"
                                                  },
                                        "west":  {
-                                                    "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
                                                     "texture":  "#stone"
                                                 }
                                    }
@@ -423,12 +389,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -464,12 +424,6 @@
                                                      "texture":  "#stone"
                                                  },
                                        "west":  {
-                                                    "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
                                                     "texture":  "#stone"
                                                 }
                                    }
@@ -507,12 +461,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -548,12 +496,6 @@
                                                      "texture":  "#stone"
                                                  },
                                        "west":  {
-                                                    "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
                                                     "texture":  "#stone"
                                                 }
                                    }
@@ -591,12 +533,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -632,12 +568,6 @@
                                                      "texture":  "#stone"
                                                  },
                                        "west":  {
-                                                    "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
                                                     "texture":  "#stone"
                                                 }
                                    }
@@ -675,12 +605,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -716,12 +640,6 @@
                                                      "texture":  "#stone"
                                                  },
                                        "west":  {
-                                                    "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
                                                     "texture":  "#stone"
                                                 }
                                    }
@@ -759,12 +677,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -800,12 +712,6 @@
                                                      "texture":  "#stone"
                                                  },
                                        "west":  {
-                                                    "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
                                                     "texture":  "#stone"
                                                 }
                                    }
@@ -843,12 +749,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -884,12 +784,6 @@
                                                      "texture":  "#stone"
                                                  },
                                        "west":  {
-                                                    "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
                                                     "texture":  "#stone"
                                                 }
                                    }
@@ -927,12 +821,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -969,12 +857,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1010,12 +892,6 @@
                                                      "texture":  "#stone"
                                                  },
                                        "west":  {
-                                                    "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
                                                     "texture":  "#stone"
                                                 }
                                    }
@@ -1053,12 +929,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1094,12 +964,6 @@
                                                      "texture":  "#stone"
                                                  },
                                        "west":  {
-                                                    "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
                                                     "texture":  "#stone"
                                                 }
                                    }
@@ -1137,12 +1001,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1179,12 +1037,6 @@
                                                  },
                                        "west":  {
                                                     "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1220,12 +1072,6 @@
                                                      "texture":  "#stone"
                                                  },
                                        "west":  {
-                                                    "texture":  "#stone"
-                                                },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
-                                       "down":  {
                                                     "texture":  "#stone"
                                                 }
                                    }
@@ -1265,9 +1111,6 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
                                                     "texture":  "#stone"
                                                 }
@@ -1436,12 +1279,8 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
-                                                    "texture":  "#stone",
-                                                    "cullface":  "down"
+                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1479,12 +1318,8 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
-                                                    "texture":  "#stone",
-                                                    "cullface":  "down"
+                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1522,12 +1357,8 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
-                                                    "texture":  "#stone",
-                                                    "cullface":  "down"
+                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1565,12 +1396,8 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
-                                                    "texture":  "#stone",
-                                                    "cullface":  "down"
+                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1608,12 +1435,8 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
-                                                    "texture":  "#stone",
-                                                    "cullface":  "down"
+                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1651,12 +1474,8 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
-                                                    "texture":  "#stone",
-                                                    "cullface":  "down"
+                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1694,12 +1513,8 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
-                                                    "texture":  "#stone",
-                                                    "cullface":  "down"
+                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1737,12 +1552,8 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
-                                                    "texture":  "#stone",
-                                                    "cullface":  "down"
+                                                    "texture":  "#stone"
                                                 }
                                    }
                      },
@@ -1780,12 +1591,8 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
-                                                    "texture":  "#stone",
-                                                    "cullface":  "down"
+                                                    "texture":  "#stone"
                                                 }
                                    }
                      }

@@ -65,7 +65,8 @@
                                       },
                          "faces":  {
                                        "north":  {
-                                                     "texture":  "#stone"
+                                                     "texture":  "#stone",
+                                                     "cullface":  "north"
                                                  },
                                        "east":  {
                                                     "texture":  "#stone",
@@ -78,9 +79,6 @@
                                                     "texture":  "#stone",
                                                     "cullface":  "west"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
                                                     "texture":  "#stone"
                                                 }
@@ -402,7 +400,8 @@
                                       },
                          "faces":  {
                                        "north":  {
-                                                     "texture":  "#stone"
+                                                     "texture":  "#stone",
+                                                     "cullface":  "north"
                                                  },
                                        "east":  {
                                                     "texture":  "#stone"
@@ -413,9 +412,6 @@
                                        "west":  {
                                                     "texture":  "#stone"
                                                 },
-                                       "up":  {
-                                                  "texture":  "#stone"
-                                              },
                                        "down":  {
                                                     "texture":  "#stone"
                                                 }
@@ -538,10 +534,7 @@
                                                 },
                                        "up":  {
                                                   "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
-                                                }
+                                              }
                                    }
                      },
                      {
@@ -784,10 +777,7 @@
                                                 },
                                        "up":  {
                                                   "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
-                                                }
+                                              }
                                    }
                      },
                      {
@@ -989,10 +979,7 @@
                                                 },
                                        "up":  {
                                                   "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
-                                                }
+                                              }
                                    }
                      },
                      {
@@ -1194,10 +1181,7 @@
                                                 },
                                        "up":  {
                                                   "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
-                                                }
+                                              }
                                    }
                      },
                      {
@@ -1399,10 +1383,7 @@
                                                 },
                                        "up":  {
                                                   "texture":  "#stone"
-                                              },
-                                       "down":  {
-                                                    "texture":  "#stone"
-                                                }
+                                              }
                                    }
                      },
                      {

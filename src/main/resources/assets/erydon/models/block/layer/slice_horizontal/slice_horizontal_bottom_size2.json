@@ -19,13 +19,15 @@
           "cullface": "north"
         },
         "east": {
-          "texture": "#texture"
+          "texture": "#texture",
+          "cullface": "east"
         },
         "south": {
           "texture": "#texture"
         },
         "west": {
-          "texture": "#texture"
+          "texture": "#texture",
+          "cullface": "west"
         },
         "up": {
           "texture": "#texture"

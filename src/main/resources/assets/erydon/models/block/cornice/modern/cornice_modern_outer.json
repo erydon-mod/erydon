@@ -27,9 +27,6 @@
           "texture": "#all",
           "cullface": "west"
         },
-        "up": {
-          "texture": "#all"
-        },
         "down": {
           "texture": "#all"
         }
@@ -61,9 +58,6 @@
           "texture": "#all",
           "cullface": "west"
         },
-        "up": {
-          "texture": "#all"
-        },
         "down": {
           "texture": "#all"
         }
@@ -94,9 +88,6 @@
         "west": {
           "texture": "#all",
           "cullface": "west"
-        },
-        "up": {
-          "texture": "#all"
         },
         "down": {
           "texture": "#all"
