@@ -84,18 +84,19 @@ def add_to_tags(source: str, target: str) -> None:
 
 
 def add_to_ctm(source: str, target: str) -> None:
-    legacy = source
-    match = re.fullmatch(r"([a-z]+)_aged_column_circular", source)
-    if match:
-        legacy = f"{match.group(1)}_column_circular_aged"
-    for path in (ROOT / "assets/minecraft/optifine/ctm").rglob("*.properties"):
-        content = path.read_bytes().decode("utf-8-sig")
-        if f"erydon:{target}" in content or f"erydon:{legacy}" not in content:
-            continue
-        newline = "\r\n" if "\r\n" in content else "\n"
-        replacement = f"erydon:{legacy} \\{newline}  erydon:{target}"
-        content = content.replace(f"erydon:{legacy}", replacement, 1)
-        path.write_bytes(content.encode("utf-8"))
+    # Use the registered block ID. Model filenames still use the old aged suffix.
+    finish = source.removesuffix("_column_circular")
+    path = ROOT / "assets/minecraft/optifine/ctm" / finish / f"a_{finish}_base.properties"
+    content = path.read_bytes()
+    single, double = f"erydon:{source}".encode(), f"erydon:{target}".encode()
+    if double in content.split():
+        return
+    match = re.search(rb"(?<!\S)" + re.escape(single) + rb"(?!\S)", content)
+    if not match:
+        raise ValueError(f"Missing circular column {source} in {path}")
+    newline = b"\r\n" if b"\r\n" in content else b"\n"
+    insert = b" \\" + newline + b"  " + double
+    path.write_bytes(content[:match.end()] + insert + content[match.end():])
 
 
 def generate() -> None:

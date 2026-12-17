@@ -16,8 +16,7 @@ class DoubleCircularColumnAssetsTest(unittest.TestCase):
             language: json.loads((ASSETS / f"lang/{language}.json").read_text(encoding="utf-8"))
             for language in ("en_us", "de_de", "es_es")
         }
-        ctm_text = "\n".join(path.read_text(encoding="utf-8-sig") for path in
-                             (ROOT / "assets/minecraft/optifine/ctm").rglob("*.properties"))
+        ctm = ROOT / "assets/minecraft/optifine/ctm"
         for source in sources:
             target = source + "_double"
             with self.subTest(block=target):
@@ -35,7 +34,13 @@ class DoubleCircularColumnAssetsTest(unittest.TestCase):
                 self.assertIn("Large Circular Column", languages["en_us"][f"block.erydon.{target}"])
                 self.assertIn("Große Rundsäule", languages["de_de"][f"block.erydon.{target}"])
                 self.assertIn("Columna Circular Grande", languages["es_es"][f"block.erydon.{target}"])
-                self.assertIn(f"erydon:{target}", ctm_text)
+                finish = source.removesuffix("_column_circular")
+                rule = ctm / finish / f"a_{finish}_base.properties"
+                lines = rule.read_text(encoding="utf-8").replace("\\\n", " ").splitlines()
+                blocks = next(line for line in lines if line.startswith("matchBlocks="))
+                columns = [block for block in blocks.removeprefix("matchBlocks=").split()
+                           if "_column_circular" in block]
+                self.assertCountEqual([f"erydon:{source}", f"erydon:{target}"], columns)
 
 
 if __name__ == "__main__":
