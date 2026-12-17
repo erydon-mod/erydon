@@ -181,7 +181,7 @@ final class WindowBottomRailLaunchChecks {
         // The previous wrong model was a full-width horizontal strip: it is neither a cap nor a moving-wing boundary.
         double[] inventedThreshold = {.5, 1 / 16.0, 1.5 / 16};
         require(!onMovingRail(inventedThreshold, Direction.NORTH, movingRail(state, WindowFrenchGeorgianBlock.Piece.LOWER_SINGLE)), "Wrong-threshold negative control was accepted");
-        require(cases == 896 && exteriorSamples > 10000 && negativeControl, "Missing no-sill assembled states " + cases);
+        require(cases == 1344 && exteriorSamples > 10000 && negativeControl, "Missing no-sill assembled states " + cases);
         materialAtlasChecks(sprite);
         System.out.println("ERYDON_WINDOW_BOTTOM_RAIL_OK cases=" + cases + " exteriorSamples=" + exteriorSamples
                 + " nativeJambFeet=preserved openFixedThreshold=absent closedSash+movingSash=sealed overlaps=zero cached=true");

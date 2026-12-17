@@ -95,7 +95,7 @@ abstract class HighPolishBlockMaterialMixin {
                 }
                 // Keep frames separate from inlay-bearing shapes even with glass polish off.
                 if ((stone || glazing) && window
-                        || mirror && state.get(WindowArchBlock.GLASS) == WindowArchBlock.Glass.TWO_WAY) {
+                        || mirror && state.get(WindowArchBlock.GLASS).isTwoWay()) {
                     ids.put(state, stone ? HighPolishShaderAdapter.mirrorFrameId(level)
                             : HighPolishShaderAdapter.MIRROR_NORMAL_FRAME_ID);
                     count++;

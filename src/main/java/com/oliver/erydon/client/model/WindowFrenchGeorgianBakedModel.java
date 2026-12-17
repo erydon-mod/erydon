@@ -143,8 +143,10 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
             } finally {
                 if (split) context.popTransform();
             }
-            if (output != null && state.get(WindowFrenchGeorgianBlock.GLASS) == WindowArchBlock.Glass.TWO_WAY)
-                coatPanes(output, start, facing, leftWing(piece, hinge), open, inward);
+            if (output != null) {
+                WindowArchBlock.Glass glass = state.get(WindowFrenchGeorgianBlock.GLASS);
+                if (glass.isTwoWay()) coatPanes(output, start, facing, leftWing(piece, hinge), open, inward, glass);
+            }
         }
     }
 
@@ -238,13 +240,13 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
         boolean open = state.get(WindowFrenchGeorgianBlock.OPEN);
         boolean leftWing = leftWing(piece, hinge);
         boolean inward = inwardSill(state);
-        Sprite mirror = glass == WindowArchBlock.Glass.TWO_WAY ? mirrorSprite() : null;
+        Sprite mirror = glass.isTwoWay() ? mirrorSprite() : null;
         RenderMaterial mirrorMaterial = highPolishTwoWay
                 && com.oliver.erydon.client.ErydonHighPolishStatus.supportedGlassShaderInUse()
                 ? translucentMaterial : solidMaterial;
         context.pushTransform(quad -> {
             float depthSpan = 0;
-            if (glass == WindowArchBlock.Glass.TWO_WAY && open && quad.colorIndex() == 0) {
+            if (glass.isTwoWay() && open && quad.colorIndex() == 0) {
                 float min = Float.POSITIVE_INFINITY, max = Float.NEGATIVE_INFINITY;
                 for (int i = 0; i < 4; i++) {
                     float depth = facing.getAxis() == Direction.Axis.X ? quad.x(i) : quad.z(i);
@@ -313,7 +315,7 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
     }
 
     private void coatPanes(List<BakedQuad> quads, int start, Direction facing, boolean leftWing,
-                           boolean open, boolean inward) {
+                           boolean open, boolean inward, WindowArchBlock.Glass glass) {
         Sprite mirror = mirrorSprite();
         for (int i = start; i < quads.size(); i++) {
             BakedQuad quad = quads.get(i);
@@ -331,7 +333,8 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
                 depthSpan = max - min;
             }
             Direction outside = outsideForPane(facing, leftWing, depthSpan, inward);
-            if (quad.getFace() == outside) quads.set(i, WindowArchBakedModel.mirrorQuad(quad, mirror));
+            if (glass.mirrorsFace(outside, quad.getFace(), quad.getColorIndex()))
+                quads.set(i, WindowArchBakedModel.mirrorQuad(quad, mirror));
         }
     }
 

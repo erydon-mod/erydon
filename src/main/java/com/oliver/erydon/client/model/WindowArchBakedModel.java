@@ -187,7 +187,7 @@ public final class WindowArchBakedModel implements BakedModel, FabricBakedModel 
 
         WindowArchBlock.Glass glass = state.get(WindowArchBlock.GLASS);
         Direction outside = state.get(WindowArchBlock.FACING);
-        Sprite mirror = glass == WindowArchBlock.Glass.TWO_WAY ? mirrorSprite() : null;
+        Sprite mirror = glass.isTwoWay() ? mirrorSprite() : null;
         RenderMaterial stone = solidMaterial;
         RenderMaterial mirrorMaterial = highPolishTwoWay
                 && com.oliver.erydon.client.ErydonHighPolishStatus.supportedGlassShaderInUse()
@@ -281,12 +281,13 @@ public final class WindowArchBakedModel implements BakedModel, FabricBakedModel 
         if (state.get(WindowArchBlock.SILL) && state.get(WindowArchBlock.SILL_ENABLED)) {
             addQuads(quads, state, "sill", rotation, face, random);
         }
-        if (state.get(WindowArchBlock.GLASS) == WindowArchBlock.Glass.TWO_WAY) {
+        WindowArchBlock.Glass glass = state.get(WindowArchBlock.GLASS);
+        if (glass.isTwoWay()) {
             Sprite mirror = mirrorSprite();
             Direction outside = state.get(WindowArchBlock.FACING);
             for (int i = 0; i < quads.size(); i++) {
                 BakedQuad quad = quads.get(i);
-                if (WindowArchBlock.Glass.TWO_WAY.mirrorsFace(outside, quad.getFace(), quad.getColorIndex())) {
+                if (glass.mirrorsFace(outside, quad.getFace(), quad.getColorIndex())) {
                     quads.set(i, mirrorQuad(quad, mirror));
                 }
             }

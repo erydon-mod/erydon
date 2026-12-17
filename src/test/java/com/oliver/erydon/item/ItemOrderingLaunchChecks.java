@@ -58,7 +58,7 @@ public final class ItemOrderingLaunchChecks implements PreLaunchEntrypoint {
             Block block = Registries.BLOCK.get(id);
             Item item = Registries.ITEM.get(id);
             require(block instanceof com.oliver.erydon.block.WindowGothicBlock
-                    && block.getStateManager().getStates().size() == 192, "Wrong Gothic window: " + id);
+                    && block.getStateManager().getStates().size() == 288, "Wrong Gothic window: " + id);
             require(item instanceof net.minecraft.item.BlockItem bi && bi.getBlock() == block
                     && block.asItem() == item, "Wrong window item: " + id);
             require(ErydonBlockCategories.isWindow(path)

@@ -26,7 +26,7 @@ final class SharedStateLaunchChecks {
         pair("wall_georgian", 5184, () -> new DiagonalWallBlock(AbstractBlock.Settings.create()), null);
         pair("ektabron", 1792, () -> new EktabronBlock(AbstractBlock.Settings.create()),
                 state -> state.with(EktabronBlock.PART, 223).with(EktabronBlock.WATERLOGGED, true));
-        pair("window_arch", 512, () -> new WindowArchBlock(AbstractBlock.Settings.create().nonOpaque()),
+        pair("window_arch", 768, () -> new WindowArchBlock(AbstractBlock.Settings.create().nonOpaque()),
                 state -> state.with(WindowArchBlock.OPEN, true).with(WindowArchBlock.SILL, true));
         pair("column_square", 128, () -> new ColumnBlock(AbstractBlock.Settings.create()),
                 state -> state.with(ColumnBlock.PART, ColumnBlock.ColumnPart.CAPITAL));

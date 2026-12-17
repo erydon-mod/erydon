@@ -138,7 +138,7 @@ public final class WindowFrenchGeorgianLaunchProbe implements PreLaunchEntrypoin
         require(Piece.values().length == 8, "Published piece schema changed");
         require(SillSide.values().length == 3 && block.getDefaultState().get(SILL_SIDE) == SillSide.OUTWARD,
                 "The new sill side must default to the published outward appearance");
-        require(block.getStateManager().getStates().size() == 288, "Row geometry should not multiply persisted states");
+        require(block.getStateManager().getStates().size() == 432, "Row geometry should not multiply persisted states");
         TestWorld world = world();
         BlockPos pos = new BlockPos(15, 64, 15);
         int checked = 0;
@@ -156,7 +156,7 @@ public final class WindowFrenchGeorgianLaunchProbe implements PreLaunchEntrypoin
                 checked++;
             }
         }
-        require(checked == 4608, "Legacy state combinations missing");
+        require(checked == 6912, "Legacy state combinations missing");
         return checked;
     }
 

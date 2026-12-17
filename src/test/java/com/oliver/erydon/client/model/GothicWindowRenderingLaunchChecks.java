@@ -192,7 +192,7 @@ public final class GothicWindowRenderingLaunchChecks {
                 mesh.build().forEach(q -> { throw new AssertionError("Geometry in the open centre"); });
             }
         }
-        System.out.println("ERYDON_GOTHIC_RENDER_OK cases=" + cases + " editor=192 glass=both");
+        System.out.println("ERYDON_GOTHIC_RENDER_OK cases=" + cases + " editor=288 glass=normal+two_way+reversed");
     }
 
     private static boolean close(float actual, int expected) {

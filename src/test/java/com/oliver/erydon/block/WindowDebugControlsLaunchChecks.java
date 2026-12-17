@@ -56,6 +56,13 @@ public final class WindowDebugControlsLaunchChecks {
                 use.invoke(Items.DEBUG_STICK, player, states.get(BlockPos.ORIGIN), world, BlockPos.ORIGIN, true, stick);
                 require(states.get(BlockPos.ORIGIN).get(WindowArchBlock.GLASS) == WindowArchBlock.Glass.TWO_WAY,
                         "First window control did not enable two-way glass");
+                BlockState beforeFlip = states.get(BlockPos.ORIGIN);
+                use.invoke(Items.DEBUG_STICK, player, beforeFlip, world, BlockPos.ORIGIN, true, stick);
+                require(states.get(BlockPos.ORIGIN) == beforeFlip.with(WindowArchBlock.GLASS, WindowArchBlock.Glass.TWO_WAY_REVERSED),
+                        "Changing the coated side must leave all other settings intact");
+                use.invoke(Items.DEBUG_STICK, player, states.get(BlockPos.ORIGIN), world, BlockPos.ORIGIN, true, stick);
+                require(states.get(BlockPos.ORIGIN) == beforeFlip.with(WindowArchBlock.GLASS, WindowArchBlock.Glass.NORMAL),
+                        "The third glass change must restore clear glass");
                 if (block == french) {
                     use.invoke(Items.DEBUG_STICK, player, states.get(BlockPos.ORIGIN), world, BlockPos.ORIGIN, false, stick);
                     require(stick.getOrCreateSubNbt("DebugProperty").getString(id).equals("sill_side"),

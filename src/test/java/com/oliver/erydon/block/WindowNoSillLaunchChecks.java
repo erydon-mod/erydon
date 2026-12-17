@@ -27,7 +27,7 @@ public final class WindowNoSillLaunchChecks {
         var block = Registry.register(Registries.BLOCK, new Identifier("erydon", "aganite_window_arch"),
                 new WindowArchBlock(AbstractBlock.Settings.create()));
         require(block.getDefaultState().get(SILL_ENABLED), "Old arch windows must retain the sill by default");
-        require(block.getStateManager().getStates().size() == 512, "Unexpected arch state expansion");
+        require(block.getStateManager().getStates().size() == 768, "Unexpected arch state expansion");
         int states = 0, clusters = 0;
         for (BlockState state : block.getStateManager().getStates()) {
             var saved = NbtHelper.fromBlockState(state);

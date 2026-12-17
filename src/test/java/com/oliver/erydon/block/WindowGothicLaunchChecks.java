@@ -28,7 +28,7 @@ public final class WindowGothicLaunchChecks {
         var block = Registry.register(Registries.BLOCK, new Identifier("erydon", "gothic_window_layout_test"),
                 new WindowGothicBlock(AbstractBlock.Settings.create().nonOpaque().dynamicBounds()));
         var states = block.getStateManager().getStates();
-        require(states.size() == 192, "Unexpected Gothic state count");
+        require(states.size() == 288, "Unexpected Gothic state count");
         for (var state : states) {
             var saved = NbtHelper.fromBlockState(state);
             require(NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), saved) == state,
@@ -52,7 +52,7 @@ public final class WindowGothicLaunchChecks {
         }
         cluster(block);
         GothicWindowRenderingLaunchChecks.run(block);
-        System.out.println("ERYDON_GOTHIC_WINDOW_OK states=192 facings=4 joins=4 steppedRails=both cluster=turn");
+        System.out.println("ERYDON_GOTHIC_WINDOW_OK states=288 facings=4 joins=4 steppedRails=both cluster=turn");
     }
 
     private static void exercise(WindowGothicBlock block, BlockState state) throws Exception {

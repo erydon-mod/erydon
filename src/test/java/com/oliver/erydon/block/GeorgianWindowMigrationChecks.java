@@ -41,7 +41,7 @@ public final class GeorgianWindowMigrationChecks {
         }
         if (!Registries.BLOCK.containsId(LEGACY)) Registries.BLOCK.addAlias(LEGACY, CANONICAL);
         var states = Registries.BLOCK.get(CANONICAL).getStateManager().getStates();
-        require(states.size() == 288, "French window compact state count changed");
+        require(states.size() == 432, "French window compact state count changed");
         for (int count : new int[]{1, 2, 17, 257}) checkSection(states, count);
         System.out.println("ERYDON_GEORGIAN_LOCK_MIGRATION_OK palettes=1,2,17,257 layouts=16 agedAlias=true");
     }

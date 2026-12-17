@@ -729,7 +729,8 @@ public class WindowArchBlock extends Block implements ClusterRebuildableBlock {
     // --- Enums ---
     public enum Glass implements StringIdentifiable {
         NORMAL("normal"),
-        TWO_WAY("two_way");
+        TWO_WAY("two_way"),
+        TWO_WAY_REVERSED("two_way_reversed");
 
         private final String id;
 
@@ -738,9 +739,12 @@ public class WindowArchBlock extends Block implements ClusterRebuildableBlock {
         @Override
         public String asString() { return id; }
 
-        /** Only the outward-facing glass receives the coating; stone and lead are never tinted. */
+        public boolean isTwoWay() { return this != NORMAL; }
+
+        /** The sill and hinge determine the pane's outside. Reversal changes only the coated face. */
         public boolean mirrorsFace(Direction outside, Direction face, int tintIndex) {
-            return this == TWO_WAY && tintIndex == 0 && face == outside;
+            return tintIndex == 0 && isTwoWay()
+                    && face == (this == TWO_WAY_REVERSED ? outside.getOpposite() : outside);
         }
     }
 

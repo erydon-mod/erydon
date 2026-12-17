@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.block.WindowArchBlock.Glass;
+import com.oliver.erydon.block.WindowGothicBlock.Wing;
 import net.fabricmc.fabric.api.renderer.v1.material.RenderMaterial;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.minecraft.util.math.Direction;
@@ -77,10 +78,36 @@ class WindowArchGlassRenderingTest {
     }
 
     @Test
-    void glassHasOnlyTwoStableValues() {
-        assertEquals(2, Glass.values().length);
+    void glassKeepsExistingSaveNamesAndCycleOrder() {
+        assertArrayEquals(new Glass[]{Glass.NORMAL, Glass.TWO_WAY, Glass.TWO_WAY_REVERSED}, Glass.values());
         assertEquals("normal", Glass.NORMAL.asString());
         assertEquals("two_way", Glass.TWO_WAY.asString());
+        assertEquals("two_way_reversed", Glass.TWO_WAY_REVERSED.asString());
+    }
+
+    @Test
+    void reversingGlassFlipsOnlyTheCoatingOnFixedAndHingedPanes() {
+        for (Direction facing : Direction.Type.HORIZONTAL) {
+            for (boolean inward : new boolean[]{false, true}) {
+                for (var wing : Wing.values()) {
+                    Direction normal = switch (wing) {
+                        case NONE -> facing;
+                        case LH -> facing.rotateYCounterclockwise();
+                        case RH -> facing.rotateYClockwise();
+                    };
+                    Direction expected = inward ? normal.getOpposite() : normal;
+                    var gothic = WindowGothicBakedModel.outside(facing, wing, inward);
+                    var georgian = WindowFrenchGeorgianBakedModel.outsideForPane(facing,
+                            wing == Wing.LH, wing == Wing.NONE ? 0f : 1f, inward);
+                    for (Direction pane : new Direction[]{gothic, georgian}) {
+                        for (Direction face : Direction.values()) {
+                            assertEquals(face == expected, Glass.TWO_WAY.mirrorsFace(pane, face, 0));
+                            assertEquals(face == expected.getOpposite(), Glass.TWO_WAY_REVERSED.mirrorsFace(pane, face, 0));
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -115,7 +142,11 @@ class WindowArchGlassRenderingTest {
                                             }
                                         });
                                 WindowArchBakedModel.applyGlassFinish(quad, glass, outside, null, solid, translucent, stone, mirrorMaterial);
-                                boolean mirrored = glass == Glass.TWO_WAY && face == outside && originalTint == 0;
+                                boolean mirrored = originalTint == 0 && switch (glass) {
+                                    case NORMAL -> false;
+                                    case TWO_WAY -> face == outside;
+                                    case TWO_WAY_REVERSED -> face == outside.getOpposite();
+                                };
                                 assertEquals(mirrored ? 1 : 0, rebakes.get());
                                 assertEquals(mirrored ? -1 : originalTint, tint.get());
                                 RenderMaterial expected = mirrored ? mirrorMaterial : originalTint == 0 ? translucent

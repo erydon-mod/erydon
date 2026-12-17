@@ -181,7 +181,7 @@ public final class WindowGothicBakedModel extends ForwardingBakedModel {
         boolean open = state.get(OPEN);
         Glass glass = state.get(GLASS);
         Direction outside = outside(facing, row.wing(), inward);
-        Sprite coating = glass == Glass.TWO_WAY ? mirrorSprite() : null;
+        Sprite coating = glass.isTwoWay() ? mirrorSprite() : null;
         boolean split = context != null && solid != null;
         if (split) {
             RenderMaterial reflective = coating != null && highPolishTwoWay && ErydonHighPolishStatus.supportedGlassShaderInUse()

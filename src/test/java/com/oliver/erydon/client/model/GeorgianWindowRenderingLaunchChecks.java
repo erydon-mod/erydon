@@ -237,7 +237,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
                 }
                 checked++;
             }
-            require(checked == 4608 && previews == 288, "Missing saved states or render layouts");
+            require(checked == 6912 && previews == 432, "Missing saved states or render layouts");
             require(alignedFrames == 8 && outwardSills == 4, "Missing Georgian layer-plane/sill facing cases");
             System.out.println("ERYDON_GEORGIAN_FRAME_DEPTH_OK alignedFrames=" + alignedFrames
                     + " outwardSills=" + outwardSills + " fixedDepth=4px cornerPost=4x4px Fabric+Axiom=bothPlanes");
@@ -383,7 +383,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
                 // Established two-way mirror coatings use world-locked UV baking in
                 // Fabric and authored UV remapping in Axiom. Test each against its own
                 // frame baseline instead; every stone sill/cap remains strictly equal.
-                boolean coatedPane = state.get(GLASS) == com.oliver.erydon.block.WindowArchBlock.Glass.TWO_WAY
+                boolean coatedPane = state.get(GLASS).isTwoWay()
                         && sourcePanes[at] && quad.getColorIndex() == -1;
                 if (!coatedPane) for (int axis = 0; axis < 2; axis++) require(Math.abs(uvs.get(at)[vertex * 2 + axis]
                                 - Float.intBitsToFloat(data[vertex * 8 + 4 + axis])) <= .000002,
@@ -455,7 +455,7 @@ public final class GeorgianWindowRenderingLaunchChecks {
         }
         require(at == actual.size(), "Unexpected geometry outside authored components");
         if (rail) return sourcePanes;
-        boolean reversibleCoating = state.get(GLASS) == com.oliver.erydon.block.WindowArchBlock.Glass.TWO_WAY;
+        boolean reversibleCoating = state.get(GLASS).isTwoWay();
         sameFrame(frame, renderer.getQuads(state.with(SILL_SIDE, SillSide.OUTWARD), layout(row.piece(), false), null,
                 Random.create(0)), framePanes, reversibleCoating);
         sameFrame(frame, renderer.getQuads(state.with(SILL_SIDE, SillSide.INWARD), layout(row.piece(), false), null,
