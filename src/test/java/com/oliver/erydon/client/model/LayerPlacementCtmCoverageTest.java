@@ -27,23 +27,26 @@ class LayerPlacementCtmCoverageTest {
     private static final Path CTM = ASSETS.resolve("minecraft/optifine/ctm");
     private static final String PREFIX = "z_layer_placement_";
     private static final Pattern FORMS = Pattern.compile(".+_(slice_horizontal|slice_vertical|post|layer|layer_vertical|layer_multiface)");
+    private static final Pattern ROUGH_STONE = Pattern.compile(".+_(hewn|rusticated)_(stairs|wall)");
     private static final Comparator<SynapheiaManifest.Rule> ORDER = Comparator
             .comparingInt(SynapheiaManifest.Rule::priority).reversed()
             .thenComparing((SynapheiaManifest.Rule rule) -> rule.matchTiles().isEmpty())
             .thenComparing(rule -> rule.resourceId().toString());
 
     @Test
-    void everyLayeredStoneKeepsItsTextureContractWhenAPackDropsItsMaterialMatch() throws Exception {
+    void stoneShapesKeepTheirTextureContractWhenAPackDropsItsMaterialMatch() throws Exception {
         Set<Identifier> required = new HashSet<>();
         try (var paths = Files.list(ASSETS.resolve("erydon/blockstates"))) {
             for (Path path : paths.filter(p -> p.getFileName().toString().endsWith(".json")).toList()) {
                 String block = path.getFileName().toString().replaceFirst("\\.json$", "");
                 if (!block.startsWith("glazing_") && !ErydonSlopeModelClassifier.isVerticalLayerPath(block)
-                        && FORMS.matcher(block).matches())
+                        && (FORMS.matcher(block).matches() || ROUGH_STONE.matcher(block).matches()))
                     required.add(new Identifier("erydon", block));
             }
         }
-        assertTrue(required.size() >= 1964, "The complete layered stone catalogue must be covered");
+        long stairsAndWalls = required.stream().filter(id -> ROUGH_STONE.matcher(id.getPath()).matches()).count();
+        assertEquals(27 * 2 * 2, stairsAndWalls, "Hewn and Rusticated stairs and walls for every stone");
+        assertTrue(required.size() - stairsAndWalls >= 1964, "The complete layered stone catalogue must be covered");
         Map<Identifier, SynapheiaManifest.Rule> sourceByBlock = new HashMap<>();
         List<SynapheiaManifest.Rule> original = new ArrayList<>();
         List<SynapheiaManifest.Rule> supplements = new ArrayList<>();
@@ -129,7 +132,7 @@ class LayerPlacementCtmCoverageTest {
                 assertNull(activePlan.repeatRule(face, selectedActive.tiles().get(0)));
                 faceChecks++;
             }
-            assertTrue(SynapheiaModelLoadingPlugin.ownsCtmModel(new ModelIdentifier(block, "layers=3")));
+            assertTrue(SynapheiaModelLoadingPlugin.ownsCtmModel(new ModelIdentifier(block, "")));
             assertFalse(SynapheiaModelLoadingPlugin.ownsCtmModel(new ModelIdentifier(block, "inventory")));
         }
         System.out.println("LAYER_CTM_COVERAGE_OK ids=" + required.size() + " contracts=" + supplements.size()
