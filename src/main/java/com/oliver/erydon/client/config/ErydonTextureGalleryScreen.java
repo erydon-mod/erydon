@@ -377,6 +377,7 @@ public final class ErydonTextureGalleryScreen extends Screen {
                     262,
                     button -> selectVariation(entryIndex, selectedIndex)
             ).withSelection(optionIndex == selectedVariationIndexes[entryIndex]);
+            option.setTooltip(Tooltip.of(entry.title().copy().append(" — ").append(variation.label())));
             optionButtons.add(addDrawableChild(option));
         }
         if (maxOptionScroll(entryIndex) > 0) {

@@ -11,6 +11,7 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.text.Text;
+import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Style;
 import net.minecraft.util.Identifier;
@@ -670,6 +671,30 @@ final class ErydonConfigUi {
             this.textureX = textureX;
             this.textureY = textureY;
             this.displayMessage = displayMessage;
+            if (displayMessage.getContent() instanceof TranslatableTextContent label) {
+                String hint = switch (label.getKey()) {
+                    case "gui.back", "button.erydon.polish.back" -> "hint.erydon.back";
+                    case "gui.done", "button.erydon.polish.save" -> "hint.erydon.save";
+                    case "gui.cancel" -> "hint.erydon.cancel";
+                    case "button.erydon.reset" -> "hint.erydon.reset";
+                    case "button.erydon.tooltips" -> "hint.erydon.tooltips";
+                    case "button.erydon.tooltips_on", "button.erydon.tooltips_off" -> "hint.erydon.toggle";
+                    case "button.erydon.recalc_command" -> "option.erydon.recalc.description";
+                    case "button.erydon.light_blocks" -> "option.erydon.light_blocks.description";
+                    case "button.erydon.high_polish" -> "option.erydon.high_polish.description";
+                    case "button.erydon.family_preferences" -> "option.erydon.family.pack_notice.description";
+                    case "screen.erydon_family.pack.button" -> "screen.erydon_family.pack.help";
+                    case "button.erydon.texture_gallery" -> "hint.erydon.gallery";
+                    case "button.erydon.inspiration" -> "hint.erydon.inspiration";
+                    case "button.erydon.help" -> "hint.erydon.help";
+                    case "button.erydon.polish.stones" -> "hint.erydon.stones";
+                    case "button.erydon.polish.glass" -> "hint.erydon.glass";
+                    case "button.erydon.polish.previous" -> "hint.erydon.previous";
+                    case "button.erydon.polish.next" -> "hint.erydon.next";
+                    default -> null;
+                };
+                if (hint != null) setTooltip(Tooltip.of(displayMessage.copy().append("\n").append(Text.translatable(hint))));
+            }
         }
 
         Button withStoneTexture(String material) {

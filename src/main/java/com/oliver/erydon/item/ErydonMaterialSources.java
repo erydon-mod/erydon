@@ -3,6 +3,7 @@ package com.oliver.erydon.item;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.function.Function;
 
 public final class ErydonMaterialSources {
     private static final List<MaterialSource> MATERIAL_SOURCES = List.of(
@@ -50,6 +51,12 @@ public final class ErydonMaterialSources {
             return null;
         }
         return joinSourceNames(materialSources, " / ");
+    }
+
+    public static String findSourceName(String path, Function<String, String> localize) {
+        List<MaterialSource> sources = findAll(path);
+        if (sources.isEmpty()) return null;
+        return joinSourceNames(sources, " / ", source -> localize.apply(source.prefix()));
     }
 
     public static List<String> findSearchTerms(String path) {
@@ -122,12 +129,17 @@ public final class ErydonMaterialSources {
     }
 
     private static String joinSourceNames(List<MaterialSource> materialSources, String separator) {
+        return joinSourceNames(materialSources, separator, MaterialSource::sourceName);
+    }
+
+    private static String joinSourceNames(List<MaterialSource> materialSources, String separator,
+                                          Function<MaterialSource, String> name) {
         StringBuilder builder = new StringBuilder();
         for (MaterialSource materialSource : materialSources) {
             if (builder.length() > 0) {
                 builder.append(separator);
             }
-            builder.append(materialSource.sourceName());
+            builder.append(name.apply(materialSource));
         }
         return builder.toString();
     }

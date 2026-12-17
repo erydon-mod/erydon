@@ -86,8 +86,8 @@ public final class ErydonRecalcCommandConfigScreen extends ErydonServerConfigScr
                 maxRadius,
                 this::onMaxRadiusChanged
         ));
-        defaultRadiusSlider.setTooltip(Tooltip.of(description()));
-        maxRadiusSlider.setTooltip(Tooltip.of(description()));
+        defaultRadiusSlider.setTooltip(Tooltip.of(Text.translatable("hint.erydon.default_radius")));
+        maxRadiusSlider.setTooltip(Tooltip.of(Text.translatable("hint.erydon.max_radius")));
 
         resetButton = addDrawableChild(new ErydonConfigUi.Button(contentLeft, buttonY, buttonWidth, 20, Text.translatable("button.erydon.reset"), 16, 42, button -> {
             shortCommandEnabled = true;

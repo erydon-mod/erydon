@@ -36,7 +36,7 @@ public final class ErydonTooltipConfigScreen extends Screen {
         int buttonY = panelTop + ErydonConfigUi.FORM_PANEL_HEIGHT - 29;
         int buttonWidth = (contentWidth - 16) / 3;
 
-        var toggleButton = addDrawableChild(new ErydonConfigUi.Button(
+        addDrawableChild(new ErydonConfigUi.Button(
                 contentLeft,
                 panelTop + 78,
                 112,
@@ -50,7 +50,6 @@ public final class ErydonTooltipConfigScreen extends Screen {
                     }
                 }
         ));
-        if (!tooltipsEnabled) toggleButton.setTooltip(Tooltip.of(description()));
 
         if (tooltipsEnabled) {
             tooltipDelaySlider = addDrawableChild(new TooltipDelaySlider(

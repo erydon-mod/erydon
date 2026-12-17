@@ -5,7 +5,6 @@ import com.oliver.erydon.item.ErydonMaterialSources;
 import com.oliver.erydon.migration.ErydonIdMigration;
 import com.oliver.erydon.util.ErydonIdNaming;
 import net.minecraft.client.resource.language.I18n;
-import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
@@ -18,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.StreamSupport;
 
@@ -31,7 +31,9 @@ public final class ErydonTooltipRegistry {
             family("coping_georgian", "_coping_georgian"),
             family("layer_multiface", "_layer_multiface"),
             family("layer_vertical", "_layer_vertical"),
+            family("vertical_slice", "_slice_vertical"),
             family("vertical_slice", "_vertical_slice"),
+            family("horizontal_slice", "_slice_horizontal"),
             family("horizontal_slice", "_horizontal_slice"),
             family("post", "_post"),
             family("stairs_spiral_large", "_stairs_spiral_large"),
@@ -56,27 +58,44 @@ public final class ErydonTooltipRegistry {
             family("alcove_gothic", "_alcove_gothic"),
             family("alcove_modern", "_alcove_modern"),
             family("column_circular_pilaster", "_column_circular_pilaster"),
-            family("column_circular", "_column_circular_double"),
+            family("column_circular_double", "_column_circular_double"),
             family("ektabron", "_ektabron"),
             family("column_circular", "_column_circular"),
             family("column_gothic", "_column_gothic"),
             family("column_square", "_column_square"),
             family("chimney_circular", "_chimney_circular"),
             family("cornice_gothic", "_cornice_gothic"),
-            family("cornice_guilloche", "_cornice_guilloche"),
+            family("cornice_guilloche", "_cornice_byzantine"),
             family("cornice_georgian", "_cornice_georgian"),
             family("cornice_modern", "_cornice_modern"),
             familyContains("cover", "cover_"),
-            family("surround_guilloche", "_surround_guilloche"),
+            family("surround_guilloche", "_surround_byzantine"),
             family("surround_gothic_ornate", "_surround_gothic_ornate"),
             family("surround_georgian", "_surround_georgian"),
             family("surround_modern", "_surround_modern"),
-            familyContains("ceiling_coffered", "ceiling_coffered"),
+            new TooltipFamily("ceiling_plain", path -> path.startsWith("ceiling_coffered_")),
+            familyContains("ceiling_coffered", "_ceiling_coffered_"),
             family("light_wall", "_light_wall"),
             family("light_pendant", "_light_pendant"),
             family("light_modern", "_light_modern"),
             family("layer", "_layer"),
-            family("slope", "_slope")
+            family("wall_georgian", "_wall_georgian"),
+            family("wall", "_wall"),
+            family("brazier", "_brazier"),
+            family("oil_burner", "_oil_burner"),
+            family("stairs", "_stairs"),
+            family("slab", "_slab"),
+            family("glazing_diagonal", "_vertical_diagonal"),
+            family("glazing_shallow", "_shallow_slope_lower"),
+            family("glazing_shallow", "_shallow_slope_upper"),
+            family("slope", "_slope"),
+            new TooltipFamily("glazing_framed", path -> path.startsWith("glazing_framed_")),
+            new TooltipFamily("glazing_block", path -> path.startsWith("glazing_") && path.endsWith("_block")),
+            new TooltipFamily("pane", path -> path.startsWith("glazing_") || path.endsWith("_diaphanes")),
+            family("diaphanes_block", "_diaphanes_block"),
+            family("inlay", "_silver_block"),
+            family("inlay", "_bronze_block"),
+            family("block", "_block")
     );
 
     private ErydonTooltipRegistry() {
@@ -92,7 +111,7 @@ public final class ErydonTooltipRegistry {
 
     public static List<TooltipEntry> getTooltipEntries() {
         return StreamSupport.stream(Registries.ITEM.spliterator(), false)
-                .filter(item -> item instanceof BlockItem)
+                .filter(item -> Erydon.MOD_ID.equals(Registries.ITEM.getId(item).getNamespace()))
                 .map(Item::getDefaultStack)
                 .map(stack -> new TooltipEntry(stack, getDescriptionLines(stack)))
                 .filter(entry -> !entry.lines().isEmpty())
@@ -100,16 +119,12 @@ public final class ErydonTooltipRegistry {
     }
 
     private static List<Text> resolveLines(ItemStack stack, boolean styleAsTooltip) {
-        if (!(stack.getItem() instanceof BlockItem)) {
-            return List.of();
-        }
-
         Identifier itemId = Registries.ITEM.getId(stack.getItem());
         if (itemId == null || !Objects.equals(itemId.getNamespace(), Erydon.MOD_ID)) {
             return List.of();
         }
 
-        List<String> rawLines = findRawLines(itemId);
+        List<String> rawLines = findRawLines(itemId.getPath(), key -> I18n.hasTranslation(key) ? I18n.translate(key) : null);
         String materialSource = findMaterialSource(itemId.getPath());
         if (rawLines.isEmpty() && materialSource == null) {
             return List.of();
@@ -125,7 +140,7 @@ public final class ErydonTooltipRegistry {
         }
 
         if (materialSource != null) {
-            MutableText materialLine = Text.literal("Based on: " + materialSource);
+            MutableText materialLine = Text.translatable("tooltip.erydon.source", materialSource);
             if (styleAsTooltip) {
                 materialLine = materialLine.formatted(Formatting.DARK_AQUA, Formatting.ITALIC);
             }
@@ -134,22 +149,24 @@ public final class ErydonTooltipRegistry {
         return List.copyOf(lines);
     }
 
-    private static List<String> findRawLines(Identifier itemId) {
-        List<String> exactLines = readLines(EXACT_KEY_PREFIX + itemId.getPath());
+    static List<String> findRawLines(String itemPath, Function<String, String> translation) {
+        List<String> exactLines = readLines(EXACT_KEY_PREFIX + itemPath, translation);
         if (!exactLines.isEmpty()) {
             return exactLines;
         }
 
-        String path = ErydonIdMigration.legacyResourcePath(itemId.getPath());
-        if (!path.equals(itemId.getPath())) {
-            exactLines = readLines(EXACT_KEY_PREFIX + path);
+        String legacy = ErydonIdMigration.legacyResourcePath(itemPath);
+        if (!legacy.equals(itemPath)) {
+            exactLines = readLines(EXACT_KEY_PREFIX + legacy, translation);
             if (!exactLines.isEmpty()) {
                 return exactLines;
             }
         }
+        // Old IDs can end in the finish instead of the form (for example, metal inlays).
+        String path = ErydonIdNaming.withoutAged(itemPath);
         for (TooltipFamily family : FAMILIES) {
             if (family.matcher().test(path)) {
-                List<String> familyLines = readLines(FAMILY_KEY_PREFIX + family.id());
+                List<String> familyLines = readLines(FAMILY_KEY_PREFIX + family.id(), translation);
                 if (!familyLines.isEmpty()) {
                     return familyLines;
                 }
@@ -159,18 +176,19 @@ public final class ErydonTooltipRegistry {
         return List.of();
     }
 
-    private static List<String> readLines(String baseKey) {
-        if (I18n.hasTranslation(baseKey)) {
-            return splitLines(I18n.translate(baseKey));
+    private static List<String> readLines(String baseKey, Function<String, String> translation) {
+        String single = translation.apply(baseKey);
+        if (single != null) {
+            return splitLines(single);
         }
 
         List<String> lines = new ArrayList<>();
         for (int index = 1; index <= MAX_NUMBERED_LINES; index++) {
-            String numberedKey = baseKey + "." + index;
-            if (!I18n.hasTranslation(numberedKey)) {
+            String line = translation.apply(baseKey + "." + index);
+            if (line == null) {
                 break;
             }
-            lines.addAll(splitLines(I18n.translate(numberedKey)));
+            lines.addAll(splitLines(line));
         }
         return List.copyOf(lines);
     }
@@ -180,19 +198,15 @@ public final class ErydonTooltipRegistry {
     }
 
     private static TooltipFamily family(String id, String suffix) {
-        return new TooltipFamily(id, path -> matchesSuffix(path, suffix));
+        return new TooltipFamily(id, path -> path.endsWith(suffix));
     }
 
     private static TooltipFamily familyContains(String id, String fragment) {
         return new TooltipFamily(id, path -> path.contains(fragment));
     }
 
-    private static boolean matchesSuffix(String path, String suffix) {
-        return ErydonIdNaming.matchesForm(path, suffix);
-    }
-
     private static String findMaterialSource(String path) {
-        return ErydonMaterialSources.findSourceName(path);
+        return ErydonMaterialSources.findSourceName(path, prefix -> I18n.translate("tooltip.erydon.stone." + prefix));
     }
 
     private record TooltipFamily(String id, Predicate<String> matcher) {
