@@ -70,7 +70,6 @@ public final class WindowGothicBakedModel extends ForwardingBakedModel {
     /** Children are independently baked. Keep the original model manager's final wrappers
      * for straight parts and prepare the extra cuts once, regardless of bake order. */
     static final class Parts {
-        private static final Map<Direction, List<BakedQuad>> EMPTY_SIDES = emptySides();
         private final Map<String, Part> children = new HashMap<>();
         private final Function<Identifier, BakedModel> lookup;
 
@@ -83,14 +82,16 @@ public final class WindowGothicBakedModel extends ForwardingBakedModel {
             for (String suffix : MODEL_SUFFIXES) children.put(suffix, new Part(modelId(path, suffix)));
         }
 
-        private static Map<Direction, List<BakedQuad>> emptySides() {
+        // FerriteCore replaces all six entries during BasicBakedModel construction.
+        // Only the empty quad lists can be shared between window pieces.
+        static Map<Direction, List<BakedQuad>> emptySides() {
             var sides = new EnumMap<Direction, List<BakedQuad>>(Direction.class);
             for (Direction direction : Direction.values()) sides.put(direction, List.of());
-            return Map.copyOf(sides);
+            return sides;
         }
 
         private static BakedModel piece(BakedModel model, List<BakedQuad> quads) {
-            return new BasicBakedModel(quads, EMPTY_SIDES, model.useAmbientOcclusion(), model.hasDepth(),
+            return new BasicBakedModel(quads, emptySides(), model.useAmbientOcclusion(), model.hasDepth(),
                     model.isSideLit(), model.getParticleSprite(), model.getTransformation(), model.getOverrides());
         }
 
