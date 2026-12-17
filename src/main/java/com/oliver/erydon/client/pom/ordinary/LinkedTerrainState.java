@@ -7,23 +7,34 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
+import org.lwjgl.opengl.ARBDirectStateAccess;
 import org.lwjgl.opengl.ARBProgramInterfaceQuery;
 import org.lwjgl.opengl.ARBSeparateShaderObjects;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
+import org.lwjgl.opengl.GL32;
 import org.lwjgl.opengl.GL33;
 import org.lwjgl.opengl.GL43;
 import org.lwjgl.system.MemoryStack;
 
 final class LinkedTerrainState {
+    private static final int ACT_BINDING = 8;
+    private static final String ACT_DECLARATION =
+            "layout(std430, binding = 8) readonly buffer actStateBuffer { uint actState[]; };";
+    private static final Pattern BUFFER = Pattern.compile("\\bbuffer\\b");
+    private static final Pattern DIRECTIVE = Pattern.compile("(?m)^\\s*#\\s*(?!(?:version|extension|line)\\b)");
     private final int stockProgram, ordinaryProgram, maxUnits;
     private final List<Sampler> manifest;
     private final List<Numeric> numeric;
+    private final boolean cameraHistory;
+    private int stockHistoryBuffer;
     private boolean mapped;
 
     private record Uniform(String name, int type, int size, int location) {}
@@ -44,8 +55,11 @@ final class LinkedTerrainState {
             throw new IllegalStateException("Missing linked resource introspection or program uniforms");
         }
         int stage = GL43.GL_SHADER_STORAGE_BLOCK;
-        if (ARBProgramInterfaceQuery.glGetProgramInterfacei(stockProgram, stage, GL43.GL_ACTIVE_RESOURCES) != 0
-                || ARBProgramInterfaceQuery.glGetProgramInterfacei(ordinaryProgram, stage, GL43.GL_ACTIVE_RESOURCES) != 0
+        int blocks = ARBProgramInterfaceQuery.glGetProgramInterfacei(stockProgram, stage, GL43.GL_ACTIVE_RESOURCES);
+        cameraHistory = blocks == 1;
+        if (blocks > 1 || ARBProgramInterfaceQuery.glGetProgramInterfacei(ordinaryProgram, stage, GL43.GL_ACTIVE_RESOURCES) != blocks
+                || cameraHistory && (!caps.GL_ARB_direct_state_access
+                        || !readOnlyHistory(stockProgram) || !readOnlyHistory(ordinaryProgram))
                 || GL20.glGetProgrami(stockProgram, GL31.GL_ACTIVE_UNIFORM_BLOCKS) != 0
                 || GL20.glGetProgrami(ordinaryProgram, GL31.GL_ACTIVE_UNIFORM_BLOCKS) != 0) {
             throw new IllegalStateException("Linked SOLID programs need an independent block binding");
@@ -59,12 +73,70 @@ final class LinkedTerrainState {
         }
     }
 
+    // On Iris 1.7, CU r5.11 reads four camera positions from the ACT header.
+    // GL reflection does not expose readonly. Check both attached stages as well
+    // as the linked interface, which only uses this block in the fragment stage.
+    private static boolean readOnlyHistory(int program) {
+        if (GL20.glGetProgrami(program, GL20.GL_ATTACHED_SHADERS) != 2) return false;
+        int[] shaders = new int[2];
+        GL20.glGetAttachedShaders(program, (int[]) null, shaders);
+        for (int shader : shaders) {
+            String source = GL20.glGetShaderSource(shader).replaceAll("(?s)/\\*.*?\\*/|//[^\\r\\n]*", "");
+            if (!source.contains(ACT_DECLARATION) || DIRECTIVE.matcher(source).find()
+                    || BUFFER.matcher(source).results().count() != 1) return false;
+        }
+        int block = GL43.GL_SHADER_STORAGE_BLOCK, variable = GL43.GL_BUFFER_VARIABLE;
+        return ARBProgramInterfaceQuery.glGetProgramInterfacei(program, variable, GL43.GL_ACTIVE_RESOURCES) == 1
+                && "actStateBuffer".equals(ARBProgramInterfaceQuery.glGetProgramResourceName(program, block, 0))
+                && "actState[0]".equals(ARBProgramInterfaceQuery.glGetProgramResourceName(program, variable, 0))
+                && matches(program, block, new int[]{GL43.GL_BUFFER_BINDING, GL43.GL_BUFFER_DATA_SIZE,
+                        GL43.GL_REFERENCED_BY_VERTEX_SHADER, GL43.GL_REFERENCED_BY_FRAGMENT_SHADER,
+                        GL43.GL_NUM_ACTIVE_VARIABLES, GL43.GL_ACTIVE_VARIABLES}, ACT_BINDING, 4, 0, 1, 1, 0)
+                && matches(program, variable, new int[]{GL43.GL_TYPE, GL43.GL_ARRAY_SIZE, GL43.GL_OFFSET,
+                        GL43.GL_BLOCK_INDEX, GL43.GL_ARRAY_STRIDE, GL43.GL_MATRIX_STRIDE, GL43.GL_IS_ROW_MAJOR,
+                        GL43.GL_TOP_LEVEL_ARRAY_SIZE, GL43.GL_TOP_LEVEL_ARRAY_STRIDE,
+                        GL43.GL_REFERENCED_BY_VERTEX_SHADER, GL43.GL_REFERENCED_BY_FRAGMENT_SHADER},
+                        GL11.GL_UNSIGNED_INT, 0, 0, 0, 4, 0, 0, 1, 0, 0, 1);
+    }
+
+    private static boolean matches(int program, int type, int[] fields, int... expected) {
+        int[] values = new int[fields.length];
+        ARBProgramInterfaceQuery.glGetProgramResourceiv(program, type, 0, fields, null, values);
+        return Arrays.equals(values, expected);
+    }
+
+    // Check the current binding on each SOLID pass. The shader owns the buffer.
+    // Never change its binding or accept a subrange in place of the complete allocation.
+    private static int historyBuffer(int program) {
+        try (var stack = MemoryStack.stackPush()) {
+            IntBuffer binding = stack.ints(-1);
+            ARBProgramInterfaceQuery.glGetProgramResourceiv(program, GL43.GL_SHADER_STORAGE_BLOCK, 0,
+                    stack.ints(GL43.GL_BUFFER_BINDING), null, binding);
+            if (binding.get(0) != ACT_BINDING) throw new IllegalStateException("ACT block binding changed");
+        }
+        int buffer = GL30.glGetIntegeri(GL43.GL_SHADER_STORAGE_BUFFER_BINDING, ACT_BINDING);
+        if (buffer == 0 || GL32.glGetInteger64i(GL43.GL_SHADER_STORAGE_BUFFER_START, ACT_BINDING) != 0) {
+            throw new IllegalStateException("Missing or offset ACT storage");
+        }
+        long bytes = ARBDirectStateAccess.glGetNamedBufferParameteri64(buffer, GL15.GL_BUFFER_SIZE);
+        long range = GL32.glGetInteger64i(GL43.GL_SHADER_STORAGE_BUFFER_SIZE, ACT_BINDING);
+        // glBindBufferBase can report a zero range. The header occupies 32 uints.
+        if (bytes < 32L * Integer.BYTES || range != 0 && range != bytes) {
+            throw new IllegalStateException("Incomplete ACT storage");
+        }
+        return buffer;
+    }
+
     StaticProof captureStock() {
+        if (cameraHistory) stockHistoryBuffer = historyBuffer(stockProgram);
         if (mapped) return null;
         return new StaticProof(readResources(stockProgram, false), readNumeric(stockProgram, false));
     }
 
     void compareAndMap(StaticProof proof) {
+        if (cameraHistory && stockHistoryBuffer != historyBuffer(ordinaryProgram)) {
+            throw new IllegalStateException("Stock and ordinary ACT buffers differ");
+        }
         if (mapped) return;
         if (proof == null || proof.stock.size() != manifest.size()) throw new IllegalStateException("Missing stock bindings");
         var alternate = readResources(ordinaryProgram, true);

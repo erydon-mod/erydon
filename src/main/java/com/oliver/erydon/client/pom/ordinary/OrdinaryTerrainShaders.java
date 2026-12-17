@@ -9,7 +9,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.regex.Pattern;
 
-/** The material specialization is valid only for an audited, exact shader pair. */
+/** Bind the generated specialization to the exact sources approved before compilation. */
 public final class OrdinaryTerrainShaders {
     private record Signature(String vertex, String stock, String ordinary) {}
 
@@ -27,7 +27,7 @@ public final class OrdinaryTerrainShaders {
 
     private OrdinaryTerrainShaders() {}
 
-    public record Candidate(String original, String alternative) {}
+    public record Candidate(String vertex, String original, String alternative) {}
 
     public static Candidate prepare(SodiumTerrainPipeline pipeline) {
         if (pipeline == null || !TerrainRouteProfile.enabled()) return null;
@@ -43,21 +43,38 @@ public final class OrdinaryTerrainShaders {
     }
 
     static Candidate select(String vertex, String fragment) {
+        return select(vertex, fragment, TerrainRouteProfile.EXPERIMENTAL);
+    }
+
+    static Candidate select(String vertex, String fragment, boolean experimental) {
+        if (vertex == null || fragment == null || vertex.isEmpty() || fragment.isEmpty()) return null;
         String vertexSha = digest(vertex), fragmentSha = digest(fragment);
         if (signature(vertexSha, fragmentSha) == null) {
+            if (experimental && fragment.contains(MATERIAL) && !fragment.contains("erydonOrdinaryInlayInactive")) {
+                try {
+                    String body = materialBody(fragment);
+                    if (OrdinaryTerrainContract.accepts(vertex, fragment, body)) {
+                        return new Candidate(vertex, fragment, specialize(fragment, body));
+                    }
+                } catch (IllegalArgumentException refused) {
+                    TerrainRouteProfile.trace(refused.getMessage());
+                }
+            }
             TerrainRouteProfile.trace("unrecognized source pair " + vertexSha + " " + fragmentSha);
             return null;
         }
-        return new Candidate(fragment, specialize(fragment));
+        return new Candidate(vertex, fragment, specialize(fragment));
     }
 
     /** Check the effective GL sources again after every other mod's compilation hooks have run. */
-    static boolean matchLinked(int stock, int ordinary) {
+    static boolean matchLinked(int stock, int ordinary, Candidate prepared) {
         var original = readLinked(stock);
         var candidate = readLinked(ordinary);
-        if (original == null || candidate == null || !original.vertex.equals(candidate.vertex)) return false;
+        if (prepared == null || original == null || candidate == null
+                || !original.vertex.equals(candidate.vertex) || !prepared.vertex.equals(original.vertex)
+                || !prepared.original.equals(original.fragment) || !prepared.alternative.equals(candidate.fragment)) return false;
         var verified = signature(digest(original.vertex), digest(original.fragment));
-        return verified != null && verified.ordinary.equals(digest(candidate.fragment));
+        return verified != null ? verified.ordinary.equals(digest(candidate.fragment)) : TerrainRouteProfile.EXPERIMENTAL;
     }
 
     private static Signature signature(String vertexSha, String fragmentSha) {
@@ -86,6 +103,10 @@ public final class OrdinaryTerrainShaders {
 
     /** Every certified vertex produces ivec4(0), and the fragment enables inlay only for class 1. */
     static String specialize(String fragment) {
+        return specialize(fragment, materialBody(fragment));
+    }
+
+    private static String materialBody(String fragment) {
         int start = unique(fragment, MATERIAL);
         int open = fragment.indexOf('{', start);
         if (open < 0) throw new IllegalArgumentException("Missing material function");
@@ -102,10 +123,15 @@ public final class OrdinaryTerrainShaders {
         if (INLAY.matcher(body).results().count() != 9 || body.contains("discard")) {
             throw new IllegalArgumentException("Unrecognized material body");
         }
+        return body;
+    }
+
+    private static String specialize(String fragment, String body) {
+        int start = fragment.indexOf(MATERIAL);
         String specialized = INLAY.matcher(body.replace(RAW, "ivec4 erydonInfo = ivec4(0);"))
                 .replaceAll("erydonOrdinaryInlayInactive");
         return fragment.substring(0, start) + "const bool erydonOrdinaryInlayInactive = false;\n"
-                + specialized + fragment.substring(end);
+                + specialized + fragment.substring(start + body.length());
     }
 
     private static int unique(String text, String marker) {
@@ -116,7 +142,7 @@ public final class OrdinaryTerrainShaders {
         return offset;
     }
 
-    private static String digest(String input) {
+    static String digest(String input) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(input.getBytes(StandardCharsets.UTF_8)));

@@ -48,7 +48,8 @@ abstract class OrdinaryTerrainProgramsMixin {
             erydon$compiling = OrdinaryTerrainShaders.prepare(pipeline);
             if (erydon$compiling == null) return;
             erydon$ordinary = erydon$createProgram(IrisTerrainPass.GBUFFER_SOLID, pipeline, type);
-            if (!OrdinaryTerrainRoute.install(pipeline, programs.get(IrisTerrainPass.GBUFFER_SOLID), erydon$ordinary)) {
+            if (!OrdinaryTerrainRoute.install(pipeline, programs.get(IrisTerrainPass.GBUFFER_SOLID),
+                    erydon$ordinary, erydon$compiling)) {
                 OrdinaryTerrainRoute.delete(erydon$ordinary);
                 erydon$ordinary = null;
             }

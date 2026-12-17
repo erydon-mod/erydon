@@ -7,20 +7,33 @@ preflight before its reflection programs are changed. The CTM-POM and metal
 adapters retain their separate source checks. Reserved block/tag material IDs
 are checked before Iris reads programs.
 
+## Choosing settings
+
+Both Unbound and Reimagined r5.10.1 support the tested material features.
+Choose LabPBR in the shader's resource pack settings for ERYDON finishes,
+glazing, metals and recessed inlays. The default integrated materials keep
+the pack's own surface response. Enable world-space reflections for stationary
+glass smoothing on compatible releases. Coloured lighting and column
+reflections also depend on the corresponding shader options.
+
 ## Audited profiles
 
 | Release | Unbound polish/glazing/POM | Reimagined polish/glazing/POM | Enhanced metals in inspected ZIPs |
 | --- | --- | --- | --- |
-| r5.5.1 | Unsupported | Unsupported | Native |
-| r5.6.1 | Supported source profile | Supported source profile | Native |
-| r5.8.1 | Supported source profile | Supported source profile | Native |
-| r5.9_dev2 | Supported source profile | No reference ZIP inspected | Native |
+| r5.5, r5.5.1 | CTM-POM only | CTM-POM only | Native |
+| r5.6, r5.6.1 | Supported source profile | Supported source profile | Supported |
+| r5.7, r5.7.1 | Supported source profile | Supported source profile | Supported |
+| r5.8, r5.8.1 | Supported source profile | Supported source profile | Supported |
+| r5.9_dev2 | Supported source profile | No reference ZIP inspected | Native at previous audit |
 | r5.9_dev5 | Supported source profile | No reference ZIP inspected | Supported |
-| r5.9.3 | Supported source profile | Supported source profile | Supported |
+| r5.9, r5.9.1, r5.9.2, r5.9.3 | Supported source profile | Supported source profile | Supported |
 | r5.9.4_dev1 | Supported; shares r5.9.3 properties | No reference ZIP inspected | Supported |
 | r5.10_dev2 | Supported source profile | No reference ZIP inspected | Supported |
 | r5.10_dev3 | No reference ZIP inspected | Supported source profile | Supported |
 | r5.10_dev6 | Supported source profile | No reference ZIP inspected | Supported |
+| r5.10 | Supported source profile | Supported source profile | Supported |
+| r5.10.1 | Supported source profile | Supported source profile | Supported |
+| r5.11_dev1 | Supported source profile | No reference ZIP inspected | Supported |
 
 This table records inspected reference releases. Newer Complementary releases
 and modified properties are attempted automatically when the shader-family and
@@ -29,9 +42,59 @@ they are not a release whitelist. Style defaults are kept intact. Incompatible
 or incomplete shader code and material-ID collisions retain native rendering.
 r5.5.1 has incompatible deferred/glass and metal contracts. The log distinguishes
 audited releases, structurally recognised profiles and failed source preflights.
-The enhanced metal pipeline separately requires all eight of its programs;
-r5.6.1, r5.8.1 and r5.9_dev2 retain native metals because their later reflection
-stages differ. Their supported polish/glazing/POM programs are still enabled.
+The enhanced metal pipeline checks all eight required programs together.
+The earlier reflection filter in r5.6.1 and r5.8.1 can reuse its reconstructed
+view position. These releases retain native glass reflection timing. The
+r5.11_dev1 filter checks the normal and colour contributions together and
+retains the centre sample if all neighbouring samples are rejected.
+
+When present, the separate cutout terrain program is checked independently
+and retains its own name and alpha test. It cannot certify the solid terrain
+program. Packed coloured-light writes require both matching lighting stages
+and the expected packing helpers. Unknown layouts keep the native path for
+the affected feature.
+
+## Optional terrain optimisation
+
+For local performance testing with Iris 1.7.6 and Sodium 0.5.13, set
+`experimentalTerrain=true` in the instance's
+`config/erydon-complementary.properties` and restart. Set it to false to
+restore the existing measured profiles. The Java argument
+`-Derydon.experimental.complementaryTerrain=true` or `false` takes priority.
+Daedalon reads the same setting for its independent compact triangle checks.
+Each mod can use the switch on its own.
+
+With LabPBR, ERYDON can skip metal and inlay calculations for sections of
+solid terrain where every vertex has an empty material lookup. This requires
+the current atlas, the packed midpoint format and the checked lookup and
+material code. The original and specialised programs must still match their
+prepared sources exactly after linking. The r5.11 camera history buffer is
+accepted only with matching read-only declarations, layout and bindings.
+Metal, uncertain ranges and unsupported passes keep the stock program.
+
+On 2026-12-17 the two LabPBR configurations passed source selection in all
+three dimensions on Unbound and Reimagined r5.6 through r5.10.1, and Unbound
+r5.10_dev6 and r5.11_dev1. Integrated materials and older releases without
+the enhanced metal program skip this optimisation. Changes to the shader
+settings or other mods can also cause fallback. Check the client log for
+“Ordinary stone is using the verified terrain shader” to confirm a real draw.
+An eligibility message alone only confirms the first check.
+
+The program check accepts Complementary's listed POM distances from 16 to
+1024. It compares the fade calculation with a common distance for the source
+check only. Both compiled programs retain the selected value.
+
+All 156 eligible source pairs passed the driver link and state checks.
+Unbound r5.10.1 and r5.11_dev1 also used this path in a disposable 1.20.1
+world with the 64× pack. The short combined test with Daedalon does not
+establish a separate speed gain for either mod.
+
+For regression tests, `ERYDON_CU_TERRAIN_DIR` can point at directories of
+post-Iris SOLID `gbuffers_terrain.vsh` and `gbuffers_terrain.fsh` pairs. Include
+the expected `ordinary.fsh` alongside each positive pair. Leave it absent for
+negative cases. Run `OrdinaryTerrainRouteTest` and set
+`ERYDON_CU_GL_VALIDATE=true` for `LinkedTerrainStateTest`. Keep all captured
+third-party shader sources outside the repository.
 
 ## Retained controls and rendering
 
@@ -131,6 +194,20 @@ with world-space reflections disabled, alongside the original POM/filter variant
 Unit tests also cover missing/ambiguous programs, material-ID collisions and
 shader reloads. The Fabric pre-launch probe verifies the actual woven Iris
 constructor order without starting Minecraft or producing a JAR.
+
+On 2026-12-17, Iris pre-launch checks covered 126 program sets across three
+dimensions, three settings and 14 archives. These included both styles of
+r5.5.1, r5.6.1, r5.8.1, r5.9.3, r5.10 and r5.10.1, plus Unbound r5.10_dev6
+and r5.11_dev1. With the reflection preset, the ten public archives from
+r5.6.1 onwards passed driver compilation and linking across all three
+dimensions. The two r5.5.1 archives passed 42 driver links with native
+finishes and metals, CTM-POM and the available Collection integrations.
+They lack the separate composite1 stage required for enhanced metals.
+The two development archives also passed 255 program pairs across five
+settings, including the additional cutout program where present. These
+checks cover shader construction and linking. The two terrain comparisons
+above leave the full material review and repeat timing in a representative
+world open.
 
 On 2026-11-17 the installed Unbound r5.10_dev6 archive passed 120 combined
 program pairs through Iris parsing and NVIDIA driver compilation/linking across

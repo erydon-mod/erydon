@@ -2,6 +2,8 @@ package com.oliver.erydon.client.pom.ordinary;
 
 import me.jellysquid.mods.sodium.client.gl.device.MultiDrawBatch;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.system.Pointer;
 
@@ -13,6 +15,20 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.*;
 
 class OrdinaryTerrainRouteTest {
+    @Test
+    void terrainOptInIsLocalToOneInstanceAndDefaultsOff(@TempDir Path root) throws Exception {
+        Path config = Files.createDirectory(root.resolve("config"));
+        Path file = config.resolve("erydon-complementary.properties");
+        assertFalse(TerrainRouteProfile.experimentalTerrainEnabled(config));
+        Files.writeString(file, "experimentalTerrain=true\n");
+        assertTrue(TerrainRouteProfile.experimentalTerrainEnabled(config));
+        assertFalse(TerrainRouteProfile.experimentalTerrainEnabled(root));
+        Files.writeString(file, "experimentalTerrain=false\n");
+        assertFalse(TerrainRouteProfile.experimentalTerrainEnabled(config));
+        Files.writeString(file, "experimentalTerrain=maybe\n");
+        assertFalse(TerrainRouteProfile.experimentalTerrainEnabled(config));
+    }
+
     @Test
     void candidatePackKeepsItsCertifiedSourceBeforeTheRendererIsKnown() {
         assertTrue(TerrainRouteProfile.preserveTerrainSource("ComplementaryUnbound_r5.10_dev6.zip"));
@@ -50,6 +66,10 @@ class OrdinaryTerrainRouteTest {
         table[3] = 0;
         assertNull(PackedMetalAtlas.read(1024, 1, i -> table[i]));
         assertNull(OrdinaryTerrainShaders.select("changed vertex", "changed fragment"));
+        assertNull(OrdinaryTerrainShaders.select("changed vertex", "changed fragment", true));
+        assertNull(OrdinaryTerrainShaders.select(null, "missing vertex", true));
+        assertNull(OrdinaryTerrainShaders.select("missing fragment", null, true));
+        assertNull(OrdinaryTerrainShaders.select("vertex", "void GetCustomMaterials(", true));
     }
 
     @Test
@@ -92,6 +112,58 @@ class OrdinaryTerrainRouteTest {
                 + "ivec4 erydonInfo = ivec4(0);\n" + body.replace("erydonInlayActive", "erydonOrdinaryInlayInactive")
                 + pom + "\n}\n" + alpha, actual);
         assertThrows(IllegalArgumentException.class, () -> OrdinaryTerrainShaders.specialize(shader.replace(pom, alpha)));
+        // The right number of references alone cannot certify a new shader.
+        assertNull(OrdinaryTerrainShaders.select("vertex", shader, true));
+    }
+
+    /** External post-Iris SOLID fixtures only. Never store pack sources in the mod. */
+    @Test
+    @EnabledIfEnvironmentVariable(named = "ERYDON_CU_TERRAIN_DIR", matches = ".+")
+    void additionalProfilesRequireAnIntactLookupAndMaterialProgram() throws Exception {
+        Path root = Path.of(System.getenv("ERYDON_CU_TERRAIN_DIR"));
+        int checked = 0;
+        try (var files = Files.walk(root)) {
+            for (Path path : files.filter(f -> f.endsWith("gbuffers_terrain.vsh")).toList()) {
+                String vertex = Files.readString(path);
+                String fragment = Files.readString(path.resolveSibling("gbuffers_terrain.fsh"));
+                var candidate = OrdinaryTerrainShaders.select(vertex, fragment, true);
+                if (!Files.exists(path.resolveSibling("ordinary.fsh"))) {
+                    assertNull(candidate, path.toString());
+                    continue;
+                }
+                assertNotNull(candidate, path.toString());
+                assertEquals(vertex, candidate.vertex());
+                assertEquals(fragment, candidate.original());
+                assertEquals(Files.readString(path.resolveSibling("ordinary.fsh")), candidate.alternative());
+                if (checked == 0) {
+                    String fade = "parallaxFade = pow2(lViewPos / ";
+                    int start = fragment.indexOf(fade);
+                    assertTrue(start >= 0);
+                    String original = fragment.substring(start, fragment.indexOf(");", start) + 2);
+                    for (int distance : new int[]{16, 24, 32, 48, 64, 128, 256, 512, 1024}) {
+                        String configured = fade + distance + ");";
+                        var adjusted = OrdinaryTerrainShaders.select(vertex, fragment.replace(original, configured), true);
+                        assertNotNull(adjusted);
+                        assertEquals(candidate.alternative().replace(original, configured), adjusted.alternative());
+                    }
+                    for (String invalid : new String[]{"0", "49", "48 + 1", "48) * pow2(lViewPos"}) {
+                        assertNull(OrdinaryTerrainShaders.select(vertex,
+                                fragment.replace(original, fade + invalid + ");"), true));
+                    }
+                }
+                assertNull(OrdinaryTerrainShaders.select(vertex, candidate.alternative(), true));
+                assertNull(OrdinaryTerrainShaders.select(vertex.replace("3.0517578E-5f", "0.001f"), fragment, true));
+                assertNull(OrdinaryTerrainShaders.select(vertex.replace("pixel.x / 16", "pixel.x / 8"), fragment, true));
+                assertNull(OrdinaryTerrainShaders.select(vertex, fragment.replace("erydonMetalInfo.x == 1 &&",
+                        "erydonMetalInfo.x == 0 &&"), true));
+                assertNull(OrdinaryTerrainShaders.select(vertex, fragment + "\nint id = gl_PrimitiveID;", true));
+                assertNull(OrdinaryTerrainShaders.select(vertex, fragment + "\n#define erydonInlayActive true", true));
+                assertNull(OrdinaryTerrainShaders.select(vertex + "\n#extension GL_ARB_shader_clock: enable", fragment, true));
+                assertNull(OrdinaryTerrainShaders.select(vertex + "\nint id = gl_Vertex\\\nID;", fragment, true));
+                checked++;
+            }
+        }
+        assertTrue(checked > 0, "No positive post-Iris SOLID fixtures");
     }
 
     /** Run on a captured program pair without including a third-party shaderpack in this repository. */

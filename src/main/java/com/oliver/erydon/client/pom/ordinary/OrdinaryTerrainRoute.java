@@ -54,9 +54,9 @@ public final class OrdinaryTerrainRoute {
     }
 
     public static boolean install(SodiumTerrainPipeline pipeline, GlProgram<IrisChunkShaderInterface> stock,
-                                  GlProgram<IrisChunkShaderInterface> ordinary) {
+                                  GlProgram<IrisChunkShaderInterface> ordinary, OrdinaryTerrainShaders.Candidate prepared) {
         if (stock == null || ordinary == null) return false;
-        if (!OrdinaryTerrainShaders.matchLinked(stock.handle(), ordinary.handle())) {
+        if (!OrdinaryTerrainShaders.matchLinked(stock.handle(), ordinary.handle(), prepared)) {
             TerrainRouteProfile.trace("post-link source pair differs");
             return false;
         }
