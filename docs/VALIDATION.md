@@ -168,7 +168,7 @@ See [cornice-assemblies.md](cornice-assemblies.md) for the storage and live-prev
 boundary. The fixture timing report is CPU evidence; it does not measure FPS or
 prove the appearance of a CurseForge scene.
 
-`verifyWideArches` exercises the shared Romanesque, Modern and Gothic cluster
+`verifyWideArches` exercises the Romanesque, Georgian, Modern and Gothic cluster
 callbacks with widths one to six, mixed materials, placement inheritance,
 removal and recalc. It checks taller crowns, column transitions, selectable
 empty cells, all horizontal facings and reversible mirrors, plus clipped mesh
@@ -180,7 +180,7 @@ The probe also checks every canonical state transition and requires the compact
 arch transition lookup to be active under Fabric. For a complete registration
 and collision-cache startup regression check, run
 `./gradlew verifyWideArches -Perydon.arch.fullStartup=true` (8 GiB heap, no window
-or JAR). This exercises all 486 registered arch variants instead of only one
+or JAR). This exercises all 648 registered arch variants instead of only one
 block per style.
 The compact lookup intercepts only vanilla's dense-table allocation, allowing
 FerriteCore and other replacement state initializers to retain their own lookups.
@@ -203,9 +203,17 @@ opacity, offset and any cached culling faces match. The probe compares every
 cached field against a fresh vanilla cache across its layout cases. It compares
 batched collision geometry with the original per-piece unions, including
 reflections and every facing. The full startup check reports unique model and
-shape counts. Saved state values and authored geometry remain unchanged.
+shape counts. Romanesque and Georgian arches now have 10,272 states per finish.
+Their mirror operation already selects a paired part. Only Modern and Gothic
+arches need the additional reflection flag and retain 20,544 states per finish.
+The probe loads both legacy flag values through the block state codec and NBT
+reader for every arrangement. Authored geometry is unchanged. Commands that set
+`reflected` explicitly must omit it on Romanesque and Georgian arches.
 
-The default `verifyWideArches` run also compares Georgian alcove crests and all
+The default `verifyWideArches` run also rebuilds every state of paired Georgian
+walls, Ektabrons, alcoves, coffered ceilings, arch windows, columns and circular
+pilasters. It verifies owner identity and checks shared property maps when the
+vanilla initializer is active. It compares Georgian alcove crests and all
 82 saved layouts of a decorated Georgian ceiling against fresh vanilla caches.
 It checks reuse across materials, light levels and finishes, and keeps
 waterlogged states separate. This check also runs with `erydon.arch.testMods`.

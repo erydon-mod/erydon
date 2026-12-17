@@ -12,6 +12,7 @@
     "ArchStateTransitionsMixin",
     "AuthoredSettingsChunkWatchMixin",
     "ArchPropertyMapMixin",
+    "GeorgianWallShapeMapMixin",
     "GeorgianWindowChunkMixin",
     "PalettedContainerSaveMixin",
     "CopingRaycastMixin",

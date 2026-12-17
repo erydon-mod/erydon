@@ -13,6 +13,8 @@ import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.AutomaticItemPlacementContext;
+import net.minecraft.nbt.NbtHelper;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.BlockMirror;
@@ -65,6 +67,9 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                     new ArchModernBlock(AbstractBlock.Settings.create()),
                     new ArchGothicBlock(AbstractBlock.Settings.create()),
                     new ArchGeorgianBlock(AbstractBlock.Settings.create())};
+            var custom = new ArchRomanesqueBlock(AbstractBlock.Settings.create()) { }.getDefaultState();
+            require(custom.contains(REFLECTED) && custom.mirror(BlockMirror.FRONT_BACK).get(REFLECTED),
+                    "Custom arch subclasses must keep their original reflection behaviour");
             String[] styles = {"romanesque", "modern", "gothic", "georgian"};
             Method layout = ArchRomanesqueBlock.class.getDeclaredMethod("computeArrangement",
                     int.class, int.class, int.class, int.class, StyleSet.class);
@@ -73,6 +78,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                 ArchRomanesqueBlock block = families[family];
                 Registry.register(Registries.BLOCK, new Identifier("erydon", "probe_arch_" + styles[family]), block);
                 require(block.getDefaultState().get(WIDTH) == 6, "New placement must automatically grow through six");
+                checkReflectionSchema(block);
                 styleInteractionFaces(block);
                 transitions(block);
                 for (int width = 1; width <= 6; width++) for (int height = 1; height <= 7; height++) {
@@ -98,8 +104,13 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                             for (Direction facing : Direction.Type.HORIZONTAL) {
                                 BlockState oriented = state.with(FACING, facing);
                                 for (BlockMirror mirror : BlockMirror.values()) {
-                                    require(oriented.mirror(mirror).mirror(mirror) == oriented, "Mirror lost state");
-                                    require(oriented.mirror(mirror).get(WIDTH) == width, "Mirror lost width");
+                                    var mirrored = oriented.mirror(mirror);
+                                    require(mirrored.mirror(mirror) == oriented, "Mirror lost state");
+                                    require(mirrored.get(ARRANGEMENT) == (mirror == BlockMirror.NONE ? arr : arr.mirrored()),
+                                            "Mirror lost the paired arch component");
+                                    require(isReflected(mirrored) == (mirror != BlockMirror.NONE && block instanceof ArchModernBlock),
+                                            "Mirror changed the reflection parity");
+                                    require(mirrored.get(WIDTH) == width, "Mirror lost width");
                                 }
                                 require(oriented.rotate(BlockRotation.CLOCKWISE_90).get(WIDTH) == width, "Rotation lost width");
                                 var collision = block.getCollisionShape(oriented, EmptyBlockView.INSTANCE, BlockPos.ORIGIN,
@@ -110,7 +121,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                                 sharedShapeCache(oriented.with(WATERLOGGED, true));
                                 if (arr.isWide() && !(block instanceof ArchGeorgianBlock)) {
                                     compareApprovedShape(oriented);
-                                    compareApprovedShape(oriented.with(REFLECTED, true));
+                                    if (oriented.contains(REFLECTED)) compareApprovedShape(oriented.with(REFLECTED, true));
                                 }
                                 require(!outline.isEmpty(), "Empty cell cannot be targeted: " + styles[family] + " " + width + "x" + height + " " + arr);
                                 if (arr.isWide() && !(block instanceof ArchGeorgianBlock) && !collision.isEmpty()) {
@@ -133,9 +144,34 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
             com.oliver.erydon.client.model.ArchContinuityLaunchChecks.run();
             WindowFrenchGeorgianLaunchProbe.run();
             alcoveAndCeilingCaches();
+            SharedStateLaunchChecks.run();
             System.out.println("ERYDON_WIDE_ARCHES_OK cases=" + cases);
             System.exit(0);
         } catch (Throwable failure) { failure.printStackTrace(); System.exit(1); }
+    }
+
+    private static void checkReflectionSchema(ArchRomanesqueBlock block) {
+        boolean asymmetric = block instanceof ArchModernBlock; // Includes Gothic.
+        require(block.getDefaultState().contains(REFLECTED) == asymmetric, "Wrong arch reflection schema");
+        require(block.getStateManager().getStates().size() == (asymmetric ? 20_544 : 10_272),
+                "Wrong arch state count");
+
+        // Legacy palettes and structures can contain either parity, even on paired models.
+        for (Arrangement arrangement : Arrangement.values()) {
+            BlockState state = block.getDefaultState().with(ARRANGEMENT, arrangement)
+                    .with(WIDTH, 5).with(FACING, Direction.WEST).with(WATERLOGGED, true);
+            var saved = NbtHelper.fromBlockState(state);
+            var properties = saved.getCompound("Properties");
+            require(properties.contains("reflected") == asymmetric, "Unexpected reflection property on save");
+            for (boolean reflected : new boolean[]{false, true}) {
+                properties.putString("reflected", Boolean.toString(reflected));
+                BlockState expected = asymmetric ? state.with(REFLECTED, reflected) : state;
+                require(NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), saved) == expected,
+                        "Legacy structure changed arch state");
+                require(BlockState.CODEC.parse(NbtOps.INSTANCE, saved).result().orElseThrow() == expected,
+                        "Legacy palette changed arch state");
+            }
+        }
     }
 
     private static void verifyArchShapeTransforms() {
@@ -153,17 +189,13 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                 BlockState state = block.getDefaultState().with(ARRANGEMENT, arrangement);
                 for (Direction facing : Direction.Type.HORIZONTAL) {
                     for (boolean reflected : new boolean[]{false, true}) {
-                        BlockState key = state.with(FACING, facing).with(REFLECTED, reflected);
+                        if (reflected && !state.contains(REFLECTED)) continue;
+                        BlockState key = state.with(FACING, facing).withIfExists(REFLECTED, reflected);
                         var collision = block.getCollisionShape(key, EmptyBlockView.INSTANCE, BlockPos.ORIGIN,
                                 net.minecraft.block.ShapeContext.absent());
                         var outline = block.getOutlineShape(key, EmptyBlockView.INSTANCE, BlockPos.ORIGIN,
                                 net.minecraft.block.ShapeContext.absent());
                         require(collision == outline, "Outline and collision no longer reuse the same transformed shape");
-                        if (block.getClass() == ArchRomanesqueBlock.class && reflected) {
-                            var unreflected = block.getCollisionShape(key.with(REFLECTED, false),
-                                    EmptyBlockView.INSTANCE, BlockPos.ORIGIN, net.minecraft.block.ShapeContext.absent());
-                            require(unreflected == collision, "Authored Romanesque reflection changed its collision");
-                        }
                         checked++;
                     }
                 }
@@ -183,7 +215,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
 
     private void compareApprovedShape(BlockState state) {
         if (!comparedShapes.add(List.of(state.getBlock().getClass(), state.get(ARRANGEMENT), state.get(WIDTH),
-                state.get(FACING), state.get(REFLECTED)))) return;
+                state.get(FACING), isReflected(state)))) return;
         // Derive the reference from authored boxes independently of the production
         // cache, collecting them before building one exact coordinate grid.
         var arrangement = state.get(ARRANGEMENT);
@@ -225,14 +257,17 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
 
     private static void alcoveAndCeilingCaches() throws Exception {
         var crest = georgianCrest("aganite");
+        var otherCrest = georgianCrest("aterzon");
+        SharedStateLaunchChecks.verifyStates(crest.getBlock(), otherCrest.getBlock(), 192);
         Object dryCrest = verifiedShapeCache(crest);
-        require(dryCrest == verifiedShapeCache(georgianCrest("aterzon")), "Alcove material split the cache");
+        require(dryCrest == verifiedShapeCache(otherCrest), "Alcove material split the cache");
         require(dryCrest != verifiedShapeCache(crest.with(AlcoveBlock.WATERLOGGED, true)),
                 "Waterlogged alcove reused dry metadata");
 
         var matte = georgianPanel("aganite");
         var bright = georgianPanel("aterzon").with(CeilingBlock.LIGHT, CeilingBlock.CeilingLight.BRIGHT)
                 .with(CeilingBlock.FINISH, CeilingBlock.CeilingFinish.GLOSS);
+        SharedStateLaunchChecks.verifyStates(matte.getBlock(), bright.getBlock(), 984);
         for (var layout : CeilingBlock.CeilingHiddenState.values()) {
             var dry = bright.with(CeilingBlock.UNUSED, layout);
             Object cache = verifiedShapeCache(dry);
@@ -251,7 +286,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                 "Arch model identifiers are not shared by material");
     }
 
-    private static Object verifiedShapeCache(BlockState state) throws Exception {
+    static Object verifiedShapeCache(BlockState state) throws Exception {
         state.initShapeCache();
         var cacheField = AbstractBlock.AbstractBlockState.class.getDeclaredField("shapeCache");
         cacheField.setAccessible(true);
@@ -313,8 +348,10 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
             }
             require(state.with(WATERLOGGED, !state.get(WATERLOGGED)).with(WATERLOGGED, state.get(WATERLOGGED)) == state,
                     "Water transition lost canonical state");
-            require(state.with(REFLECTED, !state.get(REFLECTED)).with(REFLECTED, state.get(REFLECTED)) == state,
-                    "Reflection transition lost canonical state");
+            if (state.contains(REFLECTED)) {
+                require(state.with(REFLECTED, !state.get(REFLECTED)).with(REFLECTED, state.get(REFLECTED)) == state,
+                        "Reflection transition lost canonical state");
+            }
             for (Direction facing : Direction.Type.HORIZONTAL) {
                 require(state.with(FACING, facing).with(FACING, state.get(FACING)) == state,
                         "Facing transition lost canonical state");
@@ -347,19 +384,22 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
         long registrationMs = (System.nanoTime() - started) / 1_000_000L;
         System.gc();
         long retained = runtime.totalMemory() - runtime.freeMemory() - before;
-        var reference = blocks.get(0).getStateManager().getStates();
+        int totalStates = 0;
         int matches = 0;
         long ordering = 1;
         for (int i = 0; i < blocks.size(); i++) {
             var block = blocks.get(i);
             var states = block.getStateManager().getStates();
-            require(states.size() == reference.size(), "The number of states changed");
+            totalStates += states.size();
+            var first = blocks.get(block instanceof ArchModernBlock ? 1 : 0);
+            var reference = first.getStateManager().getStates();
+            require(states.size() == reference.size(), "The number of states changed within one schema");
             for (int j = 0; j < states.size(); j++) {
                 var state = states.get(j);
                 var original = reference.get(j);
-                require((i == 0 || state != original) && state.isOf(block), "Arch state has the wrong owner");
+                require((block == first || state != original) && state.isOf(block), "Arch state has the wrong owner");
                 require(state.getEntries().equals(original.getEntries()), "Property values or enumeration order changed");
-                if (vanilla && i != 0) {
+                if (vanilla && block != first) {
                     boolean same = state.getEntries() == original.getEntries();
                     require(same == shared, "Unexpected sharing of arch property metadata");
                     if (same) matches++;
@@ -371,7 +411,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                 int rawId = Block.getRawIdFromState(state);
                 require(Block.getStateFromRawId(rawId) == state, "A palette ID changed state ownership");
                 int tuple = ((state.get(ARRANGEMENT).ordinal() * 4 + state.get(FACING).getHorizontal())
-                        * 6 + width - 1) * 4 + (state.get(WATERLOGGED) ? 2 : 0) + (state.get(REFLECTED) ? 1 : 0);
+                        * 6 + width - 1) * 4 + (state.get(WATERLOGGED) ? 2 : 0) + (isReflected(state) ? 1 : 0);
                 ordering = 31 * (31 * ordering + rawId) + tuple;
                 if (j % 97 == 0) {
                     var nbt = net.minecraft.nbt.NbtHelper.fromBlockState(state);
@@ -380,7 +420,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                 }
             }
         }
-        System.out.println("ERYDON_ARCH_METADATA_OK owners=" + count + " states=" + reference.size() * count
+        System.out.println("ERYDON_ARCH_METADATA_OK owners=" + count + " states=" + totalStates
                 + " sharedReferences=" + matches + " registrationMs=" + registrationMs
                 + " retainedDeltaBytes=" + retained + " rawIdTupleFingerprint=" + ordering);
     }
@@ -404,6 +444,7 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                     .with(WATERLOGGED, true));
         }
         require(arches == 648, "Full startup omitted registered arches: " + arches);
+        require(states == 9_984_384, "Unexpected registered arch state count: " + states);
         require(modelIds.size() == arches, "Arch model registrations grew with state count");
         com.oliver.erydon.client.model.ArchContinuityLaunchChecks.run();
         long completed = System.nanoTime();
@@ -641,10 +682,6 @@ public final class WideArchLaunchProbe implements PreLaunchEntrypoint {
                     collision.forEachBox((x0,y0,z0,x1,y1,z1) -> placed.add(new double[]{
                             x0 + owner.getX(), y0 + owner.getY(), z0 + owner.getZ(),
                             x1 + owner.getX(), y1 + owner.getY(), z1 + owner.getZ()}));
-                    require(!net.minecraft.util.shape.VoxelShapes.matchesAnywhere(collision,
-                            checkedGeometry(state.with(REFLECTED, true), owner),
-                            net.minecraft.util.function.BooleanBiFunction.NOT_SAME),
-                            "Paired Georgian geometry applied a second reflection");
                 }
                 var reference = AlcoveVoxelShapes.fromBoxes(authored);
                 require(!net.minecraft.util.shape.VoxelShapes.matchesAnywhere(reference,

@@ -55,8 +55,8 @@ public class ArchRomanesqueBlock extends HorizontalFacingBlock implements Waterl
     public static final EnumProperty<Arrangement> ARRANGEMENT = EnumProperty.of("arr", Arrangement.class);
     public static final IntProperty WIDTH = IntProperty.of("width", 1, 6);
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    // A horizontal reflection is not a half-turn for the asymmetric arch details.
-    // Keep its parity in the state so Axiom can preview and paste the same geometry.
+    // Axiom needs reflection parity for asymmetric Modern and Gothic details.
+    // Romanesque and Georgian mirror by swapping paired parts and rotating the facing.
     public static final BooleanProperty REFLECTED = BooleanProperty.of("reflected");
     private static final String WIDTH_OVERRIDE_SCOPE = ClusterManualLockState.ROMANESQUE_ARCH_SCOPE + "_width";
     private static final int DEFAULT_WIDTH = 6;
@@ -609,7 +609,7 @@ public class ArchRomanesqueBlock extends HorizontalFacingBlock implements Waterl
                 .with(ARRANGEMENT, Arrangement.SMALL_TOP)
                 .with(WIDTH, DEFAULT_WIDTH)
                 .with(WATERLOGGED, false)
-                .with(REFLECTED, false)
+                .withIfExists(REFLECTED, false)
         );
     }
 
@@ -623,7 +623,17 @@ public class ArchRomanesqueBlock extends HorizontalFacingBlock implements Waterl
 
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        builder.add(FACING, ARRANGEMENT, WIDTH, WATERLOGGED, REFLECTED);
+        builder.add(FACING, ARRANGEMENT, WIDTH, WATERLOGGED);
+        if (usesReflectionProperty(this)) builder.add(REFLECTED);
+    }
+
+    // Keep the original schema on subclasses, whose models may need the reflection bit.
+    private static boolean usesReflectionProperty(Block block) {
+        return block.getClass() != ArchRomanesqueBlock.class && block.getClass() != ArchGeorgianBlock.class;
+    }
+
+    public static boolean isReflected(BlockState state) {
+        return usesReflectionProperty(state.getBlock()) && state.get(REFLECTED);
     }
 
     @Override
@@ -641,7 +651,8 @@ public class ArchRomanesqueBlock extends HorizontalFacingBlock implements Waterl
         }
 
         BlockState result = rotate(state, mirror.getRotation(facing)).with(ARRANGEMENT, arrangement);
-        return mirror == BlockMirror.NONE ? result : result.with(REFLECTED, !state.get(REFLECTED));
+        return mirror == BlockMirror.NONE || !usesReflectionProperty(this)
+                ? result : result.with(REFLECTED, !state.get(REFLECTED));
     }
 
     @Override
@@ -659,7 +670,7 @@ public class ArchRomanesqueBlock extends HorizontalFacingBlock implements Waterl
             if (isArchBlock(neighbour)) {
                 facing = neighbour.get(FACING);
                 width = neighbour.get(WIDTH);
-                reflected = neighbour.get(REFLECTED);
+                reflected = isReflected(neighbour);
                 break;
             }
         }
@@ -671,7 +682,7 @@ public class ArchRomanesqueBlock extends HorizontalFacingBlock implements Waterl
                 .with(FACING, facing)
                 .with(ARRANGEMENT, Arrangement.SMALL_TOP)
                 .with(WIDTH, width)
-                .with(REFLECTED, reflected)
+                .withIfExists(REFLECTED, reflected)
                 .with(WATERLOGGED, fluid.getFluid() == Fluids.WATER);
     }
 
@@ -1522,7 +1533,7 @@ public class ArchRomanesqueBlock extends HorizontalFacingBlock implements Waterl
         if (authoredRomanesque && ArchShapeTransformSharing.ENABLED) {
             return SharedAuthoredTransforms.shape(arrangement, facing);
         }
-        boolean reflected = state.get(REFLECTED) && !authoredRomanesque;
+        boolean reflected = isReflected(state);
         int idx = shapeCacheIndex(arrangement, facing, reflected);
         VoxelShape cached = SHAPE_CACHE[idx];
         if (cached != null) {

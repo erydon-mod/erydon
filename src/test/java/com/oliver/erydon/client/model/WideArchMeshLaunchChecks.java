@@ -112,11 +112,12 @@ public final class WideArchMeshLaunchChecks {
             for (StyleSet style : family.getClass() == ArchRomanesqueBlock.class
                     ? StyleSet.values() : new StyleSet[]{StyleSet.BASE})
             for (Direction facing : Direction.Type.HORIZONTAL) for (boolean reflected : new boolean[]{false, true}) {
+                if (reflected && !family.getDefaultState().contains(REFLECTED)) continue;
                 int overlaySurvivors = 0;
                 for (int row = 0; row < rows; row++) for (int x = 0; x < width; x++) {
                     Arrangement target = (Arrangement) layout.invoke(family, width, rows, x, row, style);
                     BlockState state = family.getDefaultState().with(WIDTH, width).with(FACING, facing)
-                            .with(REFLECTED, reflected).with(ARRANGEMENT, target);
+                            .withIfExists(REFLECTED, reflected).with(ARRANGEMENT, target);
                     List<BlockState> queried = new ArrayList<>();
                     int[] bucketCalls = new int[7];
                     BakedModel mixed = (BakedModel) Proxy.newProxyInstance(WideArchMeshLaunchChecks.class.getClassLoader(),
@@ -130,7 +131,7 @@ public final class WideArchMeshLaunchChecks {
                         require(!queried.contains(child), "Wide arch queried a complete component more than once");
                         queried.add(child);
                         require(child.get(WIDTH) == 3 && child.get(FACING) == Direction.NORTH
-                                && child.get(REFLECTED) == reflected, "Wrong source component state");
+                                && isReflected(child) == reflected, "Wrong source component state");
                         require(child.get(ARRANGEMENT).isColumnStyle() == target.isColumnStyle(),
                                 "Projected crown mixed column and plain sources");
                         List<BakedQuad> assembled = new ArrayList<>();
@@ -160,7 +161,7 @@ public final class WideArchMeshLaunchChecks {
     }
 
     private static List<BakedQuad> reflectSource(BlockState child, List<BakedQuad> quads) {
-        if (!child.get(REFLECTED)) return quads;
+        if (!isReflected(child)) return quads;
         var reflection = ArchHorizontalReflection.forState(child.get(FACING), child.get(ARRANGEMENT).hasTopLarge());
         return quads.stream().map(reflection::reflect).toList();
     }

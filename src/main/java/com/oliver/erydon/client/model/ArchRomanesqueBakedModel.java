@@ -133,7 +133,7 @@ public final class ArchRomanesqueBakedModel implements BakedModel, FabricBakedMo
             return;
         }
         Direction facing = state.get(ArchRomanesqueBlock.FACING);
-        boolean reflected = state.get(ArchRomanesqueBlock.REFLECTED)
+        boolean reflected = ArchRomanesqueBlock.isReflected(state)
                 && !childrenFor(state.getBlock()).romanesque;
         if (reflected) {
             context.pushTransform(ArchHorizontalReflection.forState(facing, arrangement.hasTopLarge()));
@@ -375,7 +375,7 @@ public final class ArchRomanesqueBakedModel implements BakedModel, FabricBakedMo
     private List<BakedQuad> wideQuads(BlockState state) {
         WideKey key = new WideKey(state.getBlock(), state.get(ArchRomanesqueBlock.ARRANGEMENT),
                 state.get(ArchRomanesqueBlock.WIDTH), state.get(ArchRomanesqueBlock.FACING),
-                state.get(ArchRomanesqueBlock.REFLECTED));
+                ArchRomanesqueBlock.isReflected(state));
         return wideQuads.computeIfAbsent(key, ignored -> WideArchQuads.create(state,
                 child -> getQuads(child, null, Random.create(0))));
     }
@@ -406,7 +406,7 @@ public final class ArchRomanesqueBakedModel implements BakedModel, FabricBakedMo
     private List<BakedQuad> collectQuads(BlockState state, Direction face, Random random, List<BakedQuad> quads) {
         ArchRomanesqueBlock.Arrangement arrangement = state.get(ArchRomanesqueBlock.ARRANGEMENT);
         Direction facing = state.get(ArchRomanesqueBlock.FACING);
-        ArchHorizontalReflection reflection = state.get(ArchRomanesqueBlock.REFLECTED)
+        ArchHorizontalReflection reflection = ArchRomanesqueBlock.isReflected(state)
                 && !childrenFor(state.getBlock()).romanesque ? ArchHorizontalReflection.forState(facing, arrangement.hasTopLarge()) : null;
         Direction sourceFace = reflection == null ? face : reflection.face(face);
 

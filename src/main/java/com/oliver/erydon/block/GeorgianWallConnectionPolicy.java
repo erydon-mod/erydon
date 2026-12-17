@@ -9,6 +9,14 @@ final class GeorgianWallConnectionPolicy {
     private GeorgianWallConnectionPolicy() {
     }
 
+    static final int FLAT_SHAPE_COUNT = 3 * 16 * 16;
+
+    // Culling and interaction use separate geometry, but the same three centre
+    // choices and two connection masks. TALL only selects the pier.
+    static int flatShapeKey(boolean pier, boolean post, int cardinal, int diagonal) {
+        return ((pier ? 2 : post ? 1 : 0) << 8) | (diagonal << 4) | cardinal;
+    }
+
     static boolean allowsDiagonal(boolean firstCardinal, boolean secondCardinal) {
         return !firstCardinal && !secondCardinal;
     }

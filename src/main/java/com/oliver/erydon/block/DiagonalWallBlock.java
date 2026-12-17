@@ -39,6 +39,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBlock {
     public static final BooleanProperty NORTH_EAST = BooleanProperty.of("north_east");
@@ -68,7 +69,13 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
     private static final VoxelShape SOUTH_EAST_SHAPE = createSouthEastShape(14.0D);
     private static final VoxelShape SOUTH_WEST_SHAPE = createSouthWestShape(14.0D);
     private static final VoxelShape NORTH_WEST_SHAPE = createNorthWestShape(14.0D);
-    private static final VoxelShape[] SHAPE_CACHE = new VoxelShape[2 * 3 * 3 * 3 * 3 * 2 * 2 * 2 * 2];
+    // Clockwise from north, in the same order as cardinalMask and diagonalMask.
+    private static final VoxelShape[] PIER_STUBS = {
+            NORTH_PIER_STUB_SHAPE, EAST_PIER_STUB_SHAPE, SOUTH_PIER_STUB_SHAPE, WEST_PIER_STUB_SHAPE};
+    private static final VoxelShape[] SIDES = {NORTH_LOW_SHAPE, EAST_LOW_SHAPE, SOUTH_LOW_SHAPE, WEST_LOW_SHAPE};
+    private static final VoxelShape[] DIAGONALS = {
+            NORTH_EAST_SHAPE, SOUTH_EAST_SHAPE, SOUTH_WEST_SHAPE, NORTH_WEST_SHAPE};
+    private static final AtomicReferenceArray<VoxelShape> CULLING_SHAPES = new AtomicReferenceArray<>(GeorgianWallConnectionPolicy.FLAT_SHAPE_COUNT);
 
     // A placement queues ticks at several positions on the same run. Remember
     // only the last successful component on this server thread (at most 512
@@ -528,42 +535,27 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         return neighbours;
     }
 
-    private static VoxelShape cachedShape(BlockState state) {
-        int index = shapeIndex(state);
-        VoxelShape shape = SHAPE_CACHE[index];
-        if (shape != null) {
-            return shape;
-        }
-
-        synchronized (SHAPE_CACHE) {
-            shape = SHAPE_CACHE[index];
+    private static VoxelShape cachedCullingShape(boolean pier, boolean post, int cardinal, int diagonal) {
+        int index = GeorgianWallConnectionPolicy.flatShapeKey(pier, post, cardinal, diagonal);
+        VoxelShape shape = CULLING_SHAPES.get(index);
+        if (shape != null) return shape;
+        synchronized (CULLING_SHAPES) {
+            shape = CULLING_SHAPES.get(index);
             if (shape == null) {
-                shape = createShape(state);
-                SHAPE_CACHE[index] = shape;
+                shape = pier ? PIER_SHAPE : post ? POST_SHAPE : VoxelShapes.empty();
+                shape = addArms(shape, cardinal, pier ? PIER_STUBS : SIDES);
+                shape = addArms(shape, diagonal, DIAGONALS);
+                CULLING_SHAPES.set(index, shape);
             }
-            return shape;
         }
+        return shape;
     }
 
-    private static int shapeIndex(BlockState state) {
-        int index = state.get(UP) ? 1 : 0;
-        index = index * 3 + wallShapeIndex(state.get(NORTH_SHAPE));
-        index = index * 3 + wallShapeIndex(state.get(EAST_SHAPE));
-        index = index * 3 + wallShapeIndex(state.get(SOUTH_SHAPE));
-        index = index * 3 + wallShapeIndex(state.get(WEST_SHAPE));
-        index = index * 2 + (state.get(NORTH_EAST) ? 1 : 0);
-        index = index * 2 + (state.get(SOUTH_EAST) ? 1 : 0);
-        index = index * 2 + (state.get(SOUTH_WEST) ? 1 : 0);
-        index = index * 2 + (state.get(NORTH_WEST) ? 1 : 0);
-        return index;
-    }
-
-    private static int wallShapeIndex(WallShape shape) {
-        return switch (shape) {
-            case NONE -> 0;
-            case LOW -> 1;
-            case TALL -> 2;
-        };
+    private static VoxelShape addArms(VoxelShape shape, int mask, VoxelShape[] arms) {
+        for (int bits = mask; bits != 0; bits &= bits - 1) {
+            shape = VoxelShapes.union(shape, arms[Integer.numberOfTrailingZeros(bits)]);
+        }
+        return shape;
     }
 
     private static VoxelShape interactionShape(BlockState state, BlockView world, BlockPos pos, boolean culling) {
@@ -576,31 +568,16 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             return culling ? shape : GeorgianWallFlatShapes.withObliqueLanding(shape,
                     GeorgianWallOblique.visibleMask(world, pos, state));
         }
-        if (culling) return cachedShape(state);
-        int cardinal = cardinalMask(state), diagonal = diagonalMask(state);
-        int candidates = GeorgianWallOblique.candidates(cardinal, diagonal, state.get(UP));
-        return GeorgianWallFlatShapes.get(isPierSection(state), showsPost(state), cardinal, diagonal,
+        WallShape north = state.get(NORTH_SHAPE), east = state.get(EAST_SHAPE);
+        WallShape south = state.get(SOUTH_SHAPE), west = state.get(WEST_SHAPE);
+        int cardinal = cardinalMask(north, east, south, west), diagonal = diagonalMask(state);
+        boolean up = state.get(UP);
+        boolean pier = hasTallCardinal(north, east, south, west) || !up && cardinal == 0 && diagonalPier(diagonal);
+        boolean post = up && !pier;
+        if (culling) return cachedCullingShape(pier, post, cardinal, diagonal);
+        int candidates = GeorgianWallOblique.candidates(cardinal, diagonal, up);
+        return GeorgianWallFlatShapes.get(pier, post, cardinal, diagonal,
                 GeorgianWallOblique.mask(world, pos, candidates));
-    }
-
-    private static VoxelShape createShape(BlockState state) {
-        VoxelShape shape = VoxelShapes.empty();
-        boolean pierSection = isPierSection(state);
-        if (pierSection) {
-            shape = VoxelShapes.union(shape, PIER_SHAPE);
-        }
-        if (showsPost(state)) {
-            shape = VoxelShapes.union(shape, POST_SHAPE);
-        }
-        if (pierSection) {
-            shape = addPierStubs(shape, cardinalMask(state));
-        } else {
-            shape = addCardinal(shape, state.get(NORTH_SHAPE), NORTH_LOW_SHAPE);
-            shape = addCardinal(shape, state.get(EAST_SHAPE), EAST_LOW_SHAPE);
-            shape = addCardinal(shape, state.get(SOUTH_SHAPE), SOUTH_LOW_SHAPE);
-            shape = addCardinal(shape, state.get(WEST_SHAPE), WEST_LOW_SHAPE);
-        }
-        return addDiagonal(shape, state);
     }
 
     static VoxelShape jointPierShape(int arms) {
@@ -609,53 +586,12 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         return GeorgianWallFlatShapes.get(true, false, cardinals, 0);
     }
 
-    private static VoxelShape addPierStubs(VoxelShape shape, int cardinals) {
-        if ((cardinals & 1) != 0) {
-            shape = VoxelShapes.union(shape, NORTH_PIER_STUB_SHAPE);
-        }
-        if ((cardinals & 2) != 0) {
-            shape = VoxelShapes.union(shape, EAST_PIER_STUB_SHAPE);
-        }
-        if ((cardinals & 4) != 0) {
-            shape = VoxelShapes.union(shape, SOUTH_PIER_STUB_SHAPE);
-        }
-        if ((cardinals & 8) != 0) {
-            shape = VoxelShapes.union(shape, WEST_PIER_STUB_SHAPE);
-        }
-        return shape;
-    }
-
-    private static VoxelShape addCardinal(VoxelShape shape, WallShape wallShape, VoxelShape sideShape) {
-        if (wallShape == WallShape.NONE) {
-            return shape;
-        }
-        return VoxelShapes.union(shape, sideShape);
-    }
-
-    private static VoxelShape addDiagonal(VoxelShape shape, BlockState state) {
-        if (state.get(NORTH_EAST)) {
-            shape = VoxelShapes.union(shape, NORTH_EAST_SHAPE);
-        }
-        if (state.get(SOUTH_EAST)) {
-            shape = VoxelShapes.union(shape, SOUTH_EAST_SHAPE);
-        }
-        if (state.get(SOUTH_WEST)) {
-            shape = VoxelShapes.union(shape, SOUTH_WEST_SHAPE);
-        }
-        if (state.get(NORTH_WEST)) {
-            shape = VoxelShapes.union(shape, NORTH_WEST_SHAPE);
-        }
-        return shape;
-    }
-
     private static BlockState withPierState(BlockState state,
                                             BlockView world,
                                             BlockPos pos,
                                             GeorgianWallPierSpacing spacing,
                                             boolean preserveStartingPier, GeorgianWallSlopeResolver.Mode mode, int rails) {
         BlockState normalized = normalizeCardinalShapes(state);
-        int cardinals = cardinalMask(normalized);
-        boolean hasDiagonal = hasAnyDiagonal(normalized);
         if (mode.isSlope()) {
             boolean pier = spacing.piersEnabled() && GeorgianWallJunction.levelArms(rails, mode, true) != 0;
             return normalized.with(UP, !pier);
@@ -664,7 +600,9 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             return normalized.with(UP, true);
         }
 
-        if (hasConnectionTurn(normalized)) {
+        int cardinals = cardinalMask(normalized);
+        int diagonals = diagonalMask(normalized);
+        if (GeorgianWallConnectionPolicy.hasConnectionTurn(cardinals, diagonals)) {
             if (!spacing.piersEnabled()) {
                 return normalized.with(UP, true);
             }
@@ -675,33 +613,18 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             return markFirstCardinalTall(normalized.with(UP, true));
         }
 
-        if (isExactStraightWithoutDiagonals(normalized)) {
-            return normalized.with(UP, false);
-        }
-
-        boolean northEast = normalized.get(NORTH_EAST);
-        boolean southEast = normalized.get(SOUTH_EAST);
-        boolean southWest = normalized.get(SOUTH_WEST);
-        boolean northWest = normalized.get(NORTH_WEST);
-        if (!hasDiagonal) {
-            if (cardinals == 0) {
-                return normalized.with(UP, !spacing.piersEnabled());
-            }
-            return normalized;
-        }
-
-        boolean straightDiagonalOnly = cardinals == 0
-                && ((northEast && southWest && !southEast && !northWest)
-                || (northWest && southEast && !northEast && !southWest));
-        return normalized.with(UP, !straightDiagonalOnly);
+        // Turns were handled above, so two remaining arms must be opposite.
+        if (diagonals != 0) return normalized.with(UP, Integer.bitCount(diagonals) != 2);
+        if (cardinals == 0) return normalized.with(UP, !spacing.piersEnabled());
+        return Integer.bitCount(cardinals) == 2 ? normalized.with(UP, false) : normalized;
     }
 
     private static BlockState normalizeCardinalShapes(BlockState state) {
-        return state
-                .with(NORTH_SHAPE, normalizedShape(state.get(NORTH_SHAPE)))
-                .with(EAST_SHAPE, normalizedShape(state.get(EAST_SHAPE)))
-                .with(SOUTH_SHAPE, normalizedShape(state.get(SOUTH_SHAPE)))
-                .with(WEST_SHAPE, normalizedShape(state.get(WEST_SHAPE)));
+        if (state.get(NORTH_SHAPE) == WallShape.TALL) state = state.with(NORTH_SHAPE, WallShape.LOW);
+        if (state.get(EAST_SHAPE) == WallShape.TALL) state = state.with(EAST_SHAPE, WallShape.LOW);
+        if (state.get(SOUTH_SHAPE) == WallShape.TALL) state = state.with(SOUTH_SHAPE, WallShape.LOW);
+        if (state.get(WEST_SHAPE) == WallShape.TALL) state = state.with(WEST_SHAPE, WallShape.LOW);
+        return state;
     }
 
     private static WallShape normalizedShape(WallShape shape) {
@@ -726,11 +649,12 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
 
     private static BlockState withPeriodicPierMarker(BlockState state, boolean selected) {
         BlockState normalized = normalizeCardinalShapes(state);
-        if (straightAxis(normalized) == null) {
+        int cardinals = cardinalMask(normalized);
+        if (!GeorgianWallConnectionPolicy.isStraightRunSection(cardinals, diagonalMask(normalized))) {
             return normalized;
         }
         if (!selected) {
-            return normalized.with(UP, Integer.bitCount(cardinalMask(normalized)) == 1);
+            return normalized.with(UP, Integer.bitCount(cardinals) == 1);
         }
         return markConnectedCardinalsTall(normalized.with(UP, false));
     }
@@ -753,9 +677,12 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
     }
 
     public static boolean isPierSection(BlockState state) {
-        return hasTallCardinal(state)
-                || isDiagonalOnlyPierSection(state)
-                || isIsolatedPierSection(state);
+        return hasTallCardinal(state) || !state.get(UP) && cardinalMask(state) == 0 && diagonalPier(diagonalMask(state));
+    }
+
+    // With no cardinal side or ordinary post, both an isolated wall and a turn use a pier.
+    private static boolean diagonalPier(int diagonals) {
+        return diagonals == 0 || GeorgianWallConnectionPolicy.hasConnectionTurn(0, diagonals);
     }
 
     public static List<Direction> pierStubDirections(BlockState state) {
@@ -771,20 +698,6 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         return List.copyOf(directions);
     }
 
-    private static boolean isDiagonalOnlyPierSection(BlockState state) {
-        if (state.get(UP) || cardinalMask(state) != 0) {
-            return false;
-        }
-        boolean northEast = state.get(NORTH_EAST);
-        boolean southEast = state.get(SOUTH_EAST);
-        boolean southWest = state.get(SOUTH_WEST);
-        boolean northWest = state.get(NORTH_WEST);
-        return (northEast && southEast)
-                || (southEast && southWest)
-                || (southWest && northWest)
-                || (northWest && northEast);
-    }
-
     private static boolean isIsolatedPierSection(BlockState state) {
         return !state.get(UP)
                 && cardinalMask(state) == 0
@@ -795,43 +708,18 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         return state.get(UP) && hasTallCardinal(state);
     }
 
-    private static boolean showsPost(BlockState state) {
-        return state.get(UP) && !hasTallCardinal(state);
-    }
-
     private static boolean hasTallCardinal(BlockState state) {
-        return state.get(NORTH_SHAPE) == WallShape.TALL
-                || state.get(EAST_SHAPE) == WallShape.TALL
-                || state.get(SOUTH_SHAPE) == WallShape.TALL
-                || state.get(WEST_SHAPE) == WallShape.TALL;
+        return hasTallCardinal(state.get(NORTH_SHAPE), state.get(EAST_SHAPE), state.get(SOUTH_SHAPE), state.get(WEST_SHAPE));
     }
 
-    private static boolean isExactStraightWithoutDiagonals(BlockState state) {
-        return cardinalStraightAxis(state) != null && !hasAnyDiagonal(state);
+    private static boolean hasTallCardinal(WallShape north, WallShape east, WallShape south, WallShape west) {
+        return north == WallShape.TALL || east == WallShape.TALL || south == WallShape.TALL || west == WallShape.TALL;
     }
 
     private static Direction.Axis straightAxis(BlockState state) {
-        if (!GeorgianWallConnectionPolicy.isStraightRunSection(
-                cardinalMask(state), diagonalMask(state))) {
-            return null;
-        }
-        boolean northOrSouth = state.get(NORTH_SHAPE) != WallShape.NONE
-                || state.get(SOUTH_SHAPE) != WallShape.NONE;
-        return northOrSouth ? Direction.Axis.Z : Direction.Axis.X;
-    }
-
-    private static Direction.Axis cardinalStraightAxis(BlockState state) {
-        boolean north = state.get(NORTH_SHAPE) != WallShape.NONE;
-        boolean east = state.get(EAST_SHAPE) != WallShape.NONE;
-        boolean south = state.get(SOUTH_SHAPE) != WallShape.NONE;
-        boolean west = state.get(WEST_SHAPE) != WallShape.NONE;
-        if (north && south && !east && !west) {
-            return Direction.Axis.Z;
-        }
-        if (east && west && !north && !south) {
-            return Direction.Axis.X;
-        }
-        return null;
+        int cardinals = cardinalMask(state);
+        if (!GeorgianWallConnectionPolicy.isStraightRunSection(cardinals, diagonalMask(state))) return null;
+        return (cardinals & 0b0101) != 0 ? Direction.Axis.Z : Direction.Axis.X;
     }
 
     private static boolean hasAnyDiagonal(BlockState state) {
@@ -1030,18 +918,13 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         }
     }
 
-    private static boolean hasConnectionTurn(BlockState state) {
-        return GeorgianWallConnectionPolicy.hasConnectionTurn(
-                cardinalMask(state), diagonalMask(state));
+    static int cardinalMask(BlockState state) {
+        return cardinalMask(state.get(NORTH_SHAPE), state.get(EAST_SHAPE), state.get(SOUTH_SHAPE), state.get(WEST_SHAPE));
     }
 
-    static int cardinalMask(BlockState state) {
-        int mask = 0;
-        mask |= state.get(NORTH_SHAPE) != WallShape.NONE ? 1 : 0;
-        mask |= state.get(EAST_SHAPE) != WallShape.NONE ? 1 << 1 : 0;
-        mask |= state.get(SOUTH_SHAPE) != WallShape.NONE ? 1 << 2 : 0;
-        mask |= state.get(WEST_SHAPE) != WallShape.NONE ? 1 << 3 : 0;
-        return mask;
+    private static int cardinalMask(WallShape north, WallShape east, WallShape south, WallShape west) {
+        return (north != WallShape.NONE ? 1 : 0) | (east != WallShape.NONE ? 2 : 0)
+                | (south != WallShape.NONE ? 4 : 0) | (west != WallShape.NONE ? 8 : 0);
     }
 
     static int diagonalMask(BlockState state) {

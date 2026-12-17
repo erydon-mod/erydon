@@ -6,7 +6,10 @@ import com.oliver.erydon.block.ArchModernBlock;
 import com.oliver.erydon.block.ArchGothicBlock;
 import com.oliver.erydon.block.ArchGeorgianBlock;
 import com.oliver.erydon.block.CeilingBlock;
+import com.oliver.erydon.block.CircularPilasterBlock;
+import com.oliver.erydon.block.ColumnBlock;
 import com.oliver.erydon.block.EktabronBlock;
+import com.oliver.erydon.block.WindowArchBlock;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -37,21 +40,22 @@ public final class ArchShapeCaches {
     public static Object create(BlockState state) {
         Block block = state.getBlock();
         Class<?> family = block.getClass();
-        boolean alcoveOrCeiling = family == AlcoveBlock.class || family == CeilingBlock.class;
-        if (!alcoveOrCeiling && family != ArchRomanesqueBlock.class && family != ArchModernBlock.class
-                && family != ArchGothicBlock.class && family != ArchGeorgianBlock.class
-                && family != EktabronBlock.class)
+        boolean singleShape = family == AlcoveBlock.class || family == CeilingBlock.class
+                || family == WindowArchBlock.class || family == EktabronBlock.class
+                || family == ColumnBlock.class || family == CircularPilasterBlock.class;
+        if (!singleShape && family != ArchRomanesqueBlock.class && family != ArchModernBlock.class
+                && family != ArchGothicBlock.class && family != ArchGeorgianBlock.class)
             return construct(state);
         var view = EmptyBlockView.INSTANCE;
         var pos = BlockPos.ORIGIN;
         boolean opaque = state.isOpaque();
         VoxelShape collision = block.getCollisionShape(state, view, pos, ShapeContext.absent());
-        // Alcoves and ceilings use one interaction shape for all three queries. Vanilla
+        // Some families use one interaction shape for all three queries. Vanilla
         // skips culling faces for non-opaque states, so leave their render shapes lazy.
         Key key = new Key(family, collision,
-                alcoveOrCeiling ? collision : state.getSidesShape(view, pos),
-                alcoveOrCeiling && !opaque ? null : block.getCullingShape(state, view, pos),
-                alcoveOrCeiling ? collision : state.getOutlineShape(view, pos),
+                singleShape ? collision : state.getSidesShape(view, pos),
+                singleShape && !opaque ? null : block.getCullingShape(state, view, pos),
+                singleShape ? collision : state.getOutlineShape(view, pos),
                 state.getFluidState(), opaque, state.hasModelOffset());
         return CACHE.computeIfAbsent(key, ignored -> construct(state));
     }

@@ -24,11 +24,12 @@ public abstract class ArchPropertyMapMixin {
     private static Object erydon$shareArchProperties(Stream<?> stream, Collector<?, ?, ?> collector,
             Operation<Object> original, @Local(argsOnly = true) Object owner,
             @Local(argsOnly = true, ordinal = 1) List<Pair<Property<?>, Comparable<?>>> tuple) {
-        int key = ArchPropertyMaps.key(owner, tuple);
+        var pool = ArchPropertyMaps.pool(owner, tuple);
+        int key = pool == null ? -1 : pool.key(tuple);
         if (key < 0) return original.call(stream, collector);
-        var existing = ArchPropertyMaps.get(key);
+        var existing = pool.get(key);
         if (existing != null) return existing;
         Object collected = original.call(stream, collector);
-        return ArchPropertyMaps.remember(key, (ImmutableMap<?, ?>) collected);
+        return pool.remember(key, (ImmutableMap<?, ?>) collected);
     }
 }

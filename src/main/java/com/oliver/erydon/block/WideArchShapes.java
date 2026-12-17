@@ -30,7 +30,7 @@ final class WideArchShapes {
     private static VoxelShape shape(BlockState state, boolean culling) {
         Key key = new Key(state.getBlock().getClass(), state.get(ArchRomanesqueBlock.ARRANGEMENT),
                 state.get(ArchRomanesqueBlock.WIDTH), state.get(ArchRomanesqueBlock.FACING),
-                state.get(ArchRomanesqueBlock.REFLECTED), culling);
+                ArchRomanesqueBlock.isReflected(state), culling);
         VoxelShape cached = CACHE.get(key);
         if (cached != null) return cached;
         // Resolve dependencies before computeIfAbsent: recursive map updates can share a hash bin.

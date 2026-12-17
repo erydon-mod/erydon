@@ -18,7 +18,8 @@ final class GeorgianWallFlatShapes {
     private static final HorizontalModelShape[] SIDES = COMPONENTS[2];
     private static final HorizontalModelShape[] DIAGONALS = COMPONENTS[3];
     private static final HorizontalModelShape[] STUBS = COMPONENTS[4];
-    private static final AtomicReferenceArray<VoxelShape> SHAPES = new AtomicReferenceArray<>(3 * 256);
+    private static final AtomicReferenceArray<VoxelShape> SHAPES =
+            new AtomicReferenceArray<>(GeorgianWallConnectionPolicy.FLAT_SHAPE_COUNT);
 
     private GeorgianWallFlatShapes() { }
 
@@ -65,7 +66,7 @@ final class GeorgianWallFlatShapes {
         if (arms != 0) {
             return Oblique.JOINS.getUnchecked(new Oblique.Join(pier, post, cardinal, diagonal, arms, null));
         }
-        int key = ((pier ? 2 : post ? 1 : 0) << 8) | (diagonal << 4) | cardinal;
+        int key = GeorgianWallConnectionPolicy.flatShapeKey(pier, post, cardinal, diagonal);
         VoxelShape existing = SHAPES.get(key);
         if (existing != null) return existing;
         synchronized (SHAPES) {
