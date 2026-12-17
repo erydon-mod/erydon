@@ -64,10 +64,15 @@ public final class GothicWindowRenderingLaunchChecks {
                 models.put(id, child);
                 WindowGothicBakedModel.prepare(families, id, child);
             }
-            BakedModel wrapped = models.get(WindowGothicBakedModel.modelId(PATH, "head"));
-            models.put(WindowArchBakedModel.MIRROR_MATERIAL_MODEL, wrapped);
-            var renderer = new WindowGothicBakedModel(wrapped, parts, false);
-            render(block, renderer, sprite);
+            BakedModel head = models.get(WindowGothicBakedModel.modelId(PATH, "head"));
+            require(head != null, "Missing Gothic head");
+            var uncut = head.getQuads(null, null, Random.create(0));
+            require(uncut.stream().anyMatch(quad -> quad.getColorIndex() == -1), "Missing Gothic head frame");
+            require(uncut.stream().filter(quad -> quad.getColorIndex() == 0).count() == 2,
+                    "Expected both glass faces in the Gothic head");
+            models.put(WindowArchBakedModel.MIRROR_MATERIAL_MODEL, head);
+            var renderer = new WindowGothicBakedModel(head, parts, false);
+            render(block, renderer, sprite, uncut.size());
         }
     }
 
@@ -89,7 +94,7 @@ public final class GothicWindowRenderingLaunchChecks {
         return new BasicBakedModel(quads, sides, true, true, true, sprite, ModelTransformation.NONE, ModelOverrideList.EMPTY);
     }
 
-    private static void render(WindowGothicBlock block, WindowGothicBakedModel renderer, Sprite sprite) {
+    private static void render(WindowGothicBlock block, WindowGothicBakedModel renderer, Sprite sprite, int headQuads) {
         var neighbours = new HashMap<BlockPos, BlockState>();
         var view = (BlockRenderView) Proxy.newProxyInstance(BlockRenderView.class.getClassLoader(),
                 new Class<?>[]{BlockRenderView.class}, (proxy, method, args) -> {
@@ -170,7 +175,7 @@ public final class GothicWindowRenderingLaunchChecks {
                 require(count[1] == panes * (state.get(GLASS) == Glass.NORMAL ? 2 : 1), "Incorrect glass count " + state);
                 if (fallback != null) require(fallback.size() == count[0], "Mismatched preview count");
                 if (!corner && top) {
-                    int expected = 81 + (bottom && state.get(SILL_SIDE) != SillSide.NONE ? 17 : 0)
+                    int expected = headQuads + (bottom && state.get(SILL_SIDE) != SillSide.NONE ? 17 : 0)
                             + (!bottom && state.get(OPEN) ? 5 : 0);
                     require(count[0] == expected, "Missing or repeated top rail");
                 }
