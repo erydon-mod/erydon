@@ -56,7 +56,9 @@ final class SynapheiaDiagonalTrim {
         var family = ErydonSlopeModelClassifier.familyForId(block);
         return family == ErydonSlopeModelClassifier.Family.STANDARD
                 || family == ErydonSlopeModelClassifier.Family.SHALLOW_LOWER
-                || family == ErydonSlopeModelClassifier.Family.SHALLOW_UPPER;
+                || family == ErydonSlopeModelClassifier.Family.SHALLOW_UPPER
+                || family == ErydonSlopeModelClassifier.Family.STEEP_LOWER
+                || family == ErydonSlopeModelClassifier.Family.STEEP_UPPER;
     }
 
     static boolean supportsRule(Identifier block, SynapheiaManifest.Rule rule, Direction face) {
@@ -272,7 +274,7 @@ final class SynapheiaDiagonalTrim {
         return deduplicate(source);
     }
 
-    /** Activate a cube only where an actual inset diagonal can reach its physical face. */
+    /** A partial level contact or an inset diagonal reaching the cube needs the physical outline. */
     static boolean affects(Direction face,SynapheiaSlopeConnections.Surface target,
                            PlacedSurface neighbour) {
         var points=borderPoints(face,neighbour.surface);
@@ -282,6 +284,11 @@ final class SynapheiaDiagonalTrim {
         for(int index=0;index<points.length;index++) {
             Point a=shift(points[index],neighbour),b=shift(points[(index+1)%points.length],neighbour);
             float ds=s(face,b)-s(face,a),dy=b.y()-a.y();
+            // A steep upper ledge covers half the cube edge even when its diagonal
+            // slopes away from the cube. A tip alone must leave the whole border.
+            if (neighbour.x == 0 && neighbour.z == 0 && Math.abs(neighbour.y) == 1
+                    && Math.abs(dy) < EPS && Math.abs(ds) > MIN_JOIN_EDGE && Math.abs(ds) < 1 - EPS
+                    && Math.abs(a.y() - (neighbour.y > 0 ? 1 : 0)) < EPS) return true;
             if(Math.abs(ds)<EPS || Math.abs(dy)<EPS) continue;
             float length=(float)Math.sqrt(ds*ds+dy*dy),ns=-dy/length,ny=ds/length;
             if(ns*(centreS-s(face,a))+ny*(centreY-a.y())<0) { ns=-ns;ny=-ny; }

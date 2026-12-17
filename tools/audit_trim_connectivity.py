@@ -247,7 +247,7 @@ def source_routing_matrix(forms):
     helper = {"stairs", "stairs_shallow_bottom", "stairs_shallow_top", "layer_multiface"}
     slopes = {form for form in forms if form.startswith("slope")}
     stairs = helper - {"layer_multiface"}
-    prototypes = {"slope", "slope_shallow_lower", "slope_shallow_upper"}
+    prototypes = {"slope", "slope_shallow_lower", "slope_shallow_upper", "slope_steep_lower", "slope_steep_upper"}
     diagonal = {"block"} | stairs | prototypes
 
     def route(form):
@@ -271,7 +271,7 @@ def source_routing_matrix(forms):
                      "diagonal_pair_candidate": source in diagonal and target in diagonal,
                      "mixed_slope_stair_or_multiface": mixed,
                      "mixed_diagonal_union_supported": supported_mixed,
-                     "limitation": "Steep/vertical slope or multiface diagonal union remains outside this extension" if mixed and not supported_mixed
+                     "limitation": "Vertical slope or multiface diagonal union remains outside this extension" if mixed and not supported_mixed
                          else "No diagonal perimeter route for this pair" if source not in diagonal or target not in diagonal
                          else "Candidate only; real side-face contact, visibility and nearby-slope activation still apply"})
     summary = {"contract": "source-routing coverage map, not runtime or visual proof",
@@ -282,9 +282,9 @@ def source_routing_matrix(forms):
                "diagonal_forms": sorted(diagonal), "references": references,
                "limits": ["The ordered form counts describe the general ramp-side route. Focused runtime checks cover shallow flights and qualifying partial cube/stair and cube/layer contacts in cardinal planes.",
                           "The geometric perimeter uses the existing shared native Trim tiles.",
-                          "trimNeighbours contributes full cubes, exact stair and layer patches, and eligible standard/shallow slopes.",
+                          "trimNeighbours contributes full cubes, exact stair and layer patches, and eligible standard, shallow and steep slopes.",
                           "Most top, underside and folded joins retain the physical-mask path. The lower-tread/ramp-back hinge has focused runtime tests.",
-                          "Steep and vertical slope diagonal unions remain outside this extension."]}
+                          "Vertical slope diagonal unions remain outside this extension."]}
     return rows, summary
 
 

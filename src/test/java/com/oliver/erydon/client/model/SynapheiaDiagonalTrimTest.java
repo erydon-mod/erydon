@@ -35,13 +35,26 @@ class SynapheiaDiagonalTrimTest {
         return SynapheiaDiagonalTrim.exposedEdges(face, surface, (x, y, z, edge) -> false);
     }
 
-    @Test void diagonalOnlyDrawsOnStandardAndShallowTrimSides() {
+    @Test void perimeterOnlyDrawsOnSideFacesOfPlainMetalRamps() {
         var trim = rule("trim");
-        for (String suffix : List.of("slope", "slope_shallow_lower", "slope_shallow_upper")) {
-            assertTrue(SynapheiaDiagonalTrim.eligible(new Identifier("erydon", "glacium_trim_bronze_" + suffix), trim, Direction.NORTH));
-            assertFalse(SynapheiaDiagonalTrim.eligible(new Identifier("erydon", "glacium_trim_bronze_" + suffix), trim, Direction.UP));
+        for (String metal : List.of("bronze", "silver")) {
+            var overlay = rule("trim", metal);
+            for (String suffix : List.of("slope", "slope_shallow_lower", "slope_shallow_upper",
+                    "slope_steep_lower", "slope_steep_upper", "slope_vertical", "slope_vertical_shallow_broad",
+                    "slope_vertical_shallow_narrow")) {
+                Identifier id = new Identifier("erydon", "glacium_trim_" + metal + "_" + suffix);
+                for (Direction face : Direction.values()) {
+                    assertEquals(!suffix.startsWith("slope_vertical") && face.getAxis() != Direction.Axis.Y,
+                            SynapheiaDiagonalTrim.eligible(id, overlay, face), id + " " + face);
+                }
+            }
         }
-        assertFalse(SynapheiaDiagonalTrim.eligible(new Identifier("erydon", "glacium_trim_bronze_slope_steep_lower"), trim, Direction.NORTH));
+        for (String motif : List.of("guilloche", "quatrefoil", "rosette")) {
+            assertFalse(SynapheiaDiagonalTrim.eligible(new Identifier("erydon",
+                    "glacium_" + motif + "_bronze_slope_steep_upper"), trim, Direction.NORTH));
+            assertFalse(SynapheiaDiagonalTrim.eligible(new Identifier("erydon",
+                    "glacium_trim_bronze_slope_steep_lower"), rule(motif), Direction.NORTH));
+        }
         assertFalse(SynapheiaDiagonalTrim.eligible(new Identifier("erydon", "glacium_guilloche_bronze_slope"), trim, Direction.NORTH));
         assertFalse(SynapheiaDiagonalTrim.eligible(new Identifier("erydon", "glacium_trim_bronze_slope"), rule("guilloche"), Direction.NORTH));
     }
@@ -74,6 +87,78 @@ class SynapheiaDiagonalTrimTest {
                 }
             }
         }
+    }
+
+    @Test void steepRampAndCubeOnlyLoseTheBorderAlongTheContact() {
+        for (boolean upper : List.of(false, true)) for (int flip : new int[]{0, 180}) {
+            for (int turn = 0; turn < 360; turn += 90) {
+                var mesh = SlopeSteepBakedModel.debugLiveStraightGeometry(upper, flip, turn);
+                // Even when projected onto a vertical face, the incline must keep the fold-mask route.
+                var incline = mesh.stream().filter(q -> q.nominalFace() == Direction.UP)
+                        .filter(q -> q.v0().sourceY() != q.v2().sourceY()).findFirst().orElseThrow();
+                var pitched = new Surface(IntStream.range(0, 4).mapToObj(incline::vertex)
+                        .map(v -> new Point(v.x(), v.y(), v.z())).toArray(Point[]::new));
+                assertTrue(pitched.sloped());
+                for (Direction direction : Direction.values()) assertFalse(pitched.onBoundary(direction));
+                for (Direction source : List.of(Direction.NORTH, Direction.SOUTH)) {
+                    var strips = mesh.stream().filter(q -> q.nominalFace() == source).toList();
+                    assertEquals(upper ? 2 : 1, strips.size());
+                    Direction face = strips.get(0).face();
+                    var points = new ArrayList<Point>();
+                    for (var strip : strips) for (int i = 0; i < 4; i++) {
+                        var v = strip.vertex(i);
+                        points.add(new Point(v.x(), v.y(), v.z()));
+                    }
+                    Surface side = hull(face, points);
+                    // The emitted tip is 0.001 high to avoid degenerate POM triangles.
+                    assertEquals(upper ? 5 : 4, side.points.length);
+                    assertTrue(side.onBoundary(face));
+                    Surface cube = cubeFace(face);
+                    int dy = flip == 0 ? 1 : -1;
+                    var remote = new SynapheiaDiagonalTrim.PlacedSurface(side, 0, dy, 0);
+                    assertTrue(SynapheiaDiagonalTrim.affects(face, cube, remote));
+                    assertFalse(SynapheiaDiagonalTrim.affects(face, cube,
+                            new SynapheiaDiagonalTrim.PlacedSurface(side, 0, 2 * dy, 0)));
+                    var base = new SynapheiaDiagonalTrim.PlacedSurface(cube, 0, 0, 0);
+                    var joint = SynapheiaDiagonalTrim.compose(face, cube, List.of(base, remote));
+                    var opposite = new SynapheiaDiagonalTrim.PlacedSurface(side, 0, -dy, 0);
+                    // The opposite edge of the upper profile is a level half-block ledge.
+                    // The lower profile reaches the same plane only at a single point.
+                    assertEquals(upper, SynapheiaDiagonalTrim.affects(face, cube, opposite));
+                    var ledge = SynapheiaDiagonalTrim.compose(face, cube, List.of(base, opposite));
+                    var ramp = SynapheiaDiagonalTrim.compose(face, side, List.of(
+                            new SynapheiaDiagonalTrim.PlacedSurface(side, 0, 0, 0),
+                            new SynapheiaDiagonalTrim.PlacedSurface(cube, 0, -dy, 0)));
+                    assertFalse(ramp.isEmpty());
+                    for (var quad : ramp) assertOutwardWinding(face, quad);
+                    var west = strips.get(0).v0();
+                    boolean reversed = (face.getAxis() == Direction.Axis.X ? west.z() : west.x()) > .5F;
+                    for (int row = 6; row <= 8; row++) {
+                        double stripe = (row + .5) / 64;
+                        double y = flip == 0 ? 1 - stripe : stripe;
+                        // The lower triangle covers half the edge. The upper trapezoid covers all of it.
+                        assertFalse(onStripe(joint, face, reversed ? .75 : .25, y, stripe));
+                        assertEquals(!upper, onStripe(joint, face, reversed ? .25 : .75, y, stripe));
+                        assertFalse(onStripe(ramp, face, reversed ? .75 : .25, 1 - y, stripe));
+                        assertEquals(!upper, onStripe(ledge, face, reversed ? .75 : .25, 1 - y, stripe));
+                        assertTrue(onStripe(ledge, face, reversed ? .25 : .75, 1 - y, stripe));
+                        // The 2:1 diagonal stays visible with its authored perpendicular inset.
+                        double x = (upper ? .825 : .325) - stripe * Math.sqrt(5) / 2;
+                        assertTrue(onStripe(ramp, face, reversed ? 1 - x : x, flip == 0 ? .35 : .65, stripe));
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean onStripe(List<List<Vertex>> pieces, Direction face, double s, double y, double stripe) {
+        for (var quad : pieces) {
+            if (face.getAxis() == Direction.Axis.Z) {
+                quad = quad.stream().map(v -> new Vertex(v.z(), v.y(), v.x(), v.u(), v.v())).toList();
+            }
+            if (Math.abs(sideV(quad, s, y) - stripe) < .00001) return true;
+        }
+        return false;
     }
 
     @Test void shallowUpperTrapezoidsKeepTheirDiagonalInsideTheOutline() {
@@ -461,8 +546,12 @@ class SynapheiaDiagonalTrimTest {
     }
 
     private static SynapheiaManifest.Rule rule(String motif) {
+        return rule(motif, "bronze");
+    }
+
+    private static SynapheiaManifest.Rule rule(String motif, String metal) {
         var tiles = IntStream.range(0, 47).mapToObj(index -> new Identifier("minecraft",
-                "textures/optifine/ctm/overlay/" + motif + "/bronze/" + index)).toList();
+                "textures/optifine/ctm/overlay/" + motif + "/" + metal + "/" + index)).toList();
         return new SynapheiaManifest.Rule(new Identifier("erydon", "diagonal_test"), "fixture",
                 SynapheiaManifest.Method.OVERLAY_CTM, tiles, Set.of(Direction.values()), Set.of(), Set.of(),
                 SynapheiaManifest.OverlayShape.SOURCE, SynapheiaManifest.OverlayConnection.RULE, false, 20);

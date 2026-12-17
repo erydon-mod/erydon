@@ -81,24 +81,29 @@ pointers. This is a source-routing coverage map, **not 169 runtime pass results*
 | Forms | Physical-mask geometry route | Geometric diagonal perimeter role |
 | --- | --- | --- |
 | Plain cube | Full cube face | Conditional source and contributor; source activates beside an eligible slope. |
-| Three stair profiles | Authored stair geometry in the physical helper | Conditional side-face source beside a real standard/shallow ramp join; convex exterior patches contribute to the union. |
+| Three stair profiles | Authored stair geometry in the physical helper | A real standard, shallow or steep ramp join activates the side face. Convex exterior patches contribute to the union. |
 | Multiface layer | Physical layer helper | Neither source nor neighbour contributor. |
-| Standard and two shallow slopes | Captured slope surfaces | Eligible source and neighbour contributor on supported side projections. |
-| Two steep and three vertical slope profiles | Captured slope surfaces | Neither source nor neighbour contributor. |
+| Standard, two shallow and two steep slopes | Captured slope surfaces | Eligible source and neighbour contributor on supported side projections. |
+| Three vertical slope profiles | Captured slope surfaces | Neither source nor neighbour contributor. |
 
-All 169 pairs have a physical-mask routing path in the current source. Only
-49 pairs have both forms admitted as geometric diagonal-perimeter candidates;
-these still require real eligible geometry, visibility, matching rules and,
-for cubes and stairs, nearby-slope activation. The other 120 pairs are outside that complete
-diagonal source/contributor combination. Route availability does not prove a
-shared edge exists, the correct tile was selected, or the final border joins.
+All 169 pairs have a physical-mask routing path. In 81 pairs both forms can
+contribute to the geometric diagonal perimeter. The other 88 pairs fall
+outside that combination. Actual joins still require visible contact,
+matching rules and, for cubes and stairs, a nearby eligible slope.
+
+For plain Bronze and Silver Trim, the steep lower side occupies half the
+block width. The upper side combines a rectangular strip and a diagonal
+strip into a single outline. `SynapheiaDiagonalTrimTest` checks the model
+emitter offline in four rotations, upright and inverted. A cube under the
+lower piece keeps its exposed half of the border. The upper piece covers
+the full edge below and half the edge above. Inclined faces retain their
+original fold masks.
 
 The 64 ordered pairs mixing any slope profile with stairs or multiface layers
-are explicitly flagged. Eighteen now admit the standard/shallow-ramp and
-standard/shallow-stair side union in either order. `trimNeighbours` includes
-their exact convex exterior patches, including same-owner patches, rather than
-filling an L-shaped stair's notch with a hull. The other 46 mixed pairs involve
-steep/vertical ramps or multiface layers and remain outside this extension.
+are explicitly flagged. Thirty admit the standard, shallow or steep ramp
+and standard or shallow stair side union in either order. `trimNeighbours` includes
+each convex exterior patch and preserves the notch of an L-shaped stair. The other 34 mixed pairs involve
+vertical ramps or multiface layers and remain outside this extension.
 
 The map's source pointers are `SynapheiaMultifaceConnections.supports` for
 stairs/layers, `ErydonSlopeModelClassifier.familyForPath` for all slope profiles,
