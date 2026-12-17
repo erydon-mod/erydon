@@ -34,6 +34,11 @@ final class SynapheiaService {
         Map<Identifier, LinkedHashSet<SynapheiaManifest.Rule>> mutable = new LinkedHashMap<>();
         for (SynapheiaManifest.Rule rule : prepared.rules()) {
             for (Identifier block : rule.blocks()) {
+                // Older Collection packs include Modern lights in the unfiltered stone repeat.
+                // Let the sprite-specific shade rule handle them without recolouring the bracket.
+                if (block.getPath().endsWith("_diaphanes_light_modern") && rule.matchTiles().isEmpty()
+                        && rule.method() == SynapheiaManifest.Method.REPEAT
+                        && rule.resourceId().getPath().endsWith("_diaphanes_base.properties")) continue;
                 mutable.computeIfAbsent(block, ignored -> new LinkedHashSet<>()).add(rule);
                 Identifier canonical = new Identifier(block.getNamespace(),
                         ErydonIdMigration.canonicalPath(block.getPath()));

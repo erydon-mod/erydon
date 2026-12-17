@@ -181,7 +181,9 @@ public class LayerVerticalTranslucentBlock extends Block implements StackableLay
 
     @Override
     public boolean isSideInvisible(BlockState state, BlockState stateFrom, Direction direction) {
-        if (stateFrom.getBlock() instanceof LayerVerticalTranslucentBlock) {
+        // Diaphanes uses its own material and thickness checks on both sides of a join.
+        if (stateFrom.getBlock() instanceof LayerVerticalTranslucentBlock
+                && !(stateFrom.getBlock() instanceof DiaphanesBlock.Vertical)) {
             Direction facing = state.get(FACING);
             Direction facingFrom = stateFrom.get(FACING);
 

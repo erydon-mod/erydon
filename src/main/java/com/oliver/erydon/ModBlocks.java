@@ -11366,13 +11366,13 @@ public final class ModBlocks {
             new DiaphanesBlock(AbstractBlock.Settings.copy(BOREALIS_DIAPHANES)));
 
         BOREALIS_DIAPHANES_LAYER_VERTICAL = registerBlock("borealis_diaphanes_layer_vertical",
-            new LayerVerticalTranslucentBlock(AbstractBlock.Settings.copy(BOREALIS_DIAPHANES)));
+            new DiaphanesBlock.Vertical(AbstractBlock.Settings.copy(BOREALIS_DIAPHANES), BOREALIS_DIAPHANES_BLOCK));
 
         BOREALIS_DIAPHANES_LAYER = registerBlock("borealis_diaphanes_layer",
-            new LayerBlock(AbstractBlock.Settings.copy(BOREALIS_DIAPHANES_BLOCK).nonOpaque()));
+            new DiaphanesBlock.Layer(AbstractBlock.Settings.copy(BOREALIS_DIAPHANES_BLOCK).nonOpaque(), BOREALIS_DIAPHANES_BLOCK));
 
         BOREALIS_DIAPHANES_SLAB = registerBlock("borealis_diaphanes_slab",
-            new SlabBlock(AbstractBlock.Settings.copy(BOREALIS_DIAPHANES_BLOCK).nonOpaque()));
+            new DiaphanesBlock.Slab(AbstractBlock.Settings.copy(BOREALIS_DIAPHANES_BLOCK).nonOpaque(), BOREALIS_DIAPHANES_BLOCK));
 
         BOREALIS_DIAPHANES_LIGHT_MODERN = registerBlock("borealis_diaphanes_light_modern",
             new LightBlock(AbstractBlock.Settings.copy(AGANITE_BLOCK).nonOpaque().luminance(LightBlock::luminance)));
@@ -15079,13 +15079,13 @@ public final class ModBlocks {
             new DiaphanesBlock(AbstractBlock.Settings.copy(GELASTRUM_DIAPHANES)));
 
         GELASTRUM_DIAPHANES_LAYER_VERTICAL = registerBlock("gelastrum_diaphanes_layer_vertical",
-            new LayerVerticalTranslucentBlock(AbstractBlock.Settings.copy(GELASTRUM_DIAPHANES)));
+            new DiaphanesBlock.Vertical(AbstractBlock.Settings.copy(GELASTRUM_DIAPHANES), GELASTRUM_DIAPHANES_BLOCK));
 
         GELASTRUM_DIAPHANES_LAYER = registerBlock("gelastrum_diaphanes_layer",
-            new LayerBlock(AbstractBlock.Settings.copy(GELASTRUM_DIAPHANES_BLOCK).nonOpaque()));
+            new DiaphanesBlock.Layer(AbstractBlock.Settings.copy(GELASTRUM_DIAPHANES_BLOCK).nonOpaque(), GELASTRUM_DIAPHANES_BLOCK));
 
         GELASTRUM_DIAPHANES_SLAB = registerBlock("gelastrum_diaphanes_slab",
-            new SlabBlock(AbstractBlock.Settings.copy(GELASTRUM_DIAPHANES_BLOCK).nonOpaque()));
+            new DiaphanesBlock.Slab(AbstractBlock.Settings.copy(GELASTRUM_DIAPHANES_BLOCK).nonOpaque(), GELASTRUM_DIAPHANES_BLOCK));
 
         GELASTRUM_DIAPHANES_LIGHT_MODERN = registerBlock("gelastrum_diaphanes_light_modern",
             new LightBlock(AbstractBlock.Settings.copy(AGANITE_BLOCK).nonOpaque().luminance(LightBlock::luminance)));
@@ -19777,13 +19777,13 @@ public final class ModBlocks {
             new DiaphanesBlock(AbstractBlock.Settings.copy(MIELONYX_DIAPHANES)));
 
         MIELONYX_DIAPHANES_LAYER_VERTICAL = registerBlock("mielonyx_diaphanes_layer_vertical",
-            new LayerVerticalTranslucentBlock(AbstractBlock.Settings.copy(MIELONYX_DIAPHANES)));
+            new DiaphanesBlock.Vertical(AbstractBlock.Settings.copy(MIELONYX_DIAPHANES), MIELONYX_DIAPHANES_BLOCK));
 
         MIELONYX_DIAPHANES_LAYER = registerBlock("mielonyx_diaphanes_layer",
-            new LayerBlock(AbstractBlock.Settings.copy(MIELONYX_DIAPHANES_BLOCK).nonOpaque()));
+            new DiaphanesBlock.Layer(AbstractBlock.Settings.copy(MIELONYX_DIAPHANES_BLOCK).nonOpaque(), MIELONYX_DIAPHANES_BLOCK));
 
         MIELONYX_DIAPHANES_SLAB = registerBlock("mielonyx_diaphanes_slab",
-            new SlabBlock(AbstractBlock.Settings.copy(MIELONYX_DIAPHANES_BLOCK).nonOpaque()));
+            new DiaphanesBlock.Slab(AbstractBlock.Settings.copy(MIELONYX_DIAPHANES_BLOCK).nonOpaque(), MIELONYX_DIAPHANES_BLOCK));
 
         MIELONYX_DIAPHANES_LIGHT_MODERN = registerBlock("mielonyx_diaphanes_light_modern",
             new LightBlock(AbstractBlock.Settings.copy(AGANITE_BLOCK).nonOpaque().luminance(LightBlock::luminance)));
@@ -22969,13 +22969,13 @@ public final class ModBlocks {
             new DiaphanesBlock(AbstractBlock.Settings.copy(SELENEPHOS_DIAPHANES)));
 
         SELENEPHOS_DIAPHANES_LAYER_VERTICAL = registerBlock("selenephos_diaphanes_layer_vertical",
-            new LayerVerticalTranslucentBlock(AbstractBlock.Settings.copy(SELENEPHOS_DIAPHANES)));
+            new DiaphanesBlock.Vertical(AbstractBlock.Settings.copy(SELENEPHOS_DIAPHANES), SELENEPHOS_DIAPHANES_BLOCK));
 
         SELENEPHOS_DIAPHANES_LAYER = registerBlock("selenephos_diaphanes_layer",
-            new LayerBlock(AbstractBlock.Settings.copy(SELENEPHOS_DIAPHANES_BLOCK).nonOpaque()));
+            new DiaphanesBlock.Layer(AbstractBlock.Settings.copy(SELENEPHOS_DIAPHANES_BLOCK).nonOpaque(), SELENEPHOS_DIAPHANES_BLOCK));
 
         SELENEPHOS_DIAPHANES_SLAB = registerBlock("selenephos_diaphanes_slab",
-            new SlabBlock(AbstractBlock.Settings.copy(SELENEPHOS_DIAPHANES_BLOCK).nonOpaque()));
+            new DiaphanesBlock.Slab(AbstractBlock.Settings.copy(SELENEPHOS_DIAPHANES_BLOCK).nonOpaque(), SELENEPHOS_DIAPHANES_BLOCK));
 
         SELENEPHOS_DIAPHANES_LIGHT_MODERN = registerBlock("selenephos_diaphanes_light_modern",
             new LightBlock(AbstractBlock.Settings.copy(AGANITE_BLOCK).nonOpaque().luminance(LightBlock::luminance)));
