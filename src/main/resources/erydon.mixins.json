@@ -37,6 +37,7 @@
     "compat.axiom.ApplyAuthoredSettingsChunkMixin",
     "compat.lithium.SpiralStairCollisionSweeperMixin",
     "compat.lithium.CollisionCallbackLookupMixin",
+    "compat.lithium.LithiumSaveCompactionMixin",
     "compat.worldedit.WorldEditBlockStateAccessor",
     "compat.worldedit.WorldEditBlockStateMixin",
     "compat.worldedit.CorniceAssemblyTransformMixin"

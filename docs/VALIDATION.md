@@ -308,6 +308,27 @@ IDs. FerriteCore 6.0.1 replaces all six entries in the face map when
 `BasicBakedModel` is constructed. Each model needs a writable map of its
 own. The underlying quad lists can stay shared and immutable.
 
+### Gothic Windows with FerriteCore and chunk saves with Lithium
+
+Run `./gradlew test --tests '*WindowGothicBakedModelTest' --tests '*LithiumSavePaletteTest' verifyGothicWindows verifySavePaletteCap`.
+Set `ERYDON_LITHIUM_TEST_JAR` to Lithium 0.11.4 for Fabric 1.20.1 to include
+the check against its serializer bytecode. That variable only supplies the
+JUnit fixture. The Gradle probes exercise the ordinary Minecraft path.
+
+For integration checks, repeat the window and palette probes in disposable
+Fabric directories with FerriteCore 6.0.1 and Lithium 0.11.4. Put the probe
+metadata directory on the Java classpath. Pass only the two mod JARs in
+`fabric.addMods` when using Loom's `fabric.remapClasspathFile`. Set
+`java.awt.headless=true` for these pre-launch probes.
+
+Keep FerriteCore's `modelSides` enabled. Expect 768 Gothic render cases
+and 192 editor cases, with both glass styles. Compare `palette-report.txt`
+with `erydon.perf.save_palette_cap` off and on, then with the cap on and
+`mixin.chunk.serialization=false` in the test's `config/lithium.properties`.
+All seven hashes must match the ordinary path. The repeated 20-bit IDs
+check the order of the compacted values. The 24-bit case must allocate
+less than 32 MiB with the cap on, including Lithium's lookup storage.
+
 ### Axiom copy, rotate, paste and undo for ERYDON and Daedalon
 
 The launcher runs from the ERYDON checkout and requires a Java 17 JDK, Python
