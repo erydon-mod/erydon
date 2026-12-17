@@ -263,6 +263,8 @@ class MetalMaterialPipelineTest {
                         vec4 texture6 = texelFetch(colortex6, ivec2(0), 0);
                         vec4 texture4 = texelFetch(colortex4, ivec2(0), 0);
                         float fresnelM = pow(texture4.a, 2.0);
+                        // Newer CU passes the existing normal as an argument to its blur helper.
+                        vec3 centerNormal = texture4.rgb;
                         mat4 gbufferModelView = mat4(1.0);
                         vec3 nViewPos = vec3(0.0, 0.0, -1.0);
                         vec2 erydonMetalBlend = vec2(0.0);

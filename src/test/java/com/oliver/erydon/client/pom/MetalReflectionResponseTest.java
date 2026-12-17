@@ -119,6 +119,48 @@ class MetalReflectionResponseTest {
         assertTrue(MetalReflectionFilter.adapt("composite1", result.text()).changed());
     }
 
+    @Test void earlierBlurUsesTheReconstructedViewPositionAndItsOwnWeightSum() {
+        String project = "vec4 viewPos = gbufferProjectionInverse * (screenPos * 2.0 - 1.0);\nviewPos /= viewPos.w;";
+        String input = BLEND.replace("vec3 nViewPos, ", "").replace("nViewPos, ", "")
+                .replace("void main() {", "void main() {\n" + project)
+                .replace(FETCH, "vec4 texture4 = texture2D(colortex4, texCoord);\n" + FETCH)
+                .replace("return sum / weightSum;", "float wsum = 0.0;\nwsum += w_s;\nreturn sum / wsum;");
+        var response = MetalReflectionResponse.adapt("composite1", input);
+        assertTrue(response.changed());
+        assertTrue(response.text().contains("sampleBlurFilteredReflection(compositeReflection, normalize(viewPos.xyz),"));
+        var filtered = MetalReflectionFilter.adapt("composite1", response.text());
+        assertTrue(filtered.changed());
+        assertTrue(filtered.text().contains("return wsum > 0.000001 ? sum / wsum : centerCol;"));
+        for (String invalid : List.of(input.replace(project, ""), input.replace("wsum += w_s;", ""),
+                input.replace("sum / wsum", "sum / weightSum"), input.replace("compositeReflection, dither", "compositeReflection, nViewPos, dither"))) {
+            assertSame(invalid, MetalReflectionResponse.adapt("composite1", invalid).text());
+        }
+    }
+
+    @Test void normalBasedBlurReusesBothCallerValuesAndRejectsMismatchedSignatures() {
+        String read = "vec4 texture4 = texture2D(colortex4, texCoord);";
+        String input = BLEND.replace("vec4 centerCol,", "vec3 centerNormal,")
+                .replace("void main() {", "void main() {\n    " + read)
+                .replace("sampleBlurFilteredReflection(compositeReflection,", "sampleBlurFilteredReflection(texture4.rgb,")
+                .replace("return sum", "if (length(centerNormal - texture1Sample.rgb) > 0.1 + 0.075 * dither) continue;\nreturn sum");
+        var response = MetalReflectionResponse.adapt("composite1", input);
+        assertTrue(response.changed());
+        var filter = MetalReflectionFilter.adapt("composite1", response.text());
+        assertTrue(filter.changed());
+        String text = filter.text();
+        assertTrue(text.contains("sampleBlurFilteredReflection(vec4 centerCol, vec3 centerNormal,"));
+        assertTrue(text.contains("sampleBlurFilteredReflection(compositeReflection, texture4.rgb,"));
+        assertTrue(text.contains("mat3(gbufferModelView) * centerNormal, nViewPos"));
+        assertTrue(text.contains("sum / weightSum : centerCol;"));
+        assertEquals(1, occurrences(text, "texture2D(colortex4,"));
+        assertTrue(text.indexOf("dither) continue;") < text.indexOf("if (erydonFilterMaterial"));
+        for (String invalid : List.of(input.replace("vec3 centerNormal,", "vec4 centerCol,"),
+                input.replace("(texture4.rgb,", "(compositeReflection,"), input.replace(read, ""),
+                input.replace(read, read + read))) {
+            assertSame(invalid, MetalReflectionResponse.adapt("composite1", invalid).text());
+        }
+    }
+
     @Test void silverGlossUsesTheCoatingBlendWithoutMetalTintOrAlbedoPreservation() throws Exception {
         var result = MetalReflectionResponse.adapt("composite1", BLEND);
         assertTrue(result.changed(), result.status());

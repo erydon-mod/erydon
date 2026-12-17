@@ -36,7 +36,7 @@ class ComplementaryCompatibilityMatrixTest {
         for (Path path : InstalledShaderTestSupport.shaderPaths()) {
             try (var zip = new ZipFile(path.toFile())) {
                 String properties = HighPolishShaderPackTest.read(zip, "shaders/shaders.properties");
-                boolean supported = !path.getFileName().toString().contains("r5.5.1");
+                boolean supported = !path.getFileName().toString().matches(".*_r5\\.5(?:\\.1)?\\.zip");
                 assertTrue(ComplementaryShaderProfiles.supported(properties), path.toString());
                 String candidateProperties = supported ? properties + "\n# future compatible revision\n" : properties;
                 // These audited releases predate profile.COMPLEMENTARY. An unknown
@@ -80,6 +80,19 @@ class ComplementaryCompatibilityMatrixTest {
                                 assertSame(entry.getValue(), HighPolishShaderAdapter.adaptProgramFragment(
                                         entry.getKey(), entry.getValue(), false).text());
                             }
+                            // r5.5.1 lacks the later reflection stages, but its terrain
+                            // still supports connected-texture parallax independently.
+                            String terrain = ComplementaryCutout.TERRAIN;
+                            String label = path.getFileName() + "/" + dimension + "/" + preset.label() + "/" + terrain;
+                            var pom = ComplementaryUnboundDev5SourceTransformer.transformProgram(terrain,
+                                    vertices.get(terrain), fragments.get(terrain), ErydonCuPomShaderBridge.vertexSource(),
+                                    ErydonCuPomShaderBridge.fragmentSource(), admission.eligible());
+                            assertEquals(options.pom() ? "TRANSFORMED" : "POM_NOT_COMPILED", pom.status(), label);
+                            assertFalse(HighPolishShaderAdapter.ready());
+                            HighPolishShaderPackTest.parse(pom.vertexText());
+                            HighPolishShaderPackTest.parse(pom.fragmentText());
+                            InstalledShaderTestSupport.validateProgram(label, pom.vertexText(), pom.fragmentText());
+                            compiled++;
                             continue;
                         }
                         HighPolishShaderAdapter.acceptMaterialIds(id -> false);
@@ -96,8 +109,16 @@ class ComplementaryCompatibilityMatrixTest {
                             if ("composite".equals(program)) composite = metal.fragment();
                         }
                         boolean history = metalSupported && GlazingReflectionHistory.supported(water, composite);
-                        if (path.getFileName().toString().contains("r5.10_dev6")) {
-                            assertEquals(preset.label().endsWith("-wsr"), history, dimension + "/" + preset.label());
+                        String release = path.getFileName().toString();
+                        if (release.matches("Complementary(?:Unbound|Reimagined)_r5\\.[678](?:\\.1)?\\.zip")) {
+                            assertTrue(metalSupported, release + "/" + dimension + "/" + preset.label());
+                            assertFalse(history, release + "/" + dimension + "/" + preset.label());
+                        }
+                        if (release.matches("Complementary(?:Unbound|Reimagined)_r5\\.(?:9(?:\\.[123])?|10(?:\\.1)?)\\.zip")
+                                || release.contains("r5.10_dev6") || release.contains("r5.11_dev1")) {
+                            String label = release + "/" + dimension + "/" + preset.label();
+                            assertTrue(metalSupported, label);
+                            assertEquals(preset.label().endsWith("-wsr"), history, label);
                         }
                         if (history) {
                             assertFalse(GlazingReflectionHistory.supported(water + water, composite));
@@ -110,28 +131,43 @@ class ComplementaryCompatibilityMatrixTest {
                         }
                         System.out.println(path.getFileName() + "/" + dimension + "/" + options
                                 + "/" + preset.label() + " metal preflight=" + metalSupported);
-                        for (String program : MetallicShaderAdapter.PROGRAMS) {
-                            String vertex = vertices.containsKey(program) ? vertices.get(program)
-                                    : source(zip, dimension, program + ".vsh", preset);
-                            String fragment = fragments.containsKey(program) ? fragments.get(program)
-                                    : source(zip, dimension, program + ".fsh", preset);
+                        var passes = new java.util.ArrayList<>(MetallicShaderAdapter.PROGRAMS);
+                        String cutout = ComplementaryCutout.PROGRAM;
+                        String cv = source(zip, dimension, cutout + ".vsh", preset);
+                        String cf = source(zip, dimension, cutout + ".fsh", preset);
+                        var extra = ComplementaryCutout.inspect(cv, cf, admission.eligible(), false);
+                        if (release.contains("r5.11_dev1")) {
+                            assertEquals(new ComplementaryCutout(true, true, true, options.pom()), extra,
+                                    dimension + "/" + preset.label());
+                        }
+                        if (extra.present()) {
+                            passes.add(cutout);
+                            vertices.put(cutout, cv);
+                            fragments.put(cutout, cf);
+                        }
+                        for (String pass : passes) {
+                            String program = ComplementaryCutout.adapterName(pass);
+                            String vertex = vertices.get(pass);
+                            String fragment = fragments.get(pass);
                             if (vertex == null || fragment == null) continue; // Iris leaves absent optional programs native.
-                            String label = path.getFileName() + "/" + dimension + "/" + preset.label() + "/" + options + "/" + program;
+                            String label = path.getFileName() + "/" + dimension + "/" + preset.label() + "/" + options + "/" + pass;
                             var pom = ComplementaryUnboundDev5SourceTransformer.transformProgram(program, vertex, fragment,
                                     ErydonCuPomShaderBridge.vertexSource(), ErydonCuPomShaderBridge.fragmentSource(), admission.eligible());
                             if ("gbuffers_terrain".equals(program)) {
                                 assertEquals(options.pom() ? "TRANSFORMED" : "POM_NOT_COMPILED", pom.status(), label);
                             }
-                            var polish = HighPolishShaderAdapter.adaptProgramFragment(program, pom.fragmentText(), true);
-                            assertEquals(HighPolishShaderAdapter.REQUIRED_PROGRAMS.contains(program), polish.changed(), label);
+                            boolean polishEnabled = !pass.equals(cutout) || extra.polish();
+                            var polish = HighPolishShaderAdapter.adaptProgramFragment(pass, pom.fragmentText(), polishEnabled);
+                            assertEquals(polishEnabled && HighPolishShaderAdapter.REQUIRED_PROGRAMS.contains(program), polish.changed(), label);
                             if ("gbuffers_water".equals(program)) {
                                 assertTrue(polish.text().contains("erydonGlazingReflection / color.a"), label);
                                 assertTrue(polish.text().contains("(0.9 - 0.15) / 0.85"), label);
                                 assertEquals(samples(fragment), samples(polish.text()), label + ": no extra glass samples");
                             }
-                            var metal = MetallicShaderAdapter.adapt(program, pom.vertexText(), polish.text(), metalSupported);
-                            assertEquals(metalSupported, metal.changed(), label + ": " + metal.status());
-                            if (!metalSupported) {
+                            boolean metalEnabled = metalSupported && (!pass.equals(cutout) || extra.metal());
+                            var metal = MetallicShaderAdapter.adapt(program, pom.vertexText(), polish.text(), metalEnabled);
+                            assertEquals(metalEnabled, metal.changed(), label + ": " + metal.status());
+                            if (!metalEnabled) {
                                 assertSame(pom.vertexText(), metal.vertex(), label + ": atomic native metal fallback");
                                 assertSame(polish.text(), metal.fragment(), label + ": atomic native metal fallback");
                             }

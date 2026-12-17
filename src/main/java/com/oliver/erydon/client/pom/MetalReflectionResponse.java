@@ -16,10 +16,14 @@ public final class MetalReflectionResponse {
     private static final Pattern WSR_FRESNEL = Pattern.compile("fresnelM\\s*=\\s*fresnel\\s*\\*\\s*0\\.7\\s*\\+\\s*0\\.3\\s*;");
     private static final Pattern TINT = Pattern.compile("reflection\\.rgb\\s*\\*=\\s*reflectColor\\s*;");
     private static final Pattern FILTER_SIGNATURE = Pattern.compile(
-            "vec4\\s+sampleBlurFilteredReflection\\(vec4\\s+centerCol,\\s*vec3\\s+nViewPos,\\s*float\\s+dither,\\s*float\\s+z0\\)\\s*\\{");
-    private static final Pattern FILTER_RETURN = Pattern.compile("return\\s+sum\\s*/\\s*weightSum\\s*;");
+            "vec4\\s+sampleBlurFilteredReflection\\((vec4\\s+centerCol|vec3\\s+centerNormal),\\s*(vec3\\s+nViewPos,\\s*)?float\\s+dither,\\s*float\\s+z0\\)\\s*\\{");
+    static final Pattern FILTER_RETURN = Pattern.compile("return\\s+sum\\s*/\\s*(weightSum|wsum)\\s*;");
     private static final Pattern FILTER_CALL = Pattern.compile(
-            "compositeReflection\\s*=\\s*sampleBlurFilteredReflection\\(compositeReflection,\\s*nViewPos,\\s*dither,\\s*z0\\)\\s*;");
+            "compositeReflection\\s*=\\s*sampleBlurFilteredReflection\\((compositeReflection|texture4\\.rgb),\\s*(nViewPos,\\s*)?dither,\\s*z0\\)\\s*;");
+    private static final Pattern VIEW_POSITION = Pattern.compile(
+            "vec4\\s+viewPos\\s*=\\s*gbufferProjectionInverse\\s*\\*\\s*\\(screenPos\\s*\\*\\s*2\\.0\\s*-\\s*1\\.0\\)\\s*;\\s*viewPos\\s*/=\\s*viewPos\\.w\\s*;");
+    private static final Pattern CENTER_NORMAL = Pattern.compile(
+            "vec4\\s+texture4\\s*=\\s*texture2D\\(colortex4,\\s*texCoord\\)\\s*;");
     private static final Pattern PRESERVATION = Pattern.compile("const\\s+float\\s+texturePreservation\\s*=\\s*0\\.7\\s*;");
     private static final Pattern FINAL_BLEND = Pattern.compile("compositeReflection\\.rgb\\s*=\\s*mix\\(compositeReflection\\.rgb,\\s*max\\(color,\\s*compositeReflection\\.rgb\\),\\s*texturePreservation\\)\\s*;\\s*color\\s*=\\s*mix\\(color,\\s*compositeReflection\\.rgb,\\s*fresnelM\\)\\s*;");
     private static final Pattern WATER_WSR = Pattern.compile("compositeReflection\\.rgb\\s*\\*=\\s*fresnelM\\s*;");
@@ -129,8 +133,21 @@ public final class MetalReflectionResponse {
         Matcher start = FILTER_SIGNATURE.matcher(source), end = FILTER_RETURN.matcher(source);
         start.find();
         end.find();
-        if (end.start() <= start.end()) return unchanged(source, "UNSUPPORTED_SOURCE");
+        Matcher call = FILTER_CALL.matcher(source);
+        call.find();
+        boolean normal = start.group(1).endsWith("centerNormal");
+        boolean legacy = start.group(2) == null;
+        if (end.start() <= start.end() || call.start() <= end.end()
+                || normal != call.group(1).equals("texture4.rgb")
+                || legacy != (call.group(2) == null) || legacy != end.group(1).equals("wsum")
+                || normal && !unique(CENTER_NORMAL, source.substring(end.end(), call.start())))
+            return unchanged(source, "UNSUPPORTED_SOURCE");
         String body = source.substring(start.end(), end.start());
+        // Earlier blur helpers have both the normal and weights but take no view
+        // vector. Only supply it when main has reconstructed the same position.
+        if (legacy && (normal || !unique(CENTER_NORMAL, body) || !body.contains("float wsum = 0.0;")
+                || !body.contains("wsum += w_s;") || !unique(VIEW_POSITION, source.substring(end.end(), call.start()))))
+            return unchanged(source, "UNSUPPORTED_SOURCE");
         boolean lowSampler = !MATERIAL_FETCH.matcher(body).find();
         if (!lowSampler && !unique(MATERIAL_FETCH, body) || lowSampler && body.contains("texture6"))
             return unchanged(source, "UNSUPPORTED_SOURCE");
@@ -147,24 +164,26 @@ public final class MetalReflectionResponse {
                             float erydonMaterialByte = floor(erydonMaterialWord / 256.0);
                             float erydonCoverage = floor(erydonMaterialByte / 4.0) / 63.0;
                             float erydonF0Max = erydonBlendMask == 243 ? 0.92 : 0.95;
-                            float erydonGrazing = clamp(1.0 + dot(mat3(gbufferModelView) * texture4.rgb, nViewPos), 0.0, 1.0);
+                            float erydonGrazing = clamp(1.0 + dot(mat3(gbufferModelView) * %s, nViewPos), 0.0, 1.0);
                             float erydonGrazingFifth = erydonGrazing * erydonGrazing * erydonGrazing * erydonGrazing * erydonGrazing;
                             erydonMetalBlend = vec2(erydonCoverage, erydonF0Max + (1.0 - erydonF0Max) * erydonGrazingFifth);
                         }
-                    """);
+                    """.formatted(normal ? "centerNormal" : "texture4.rgb"));
         }
+        // CU's newer blur reuses the caller's normal. Keep that fetch and pass the
+        // existing reflection as well for the no-valid-neighbours fallback.
         String signature = """
-                vec4 sampleBlurFilteredReflection(vec4 centerCol, vec3 nViewPos, float dither, float z0,
+                vec4 sampleBlurFilteredReflection(vec4 centerCol, %svec3 nViewPos, float dither, float z0,
                                                   out vec2 erydonMetalBlend) {
                     // ERYDON conductor reflection response
                     erydonMetalBlend = vec2(0.0);
-                """;
+                """.formatted(normal ? "vec3 centerNormal, " : "");
         String result = source.substring(0, start.start()) + signature + body + source.substring(end.start());
         result = replace(FILTER_CALL, result, """
                 vec2 erydonMetalBlend;
-                compositeReflection = sampleBlurFilteredReflection(compositeReflection, nViewPos, dither, z0,
+                compositeReflection = sampleBlurFilteredReflection(compositeReflection, %s, dither, z0,
                                                                    erydonMetalBlend);
-                """);
+                """.formatted(legacy ? "normalize(viewPos.xyz)" : normal ? "texture4.rgb, nViewPos" : "nViewPos"));
         result = replace(FINAL_BLEND, result, """
                 if (erydonMetalBlend.x < 0.0) {
                     // Match the two-way coating: reflection is not lifted by lit albedo.

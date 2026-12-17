@@ -35,6 +35,32 @@ class HighPolishShaderAdapterTest {
 
     @AfterEach void reset() { HighPolishShaderAdapter.beginShaderLoad(false, false); }
 
+    @Test void separateCutoutCannotStandInForSolidOrDisableOtherPasses() {
+        String pass = ComplementaryCutout.PROGRAM;
+        assertEquals("gbuffers_terrain", ComplementaryCutout.adapterName(pass));
+        assertEquals("gbuffers_entities", ComplementaryCutout.adapterName("gbuffers_entities"));
+        assertFalse(ComplementaryCutout.inspect(null, null, true, false).present());
+        assertEquals(new ComplementaryCutout(true, false, false, false),
+                ComplementaryCutout.inspect("vertex", null, true, false));
+        HighPolishShaderAdapter.beginShaderLoad(true, true);
+        HighPolishShaderAdapter.acceptMaterialIds(id -> false);
+        assertEquals(new ComplementaryCutout(true, true, false, false),
+                ComplementaryCutout.inspect("vertex", TERRAIN, false, false));
+        assertTrue(HighPolishShaderAdapter.adaptProgramFragment(pass, TERRAIN, true).changed());
+        HighPolishShaderAdapter.adaptFragment("deferred1", DEFERRED);
+        HighPolishShaderAdapter.adaptFragment("gbuffers_water", WATER);
+        assertFalse(HighPolishShaderAdapter.ready());
+        HighPolishShaderAdapter.adaptFragment("gbuffers_terrain", TERRAIN);
+        assertTrue(HighPolishShaderAdapter.ready());
+        var bad = ComplementaryCutout.inspect("vertex", TERRAIN + TERRAIN, true, false);
+        assertFalse(bad.polish());
+        assertFalse(bad.metal());
+        assertSame(TERRAIN, HighPolishShaderAdapter.adaptProgramFragment(pass, TERRAIN, bad.polish()).text());
+        assertTrue(HighPolishShaderAdapter.ready());
+        HighPolishShaderAdapter.acceptMaterialIds(id -> true);
+        assertSame(TERRAIN, HighPolishShaderAdapter.adaptProgramFragment(pass, TERRAIN, true).text());
+    }
+
     @Test void dimensionPreflightRejectsBeforeAnyStageOrGeometryPredicateChanges() {
         HighPolishShaderAdapter.beginShaderLoad(true, true);
         HighPolishShaderAdapter.acceptMaterialIds(id -> false);

@@ -119,6 +119,17 @@ class MetalReflectionFilterTest {
         assertTrue(result.text().contains(": centerCol;"));
     }
 
+    @Test void earlierShadowMayOmitSharedFormatsOnlyWhenItDoesNotUseEitherBuffer() {
+        String shadow = "uniform sampler2D colortex1;\nuniform sampler2D colortex6;\ngl_FragData[0] = color1;";
+        assertEquals("OTHER_PROGRAM", MetalReflectionFilter.adapt("shadow", shadow).status());
+        assertEquals("UNSUPPORTED_SOURCE", MetalReflectionFilter.adapt("final", shadow).status());
+        assertEquals("UNSUPPORTED_SOURCE", MetalReflectionFilter.adapt("composite6", shadow).status());
+        for (String unknown : List.of("const int colortex6Format = RGB8;", "color1 = texture2D(colortex1, uv);",
+                "const int gaux3Format = RGB8;", "gl_FragData[0] = color1;")) {
+            assertEquals("UNSUPPORTED_SOURCE", MetalReflectionFilter.adapt("shadow", shadow + unknown).status());
+        }
+    }
+
     @Test void unknownMissingAndDuplicateAnchorsFailWithoutChangingSource() {
         for (String program : new String[]{"shadow", "composite", "composite1"}) {
             String input = program.equals("shadow") ? FORMATS : program.equals("composite") ? HISTORY : FILTER;
@@ -147,7 +158,19 @@ class MetalReflectionFilterTest {
                     for (String program : List.of("shadow", "composite6", "final", "composite", "composite1")) {
                         String source = InstalledShaderTestSupport.source(zip, dimension, program + ".fsh",
                                 InstalledShaderTestSupport.Options.DEFAULT, List.of());
+                        if (program.equals("composite1") && source.contains("vec3 centerNormal,")) {
+                            assertSame(source, MetalReflectionFilter.adapt(program, source).text(),
+                                    "A bare normal cannot serve as the isolated reflection fallback");
+                            var response = MetalReflectionResponse.adapt(program, source);
+                            assertTrue(response.changed(), response.status());
+                            source = response.text();
+                        }
                         var result = MetalReflectionFilter.adapt(program, source);
+                        if (program.equals("shadow") && !source.contains("colortex1Format")) {
+                            assertEquals("OTHER_PROGRAM", result.status());
+                            assertSame(source, result.text());
+                            continue;
+                        }
                         assertTrue(result.changed(), path.getFileName() + "/" + dimension + "/" + program + ": " + result.status());
                         HighPolishShaderPackTest.parse(result.text());
                     }

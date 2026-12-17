@@ -2,6 +2,7 @@ package com.oliver.erydon.mixin.client.compat.iris;
 
 import com.oliver.erydon.Erydon;
 import com.oliver.erydon.client.ErydonHighPolish;
+import com.oliver.erydon.client.pom.ComplementaryCutout;
 import com.oliver.erydon.client.pom.ComplementaryUnboundDev5SourceTransformer;
 import com.oliver.erydon.client.pom.ComplementaryStoneLightVoxels;
 import com.oliver.erydon.client.pom.ErydonCuPomShaderBridge;
@@ -38,6 +39,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
     @Unique private boolean erydon$preserveTerrainSource;
     @Unique private boolean erydon$highPolishEligible;
     @Unique private boolean erydon$stoneLightEligible;
+    @Unique private ComplementaryCutout erydon$cutout;
 
     @Inject(method = "<init>", at = @At(value = "INVOKE", target = "Ljava/lang/Object;<init>()V",
             shift = At.Shift.AFTER), remap = false, require = 1)
@@ -64,6 +66,10 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
         erydon$highPolishEligible = true;
         Erydon.LOGGER.info("[erydon] High polish/glazing source preflight passed for {} (terrain, deferred, glass).", root);
         erydon$preserveTerrainSource = TerrainRouteProfile.preserveTerrainSource();
+        erydon$cutout = ComplementaryCutout.inspect(
+                sourceProvider.apply(root.resolve(ComplementaryCutout.PROGRAM + ".vsh")),
+                sourceProvider.apply(root.resolve(ComplementaryCutout.PROGRAM + ".fsh")),
+                pom, erydon$preserveTerrainSource);
         boolean recessSupported = false;
         String water = null, composite = null;
         for (String program : MetallicShaderAdapter.PROGRAMS) {
@@ -85,6 +91,12 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
             if ("composite".equals(program)) composite = metal.fragment();
         }
         erydon$metalEligible = true;
+        if (erydon$cutout.present()) {
+            // Inlay payloads are shared by all terrain emitters, including cutout overlays.
+            recessSupported &= erydon$cutout.recess();
+            Erydon.LOGGER.info("[erydon] Separate Complementary cutout pass for {}: polish={}, metal={}, recess={}.",
+                    root, erydon$cutout.polish(), erydon$cutout.metal(), erydon$cutout.recess());
+        }
         erydon$glazingHistory = (ErydonHighPolish.activeSettings().glazingEnabled() || ErydonHighPolish.twoWayEnabled())
                 && GlazingReflectionHistory.supported(water, composite);
         if (erydon$glazingHistory) Erydon.LOGGER.info("[erydon] Stationary glass reflection smoothing enabled for {}.", root);
@@ -94,6 +106,9 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
                 root, recessSupported, InlaySubstrateTransport.rendererSupported());
     }
 
+    @Override public ComplementaryCutout erydon$cutout() {
+        return erydon$cutout == null ? ComplementaryCutout.ABSENT : erydon$cutout;
+    }
     @Override public boolean erydon$isMetalEligible() { return erydon$metalEligible; }
     @Override public boolean erydon$hasGlazingHistory() { return erydon$glazingHistory; }
     @Override public boolean erydon$preserveTerrainSource() { return erydon$preserveTerrainSource; }
@@ -117,7 +132,9 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
         if (!(shaderProperties instanceof ErydonIrisShaderPropertiesExtension extension)) {
             return;
         }
-        String programName = args.get(0);
+        String irisName = args.get(0);
+        boolean cutout = ComplementaryCutout.PROGRAM.equals(irisName);
+        String programName = ComplementaryCutout.adapterName(irisName);
         String vertexSource = args.get(1);
         String fragmentSource = args.get(5);
         var programSet = (ErydonMetalProgramSetExtension) args.get(6);
@@ -133,7 +150,7 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
                         ErydonCuPomShaderBridge.vertexSource(),
                         ErydonCuPomShaderBridge.fragmentSource(),
                         extension.erydon$isCuPomEligible());
-        if ("gbuffers_terrain".equals(programName)) {
+        if ("gbuffers_terrain".equals(irisName)) {
             ErydonCuPomRuntimeState.acceptProgramStatus(result.status());
         }
         if (result.changed()) {
@@ -141,8 +158,8 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
             args.set(5, result.fragmentText());
             if (ERYDON$TRANSFORM_LOGGED.compareAndSet(false, true)) {
                 Erydon.LOGGER.info(
-                        "[{}] Adapted CU gbuffers_terrain vertex and fragment stages in memory for CTM-aware POM.",
-                        Erydon.MOD_ID);
+                        "[{}] Adapted CU {} vertex and fragment stages in memory for CTM-aware POM.",
+                        Erydon.MOD_ID, irisName);
             }
         } else if (("ANCHOR_MISMATCH_NO_CHANGE".equals(result.status())
                 || "POSTCONDITION_FAILED_NO_CHANGE".equals(result.status())
@@ -151,14 +168,16 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
             Erydon.LOGGER.warn("[{}] CU CTM-POM source adapter failed closed: {} {}",
                     Erydon.MOD_ID, result.status(), result.counts());
         }
-        var polish = HighPolishShaderAdapter.adaptProgramFragment(programName, args.get(5), programSet.erydon$isHighPolishEligible());
+        var extra = programSet.erydon$cutout();
+        var polish = HighPolishShaderAdapter.adaptProgramFragment(irisName, args.get(5),
+                programSet.erydon$isHighPolishEligible() && (!cutout || extra.polish()));
         if (polish.changed()) {
             args.set(5, polish.text());
-            Erydon.LOGGER.info("[erydon] Adapted {} {} for high polish.", HighPolishShaderAdapter.profile(), programName);
+            Erydon.LOGGER.info("[erydon] Adapted {} {} for high polish.", HighPolishShaderAdapter.profile(), irisName);
         } else if ("UNSUPPORTED_SOURCE".equals(polish.status())) {
             throw new IllegalStateException("ERYDON high polish source changed after preflight: " + programName);
         }
-        if (programSet.erydon$isMetalEligible()) {
+        if (programSet.erydon$isMetalEligible() && (!cutout || extra.metal())) {
             var metal = MetallicShaderAdapter.adapt(programName, args.get(1), args.get(5), true,
                     programSet.erydon$preserveTerrainSource());
             if (metal.changed()) {

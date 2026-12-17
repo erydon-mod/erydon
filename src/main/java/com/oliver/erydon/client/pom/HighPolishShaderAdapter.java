@@ -336,6 +336,9 @@ public final class HighPolishShaderAdapter {
 
     public static Result adaptProgramFragment(String program, String source, boolean preflightSupported) {
         boolean enabled = eligible && !failed && preflightSupported;
+        // A separate cutout pass may reuse terrain materials. It cannot certify
+        // the solid pass or revoke a successful solid/deferred/glass preflight.
+        if (ComplementaryCutout.PROGRAM.equals(program)) return adaptFragment("gbuffers_terrain", source, enabled);
         Result result = adaptFragment(program, source, enabled);
         if (enabled && source != null && (opaqueProgram(program) || "gbuffers_water".equals(program))) {
             boolean ok = result.changed() || "ALREADY_TRANSFORMED".equals(result.status());

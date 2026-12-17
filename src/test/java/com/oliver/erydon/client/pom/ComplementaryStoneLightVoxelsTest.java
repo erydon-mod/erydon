@@ -80,6 +80,16 @@ class ComplementaryStoneLightVoxelsTest {
     }
 
     @Test
+    void checksTheOptionalCutoutMaterialDecodeBeforeSharingAliases() {
+        for (String cutout : List.of(TERRAIN, TERRAIN.replace("mc_Entity.x", "other.x"), TERRAIN + "int n = 12066;")) {
+            var sources = Map.of("/gbuffers_terrain.vsh", TERRAIN, "/gbuffers_terrain_cutout.vsh", cutout,
+                    "/shadow.vsh", SHADOW, "/shadowcomp.csh", COMPUTE);
+            ComplementaryStoneLightVoxels.preflight(true, id -> false, Set.of(""), sources::get);
+            assertEquals(TERRAIN.equals(cutout), ComplementaryStoneLightVoxels.ready());
+        }
+    }
+
+    @Test
     void allMaterialFinishesAreEligibleBeforeTheGeometryAndEmissionChecks() {
         for (String id : List.of("aganite_block", "aganite_ashlar_block", "aganite_aged_block", "aganite_hewn_block",
                 "aganite_rusticated_block", "aganite_rock_block")) {
@@ -103,15 +113,27 @@ class ComplementaryStoneLightVoxelsTest {
                         String terrain = source(zip, dimension, "gbuffers_terrain.vsh", "512");
                         String shadow = source(zip, dimension, "shadow.vsh", "512");
                         String compute = source(zip, dimension, "shadowcomp.csh", "512");
-                        boolean supported = ComplementaryStoneLightVoxels.supportsSources(terrain, shadow, compute);
-                        if (path.getFileName().toString().contains("r5.10_dev6")) {
-                            assertTrue(supported, "Known Complementary dev6 voxel contract in " + dimension);
+                        String propagation = zip.getEntry("shaders/" + dimension + "/shadowcomp_a.csh") == null
+                                ? null : source(zip, dimension, "shadowcomp_a.csh", "512");
+                        boolean supported = ComplementaryStoneLightVoxels.supportsSources(terrain, shadow, compute, propagation);
+                        String name = path.getFileName().toString();
+                        if (name.contains("r5.10_dev6") || name.contains("r5.11_dev1")) {
+                            assertTrue(supported, "Known Complementary voxel contract in " + name + " " + dimension);
                         }
                         if (!supported) continue;
                         assertFalse(ComplementaryStoneLightVoxels.supportsSources(terrain,
-                                source(zip, dimension, "shadow.vsh", "0"), compute));
+                                source(zip, dimension, "shadow.vsh", "0"), compute, propagation));
                         validateTerrain(dimension, terrain, source(zip, dimension, "gbuffers_terrain.fsh", "512"));
+                        if (zip.getEntry("shaders/" + dimension + "/gbuffers_terrain_cutout.vsh") != null) {
+                            String cutout = source(zip, dimension, "gbuffers_terrain_cutout.vsh", "512");
+                            assertTrue(ComplementaryStoneLightVoxels.supportsSources(cutout, shadow, compute, propagation));
+                            validateTerrain(dimension + " cutout", cutout,
+                                    source(zip, dimension, "gbuffers_terrain_cutout.fsh", "512"));
+                        }
                         String adaptedShadow = ComplementaryStoneLightVoxels.adaptVertex("shadow", shadow);
+                        if (name.contains("r5.11_dev1")) {
+                            assertPackedExchange(terrain, shadow, compute, propagation, adaptedShadow);
+                        }
                         adaptedShadow = HighPolishShaderAdapter.adaptColumnReflections(adaptedShadow, true).text();
                         InstalledShaderTestSupport.validateProgram(dimension + " shadow", adaptedShadow,
                                 source(zip, dimension, "shadow.fsh", "512"));
@@ -123,6 +145,28 @@ class ComplementaryStoneLightVoxelsTest {
             InstalledShaderTestSupport.close();
         }
         assumeTrue(tested, "No shader with the supported coloured-light source contract");
+    }
+
+    private static void assertPackedExchange(String terrain, String shadow, String compute,
+                                             String propagation, String adapted) {
+        assertNotNull(propagation);
+        assertFalse(ComplementaryStoneLightVoxels.supportsSources(terrain, shadow, compute));
+        assertFalse(ComplementaryStoneLightVoxels.supportsSources(terrain, shadow, propagation, compute));
+        for (String marker : List.of("imageAtomicCompSwap", "VoxelMapAtomicExchange", "HashVoxelWrite",
+                "MarkConflictingBrick", "voxelStampBit")) {
+            assertFalse(ComplementaryStoneLightVoxels.supportsSources(terrain,
+                    shadow.replace(marker, "unexpected"), compute, propagation), marker);
+        }
+        assertFalse(ComplementaryStoneLightVoxels.supportsSources(terrain, shadow,
+                compute.replace("actBrickListStart", "unknownQueue"), propagation));
+        for (String marker : List.of("voxel_sampler", "32767u", "1u", "GetVoxelVolumeRaw")) {
+            assertFalse(ComplementaryStoneLightVoxels.supportsSources(terrain, shadow, compute,
+                    propagation.replace(marker, "0u")), marker);
+        }
+        assertTrue(adapted.contains("UpdateVoxelMap(erydonVoxelMaterial);"));
+        assertTrue(adapted.contains("? 1 : GetVoxelIDs(mat);"));
+        assertTrue(adapted.contains("VoxelMapAtomicExchange(ivec3(voxelPos), uint(voxelData))"));
+        assertTrue(adapted.contains("UpdateSceneVoxelMap(mat, normal, position.xyz)"));
     }
 
     private static void validateTerrain(String dimension, String vertex, String fragment) {

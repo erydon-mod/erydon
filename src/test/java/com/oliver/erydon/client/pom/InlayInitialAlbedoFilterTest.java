@@ -109,8 +109,11 @@ class InlayInitialAlbedoFilterTest {
                         new InstalledShaderTestSupport.Options(true, 8, 0))) {
                     HighPolishShaderAdapter.beginShaderLoad(true, true);
                     HighPolishShaderAdapter.acceptMaterialIds(id -> false);
-                    String vertex = InstalledShaderTestSupport.source(zip, "world0", "gbuffers_terrain.vsh", options, List.of());
-                    String fragment = InstalledShaderTestSupport.source(zip, "world0", "gbuffers_terrain.fsh", options, List.of());
+                    // Inlays are cutout overlays. Newer CU builds omit the discard on the solid pass.
+                    String pass = zip.getEntry("shaders/world0/gbuffers_terrain_cutout.fsh") == null
+                            ? "gbuffers_terrain" : ComplementaryCutout.PROGRAM;
+                    String vertex = InstalledShaderTestSupport.source(zip, "world0", pass + ".vsh", options, List.of());
+                    String fragment = InstalledShaderTestSupport.source(zip, "world0", pass + ".fsh", options, List.of());
                     var pom = ComplementaryUnboundDev5SourceTransformer.transformProgram("gbuffers_terrain", vertex, fragment,
                             ErydonCuPomShaderBridge.vertexSource(), ErydonCuPomShaderBridge.fragmentSource(), true);
                     var finish = HighPolishShaderAdapter.adaptFragment("gbuffers_terrain", pom.fragmentText(), true);

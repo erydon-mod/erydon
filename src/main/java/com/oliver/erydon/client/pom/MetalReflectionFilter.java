@@ -16,12 +16,16 @@ public final class MetalReflectionFilter {
     private static final Pattern HISTORY_BLEND = Pattern.compile("reflectOutput\\.rgb\\s*=\\s*mix\\(prevRef\\.rgb,\\s*reflectOutput\\.rgb,\\s*min1\\(minBlendFactor\\s*/\\s*prevValid\\)\\)\\s*;");
     private static final Pattern HISTORY_OUTPUT = Pattern.compile("gl_FragData\\[1\\]\\s*=\\s*vec4\\(texture4\\.rgb,\\s*1\\.0\\)\\s*;");
     private static final Pattern FILTER_START = Pattern.compile("vec4\\s+sampleBlurFilteredReflection\\([^)]*\\)\\s*\\{");
-    private static final Pattern FILTER_RETURN = Pattern.compile("return\\s+sum\\s*/\\s*weightSum\\s*;");
+    private static final Pattern CENTER_COLOR = Pattern.compile("\\(\\s*vec4\\s+centerCol\\s*,");
+    private static final Pattern FILTER_RETURN = MetalReflectionResponse.FILTER_RETURN;
+    private static final Pattern SHADOW_COLOR = Pattern.compile("gl_FragData\\[0\\]\\s*=\\s*color1\\s*;");
+    private static final Pattern SHADOW_SAMPLERS = Pattern.compile("\\buniform\\s+sampler2D\\s+colortex[16]\\s*;");
+    private static final Pattern SHARED_BUFFER = Pattern.compile("\\b(?:colortex[16]|gdepth|gaux3)(?:Format)?\\b");
     private static final Pattern CENTER_MATERIAL = Pattern.compile("vec[34]\\s+texture6\\s*=\\s*texelFetch\\(colortex6,\\s*texelCoord,\\s*0\\)\\s*(?:\\.rgb)?\\s*;");
     private static final Pattern SAMPLE_NORMAL = Pattern.compile("vec4\\s+texture1Sample\\s*=\\s*texture2D\\(colortex1,\\s*sampleCoord\\)\\s*;");
 
     private static final Pattern NORMAL_REJECTION = Pattern.compile(SAMPLE_NORMAL.pattern()
-            + "\\s*if\\s*\\(\\s*length\\s*\\(\\s*texture4\\.rgb\\s*-\\s*texture1Sample\\.rgb\\s*\\)"
+            + "\\s*if\\s*\\(\\s*length\\s*\\(\\s*(?:texture4\\.rgb|centerNormal)\\s*-\\s*texture1Sample\\.rgb\\s*\\)"
             + "\\s*>\\s*0\\.1\\s*\\+\\s*0\\.075\\s*\\*\\s*dither\\s*\\)\\s*continue\\s*;");
 
     public record Result(String text, boolean changed, String status) { }
@@ -30,7 +34,12 @@ public final class MetalReflectionFilter {
     public static Result adapt(String program, String source) {
         if (source == null) return new Result(null, false, "NOT_APPLICABLE");
         return switch (program) {
-            case "shadow", "composite6", "final" -> adaptFormats(source);
+            // Older shaders declare both formats in composite6 and final only.
+            // Those stages must still pass, and a partial shadow declaration is unsafe.
+            case "shadow" -> !source.contains("colortex1Format") && unique(SHADOW_COLOR, source)
+                    && !SHARED_BUFFER.matcher(SHADOW_SAMPLERS.matcher(source).replaceAll("")).find()
+                    ? unchanged(source, "OTHER_PROGRAM") : adaptFormats(source);
+            case "composite6", "final" -> adaptFormats(source);
             case "composite" -> adaptHistory(source);
             case "composite1" -> adaptSpatial(source);
             default -> new Result(source, false, "OTHER_PROGRAM");
@@ -86,7 +95,10 @@ public final class MetalReflectionFilter {
         Matcher start = FILTER_START.matcher(source), end = FILTER_RETURN.matcher(source);
         start.find();
         end.find();
-        if (end.start() <= start.end()) return unchanged(source, "UNSUPPORTED_SOURCE");
+        // The response stage provides the original trace to both blur signatures.
+        // Never emit the empty-filter fallback if the parameter is missing.
+        if (end.start() <= start.end() || !CENTER_COLOR.matcher(start.group()).find())
+            return unchanged(source, "UNSUPPORTED_SOURCE");
         String body = source.substring(start.end(), end.start());
         boolean lowSampler = !CENTER_MATERIAL.matcher(body).find();
         if (!unique(SAMPLE_NORMAL, body) || !lowSampler && !unique(CENTER_MATERIAL, body)
@@ -114,8 +126,9 @@ public final class MetalReflectionFilter {
                     """);
         }
         // A thin isolated inlay may reject every blurred sample. Keep its own trace.
+        String weight = end.group(1);
         String result = source.substring(0, start.end()) + "\n" + SPATIAL_MARKER + body
-                + "return weightSum > 0.000001 ? sum / weightSum : centerCol;" + source.substring(end.end());
+                + "return " + weight + " > 0.000001 ? sum / " + weight + " : centerCol;" + source.substring(end.end());
         return new Result(result, true, lowSampler ? "TRANSFORMED_LOW_SAMPLER" : "TRANSFORMED");
     }
 
