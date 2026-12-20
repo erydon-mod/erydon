@@ -121,6 +121,7 @@ public final class WallLightPlacementLaunchChecks {
         checkIneligibleMultiface(light, modern, layers[2], supportPos);
         checkMultifacePost(light, modern, layers[2], entity, supportPos);
         WallLightShapeSafetyLaunchChecks.run(modern, layers);
+        AxiomBuilderRaycastLaunchChecks.run(light, modern, layers);
     }
 
     private static void checkModernPlacement(LightBlock modern, BlockItem item, Block[] layers,

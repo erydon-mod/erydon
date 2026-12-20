@@ -5,6 +5,7 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
@@ -101,7 +102,7 @@ public final class OverhangingPartRaycast {
                 || (below >= -EPS && below <= .5 + EPS);
     }
 
-    private static boolean canReach(BlockState state, int dx, int dy, int dz) {
+    static boolean canReach(BlockState state, int dx, int dy, int dz) {
         var block = state.getBlock();
         if (block instanceof StairsSpiralLargeBlock) return dy >= 0 && state.get(StairsSpiralLargeBlock.PART) == StairsSpiralLargeBlock.Part.B;
         if (block instanceof DiagonalWallBlock) return true; // Incline and junction selection also depends on supports.
@@ -120,8 +121,12 @@ public final class OverhangingPartRaycast {
     private static BlockHitResult nearer(BlockView view, RaycastContext context, BlockPos cell, BlockPos owner,
                                          BlockState state, BlockHitResult best) {
         if (!canReach(state, cell.getX() - owner.getX(), cell.getY() - owner.getY(), cell.getZ() - owner.getZ())) return best;
-        var shape = context.getBlockShape(state, view, owner);
-        Vec3d start = context.getStart(), end = context.getEnd();
+        return nearerShape(view, context.getStart(), context.getEnd(), cell, owner, state,
+                context.getBlockShape(state, view, owner), best);
+    }
+
+    static BlockHitResult nearerShape(BlockView view, Vec3d start, Vec3d end, BlockPos cell, BlockPos owner,
+                                       BlockState state, VoxelShape shape, BlockHitResult best) {
         BlockHitResult hit = shape.raycast(start, end, owner);
         if (hit == null || !contains(cell, hit.getPos())) return best;
         if (best != null && hit.getPos().squaredDistanceTo(start) >= best.getPos().squaredDistanceTo(start)
@@ -137,18 +142,21 @@ public final class OverhangingPartRaycast {
     }
 
     private static boolean canSelectThroughTargetPost(BlockView view, BlockPos cell, BlockPos owner, BlockState state,
-                                                       BlockHitResult prior, BlockHitResult lightHit, Vec3d start, Vec3d end) {
-        if (!(state.getBlock() instanceof LightBlock) || !prior.getBlockPos().equals(cell)
-                || !owner.offset(state.get(LightBlock.FACING)).equals(cell)) return false;
+                                                       BlockHitResult prior, BlockHitResult partHit, Vec3d start, Vec3d end) {
+        if (!prior.getBlockPos().equals(cell)) return false;
+        boolean light = state.getBlock() instanceof LightBlock && owner.offset(state.get(LightBlock.FACING)).equals(cell);
+        boolean cap = state.getBlock() instanceof CopingBlock && state.get(CopingBlock.SURFACE) == CopingBlock.Surface.FLAT_HALF
+                && CopingBlock.supportPos(state, owner).equals(cell);
+        if (!light && !cap) return false;
         BlockState support = view.getBlockState(cell);
         if (!(support.getBlock() instanceof LayerMultifaceBlock)
-                || LayerMultifaceBlock.singleVerticalFace(support) == null) return false;
+                || (light && LayerMultifaceBlock.singleVerticalFace(support) == null)) return false;
         // The editing post belongs to the layer's outline only. An actual layer surface still blocks the ray.
         var physicalHit = support.getCollisionShape(view, cell).raycast(start, end, cell);
-        return physicalHit == null || lightHit.getPos().squaredDistanceTo(start) < physicalHit.getPos().squaredDistanceTo(start);
+        return physicalHit == null || partHit.getPos().squaredDistanceTo(start) < physicalHit.getPos().squaredDistanceTo(start);
     }
 
-    private static boolean contains(BlockPos cell, Vec3d p) {
+    static boolean contains(BlockPos cell, Vec3d p) {
         return p.x >= cell.getX() - EPS && p.x <= cell.getX() + 1 + EPS
                 && p.y >= cell.getY() - EPS && p.y <= cell.getY() + 1 + EPS
                 && p.z >= cell.getZ() - EPS && p.z <= cell.getZ() + 1 + EPS;

@@ -6,6 +6,8 @@ The placed-model wrapper delegates through the existing Fabric child model, pres
 
 The Multiface Layer editing post stays selectable. When it overlaps a light, a ray can reach the visible light until it hits the actual layer surface.
 
+Axiom Builder Tools checks the visible parts of lights, coping, oil burners and other projecting shapes along the crosshair. The nearest exposed part selects its owning block. The editor's masks and selection tools are unchanged.
+
 Run the geometry tests and the real Fabric placement/render probe with:
 
 ```powershell
@@ -14,6 +16,8 @@ Run the geometry tests and the real Fabric placement/render probe with:
 ```
 
 The Fabric probe exits during prelaunch. It creates its fixture metadata, configuration and logs under `build/wall-light-layer-placement`. It checks paid placement, owner selection, support removal and resizing, saved-state decoding, world rays, collision iteration, Modern Light stacks and Fabric quad transport.
+
+The same probe passes simulated Builder Tools hits and misses through the targeting code. It covers every layer thickness and mounting direction, both coping designs and oil burner offsets. A live Axiom session is a separate check.
 
 The resource audit covers all 31 registered wall-light materials, both frames, both styles and all facings. Existing dedicated native repeat rules remain available when an older Collection pack does not supply those rule paths; their tiles resolve through that pack's virtual texture aliases. The checked native, 32x and 64x stacks are recorded in `docs/evidence/wall-light-layer-ctm.json`. Recheck another pack without changing it:
 
