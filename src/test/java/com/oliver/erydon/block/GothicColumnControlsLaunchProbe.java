@@ -43,8 +43,8 @@ public final class GothicColumnControlsLaunchProbe implements PreLaunchEntrypoin
             pilasterChecks();
             Box bareBounds = rawPillarBounds();
             int cases = 0;
-            Player player = allocate(Player.class);
-            player.held = ItemStack.EMPTY;
+            Player player = emptyHandedPlayer();
+            largeColumnPlacement(player);
             for (String family : List.of("gothic", "square", "circular")) {
                 List<String> prefixes = family.equals("gothic")
                         ? HighPolishSettings.MATERIALS.stream().flatMap(material ->
@@ -77,6 +77,11 @@ public final class GothicColumnControlsLaunchProbe implements PreLaunchEntrypoin
                             BlockState state = world.getBlockState(top);
                             require(withRecalculatedPart(state, true, false).get(CAPITAL) == expected,
                                     "Structural recalculation reset the capital option");
+                            if (expected == CapitalStyle.NONE) {
+                                checkSidePlacement(block, world, top, player, side);
+                                checkSidePlacement(block, world, top.down(), player, side);
+                                checkSidePlacement(block, world, BlockPos.ORIGIN, player, side);
+                            }
                             if (family.equals("gothic") && expected == CapitalStyle.NONE) {
                             var collision = state.getCollisionShape(world, top);
                             Box bounds = collision.getBoundingBox();
@@ -110,6 +115,43 @@ public final class GothicColumnControlsLaunchProbe implements PreLaunchEntrypoin
             failure.printStackTrace();
             System.exit(1);
         }
+    }
+
+    private static Player emptyHandedPlayer() throws Exception {
+        Player player = allocate(Player.class);
+        player.held = ItemStack.EMPTY;
+        player.holdingHand = Hand.MAIN_HAND;
+        return player;
+    }
+
+    private static void checkSidePlacement(Block block, ServerWorld world, BlockPos pos, Player player, Direction side) {
+        BlockState before = world.getBlockState(pos);
+        player.held = Items.STONE.getDefaultStack();
+        for (Hand buildingHand : Hand.values()) {
+            player.holdingHand = buildingHand;
+            // Minecraft can try both hands, including after an obstructed placement.
+            for (Hand hand : Hand.values()) {
+                require(block.onUse(before, world, pos, player, hand, hit(pos, side, .7)) == ActionResult.PASS,
+                        "Column intercepted side placement with " + buildingHand + " on " + side
+                                + ", capital changed from " + before.get(CAPITAL) + " to " + world.getBlockState(pos).get(CAPITAL));
+                require(world.getBlockState(pos) == before, "Placement changed the column style");
+            }
+        }
+        player.holdingHand = Hand.MAIN_HAND;
+        player.held = ItemStack.EMPTY;
+    }
+
+    private static void largeColumnPlacement(Player player) throws Exception {
+        var block = new DoubleCircularColumnBlock(Block.Settings.copy(Blocks.STONE));
+        var world = DoubleColumnRepairLaunchProbe.world();
+        var top = BlockPos.ORIGIN;
+        world.states.put(top, block.getDefaultState().with(CAPITAL, CapitalStyle.NONE)
+                .with(DoubleCircularColumnBlock.SECTION, DoubleCircularColumnBlock.Section.CAPITAL_UPPER));
+        for (Direction side : Direction.Type.HORIZONTAL) checkSidePlacement(block, world, top, player, side);
+        require(block.onUse(world.getBlockState(top), world, top, player, Hand.MAIN_HAND,
+                hit(top, Direction.NORTH, .7)) == ActionResult.SUCCESS
+                && world.getBlockState(top).get(CAPITAL) == CapitalStyle.GEORGIAN,
+                "Empty-hand style control stopped working on large columns");
     }
 
     private static BlockState place(CircularPilasterBlock b, TestWorld w, Direction side) {
@@ -171,10 +213,20 @@ public final class GothicColumnControlsLaunchProbe implements PreLaunchEntrypoin
                 && w.getBlockState(p) == ext.with(BASE, BaseStyle.NARROW)
                 && w.getBlockState(p.down()).get(PART) == ColumnPart.BASE, "Recalc crossed edge or reset options");
 
-        var player = allocate(Player.class);
-        player.held = ItemStack.EMPTY;
+        var player = emptyHandedPlayer();
+        var bare = w.getBlockState(p).with(CAPITAL, CapitalStyle.NONE);
+        var shaft = bare.with(PART, ColumnPart.PILLAR);
+        w.states.put(p, shaft);
+        for (Direction side : Direction.Type.HORIZONTAL) {
+            require(b.getStateForNeighborUpdate(shaft, side, Blocks.STONE.getDefaultState(), w, p, p.offset(side)) == shaft,
+                    "Side placement recalculated a pending shaft");
+        }
+        require(b.getStateForNeighborUpdate(shaft, Direction.UP, w.getBlockState(p.up()), w, p, p.up()) == bare,
+                "Vertical change failed to restore the bare top");
+        w.states.put(p, bare);
+        checkSidePlacement(b, w, p, player, Direction.NORTH);
         var sideHit = hit(p,Direction.NORTH,.75);
-        for (int i = 0; i < 2; i++) b.onUse(w.getBlockState(p),w,p,player,Hand.MAIN_HAND,sideHit);
+        for (int i = 0; i < 3; i++) b.onUse(w.getBlockState(p),w,p,player,Hand.MAIN_HAND,sideHit);
         player.sneak = true;
         b.onUse(w.getBlockState(p),w,p,player,Hand.MAIN_HAND,sideHit);
         for (var cell : List.of(p,p.down())) {
@@ -259,8 +311,11 @@ public final class GothicColumnControlsLaunchProbe implements PreLaunchEntrypoin
 
     private static final class Player extends ServerPlayerEntity {
         ItemStack held;
+        Hand holdingHand;
         private Player() { super(null, null, null); }
-        @Override public ItemStack getStackInHand(Hand hand) { return held; }
+        @Override public ItemStack getStackInHand(Hand hand) {
+            return hand == holdingHand ? held : ItemStack.EMPTY;
+        }
         boolean sneak;
         @Override public boolean isSneaking() { return sneak; }
         @Override public boolean shouldCancelInteraction() { return sneak; }

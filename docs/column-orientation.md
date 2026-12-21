@@ -4,14 +4,19 @@ Square, circular, and Gothic columns have independent `capital_orientation` and
 `base_orientation` enum properties: `straight` (the existing appearance and save
 default) and `diagonal` (a 45-degree Y rotation around the block centre).
 
-- Side right-click retains the existing capital/base style controls.
+- Right-click the side with empty hands to change the capital or base style.
+  With a block in either hand, the click goes to placement, even if the space
+  is occupied. This keeps a bare top (`capital=none`) ready for a Daedalon
+  capital. The same placement rule applies to circular pilasters and large
+  circular columns.
 - Sneak-side-right-click with an empty hand toggles the selected end's
   orientation for the connected column. Capital/base blocks select that end;
   on a shaft or isolated plinth, the lower 45% selects the base and the rest
   selects the capital. The action bar reports the changed option.
 - The debug stick exposes both properties for individual blocks, alongside the
   existing manual/automatic mode control.
-- Extending a column inherits both orientations from its adjacent column block.
+- Only neighbours above and below affect the automatic part of a column.
+  Extending a column inherits both orientations from its adjacent column block.
   Recalculation changes structural parts without resetting either choice.
 - The base setting applies to the base and isolated plinth. A shaft, including
   a `capital=none` top on square, circular or Gothic columns, remains straight.
@@ -49,8 +54,9 @@ composition with tilted geometry, normals, source-data preservation, matching
 Fabric/Axiom geometry, and cull buckets. The state audit includes both options.
 `GothicColumnControlsLaunchProbe` calls the real `onUse` callback for Gothic,
 square and circular stacks on all four side faces and both orientations, and
-checks saved-state round trips, recalculation and ordinary placement/debug-stick
-pass-through. Run it without a JAR using
+checks saved-state round trips, vertical and horizontal updates, and debug-stick
+controls. It also checks placement with either hand on these columns, circular
+pilasters and large circular columns. Run it without a JAR using
 `-I gradle/erydon-gothic-column-validation.init.gradle verifyGothicColumnControls`.
 `test_model_gothic_column_controls_safety.py` checks all 54 stone/aged Gothic
 model routes and native repeat rules. The existing child models and block IDs

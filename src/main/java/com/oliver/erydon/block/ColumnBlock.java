@@ -6,6 +6,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -106,7 +107,7 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
             return ActionResult.PASS;
         }
 
-        if (hit.getSide().getAxis() == Direction.Axis.Y) {
+        if (hit.getSide().getAxis() == Direction.Axis.Y || isHoldingBlock(player)) {
             return ActionResult.PASS;
         }
 
@@ -160,6 +161,12 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
         }
 
         return ActionResult.SUCCESS;
+    }
+
+    // Minecraft can try both hands for one click, including after a blocked placement.
+    static boolean isHoldingBlock(PlayerEntity player) {
+        return player.getStackInHand(Hand.MAIN_HAND).getItem() instanceof BlockItem
+                || player.getStackInHand(Hand.OFF_HAND).getItem() instanceof BlockItem;
     }
 
     protected boolean stacksWith(BlockState anchor, BlockState candidate) {
@@ -249,7 +256,7 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
     public BlockState getStateForNeighborUpdate(BlockState state, Direction dir, BlockState neighborState,
                                                 WorldAccess world, BlockPos pos, BlockPos neighborPos) {
         // Recompute whenever a vertical neighbor changes (unless mode=manual)
-        return recompute(state, world, pos);
+        return dir.getAxis() == Direction.Axis.Y ? recompute(state, world, pos) : state;
     }
 
     // When broken/replaced, update vertical neighbors so the new top/bottom resolve correctly

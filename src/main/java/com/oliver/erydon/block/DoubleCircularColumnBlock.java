@@ -100,7 +100,8 @@ public final class DoubleCircularColumnBlock extends Block implements ClusterReb
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
                                         PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (hit.getSide().getAxis() == Direction.Axis.Y || player.isSneaking()) return ActionResult.PASS;
+        if (hit.getSide().getAxis() == Direction.Axis.Y || player.isSneaking() || ColumnBlock.isHoldingBlock(player))
+            return ActionResult.PASS;
         if (world.isClient) return ActionResult.SUCCESS;
         BlockPos anchor = pos.add(-state.get(X), 0, -state.get(Z));
         BlockPos bottom = anchor;
