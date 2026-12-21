@@ -41,7 +41,8 @@ public final class GothicColumnControlsLaunchProbe implements PreLaunchEntrypoin
             SharedConstants.createGameVersion();
             Bootstrap.initialize();
             pilasterChecks();
-            Box bareBounds = rawPillarBounds();
+            Box bareBounds = rawPillarBounds(false);
+            Box diagonalBounds = rawPillarBounds(true);
             int cases = 0;
             Player player = emptyHandedPlayer();
             largeColumnPlacement(player);
@@ -83,12 +84,13 @@ public final class GothicColumnControlsLaunchProbe implements PreLaunchEntrypoin
                                 checkSidePlacement(block, world, BlockPos.ORIGIN, player, side);
                             }
                             if (family.equals("gothic") && expected == CapitalStyle.NONE) {
-                            var collision = state.getCollisionShape(world, top);
-                            Box bounds = collision.getBoundingBox();
-                            require(Math.abs(bounds.minX - bareBounds.minX) < 1e-8 && Math.abs(bounds.maxX - bareBounds.maxX) < 1e-8
-                                            && Math.abs(bounds.minZ - bareBounds.minZ) < 1e-8 && Math.abs(bounds.maxZ - bareBounds.maxZ) < 1e-8,
-                                    "Bare Gothic collision retains the invisible head's footprint");
-                            require(collision == state.getOutlineShape(world, top), "Bare top outline differs from cached collision");
+                                var collision = state.getCollisionShape(world, top);
+                                Box bounds = collision.getBoundingBox();
+                                Box raw = orientation == Orientation.DIAGONAL ? diagonalBounds : bareBounds;
+                                require(Math.abs(bounds.minX - raw.minX) < 1e-8 && Math.abs(bounds.maxX - raw.maxX) < 1e-8
+                                                && Math.abs(bounds.minZ - raw.minZ) < 1e-8 && Math.abs(bounds.maxZ - raw.maxZ) < 1e-8,
+                                        "Bare Gothic collision does not match the turned shaft");
+                                require(collision == state.getOutlineShape(world, top), "Bare top outline differs from cached collision");
                             }
                             cases++;
                         }
@@ -104,6 +106,7 @@ public final class GothicColumnControlsLaunchProbe implements PreLaunchEntrypoin
                                     Hand.MAIN_HAND, hit(BlockPos.ORIGIN, side, .2)) == ActionResult.PASS,
                                     "Fixed Gothic base acquired a nonfunctional narrow option");
                         }
+                        if (!family.equals("circular")) checkTurn(block, world, player, side, orientation);
                     }
                 }
             }
@@ -115,6 +118,50 @@ public final class GothicColumnControlsLaunchProbe implements PreLaunchEntrypoin
             failure.printStackTrace();
             System.exit(1);
         }
+    }
+
+    private static void checkTurn(ColumnBlock block, TestWorld world, Player player, Direction side,
+                                  Orientation original) throws Exception {
+        var base = BlockPos.ORIGIN;
+        var top = base.up(2);
+        for (var click : List.of(base, base.up(), top)) {
+            player.sneak = true;
+            for (var expected : List.of(original.next(), original)) {
+                require(block.onUse(world.getBlockState(click), world, click, player, Hand.MAIN_HAND,
+                        hit(click, side, .2)) == ActionResult.CONSUME, "Server did not consume the turn");
+                for (var cell : List.of(base, base.up(), top)) {
+                    var s = world.getBlockState(cell);
+                    require(s.get(BASE_ORIENTATION) == expected && s.get(CAPITAL_ORIENTATION) == expected
+                            && ColumnComponents.orientation(s) == expected, "Turn missed " + cell);
+                    require(s.get(BASE) == BaseStyle.FULL && s.get(CAPITAL) == CapitalStyle.GEORGIAN,
+                            "Turning changed the selected style");
+                    require(NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), NbtHelper.fromBlockState(s)) == s,
+                            "Lost turn on round trip");
+                }
+                var shaft = world.getBlockState(base.up());
+                var bare = world.getBlockState(top).with(CAPITAL, CapitalStyle.NONE);
+                require(shaft.getCollisionShape(world, base.up()) == bare.getOutlineShape(world, top),
+                        "Bare top and shaft use different shapes");
+                require(ColumnComponents.orientation(block.placementBetween(block.getDefaultState(), bare,
+                        Blocks.AIR.getDefaultState(), false)) == expected, "Extension lost turn");
+            }
+            player.sneak = false;
+        }
+        player.held = Items.DEBUG_STICK.getDefaultStack();
+        var use = net.minecraft.item.DebugStickItem.class.getDeclaredMethod("use",
+                net.minecraft.entity.player.PlayerEntity.class, BlockState.class, net.minecraft.world.WorldAccess.class,
+                BlockPos.class, boolean.class, ItemStack.class);
+        use.setAccessible(true);
+        for (var prop : List.of(BASE_ORIENTATION, CAPITAL_ORIENTATION)) {
+            player.held.getOrCreateSubNbt("DebugProperty").putString(Registries.BLOCK.getId(block).toString(), prop.getName());
+            use.invoke(Items.DEBUG_STICK, player, world.getBlockState(base.up()), world, base.up(), true, player.held);
+            for (var s : world.states.values()) {
+                var expected = prop == BASE_ORIENTATION ? original.next() : original;
+                require(s.get(BASE_ORIENTATION) == expected && s.get(CAPITAL_ORIENTATION) == expected,
+                        "Debug stick left split orientation");
+            }
+        }
+        player.held = ItemStack.EMPTY;
     }
 
     private static Player emptyHandedPlayer() throws Exception {
@@ -260,7 +307,7 @@ public final class GothicColumnControlsLaunchProbe implements PreLaunchEntrypoin
         return new BlockHitResult(new Vec3d(pos.getX() + .5, pos.getY() + height, pos.getZ() + .5), side, pos, false);
     }
 
-    private static Box rawPillarBounds() throws Exception {
+    private static Box rawPillarBounds(boolean diagonal) throws Exception {
         String path = "assets/erydon/authoring_models/block/column/gothic/column_gothic_pillar.json";
         double minX = Double.POSITIVE_INFINITY, minZ = minX;
         double maxX = Double.NEGATIVE_INFINITY, maxZ = maxX;
@@ -280,6 +327,11 @@ public final class GothicColumnControlsLaunchProbe implements PreLaunchEntrypoin
                     for (double z : new double[]{from.get(2).getAsDouble(), to.get(2).getAsDouble()}) {
                         double rx = (ox + (x - ox) * Math.cos(angle) + (z - oz) * Math.sin(angle)) / 16;
                         double rz = (oz - (x - ox) * Math.sin(angle) + (z - oz) * Math.cos(angle)) / 16;
+                        if (diagonal) {
+                            double x0 = rx;
+                            rx = .5 + (x0 - rz) / Math.sqrt(2);
+                            rz = .5 + (x0 + rz - 1) / Math.sqrt(2);
+                        }
                         minX = Math.min(minX, rx); maxX = Math.max(maxX, rx);
                         minZ = Math.min(minZ, rz); maxZ = Math.max(maxZ, rz);
                     }

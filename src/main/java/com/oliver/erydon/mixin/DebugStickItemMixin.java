@@ -4,6 +4,8 @@ import com.oliver.erydon.block.AlcoveBlock;
 import com.oliver.erydon.block.ArchRomanesqueBlock;
 import com.oliver.erydon.block.CeilingBlock;
 import com.oliver.erydon.block.ChimneyBlock;
+import com.oliver.erydon.block.ColumnBlock;
+import com.oliver.erydon.block.ColumnComponents;
 import com.oliver.erydon.block.CoverBlock;
 import com.oliver.erydon.block.CorniceAssemblyBlock;
 import com.oliver.erydon.block.CorniceAssemblyDebugControls;
@@ -52,7 +54,17 @@ public abstract class DebugStickItemMixin {
             callback.setReturnValue(CorniceAssemblyDebugControls.use(player, mutableWorld, pos, update, stack));
         } else if(CapitalDebugControls.handles(state)) callback.setReturnValue(
                 CapitalDebugControls.use(player,state,world,pos,update,stack));
-        else if (update && player.isCreativeLevelTwoOp() && state.getBlock() instanceof ArchRomanesqueBlock arch
+        else if (update && state.getBlock() instanceof ColumnBlock column && ColumnComponents.turnsTogether(state)
+                && player.isCreativeLevelTwoOp()) {
+            var selected = stack.getSubNbt("DebugProperty");
+            if (selected != null) {
+                String name = selected.getString(Registries.BLOCK.getId(column).toString());
+                if (name.equals(ColumnBlock.CAPITAL_ORIENTATION.getName()) || name.equals(ColumnBlock.BASE_ORIENTATION.getName())) {
+                    column.turnColumn(state, world, pos, player);
+                    callback.setReturnValue(true);
+                }
+            }
+        } else if (update && player.isCreativeLevelTwoOp() && state.getBlock() instanceof ArchRomanesqueBlock arch
                 && world instanceof World mutableWorld) {
             var selected = stack.getSubNbt("DebugProperty");
             String blockId = Registries.BLOCK.getId(arch).toString();
@@ -98,6 +110,8 @@ public abstract class DebugStickItemMixin {
     }
 
     private static boolean erydon$isHidden(Block block, Property<?> property) {
+        if (block instanceof ColumnBlock && property == ColumnBlock.BASE_ORIENTATION
+                && ColumnComponents.turnsTogether(block.getDefaultState())) return true;
         if (block instanceof EktabronBlock) return true;
         if (block instanceof CeilingBlock) return property == CeilingBlock.UNUSED;
         if (block instanceof ArchRomanesqueBlock) {

@@ -116,22 +116,17 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
                 return ActionResult.PASS;
             }
             if (!world.isClient) {
-                ColumnToggleTarget target = getToggleTarget(state, hit);
-                EnumProperty<Orientation> property = target == ColumnToggleTarget.CAPITAL
-                        ? CAPITAL_ORIENTATION : BASE_ORIENTATION;
-                BlockPos bottom = findBottom(world, pos);
-                BlockPos top = findTop(world, pos);
-                Orientation next = world.getBlockState(target == ColumnToggleTarget.CAPITAL ? top : bottom)
-                        .get(property).next();
-                for (int y = bottom.getY(); y <= top.getY(); y++) {
-                    BlockPos p = new BlockPos(bottom.getX(), y, bottom.getZ());
-                    BlockState current = world.getBlockState(p);
-                    if (stacksWith(state, current)) {
-                        world.setBlockState(p, current.with(property, next), Block.NOTIFY_ALL);
-                    }
+                if (ColumnComponents.turnsTogether(state)) {
+                    turnColumn(state, world, pos, player);
+                } else {
+                    boolean head = getToggleTarget(state, hit) == ColumnToggleTarget.CAPITAL;
+                    var property = head ? CAPITAL_ORIENTATION : BASE_ORIENTATION;
+                    BlockPos bottom = findBottom(world, pos);
+                    BlockPos top = findTop(world, pos);
+                    Orientation next = world.getBlockState(head ? top : bottom).get(property).next();
+                    updateStack(state, world, bottom, top, s -> s.with(property, next));
+                    reportOrientation(player, property.getName(), next);
                 }
-                player.sendMessage(Text.translatable("message.erydon.column." + property.getName(),
-                        Text.translatable("option.erydon.column.orientation." + next.asString())), true);
             }
             return ActionResult.success(world.isClient);
         }
@@ -140,27 +135,32 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
         if (isGothicColumn(state) && target == ColumnToggleTarget.BASE) {
             return ActionResult.PASS;
         }
-
-        if (world.isClient) {
-            return ActionResult.SUCCESS;
+        if (!world.isClient) {
+            BlockPos bottom = findBottom(world, pos);
+            BlockPos top = findTop(world, pos);
+            if (target == ColumnToggleTarget.CAPITAL) {
+                BlockState topState = world.getBlockState(top);
+                CapitalStyle next = topState.get(CAPITAL).next(isCircularColumn(topState));
+                updateStack(state, world, bottom, top, s -> s.with(CAPITAL, next));
+            } else {
+                BaseStyle next = world.getBlockState(bottom).get(BASE).next();
+                updateStack(state, world, bottom, top, s -> s.with(BASE, next));
+            }
         }
-
-        BlockPos bottom = findBottom(world, pos);
-        BlockPos top = findTop(world, pos);
-
-        if (target == ColumnToggleTarget.CAPITAL) {
-            BlockState topState = world.getBlockState(top);
-            CapitalStyle next = topState.get(CAPITAL).next(isCircularColumn(topState));
-            setCapitalForStack(state, world, bottom, top, next);
-            return ActionResult.SUCCESS;
-        }
-        if (target == ColumnToggleTarget.BASE) {
-            BaseStyle next = world.getBlockState(bottom).get(BASE).next();
-            setBaseForStack(state, world, bottom, top, next);
-            return ActionResult.SUCCESS;
-        }
-
         return ActionResult.SUCCESS;
+    }
+
+    /** Shared by the empty-hand control and the debug stick on square and Gothic stacks. */
+    public void turnColumn(BlockState state, WorldAccess world, BlockPos pos, PlayerEntity player) {
+        Orientation next = ColumnComponents.orientation(state).next();
+        updateStack(state, world, findBottom(world, pos), findTop(world, pos),
+                s -> s.with(CAPITAL_ORIENTATION, next).with(BASE_ORIENTATION, next));
+        reportOrientation(player, "orientation", next);
+    }
+
+    private static void reportOrientation(PlayerEntity player, String property, Orientation next) {
+        player.sendMessage(Text.translatable("message.erydon.column." + property,
+                Text.translatable("option.erydon.column.orientation." + next.asString())), true);
     }
 
     // Minecraft can try both hands for one click, including after a blocked placement.
@@ -191,22 +191,13 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
         return cur;
     }
 
-    private void setCapitalForStack(BlockState anchor, World world, BlockPos bottom, BlockPos top, CapitalStyle style) {
+    private void updateStack(BlockState anchor, WorldAccess world, BlockPos bottom, BlockPos top,
+                             java.util.function.UnaryOperator<BlockState> change) {
         for (int y = bottom.getY(); y <= top.getY(); y++) {
             BlockPos p = new BlockPos(bottom.getX(), y, bottom.getZ());
-            BlockState s = world.getBlockState(p);
-            if (stacksWith(anchor, s)) {
-                world.setBlockState(p, s.with(CAPITAL, style), Block.NOTIFY_ALL);
-            }
-        }
-    }
-
-    private void setBaseForStack(BlockState anchor, World world, BlockPos bottom, BlockPos top, BaseStyle style) {
-        for (int y = bottom.getY(); y <= top.getY(); y++) {
-            BlockPos p = new BlockPos(bottom.getX(), y, bottom.getZ());
-            BlockState s = world.getBlockState(p);
-            if (stacksWith(anchor, s)) {
-                world.setBlockState(p, s.with(BASE, style), Block.NOTIFY_ALL);
+            BlockState current = world.getBlockState(p);
+            if (stacksWith(anchor, current)) {
+                world.setBlockState(p, change.apply(current), Block.NOTIFY_ALL);
             }
         }
     }

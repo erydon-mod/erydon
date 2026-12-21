@@ -9,34 +9,47 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ColumnBakedModelTest {
     @Test
-    void capitalCanTurnWithoutTurningTheBaseOrShaft() {
+    void squareAndGothicColumnsUseOneTurnEvenForOldSplitSettingsAndBareTops() {
+        for (var family : java.util.List.of(SQUARE, GOTHIC))
+            for (var part : ColumnBlock.ColumnPart.values())
+                for (var style : ColumnBlock.CapitalStyle.values())
+                    for (var capital : ColumnBlock.Orientation.values())
+                        for (var base : ColumnBlock.Orientation.values()) {
+                            var expected = capital == ColumnBlock.Orientation.STRAIGHT && base == capital
+                                    ? ColumnBlock.Orientation.STRAIGHT : ColumnBlock.Orientation.DIAGONAL;
+                            assertEquals(expected, ColumnComponents.orientationForPart(family, part, style, capital, base));
+                        }
+    }
+
+    @Test
+    void circularCapitalCanTurnWithoutTurningTheBaseOrShaft() {
         for (ColumnBlock.CapitalStyle style : new ColumnBlock.CapitalStyle[]{
                 ColumnBlock.CapitalStyle.GEORGIAN, ColumnBlock.CapitalStyle.GUILLOCHE,
                 ColumnBlock.CapitalStyle.NARROW}) {
-            assertEquals(ColumnBlock.Orientation.DIAGONAL, ColumnComponents.orientationForPart(
+            assertEquals(ColumnBlock.Orientation.DIAGONAL, ColumnComponents.orientationForPart(CIRCULAR,
                     ColumnBlock.ColumnPart.CAPITAL, style,
                     ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.STRAIGHT));
-            assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(
+            assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(CIRCULAR,
                     ColumnBlock.ColumnPart.BASE, style,
                     ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.STRAIGHT));
-            assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(
+            assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(CIRCULAR,
                     ColumnBlock.ColumnPart.PILLAR, style,
                     ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.DIAGONAL));
         }
     }
 
     @Test
-    void baseCanTurnIndependentlyAndNoCapitalKeepsAnUnturnedShaft() {
+    void circularBaseTurnsIndependentlyAndBareShaftStaysStraight() {
         for (ColumnBlock.ColumnPart part : new ColumnBlock.ColumnPart[]{
                 ColumnBlock.ColumnPart.PLINTH, ColumnBlock.ColumnPart.BASE}) {
-            assertEquals(ColumnBlock.Orientation.DIAGONAL, ColumnComponents.orientationForPart(
+            assertEquals(ColumnBlock.Orientation.DIAGONAL, ColumnComponents.orientationForPart(CIRCULAR,
                     part, ColumnBlock.CapitalStyle.GUILLOCHE,
                     ColumnBlock.Orientation.STRAIGHT, ColumnBlock.Orientation.DIAGONAL));
         }
-        assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(
+        assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(CIRCULAR,
                 ColumnBlock.ColumnPart.CAPITAL, ColumnBlock.CapitalStyle.NONE,
                 ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.DIAGONAL));
-        assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(
+        assertEquals(ColumnBlock.Orientation.STRAIGHT, ColumnComponents.orientationForPart(CIRCULAR,
                 ColumnBlock.ColumnPart.CAPITAL, ColumnBlock.CapitalStyle.NONE,
                 ColumnBlock.Orientation.DIAGONAL, ColumnBlock.Orientation.STRAIGHT));
     }

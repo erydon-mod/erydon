@@ -10199,6 +10199,7 @@
     "option.erydon.column.orientation.diagonal": "Diagonal (45°)",
     "message.erydon.column.capital_orientation": "Kapitellausrichtung: %s",
     "message.erydon.column.base_orientation": "Basisausrichtung: %s",
+    "message.erydon.column.orientation": "Säulenausrichtung: %s",
     "tooltip.erydon.family.column_square.4": "/erydon recalc baut die Säule neu auf; Stil und Ausrichtung bleiben erhalten.",
     "tooltip.erydon.family.column_circular.4": "/erydon recalc baut die Säule neu auf; Stil und Ausrichtung bleiben erhalten.",
     "tooltip.erydon.family.column_gothic.4": "/erydon recalc baut die Säule neu auf; Stil und Ausrichtung bleiben erhalten.",

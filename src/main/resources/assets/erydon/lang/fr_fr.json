@@ -10199,6 +10199,7 @@
   "option.erydon.column.orientation.diagonal": "Diagonal (45°)",
   "message.erydon.column.capital_orientation": "Orientation du chapiteau : %s",
   "message.erydon.column.base_orientation": "Orientation de la base : %s",
+  "message.erydon.column.orientation": "Orientation de la colonne : %s",
   "tooltip.erydon.family.column_square.4": "Utilisez /erydon recalc pour reconstruire ; vos choix de style et d’orientation sont conservés.",
   "tooltip.erydon.family.column_circular.4": "Utilisez /erydon recalc pour reconstruire ; vos choix de style et d’orientation sont conservés.",
   "tooltip.erydon.family.column_gothic.4": "Utilisez /erydon recalc pour reconstruire ; vos choix de style et d’orientation sont conservés.",

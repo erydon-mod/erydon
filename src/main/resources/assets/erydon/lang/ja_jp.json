@@ -10199,6 +10199,7 @@
   "option.erydon.column.orientation.diagonal": "斜め（45°）",
   "message.erydon.column.capital_orientation": "柱頭の向き：%s",
   "message.erydon.column.base_orientation": "柱脚の向き：%s",
+  "message.erydon.column.orientation": "柱の向き：%s",
   "tooltip.erydon.family.column_square.4": "/erydon recalcで再構築できます。選んだ様式と向きは保持されます。",
   "tooltip.erydon.family.column_circular.4": "/erydon recalcで再構築できます。選んだ様式と向きは保持されます。",
   "tooltip.erydon.family.column_gothic.4": "/erydon recalcで再構築できます。選んだ様式と向きは保持されます。",

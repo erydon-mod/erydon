@@ -31,7 +31,7 @@ def template_files():
         for path in sorted((ROOT / root / "block/column" / family).glob(prefix + "*.json")):
             name = path.stem.removeprefix(prefix).removesuffix("_shared")
             yield family + "/" + name, path, False
-            if name != "pillar":
+            if name != "pillar" or family in ("square", "gothic"):
                 yield family + "/" + name + "_45", path, True
     for family in ("georgian", "guilloche", "gothic_ornate"):
         prefix = f"surround_{family}_"

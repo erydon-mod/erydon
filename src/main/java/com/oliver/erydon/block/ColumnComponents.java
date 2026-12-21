@@ -37,8 +37,17 @@ public final class ColumnComponents {
         return capital(capital, family).suffix;
     }
 
-    public static ColumnBlock.Orientation orientationForPart(ColumnBlock.ColumnPart part,
+    public static boolean turnsTogether(BlockState state) {
+        return family(state) != Family.CIRCULAR;
+    }
+
+    public static ColumnBlock.Orientation orientationForPart(Family family, ColumnBlock.ColumnPart part,
             ColumnBlock.CapitalStyle capital, ColumnBlock.Orientation capitalOrientation, ColumnBlock.Orientation baseOrientation) {
+        // Earlier stacks saved both options on every cell, even when only one end
+        // was turned. Honour either diagonal choice without rewriting old chunks.
+        if (family != Family.CIRCULAR) {
+            return capitalOrientation == ColumnBlock.Orientation.DIAGONAL ? capitalOrientation : baseOrientation;
+        }
         return switch (part) {
             case PLINTH, BASE -> baseOrientation;
             case CAPITAL -> capital.hasCapital() ? capitalOrientation : ColumnBlock.Orientation.STRAIGHT;
@@ -47,7 +56,7 @@ public final class ColumnComponents {
     }
 
     public static ColumnBlock.Orientation orientation(BlockState state) {
-        return orientationForPart(state.get(ColumnBlock.PART), state.get(ColumnBlock.CAPITAL),
+        return orientationForPart(family(state), state.get(ColumnBlock.PART), state.get(ColumnBlock.CAPITAL),
                 state.get(ColumnBlock.CAPITAL_ORIENTATION), state.get(ColumnBlock.BASE_ORIENTATION));
     }
 

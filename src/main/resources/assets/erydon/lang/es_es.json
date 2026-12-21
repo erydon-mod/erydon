@@ -10199,6 +10199,7 @@
     "option.erydon.column.orientation.diagonal": "Diagonal (45°)",
     "message.erydon.column.capital_orientation": "Orientación del capitel: %s",
     "message.erydon.column.base_orientation": "Orientación de la base: %s",
+    "message.erydon.column.orientation": "Orientación de la columna: %s",
     "tooltip.erydon.family.column_square.4": "/erydon recalc reconstruye la columna y conserva el estilo y la orientación.",
     "tooltip.erydon.family.column_circular.4": "/erydon recalc reconstruye la columna y conserva el estilo y la orientación.",
     "tooltip.erydon.family.column_gothic.4": "/erydon recalc reconstruye la columna y conserva el estilo y la orientación.",

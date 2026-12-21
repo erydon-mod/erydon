@@ -10199,6 +10199,7 @@
     "option.erydon.column.orientation.diagonal": "Diagonal (45°)",
     "message.erydon.column.capital_orientation": "Capital orientation: %s",
     "message.erydon.column.base_orientation": "Base orientation: %s",
+    "message.erydon.column.orientation": "Column orientation: %s",
     "tooltip.erydon.family.column_square.4": "Use /erydon recalc to rebuild; your style and orientation choices are kept.",
     "tooltip.erydon.family.column_circular.4": "Use /erydon recalc to rebuild; your style and orientation choices are kept.",
     "tooltip.erydon.family.column_gothic.4": "Use /erydon recalc to rebuild; your style and orientation choices are kept.",

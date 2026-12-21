@@ -1,41 +1,43 @@
 # Column orientation
 
-Square, circular, and Gothic columns have independent `capital_orientation` and
-`base_orientation` enum properties: `straight` (the existing appearance and save
-default) and `diagonal` (a 45-degree Y rotation around the block centre).
+Square and Gothic columns turn as a unit. With empty hands, hold Shift and
+right-click the side of any part to turn the whole stack 45 degrees. Repeat
+to turn it back. The shaft, base, capital, bare top and isolated plinth all
+follow the same setting.
 
 - Right-click the side with empty hands to change the capital or base style.
   With a block in either hand, the click goes to placement, even if the space
   is occupied. This keeps a bare top (`capital=none`) ready for a Daedalon
   capital. The same placement rule applies to circular pilasters and large
   circular columns.
-- Sneak-side-right-click with an empty hand toggles the selected end's
-  orientation for the connected column. Capital/base blocks select that end;
-  on a shaft or isolated plinth, the lower 45% selects the base and the rest
-  selects the capital. The action bar reports the changed option.
-- The debug stick exposes both properties for individual blocks, alongside the
-  existing manual/automatic mode control.
+- Circular columns keep separate controls for each end. Shift-right-click
+  the side of the capital or base, or use the lower 45% of the shaft for
+  the base and the rest for the capital. The circular shaft stays straight.
+- The debug stick exposes one turn control on square and Gothic columns.
+  Both old orientation keys still work if the stick remembers one of them.
+  Circular columns retain both controls.
 - Only neighbours above and below affect the automatic part of a column.
   Extending a column inherits both orientations from its adjacent column block.
   Recalculation changes structural parts without resetting either choice.
-- The base setting applies to the base and isolated plinth. A shaft, including
-  a `capital=none` top on square, circular or Gothic columns, remains straight.
-  Visible capital models follow the capital orientation.
+- Existing saves keep `capital_orientation` and `base_orientation`. A square
+  or Gothic block with either setting saved as `diagonal` displays diagonally.
+  The next turn writes the same value to both settings on every connected
+  block. The `erydon:whole_column_rotation` flag lets Daedalon distinguish
+  turned bare shafts from earlier versions with straight shafts.
 
 Gothic capital side-clicks cycle the existing Gothic head (`georgian`), the
 Byzantine placeholder (`guilloche`) and None (`none`). The published internal
 `guilloche` value stays unchanged. Until a separate Gothic Byzantine model is
 authored, that option displays the existing Gothic head. None uses the existing
-raw Gothic pillar with no cap or capital rotation. Its cached five-lobe collision
-and outline follow that shaft's footprint, without the wider invisible head.
-Existing Gothic base, head and middle collision approximations are unchanged.
-The lower Gothic base remains fixed; capital and base orientations remain saved.
+raw Gothic pillar. Its collision and outline follow the turned shaft's
+footprint. The lower Gothic base keeps its fixed style in both orientations.
 
 These are visual choices over existing baked components: no block entities,
 tickers, extra model JSONs, duplicated baked geometry, or new block/item IDs.
 The saved state space remains 128 states per column block; all states
 continue to share the existing unconditional wrapper and child model set.
-Collision and selection shapes retain their existing simplified shapes.
+The generated shape library includes diagonal square and Gothic shafts for
+collision, selection and targeting.
 
 The shared `WorldAlignedYRotation` path applies the turn after model baking, so
 existing element rotations (including Byzantine/Guilloche and raw Gothic
@@ -49,7 +51,7 @@ or shifting their texture phase. Existing quarter-turn callers are unchanged.
 ## Verification
 
 `ColumnBlockTest`, `ColumnBakedModelTest`, and `ColumnOrientationRenderingTest`
-cover enum cycling, independent end selection across styles, unchanged shafts,
+cover enum cycling, whole turns, legacy end settings, independent circular ends,
 composition with tilted geometry, normals, source-data preservation, matching
 Fabric/Axiom geometry, and cull buckets. The state audit includes both options.
 `GothicColumnControlsLaunchProbe` calls the real `onUse` callback for Gothic,
@@ -64,8 +66,7 @@ also remain covered by both Collection resolutions; no pack source changes or
 new material rules are needed. Actual lighting and texture joins remain a live
 client check.
 
-In-game visual verification is still required: compare straight and diagonal
-square, circular, Gothic, and Byzantine capitals/bases; inspect stone tops,
+In game, compare straight and diagonal square and Gothic stacks with and
+without fitted capitals. Check the independent circular ends, stone tops,
 undersides, overhangs beside solid blocks, and Axiom previews. Check save/reload,
-stack extension, and `/erydon recalc` preserve the settings. No test JAR is built
-by this change.
+stack extension, and `/erydon recalc` preserve the settings.
