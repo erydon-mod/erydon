@@ -6,6 +6,37 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MetallicShaderAdapterTest {
+    @Test void glauxUsesTheTerrainConductorOnlyForTheOwlsBlockEntity() {
+        String vertex = "uniform int blockEntityId;\nvoid main() { gl_Position = gl_Vertex; }";
+        String fragment = COVER_SURFACE.replace("gl_FragData[1]", "gl_FragData[2]");
+        var glaux = MetallicShaderAdapter.adapt("gbuffers_block", vertex, fragment, true);
+        assertTrue(glaux.changed(), glaux.status());
+        assertTrue(glaux.vertex().contains("if (blockEntityId == 12067 && textureSize(erydonMetalLookup"));
+        assertTrue(glaux.vertex().contains("attribute vec4 mc_midTexCoord;"));
+        assertTrue(glaux.fragment().contains("erydonMetalBroadLighting(color.rgb, erydonMetalDiffuseComponent,"));
+        assertTrue(glaux.fragment().contains("materialMask = erydonMetalTag;"));
+        assertTrue(glaux.fragment().contains("gl_FragData[2] = vec4(smoothnessD, materialMask, skyLightFactor, erydonMetalPacked);"));
+        assertFalse(glaux.fragment().contains("float erydonOverlayAlpha ="));
+        assertFalse(MetallicShaderAdapter.adapt("gbuffers_block", vertex, COVER_SURFACE, true).changed());
+        assertFalse(MetallicShaderAdapter.adapt("gbuffers_block", vertex, fragment, false).changed());
+        assertFalse(MetallicShaderAdapter.adapt("gbuffers_entities", vertex, fragment, true).changed());
+    }
+
+    @Test void glauxIdIsOptionalIndependentOfStoneControlsAndResetOnReload() {
+        try {
+            HighPolishShaderAdapter.beginShaderLoad(true, false);
+            HighPolishShaderAdapter.acceptMaterialIds(id -> false);
+            assertTrue(HighPolishShaderAdapter.glauxIdFree());
+            HighPolishShaderAdapter.beginShaderLoad(true, true);
+            assertFalse(HighPolishShaderAdapter.glauxIdFree());
+            HighPolishShaderAdapter.acceptMaterialIds(id -> id == HighPolishShaderAdapter.GLAUX_ID);
+            assertFalse(HighPolishShaderAdapter.glauxIdFree());
+            assertTrue(HighPolishShaderAdapter.diagnostics().materialIdsAccepted());
+        } finally {
+            HighPolishShaderAdapter.beginShaderLoad(false, false);
+        }
+    }
+
     @Test void certifiedInlayIsUnchangedAndOtherPacksReadSpecularOnceWithTheChosenGradients() {
         String original = MetallicShaderAdapter.inlaySource(true).replace("\r\n", "\n");
         String shader = MetallicShaderAdapter.inlaySource(false);

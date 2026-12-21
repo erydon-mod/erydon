@@ -16,6 +16,7 @@ public final class MetallicShaderAdapter {
     private static final Pattern SPECULAR = Pattern.compile("vec4\\s+specularMap\\s*=\\s*texture2D\\(specular,\\s*texCoordM\\)\\s*;");
     private static final Pattern CUSTOM_EMISSION = Pattern.compile("emission\\s*=\\s*GetCustomEmission\\(specularMap,\\s*texCoordM\\)\\s*;");
     private static final Pattern TERRAIN_BUFFER = Pattern.compile("gl_FragData\\[1\\]\\s*=\\s*vec4\\(smoothnessD,\\s*materialMask,\\s*skyLightFactor,\\s*1\\.0\\)\\s*;");
+    private static final Pattern ENTITY_BUFFER = Pattern.compile("gl_FragData\\[2\\]\\s*=\\s*vec4\\(smoothnessD,\\s*materialMask,\\s*skyLightFactor,\\s*1\\.0\\)\\s*;");
     private static final Pattern WATER_BUFFER = Pattern.compile("vec4\\(1\\.0,\\s*materialMask,\\s*skyLightFactor,\\s*1\\.0\\)");
     private static final Pattern WATER_REFLECT = Pattern.compile("reflectMult\\s*=\\s*smoothnessD\\s*;");
     private static final String LOOKUP = resource("erydon_metal_lookup.glsl");
@@ -45,12 +46,20 @@ public final class MetallicShaderAdapter {
 
     public static Program adapt(String program, String vertex, String fragment, boolean enabled, boolean preserveTerrainSource) {
         if (!enabled || fragment == null) return new Program(vertex, fragment, false, "DISABLED");
-        if (!PROGRAMS.contains(program)) return new Program(vertex, fragment, false, "OTHER_PROGRAM");
+        // The moving Glaux head has its own optional draw. Never make it a
+        // prerequisite for the eight-program terrain / deferred pipeline.
+        boolean glaux = "gbuffers_block".equals(program);
+        if (!glaux && !PROGRAMS.contains(program)) return new Program(vertex, fragment, false, "OTHER_PROGRAM");
         if (fragment.contains(MARKER)) return new Program(vertex, fragment, false, "ALREADY_TRANSFORMED");
         String v = vertex, f = fragment;
         try {
-            if (program.equals("gbuffers_terrain") || program.equals("gbuffers_water")) {
-                require(vertex != null && vertex.contains("attribute vec4 mc_midTexCoord;"));
+            if (glaux || program.equals("gbuffers_terrain") || program.equals("gbuffers_water")) {
+                if (glaux) {
+                    require(vertex != null && vertex.contains("uniform int blockEntityId;"));
+                    // CU omits this Iris attribute when POM is disabled.
+                    if (!v.contains("mc_midTexCoord")) v = injectHelpers(v, "attribute vec4 mc_midTexCoord;\n");
+                }
+                require(v != null && v.contains("attribute vec4 mc_midTexCoord;"));
                 // The metadata encodes labPBR categories. Other PBR formats remain native.
                 require(Pattern.compile("highlightMult\\s*\\*=\\s*0\\.5\\s*\\+\\s*0\\.5\\s*\\*\\s*specularMap\\.g").matcher(fragment).find());
                 require(unique(SPECULAR, f) && unique(MAIN, v));
@@ -74,7 +83,7 @@ public final class MetallicShaderAdapter {
                     }
                 }
                 v = injectHelpers(v, MARKER + "\n" + LOOKUP + declarations);
-                v = after(MAIN, v, """
+                String lookup = """
 
                         erydonMetalBounds = ivec4(0);
                         erydonMetalInfo = ivec4(0);
@@ -90,7 +99,14 @@ public final class MetallicShaderAdapter {
                                                 erydonMetalAtlas, erydonMetalBounds, erydonMetalInfo, erydonMetalAlbedoMean);
                             }
                         }
-                        """);
+                        """;
+                if (glaux) {
+                    // Other block entities can have unrelated texture atlases.
+                    // Leave their coverage at zero and skip the lookup entirely.
+                    lookup = lookup.replace("if (textureSize(erydonMetalLookup",
+                            "if (blockEntityId == " + HighPolishShaderAdapter.GLAUX_ID + " && textureSize(erydonMetalLookup");
+                }
+                v = after(MAIN, v, lookup);
                 if (recess) {
                     v = after(MAIN, v, """
                             erydonInlaySubstrateRecord = -1;
@@ -131,7 +147,7 @@ public final class MetallicShaderAdapter {
                         """ : "";
                 f = injectHelpers(f, MARKER + "\n" + LOOKUP + recessDeclarations + FRAGMENT);
                 boolean temporalCoverage = Pattern.compile("TAAJitter\\(gl_Position\\.xy,\\s*gl_Position\\.w\\)").matcher(vertex).find();
-                f = surface(f, program.equals("gbuffers_water"), temporalCoverage, recess, glossMarkers);
+                f = surface(f, program.equals("gbuffers_water"), temporalCoverage, recess, glossMarkers, glaux);
                 if (recess) f = recess(f, temporalCoverage, preserveTerrainSource);
                 var light = MetalLightingTransform.adapt(program, f);
                 require(accepted(light.status()));
@@ -151,7 +167,7 @@ public final class MetallicShaderAdapter {
     }
 
     private static String surface(String source, boolean water, boolean temporalCoverage, boolean recess,
-                                  boolean glossMarkers) {
+                                  boolean glossMarkers, boolean glaux) {
         // Resolve coverage before the finish adapter sees the mixed specular sample.
         // At a partly covered pixel it still computes the user's underlying stone finish.
         String s = after(SPECULAR, source, """
@@ -252,7 +268,13 @@ public final class MetallicShaderAdapter {
                 """;
         }
         s = s.substring(0, end) + apply + s.substring(end);
-        if (water) {
+        if (glaux) {
+            // Shared surface code checks terrain-only stone and cover IDs.
+            // The head is standalone bronze, with neither finish override.
+            require(unique(ENTITY_BUFFER, s));
+            s = after(SPECULAR, s, "\n    const int mat = 0;\n");
+            s = replace(ENTITY_BUFFER, s, "gl_FragData[2] = vec4(smoothnessD, materialMask, skyLightFactor, erydonMetalPacked);");
+        } else if (water) {
             require(unique(WATER_REFLECT, s));
             s = after(WATER_REFLECT, s, "\nif (erydonMetalCoverage > 0.0) materialMask = erydonMetalTag;\n");
             if (WATER_BUFFER.matcher(s).find()) {

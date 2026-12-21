@@ -13,6 +13,7 @@ import com.oliver.erydon.block.WindowGothicBlock;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.block.BlockState;
 import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.EmptyBlockView;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,6 +31,16 @@ abstract class HighPolishBlockMaterialMixin {
     private static void erydon$assignOpaquePolish(CallbackInfoReturnable<Object2IntMap<BlockState>> cir) {
         Object2IntMap<BlockState> ids = cir.getReturnValue();
         erydon$assignPolish(ids);
+        // Iris uses the owner's block-state ID for its animated block-entity draw.
+        // Preserve explicit pack mappings. Never classify an unrelated entity by colour.
+        if (HighPolishShaderAdapter.glauxIdFree() && HighPolishShaderAdapter.labPbrEnabled()) {
+            var owl = Registries.BLOCK.getOrEmpty(new Identifier("daedalon", "glaux"));
+            if (owl.isPresent() && !ids.containsValue(HighPolishShaderAdapter.GLAUX_ID)) {
+                for (var state : owl.get().getStateManager().getStates()) {
+                    ids.putIfAbsent(state, HighPolishShaderAdapter.GLAUX_ID);
+                }
+            }
+        }
         int voxels = ComplementaryStoneLightVoxels.classifyUnmappedStone(ids);
         if (voxels > 0) Erydon.LOGGER.info("[erydon] Complementary coloured light now occludes {} unmapped stone states.", voxels);
     }

@@ -24,7 +24,8 @@ public final class MetalLightingTransform {
      * Non-metal and two-way-glass fragments leave coverage zero.
      */
     public static Result adapt(String program, String source) {
-        if (!"gbuffers_terrain".equals(program) && !"gbuffers_water".equals(program))
+        if (!"gbuffers_terrain".equals(program) && !"gbuffers_water".equals(program)
+                && !"gbuffers_block".equals(program))
             return new Result(source, false, "OTHER_PROGRAM");
         if (source == null) return new Result(null, false, "NOT_APPLICABLE");
         if (source.contains(MARKER)) return new Result(source, false, "ALREADY_TRANSFORMED");

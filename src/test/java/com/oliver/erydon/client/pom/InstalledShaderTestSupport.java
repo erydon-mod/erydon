@@ -113,7 +113,11 @@ final class InstalledShaderTestSupport {
         ensureContext();
         // Iris also rewrites legacy GLSL and vertex attributes before driver compilation.
         // CU's AF path, for example, uses inverse() despite its authored #version 130.
-        var patched = vertex.contains("mc_Entity")
+        var patched = label.contains("/gbuffers_block/")
+                ? TransformPatcher.patchVanilla(label, vertex, null, null, null, fragment,
+                    AlphaTest.ALWAYS, false, false, new ShaderAttributeInputs(true, true, true, true, true),
+                    new Object2ObjectOpenHashMap<>())
+                : vertex.contains("mc_Entity")
                 ? TransformPatcher.patchSodium(label, vertex, null, null, null, fragment, AlphaTest.ALWAYS,
                     new ShaderAttributeInputs(true, true, false, true, true), new Object2ObjectOpenHashMap<>())
                 : TransformPatcher.patchComposite(label, vertex, null, fragment,

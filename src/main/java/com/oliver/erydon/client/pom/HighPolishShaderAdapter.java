@@ -38,6 +38,8 @@ public final class HighPolishShaderAdapter {
     public static final int COVER_MATTE_ID = 12063;
     // Bronze Gloss keeps the shared conductor response and paper-thin geometry.
     public static final int COVER_BRONZE_GLOSS_ID = 12065;
+    // Optional block-entity pass. A collision disables only the moving bronze head.
+    public static final int GLAUX_ID = 12067;
     public static final float GLAZING_REFLECTION_FLOOR = 0.5F;
     public static final List<Integer> RESERVED_IDS = List.of(SOLID_ID, SHAPE_ID, SPIRAL_ID,
             MIRROR_POLISHED_FRAME_ID, MIRROR_NORMAL_FRAME_ID, HONED_SOLID_ID, HONED_SHAPE_ID,
@@ -68,6 +70,7 @@ public final class HighPolishShaderAdapter {
     private static volatile boolean requested, eligible, terrainReady, deferredReady, waterReady, columnsReady, failed;
     private static volatile boolean glazingRequested;
     private static volatile boolean labPbrEnabled;
+    private static volatile boolean glauxIdFree;
     private static volatile String failureReason = "NONE";
     public static final List<String> REQUIRED_PROGRAMS = List.of("gbuffers_terrain", "deferred1", "gbuffers_water");
 
@@ -125,6 +128,7 @@ public final class HighPolishShaderAdapter {
         eligible = false;
         terrainReady = deferredReady = waterReady = columnsReady = failed = false;
         labPbrEnabled = false;
+        glauxIdFree = false;
         failureReason = "NONE";
     }
 
@@ -139,9 +143,12 @@ public final class HighPolishShaderAdapter {
 
     /** Called before any ProgramSet, including Iris's eagerly loaded base dimension. */
     public static void acceptMaterialIds(IntPredicate alreadyUsed) {
+        glauxIdFree = profile == Profile.COMPLEMENTARY && !alreadyUsed.test(GLAUX_ID);
         eligible = requested && RESERVED_IDS.stream().noneMatch(alreadyUsed::test);
         if (requested && !eligible) failureReason = "RESERVED_MATERIAL_ID_COLLISION";
     }
+
+    public static boolean glauxIdFree() { return glauxIdFree; }
 
     /** Avoid boxing each entry while checking the large, existing block-state map. */
     public static boolean isReservedMaterial(int id) {

@@ -24,6 +24,26 @@ class MetallicShaderPackTest {
     @AfterAll static void closeCompiler() { InstalledShaderTestSupport.close(); }
     @AfterEach void resetFinishState() { HighPolishShaderAdapter.beginShaderLoad(false, false); }
 
+    @Test void glauxBlockEntityCompilesWithAndWithoutParallax() throws Exception {
+        for (Path path : InstalledShaderTestSupport.shaderPaths()) {
+            try (var zip = new ZipFile(path.toFile())) {
+                for (boolean pom : new boolean[]{true, false}) {
+                    var options = new InstalledShaderTestSupport.Options(pom, 8, 180);
+                    for (String dimension : List.of("world0", "world-1", "world1")) {
+                        String label = path.getFileName() + "/" + dimension + "/gbuffers_block/pom=" + pom;
+                        var result = MetallicShaderAdapter.adapt("gbuffers_block",
+                                source(zip, dimension, "gbuffers_block.vsh", options),
+                                source(zip, dimension, "gbuffers_block.fsh", options), true);
+                        assertTrue(result.changed(), label + ": " + result.status());
+                        HighPolishShaderPackTest.parse(result.vertex());
+                        HighPolishShaderPackTest.parse(result.fragment());
+                        InstalledShaderTestSupport.validateProgram(label, result.vertex(), result.fragment());
+                    }
+                }
+            }
+        }
+    }
+
     @Test void allMaterialAndReflectionStagesCompileAndLinkInEverySupportedDimension() throws Exception {
         for (Path path : InstalledShaderTestSupport.shaderPaths()) {
             try (var zip = new ZipFile(path.toFile())) {

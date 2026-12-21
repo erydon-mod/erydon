@@ -19,6 +19,20 @@ and the two-way coating are not generic metal. Unknown alloys remain native.
 The dark lead bars in glazing have no authored metal PBR map and keep their
 existing dark surface; they are not recolored or assigned silver reflectance.
 
+## Glaux
+
+Daedalon bakes the bronze body into terrain. Iris draws the turning head and
+feathers through `gbuffers_block`. With Daedalon and a supported Complementary
+LabPBR profile, that optional program now reads the same stitched bronze
+sprite, smoothness, direct highlights and deferred reflection data as the body.
+Only Glaux uses the extra lookup. An occupied shader ID (12067), an existing
+mapping for the owl or an unrecognised block shader leaves native shading in
+place. The eight shared programs remain independent of this optional pass.
+
+For a visual check, compare the neck and breast in reflected light as the
+head turns, then move past the six- and twenty-block detail changes. Check
+nearby signs and chests as controls.
+
 ## Fine detail
 
 Iris can average a green-255 metal texel with green-0 stone until Complementary

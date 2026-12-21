@@ -178,12 +178,18 @@ public abstract class ProgramSetMixin implements ErydonMetalProgramSetExtension 
             throw new IllegalStateException("ERYDON high polish source changed after preflight: " + programName);
         }
         if (programSet.erydon$isMetalEligible() && (!cutout || extra.metal())) {
+            boolean glaux = "gbuffers_block".equals(irisName);
+            if (glaux && (!HighPolishShaderAdapter.glauxIdFree()
+                    || !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("daedalon"))) return;
             var metal = MetallicShaderAdapter.adapt(programName, args.get(1), args.get(5), true,
                     programSet.erydon$preserveTerrainSource());
             if (metal.changed()) {
                 args.set(1, metal.vertex());
                 args.set(5, programSet.erydon$hasGlazingHistory()
                         ? GlazingReflectionHistory.adapt(programName, metal.fragment()) : metal.fragment());
+            } else if (glaux) {
+                // This optional pass has no effect on the required terrain and reflection programs.
+                Erydon.LOGGER.info("[erydon] Glaux retains native block-entity shading: {}", metal.status());
             } else if ("UNSUPPORTED_SOURCE".equals(metal.status())) {
                 // Preflight used these same sources. Never compile a partially adapted pipeline.
                 throw new IllegalStateException("ERYDON metal source changed after preflight: " + programName);
