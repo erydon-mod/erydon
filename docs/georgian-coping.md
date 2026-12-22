@@ -66,7 +66,9 @@ retain their existing centre reach limit.
 Horizontal reciprocal discovery caches at most 25 same-height owner cells per lookup;
 flat caps retain the existing bounded pitch-facing lookup.
 Ordinary flat outlines first check eight adjacent owner cells and reuse their
-original cached shape when no diagonal fit is present.
+original cached shape unless a horizontal fit or a projecting pitch corner
+requires a joined outline. The outline includes both reaches of the corner,
+so even the tip of Grand Coping can be selected.
 Placed joined outlines and each material's meshes have separate bounded caches
 of 1,024 entries. Picking checks at most 24 owner neighbours only while a ray
 crosses the thin horizontal cap slab; this covers extended mixed-width corners
@@ -79,9 +81,11 @@ pitch mitre and continuous normals on a different end while joining a horizontal
 
 Neighbouring pieces trim their shared overhangs and end bevels. Where different
 inclines meet, short end sections automatically form a shared mitre. These stubs
-are derived from the editable models, with interpolated UVs; no separate model
-for each angle combination is required. Flat caps orient their joints along the
-adjacent ramp. Only endpoints that actually share a position and height join.
+are derived from the editable models, with interpolated UVs. Flat caps fit ramps
+on both axes. At a 90-degree turn, the flat centre and both ramps share one top
+corner and lighting normal. The two projecting mouldings meet diagonally below
+it. Georgian and Grand Coping use the same fitting rules. Only endpoints that
+actually share a position and height join.
 Exposed edges retain the authored overhang. The two steep pieces can be capped
 even when stacked: the upper cap uses the adjacent empty cell when the lower
 slope occupies its usual cell. Its outline, collision and targeting follow the
@@ -108,9 +112,10 @@ The texture plane is stored in each mesh quad's tag and rotated with the model.
 Fabric mesh replay restores nominal faces from lighting normals, so nominal-face
 metadata alone cannot retain texture alignment at incline mitres.
 Profile tops and undersides use continuous vertex normals through the short
-mitre sections, including a shared normal at each incline join. This avoids a
-lighting step at the internal 20% split with vanilla smooth lighting; rotated
-bevels keep their sharp normals. CTM still uses the authored texture plane.
+mitre sections, including a shared normal at each incline join. Straight runs
+blend over 20% of their length. At a pitch corner the blend spans 40% to allow
+for the deeper Grand profile. Rotated bevels keep their sharp normals.
+CTM still uses the authored texture plane.
 The authored cropped UVs remain within the texture atlas. Covered bevel end faces
 are trimmed against the upper band when rendering, avoiding coplanar flicker
 while preserving the editable source geometry.
@@ -146,5 +151,7 @@ paths. The optional packs and their textures do not need rewriting.
 `./gradlew --no-daemon test verifyCopingPlacement` checks geometry, join clipping,
 UV interpolation, all registered variants, support profiles, rotations, mirrors,
 waterlogging, stacked steep placement and Minecraft's actual raycast entry point.
+The placed mesh checks compare both ramp seams, the shared tip, its lighting
+and the projecting trim at right angles, including half-height and offset caps.
 It does not open a game window or create a mod JAR. A restarted client still needs
 the visual check for seams, lighting, CTM, selection and optional pack/shader use.

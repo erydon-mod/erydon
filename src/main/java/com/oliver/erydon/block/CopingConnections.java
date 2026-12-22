@@ -15,10 +15,12 @@ public final class CopingConnections {
     public static final double SIDE_BEVEL_OUTER_OVERHANG=.0671261556037529;
     public static final double SIDE_BEVEL_INNER_REACH=.038041381118820716;
     private static final double[] GRADIENTS={0,0,.5,1,2,-.5,-1,-2};
+    // Keep the original low byte. Each extra pair holds signed north/south
+    // pitches, either on a flat cap or across the cap at one end of a ramp.
+    private static final int SIDES=8, WEST_TURN=14, EAST_TURN=20;
     private static final int[] ENDS={-1,1};
     private CopingConnections() {}
 
-    /** Three bits per end, plus the two crosswise joins. Zero means a free end. */
     public record HorizontalEnd(int axis,int sign,double halfLength,double halfWidth,List<CopingHorizontalMitre.Cut> cuts,double overhang) {
         public HorizontalEnd { cuts=List.copyOf(cuts); }
         public HorizontalEnd(int axis,int sign,double halfLength,double halfWidth,List<CopingHorizontalMitre.Cut> cuts) {
@@ -64,6 +66,12 @@ public final class CopingConnections {
                 | ((key&64)!=0 ? NORTH : 0) | ((key&128)!=0 ? SOUTH : 0); }
         public double westGradient() { return GRADIENTS[key&7]; }
         public double eastGradient() { return GRADIENTS[(key>>3)&7]; }
+        public double northGradient() { return GRADIENTS[(key>>SIDES)&7]; }
+        public double southGradient() { return GRADIENTS[(key>>(SIDES+3))&7]; }
+        public boolean hasCrossPitch() { return (key>>SIDES)!=0; }
+        public double turnGradient(boolean west,boolean north) {
+            return GRADIENTS[(key>>((west ? WEST_TURN : EAST_TURN)+(north ? 0 : 3)))&7];
+        }
         public static Joins samePlane(CopingBlock.Surface profile,int mask) {
             int code=code(profile.gradient());
             return new Joins(((mask&WEST)!=0 ? code : 0) | ((mask&EAST)!=0 ? code<<3 : 0)
@@ -71,7 +79,7 @@ public final class CopingConnections {
         }
     }
 
-    /** Flat caps are symmetric; orient their joins along a neighbouring ramp's run. */
+    /** Keep the existing local frame. A second ramp may join across this frame. */
     public static Direction facing(BlockView world,BlockState state,BlockPos pos) {
         Direction facing=state.get(CopingBlock.FACING);
         CopingBlock.Surface surface=state.get(CopingBlock.SURFACE);
@@ -99,14 +107,24 @@ public final class CopingConnections {
 
     public static int mask(BlockView world,BlockState state,BlockPos pos) { return resolve(world,state,pos).mask(); }
 
-    /** Ordinary flat caps keep their cached outline unless a new horizontal fit is adjacent. */
     public static boolean hasAlignedNeighbour(BlockView world,BlockPos pos) {
         return hasAlignedNeighbour(world,world.getBlockState(pos),pos);
     }
     public static boolean hasAlignedNeighbour(BlockView world,BlockState source,BlockPos pos) {
+        return needsJoinedOutline(world,source,pos,null);
+    }
+
+    /** Reuse the eight-cell diagonal check for downhill tips beyond the free cap. */
+    static boolean needsJoinedOutline(BlockView world,BlockState source,BlockPos pos,CopingDesign design) {
         for(int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) if(x!=0 || z!=0) {
             BlockState state=world.getBlockState(pos.add(x,0,z));
-            if(sameDesign(source,state) && state.get(CopingBlock.SURFACE).aligned()) return true;
+            if(!sameDesign(source,state)) continue;
+            var surface=state.get(CopingBlock.SURFACE);
+            if(surface.aligned()) return true;
+            if(design==null || surface.flat() || surface.high!=0 || surface.start!=0) continue;
+            Direction downhill=state.get(CopingBlock.FACING);
+            if(downhill.getOffsetX()==x && downhill.getOffsetZ()==z
+                    && design.thickness()*Math.tan(Math.atan(surface.gradient())/2)>design.overhang()) return true;
         }
         return false;
     }
@@ -257,19 +275,50 @@ public final class CopingConnections {
         Direction otherFacing=other.get(CopingBlock.FACING);
         BlockPos otherAnchor=other.get(CopingBlock.OFFSET) ? owner.offset(otherFacing.getOpposite()) : owner;
         CopingBlock.Surface otherSurface=other.get(CopingBlock.SURFACE);
-        int mask=joins(state.get(CopingBlock.SURFACE),facing,otherSurface,otherFacing,otherAnchor.getX()-anchor.getX(),
+        var surface=state.get(CopingBlock.SURFACE);
+        int mask=joins(surface,facing,otherSurface,otherFacing,otherAnchor.getX()-anchor.getX(),
                 otherAnchor.getY()-anchor.getY(),otherAnchor.getZ()-anchor.getZ());
+        if(mask==0) return key;
+        if(mask==NORTH || mask==SOUTH) {
+            key|=mask==NORTH ? 64 : 128;
+            if(surface.flat() && !otherSurface.flat()) {
+                double grade=otherSurface.gradient()*(otherFacing==facing.rotateYClockwise() ? 1 : -1);
+                key|=code(grade)<<(mask==NORTH ? SIDES : SIDES+3);
+            }
+            return key;
+        }
+        if(!surface.flat() && otherSurface.flat()) {
+            int turns=sidePitches(world,other,otherAnchor,facing);
+            key|=turns<<(mask==WEST ? WEST_TURN : EAST_TURN);
+        }
         double gradient=otherSurface.gradient()*(facing==otherFacing.getOpposite() ? -1 : 1);
         int code=code(gradient);
-        if ((mask&WEST)!=0) key=(key&~7)|code;
-        if ((mask&EAST)!=0) key=(key&~56)|(code<<3);
-        return key | ((mask&NORTH)!=0 ? 64 : 0) | ((mask&SOUTH)!=0 ? 128 : 0);
+        return mask==WEST ? (key&~7)|code : (key&~56)|(code<<3);
+    }
+
+    // Only a ramp ending on a flat needs the other ramp's pitch. A flat source
+    // never follows another end. A stacked steep upper can be owned above the cap.
+    private static int sidePitches(BlockView world,BlockState flat,BlockPos pos,Direction facing) {
+        int key=add(world,flat,facing,pos,pos.up(),0);
+        for(int sign:ENDS) {
+            BlockPos side=pos.offset(facing.rotateYClockwise(),sign);
+            key=add(world,flat,facing,pos,side,key);
+            key=add(world,flat,facing,pos,side.up(),key);
+        }
+        return key>>SIDES;
     }
 
     public static int joins(CopingBlock.Surface a,Direction facing,CopingBlock.Surface b,Direction otherFacing,int dx,int dy,int dz) {
         if(a.aligned() || b.aligned()) return 0;
-        if (!b.flat() && facing.getAxis()!=otherFacing.getAxis()) return 0;
         Direction cross=facing.rotateYClockwise();
+        if (!b.flat() && facing.getAxis()!=otherFacing.getAxis()) {
+            if(!a.flat()) return 0;
+            return switch(joins(a,cross,b,otherFacing,dx,dy,dz)) {
+                case WEST -> NORTH;
+                case EAST -> SOUTH;
+                default -> 0;
+            };
+        }
         int x=dx*facing.getOffsetX()+dz*facing.getOffsetZ();
         int z=dx*cross.getOffsetX()+dz*cross.getOffsetZ();
         boolean reverse=!b.flat() && facing==otherFacing.getOpposite();

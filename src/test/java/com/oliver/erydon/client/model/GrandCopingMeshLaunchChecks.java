@@ -23,6 +23,7 @@ import net.minecraft.resource.ResourceType;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.BlockRenderView;
 
@@ -36,9 +37,9 @@ import java.util.Map;
 
 /** The production loader, placed renderer and real Indigo mesh decoder retain Grand's triangular caps. */
 public final class GrandCopingMeshLaunchChecks {
-    private record Quad(float[][] points,Direction plane,Direction light) { }
+    private record Quad(float[][] points,Direction plane,Direction light,Vec3d[] normals) { }
 
-    public static void run(CopingBlock grand) throws Exception {
+    public static void run(CopingBlock original,CopingBlock grand) throws Exception {
         if(RendererAccess.INSTANCE.getRenderer()==null) RendererAccess.INSTANCE.registerRenderer(IndigoRenderer.INSTANCE);
         String anchor="assets/erydon/authoring_models/block/coping/georgian_grand/coping_georgian_grand_flat.json";
         Path root=Path.of(GrandCopingMeshLaunchChecks.class.getClassLoader().getResource(anchor).toURI());
@@ -57,6 +58,8 @@ public final class GrandCopingMeshLaunchChecks {
                         throw new AssertionError("Unexpected source model query "+method);
                     });
             var renderer=new CopingBakedModel(particle,designs.get(CopingDesign.GEORGIAN_GRAND));
+            pitchCorners(original,new CopingBakedModel(particle,designs.get(CopingDesign.GEORGIAN)),sprite);
+            pitchCorners(grand,renderer,sprite);
             Identifier id=new Identifier("erydon","glacium_coping_georgian_grand");
             int cases=0,triangles=0,upTriangles=0,projectionWitnesses=0;
             for(var profile:CopingBlock.Surface.values()) for(Direction facing:Direction.Type.HORIZONTAL) {
@@ -103,7 +106,72 @@ public final class GrandCopingMeshLaunchChecks {
         }
     }
 
+    private static void pitchCorners(CopingBlock block,CopingBakedModel renderer,Sprite sprite) throws Exception {
+        int cases=0;
+        for(Direction a:Direction.Type.HORIZONTAL) for(Direction b:List.of(a.rotateYClockwise(),a.rotateYCounterclockwise())) {
+            for(var pair:List.of(new double[]{1,1},new double[]{-1,-1},new double[]{1,-1},
+                    new double[]{.5,2},new double[]{-2,1},new double[]{-2,-1},new double[]{.5,-.5})) {
+                boolean half=pair[0]==.5 && pair[1]==-.5;
+                var flat=block.getDefaultState().with(CopingBlock.SURFACE,half ? CopingBlock.Surface.FLAT_HALF : CopingBlock.Surface.FLAT);
+                Map<BlockPos,BlockState> blocks=new HashMap<>();
+                blocks.put(BlockPos.ORIGIN,flat);
+                BlockPos first=ramp(blocks,flat,a,pair[0],half),second=ramp(blocks,flat,b,pair[1],half);
+                double h=block.design().thickness();
+                double ka=Math.tan(Math.atan(pair[0])/2),kb=Math.tan(Math.atan(pair[1])/2);
+                Vec3d up=new Vec3d(0,1,0),da=Vec3d.of(a.getVector()),db=Vec3d.of(b.getVector());
+                Vec3d corner=new Vec3d(.5,h+(half ? -.5 : 0),.5).add(da.multiply(.5+h*ka)).add(db.multiply(.5+h*kb));
+                Vec3d normal=up.add(da.multiply(ka)).add(db.multiply(kb)).normalize();
+                for(BlockPos owner:blocks.keySet()) {
+                    var mesh=emit(renderer,blocks.get(owner),blocks,sprite,owner);
+                    String label=block.design()+" "+a+"/"+b+" "+java.util.Arrays.toString(pair)+" owner="+owner;
+                    require(hasTopVertex(mesh,corner,normal),"Three-way coping tip or lighting seam lost: "+label);
+                    if(!owner.equals(second)) require(hasTopVertex(mesh,corner.subtract(db.multiply(.4+h*kb)),
+                            up.add(da.multiply(ka)).normalize()),"First coping seam lost: "+label);
+                    if(!owner.equals(first)) require(hasTopVertex(mesh,corner.subtract(da.multiply(.4+h*ka)),
+                            up.add(db.multiply(kb)).normalize()),"Second coping seam lost: "+label);
+                    if(!owner.equals(BlockPos.ORIGIN)) {
+                        // The outside top edge of the base (Grand's lower lip)
+                        // must turn once, at the same point on the two slopes.
+                        double band=(block.design()==CopingDesign.GEORGIAN ? 1.944 : 4.594)/16;
+                        double ra=block.design().overhang()/Math.max(1,Math.abs(pair[0]));
+                        double rb=block.design().overhang()/Math.max(1,Math.abs(pair[1]));
+                        Vec3d lip=corner.add(da.multiply(ra+(band-h)*ka)).add(db.multiply(rb+(band-h)*kb))
+                                .add(0,band-h-(pair[0]*ra+pair[1]*rb)/2,0);
+                        require(mesh.stream().filter(q -> q.plane==Direction.UP).flatMap(q -> java.util.Arrays.stream(q.points))
+                                .anyMatch(p -> lip.squaredDistanceTo(p[0],p[1],p[2])<1e-9),"Unmatched corner overhang: "+label);
+                    }
+                }
+                cases++;
+            }
+        }
+        System.out.println("ERYDON_COPING_PITCH_CORNERS_OK "+block.design()+" corners="+cases);
+    }
+
+    private static BlockPos ramp(Map<BlockPos,BlockState> blocks,BlockState flat,Direction side,double grade,boolean half) {
+        var profile=Math.abs(grade)==1 ? CopingBlock.Surface.SLOPE : Math.abs(grade)==2
+                ? (grade>0 ? CopingBlock.Surface.STEEP_LOWER : CopingBlock.Surface.STEEP_UPPER)
+                : ((grade>0)==half ? CopingBlock.Surface.SHALLOW_LOWER : CopingBlock.Surface.SHALLOW_UPPER);
+        boolean offset=grade==-2;
+        BlockPos owner=(offset ? BlockPos.ORIGIN : BlockPos.ORIGIN.offset(side)).up(grade<0 && !half ? 1 : 0);
+        blocks.put(owner,flat.with(CopingBlock.SURFACE,profile).with(CopingBlock.FACING,grade<0 ? side.getOpposite() : side)
+                .with(CopingBlock.OFFSET,offset));
+        return owner;
+    }
+
+    private static boolean hasTopVertex(List<Quad> mesh,Vec3d target,Vec3d normal) {
+        for(var quad:mesh) if(quad.plane==Direction.UP) for(int i=0;i<4;i++) {
+            var v=quad.points[i];
+            if(target.squaredDistanceTo(v[0],v[1],v[2])<1e-9 && quad.normals[i]!=null && normal.distanceTo(quad.normals[i])<.016)
+                return true;
+        }
+        return false;
+    }
+
     private static List<Quad> emit(CopingBakedModel renderer,BlockState state,Map<BlockPos,BlockState> blocks,Sprite sprite) throws Exception {
+        return emit(renderer,state,blocks,sprite,BlockPos.ORIGIN);
+    }
+
+    private static List<Quad> emit(CopingBakedModel renderer,BlockState state,Map<BlockPos,BlockState> blocks,Sprite sprite,BlockPos owner) throws Exception {
         var builder=IndigoRenderer.INSTANCE.meshBuilder(); var destination=builder.getEmitter();
         var transforms=new ArrayDeque<RenderContext.QuadTransform>();
         QuadEmitter emitter=new MutableQuadViewImpl() {
@@ -137,13 +205,19 @@ public final class GrandCopingMeshLaunchChecks {
                     case "getBlockEntity" -> null;
                     default -> throw new AssertionError("Unexpected Grand neighbour query "+method);
                 });
-        renderer.emitBlockQuads(view,state,BlockPos.ORIGIN,() -> Random.create(0),context);
+        renderer.emitBlockQuads(view,state,owner,() -> Random.create(0),context);
         require(transforms.isEmpty(),"Grand renderer leaked a transform");
         List<Quad> result=new ArrayList<>();
         builder.build().forEach(quad -> {
             float[][] points=new float[4][3];
-            for(int vertex=0;vertex<4;vertex++) { points[vertex][0]=quad.x(vertex); points[vertex][1]=quad.y(vertex); points[vertex][2]=quad.z(vertex); }
-            result.add(new Quad(points,CopingTexturePlane.face(quad.tag()),quad.lightFace()));
+            Vec3d[] normals=new Vec3d[4];
+            for(int vertex=0;vertex<4;vertex++) {
+                points[vertex][0]=owner.getX()+quad.x(vertex);
+                points[vertex][1]=owner.getY()+quad.y(vertex);
+                points[vertex][2]=owner.getZ()+quad.z(vertex);
+                if(quad.hasNormal(vertex)) normals[vertex]=new Vec3d(quad.normalX(vertex),quad.normalY(vertex),quad.normalZ(vertex));
+            }
+            result.add(new Quad(points,CopingTexturePlane.face(quad.tag()),quad.lightFace(),normals));
         });
         return result;
     }

@@ -29,6 +29,10 @@ final class CopingHorizontalShape {
         double highZ=.5+halfWidth+((legacy&CopingConnections.SOUTH)!=0 ? 0 : design.overhang());
         if((legacy&CopingConnections.WEST)!=0) lowX+=Math.min(0,design.thickness()*Math.tan(Math.atan(joins.westGradient())/2));
         if((legacy&CopingConnections.EAST)!=0) highX+=Math.max(0,design.thickness()*Math.tan(Math.atan(joins.eastGradient())/2));
+        if((legacy&CopingConnections.NORTH)!=0) lowZ+=Math.min(0,design.thickness()*Math.tan(Math.atan(joins.northGradient())/2));
+        if((legacy&CopingConnections.SOUTH)!=0) highZ+=Math.max(0,design.thickness()*Math.tan(Math.atan(joins.southGradient())/2));
+        if(joins.horizontal().isEmpty() && joins.hasCrossPitch())
+            return raster(rectangle(lowX,highX,lowZ,highZ),pose,design.thickness()).simplify();
         List<Double> xs=coordinates(lowX,highX,.5-halfRun,.5,.5+halfRun);
         List<Double> zs=coordinates(lowZ,highZ,.5-halfWidth,.5,.5+halfWidth);
         VoxelShape result=VoxelShapes.empty();
@@ -65,8 +69,8 @@ final class CopingHorizontalShape {
                 } else {
                     bx0=edge==CopingConnections.WEST ? .5-halfRun-out : .5+halfRun-in;
                     bx1=edge==CopingConnections.WEST ? .5-halfRun+in : .5+halfRun+out;
-                    bz0=(legacy&CopingConnections.NORTH)!=0 ? .5-halfWidth : .5-halfWidth-run;
-                    bz1=(legacy&CopingConnections.SOUTH)!=0 ? .5+halfWidth : .5+halfWidth+run;
+                    bz0=(legacy&CopingConnections.NORTH)!=0 ? lowZ : .5-halfWidth-run;
+                    bz1=(legacy&CopingConnections.SOUTH)!=0 ? highZ : .5+halfWidth+run;
                 }
                 List<List<Point>> pieces=new ArrayList<>();
                 pieces.add(rectangle(bx0,bx1,bz0,bz1));

@@ -102,7 +102,22 @@ final class GrandCopingPlacementLaunchChecks {
         var neighbours=CopingPlacementLaunchProbe.view(Map.of(BlockPos.ORIGIN,one,BlockPos.ORIGIN.east(),two));
         require((CopingConnections.mask(neighbours,one,BlockPos.ORIGIN)&CopingConnections.EAST)!=0,
                 "Grand copings of different stone materials stopped joining");
-        com.oliver.erydon.client.model.GrandCopingMeshLaunchChecks.run(grand);
+        for(Direction side:Direction.Type.HORIZONTAL) {
+            Direction turn=side.rotateYClockwise();
+            var ramp=one.with(CopingBlock.SURFACE,CopingBlock.Surface.SLOPE);
+            var corner=CopingPlacementLaunchProbe.view(Map.of(BlockPos.ORIGIN,one,
+                    BlockPos.ORIGIN.offset(side),ramp.with(CopingBlock.FACING,side),
+                    BlockPos.ORIGIN.offset(turn),ramp.with(CopingBlock.FACING,turn)));
+            // The top reaches .207 blocks beyond both edges, past the free outline.
+            var tip=new Vec3d(.5,0,.5).offset(side,.70).offset(turn,.70);
+            var ray=new RaycastContext(tip.add(0,1,0),tip,RaycastContext.ShapeType.OUTLINE,RaycastContext.FluidHandling.NONE,
+                    new net.minecraft.entity.MarkerEntity(net.minecraft.entity.EntityType.MARKER,null));
+            var hit=corner.raycast(ray);
+            require(hit.getType()==HitResult.Type.BLOCK && hit.getBlockPos().equals(BlockPos.ORIGIN)
+                    && Math.abs(hit.getPos().y-.5)<.00001,"Missed Grand's joined top corner "+side);
+            rays++;
+        }
+        com.oliver.erydon.client.model.GrandCopingMeshLaunchChecks.run(original,grand);
         System.out.println("ERYDON_GRAND_COPING_PLACEMENT_OK registered=135 original=135 states="+states+" autoFits="+placements
                 +" differentDesignPairs="+mixed+" ownedRays="+rays+" caches=designScoped halfHeight=exact");
     }

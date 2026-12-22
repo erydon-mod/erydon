@@ -216,10 +216,10 @@ public final class CopingBlock extends HorizontalFacingBlock implements Waterlog
                     [surface.ordinal()][state.get(FACING).getHorizontal()];
         }
         world = LoadedInteractionView.of(world);
-        if(world!=null && (surface.aligned() || (surface==Surface.FLAT && CopingConnections.hasAlignedNeighbour(world,state,pos)))) {
+        if(world!=null && (surface.aligned() || (surface==Surface.FLAT && CopingConnections.needsJoinedOutline(world,state,pos,design)))) {
             Direction facing=CopingConnections.facing(world,state,pos);
             var joins=CopingConnections.resolve(world,state,pos,facing);
-            if(!joins.horizontal().isEmpty()) return CopingHorizontalShape.shape(design,surface,facing,joins);
+            if(!joins.horizontal().isEmpty() || joins.hasCrossPitch()) return CopingHorizontalShape.shape(design,surface,facing,joins);
         }
         return (state.get(OFFSET) ? shapes.offset : shapes.outline)
                 [state.get(SURFACE).ordinal()][state.get(FACING).getHorizontal()];

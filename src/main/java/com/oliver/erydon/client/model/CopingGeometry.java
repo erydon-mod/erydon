@@ -153,21 +153,46 @@ public final class CopingGeometry {
             if ((mask & CopingConnections.NORTH) != 0) vertices = clip(vertices, 2, 0, true);
             if ((mask & CopingConnections.SOUTH) != 0) vertices = clip(vertices, 2, 1, false);
             if (vertices.size()<3) continue;
-            if (((mask&CopingConnections.WEST)!=0 && vertices.stream().allMatch(v -> Math.abs(run(v,profile)-joins.westCut())<.00001))
-                    || ((mask&CopingConnections.EAST)!=0 && vertices.stream().allMatch(v -> Math.abs(run(v,profile)-joins.eastCut())<.00001))) continue;
+            if (internalEnd(vertices,profile,joins)) continue;
             List<List<Vertex>> pieces=new ArrayList<>(); pieces.add(vertices);
-            if ((mask&CopingConnections.WEST)!=0 && joins.westGradient()!=profile.gradient()) splitRun(pieces,profile,.2F);
-            if ((mask&CopingConnections.EAST)!=0 && joins.eastGradient()!=profile.gradient()) splitRun(pieces,profile,.8F);
+            splitMitres(pieces,profile,joins);
             for (List<Vertex> piece:pieces) if (piece.size()>=3) {
                 List<Vertex> joined=piece.stream().map(v -> mitre(v,profile,joins)).toList();
                 // Keep lighting continuous at the stub's tessellation boundary.
                 // Named rotated bevels retain their own sharp geometric normals.
                 List<Normal> normals=source.normals.isEmpty() ? List.of() : piece.stream()
-                        .map(v -> profileNormal(profile,joins,source.face,run(v,profile))).toList();
+                        .map(v -> profileNormal(profile,joins,source.face,run(v,profile),v.z)).toList();
                 result.add(new Surface(joined,0,source.face,source.bandEnd,normals,source.band));
             }
         }
         return result;
+    }
+
+    private static boolean internalEnd(List<Vertex> vertices,CopingBlock.Surface profile,CopingConnections.Joins joins) {
+        int mask=joins.mask();
+        return ((mask&CopingConnections.WEST)!=0 && vertices.stream().allMatch(v -> Math.abs(run(v,profile)-joins.westCut())<.00001))
+                || ((mask&CopingConnections.EAST)!=0 && vertices.stream().allMatch(v -> Math.abs(run(v,profile)-joins.eastCut())<.00001))
+                || (joins.northGradient()!=0 && vertices.stream().allMatch(v -> Math.abs(v.z)<.00001))
+                || (joins.southGradient()!=0 && vertices.stream().allMatch(v -> Math.abs(v.z-1)<.00001));
+    }
+
+    // An inward Grand mitre can travel .309 blocks. Leave room for the turn
+    // without folding the top back across the next strip.
+    private static double stub(CopingConnections.Joins joins) { return joins.hasCrossPitch() ? .4 : .2; }
+
+    private static void splitMitres(List<List<Vertex>> pieces,CopingBlock.Surface profile,CopingConnections.Joins joins) {
+        double span=stub(joins);
+        if ((joins.mask()&CopingConnections.WEST)!=0 && joins.westGradient()!=profile.gradient()) splitRun(pieces,profile,(float)span);
+        if ((joins.mask()&CopingConnections.EAST)!=0 && joins.eastGradient()!=profile.gradient()) splitRun(pieces,profile,(float)(1-span));
+        if(!joins.hasCrossPitch()) return;
+        if(joins.northGradient()!=0 || joins.turnGradient(true,true)!=0 || joins.turnGradient(false,true)!=0) {
+            splitCoordinate(pieces,Vertex::z,span);
+            if(!profile.flat()) splitCoordinate(pieces,Vertex::z,0);
+        }
+        if(joins.southGradient()!=0 || joins.turnGradient(true,false)!=0 || joins.turnGradient(false,false)!=0) {
+            splitCoordinate(pieces,Vertex::z,1-span);
+            if(!profile.flat()) splitCoordinate(pieces,Vertex::z,1);
+        }
     }
 
     private List<Surface> joinedHorizontal(CopingBlock.Surface profile,CopingConnections.Joins joins) {
@@ -185,9 +210,9 @@ public final class CopingGeometry {
             if((legacyMask&CopingConnections.EAST)!=0) polygon=clip(polygon,0,1,false);
             if((legacyMask&CopingConnections.NORTH)!=0) polygon=clip(polygon,2,0,true);
             if((legacyMask&CopingConnections.SOUTH)!=0) polygon=clip(polygon,2,1,false);
+            if(polygon.size()<3 || internalEnd(polygon,profile,legacyJoins)) continue;
             List<List<Vertex>> pitchedPieces=new ArrayList<>(); pitchedPieces.add(polygon);
-            if((legacyMask&CopingConnections.WEST)!=0 && joins.westGradient()!=0) splitRun(pitchedPieces,profile,.2F);
-            if((legacyMask&CopingConnections.EAST)!=0 && joins.eastGradient()!=0) splitRun(pitchedPieces,profile,.8F);
+            splitMitres(pitchedPieces,profile,legacyJoins);
             for(List<Vertex> pitchedPiece:pitchedPieces) {
                 polygon=pitchedPiece.stream().map(v -> mitre(v,profile,legacyJoins)).toList();
                 // Extend the longitudinal body only where needed, then clip all
@@ -215,7 +240,9 @@ public final class CopingGeometry {
                     }
                     if(warped.size()<3) continue;
                     List<Normal> normals=source.normals.isEmpty() ? List.of() : warped.stream()
-                            .map(v -> profileNormal(profile,legacyJoins,source.face,legacyOriginalRun(v,legacyJoins))).toList();
+                            .map(v -> profileNormal(profile,legacyJoins,source.face,
+                                    originalRun(v.x,v.y,legacyJoins.westGradient(),legacyJoins.eastGradient(),stub(legacyJoins)),
+                                    originalRun(v.z,v.y,legacyJoins.northGradient(),legacyJoins.southGradient(),stub(legacyJoins)))).toList();
                     // Keep authored bevel ownership for geometric seam diagnostics.
                     // Emission uses only vertices, face and normals.
                     result.add(new Surface(warped,source.edge,source.face,source.bandEnd,normals,source.band));
@@ -224,15 +251,14 @@ public final class CopingGeometry {
         }
         return result;
     }
-    private static double legacyOriginalRun(Vertex v,CopingConnections.Joins legacy) {
-        double run=v.x;
-        if((legacy.mask()&CopingConnections.WEST)!=0 && run<.2) {
-            double k=v.y*Math.tan(Math.atan(legacy.westGradient())/2);
-            return (run-k)/(1-k/.2);
+    private static double originalRun(double run,double height,double low,double high,double span) {
+        if(low!=0 && run<span) {
+            double k=height*Math.tan(Math.atan(low)/2);
+            return (run-k)/(1-k/span);
         }
-        if((legacy.mask()&CopingConnections.EAST)!=0 && run>.8) {
-            double k=v.y*Math.tan(Math.atan(legacy.eastGradient())/2);
-            return (run+4*k)/(1+k/.2);
+        if(high!=0 && run>1-span) {
+            double k=height*Math.tan(Math.atan(high)/2);
+            return (run+k*(1/span-1))/(1+k/span);
         }
         return run;
     }
@@ -272,12 +298,27 @@ public final class CopingGeometry {
     }
 
     static Normal profileNormal(CopingBlock.Surface profile,CopingConnections.Joins joins,Direction face,double run) {
+        return profileNormal(profile,joins,face,run,.5);
+    }
+
+    private static Normal profileNormal(CopingBlock.Surface profile,CopingConnections.Joins joins,Direction face,double run,double z) {
+        double span=stub(joins);
         double angle=Math.atan(profile.gradient());
         if((joins.mask()&CopingConnections.WEST)!=0)
-            angle+=smoothWeight(1-run/.2)*(Math.atan(joins.westGradient())-Math.atan(profile.gradient()))/2;
+            angle+=smoothWeight(1-run/span)*(Math.atan(joins.westGradient())-Math.atan(profile.gradient()))/2;
         if((joins.mask()&CopingConnections.EAST)!=0)
-            angle+=smoothWeight(1-(1-run)/.2)*(Math.atan(joins.eastGradient())-Math.atan(profile.gradient()))/2;
+            angle+=smoothWeight(1-(1-run)/span)*(Math.atan(joins.eastGradient())-Math.atan(profile.gradient()))/2;
         double sign=face==Direction.DOWN ? -1 : 1;
+        if(joins.hasCrossPitch()) {
+            boolean north=z<.5, west=run<.5;
+            double grade=profile.flat() ? (north ? joins.northGradient() : joins.southGradient()) : joins.turnGradient(west,north);
+            double side=smoothWeight(1-Math.min(z,1-z)/span)*Math.atan(grade)/2;
+            if(!profile.flat()) side*=smoothWeight(1-Math.min(run,1-run)/span);
+            if(side!=0) {
+                double x=Math.tan(angle),cross=Math.tan(side),scale=sign/Math.sqrt(1+x*x+cross*cross);
+                return new Normal((float)(x*scale),(float)scale,(float)(cross*scale));
+            }
+        }
         return new Normal((float)(sign*Math.sin(angle)),(float)(sign*Math.cos(angle)),0);
     }
 
@@ -304,14 +345,38 @@ public final class CopingGeometry {
     }
 
     static Vertex mitre(Vertex v,CopingBlock.Surface profile,CopingConnections.Joins joins) {
-        double u=run(v,profile),gradient=profile.gradient();
+        double u=run(v,profile),gradient=profile.gradient(),span=stub(joins);
         double shift=0;
         if ((joins.mask()&CopingConnections.WEST)!=0)
-            shift+=Math.max(0,1-u/.2)*Math.tan((Math.atan(joins.westGradient())-Math.atan(gradient))/2);
+            shift+=Math.max(0,1-u/span)*Math.tan((Math.atan(joins.westGradient())-Math.atan(gradient))/2);
         if ((joins.mask()&CopingConnections.EAST)!=0)
-            shift+=Math.max(0,1-(1-u)/.2)*Math.tan((Math.atan(joins.eastGradient())-Math.atan(gradient))/2);
-        shift*=normalHeight(v,profile)/Math.sqrt(1+gradient*gradient);
-        return new Vertex((float)(v.x+shift),(float)(v.y-gradient*shift),v.z,v.u,v.v);
+            shift+=Math.max(0,1-(1-u)/span)*Math.tan((Math.atan(joins.eastGradient())-Math.atan(gradient))/2);
+        double height=normalHeight(v,profile);
+        shift*=height/Math.sqrt(1+gradient*gradient);
+        double x=v.x+shift,y=v.y-gradient*shift,z=v.z;
+        if(joins.hasCrossPitch()) {
+            boolean north=z<.5,west=u<.5;
+            double grade=profile.flat() ? (north ? joins.northGradient() : joins.southGradient()) : joins.turnGradient(west,north);
+            double distance=north ? z : 1-z;
+            if(grade!=0 && distance<span) {
+                // The third piece must share the same top corner, including
+                // the displacement across the width of the rising strip.
+                double weight=profile.flat() ? 1 : Math.max(0,1-Math.min(u,1-u)/span);
+                z+=weight*(1-Math.max(0,distance)/span)*height*Math.tan(Math.atan(grade)/2);
+                if(!profile.flat() && distance<0) {
+                    // Outside the core, the two overhanging lips meet each
+                    // other on the diagonal instead of passing through it.
+                    // Steep pieces run only half a block. Scale both pieces'
+                    // cuts in that direction so the Grand lip cannot fold back.
+                    double lip=-distance*weight,away=west ? 1 : -1,side=north ? -1 : 1;
+                    double along=lip/Math.max(1,gradient),across=lip/Math.max(1,Math.abs(grade));
+                    x+=away*along;
+                    z+=side*(across-lip);
+                    y-=(away*gradient*along+side*grade*across)/2;
+                }
+            }
+        }
+        return new Vertex((float)x,(float)y,(float)z,v.u,v.v);
     }
 
     private static List<Vertex> clipRun(List<Vertex> vertices,CopingBlock.Surface profile,float boundary,boolean greater) {

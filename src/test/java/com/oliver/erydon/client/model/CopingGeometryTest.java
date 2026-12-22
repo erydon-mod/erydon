@@ -423,6 +423,22 @@ class CopingGeometryTest {
         assertEquals(84,checked);
     }
 
+    @Test void aFlatConnectorAcceptsPerpendicularEndsButNotTheSideOfARamp() {
+        var flat=CopingBlock.Surface.FLAT;
+        var ramp=CopingBlock.Surface.SLOPE;
+        for(Direction facing:Direction.Type.HORIZONTAL) for(int sign:new int[]{-1,1}) {
+            Direction side=sign<0 ? facing.rotateYCounterclockwise() : facing.rotateYClockwise();
+            int edge=sign<0 ? CopingConnections.NORTH : CopingConnections.SOUTH;
+            int x=side.getOffsetX(),z=side.getOffsetZ();
+            assertEquals(edge,CopingConnections.joins(flat,facing,ramp,side,x,0,z));
+            assertEquals(edge,CopingConnections.joins(flat,facing,ramp,side.getOpposite(),x,1,z));
+            assertEquals(0,CopingConnections.joins(flat,facing,ramp,side,x,1,z));
+            assertEquals(0,CopingConnections.joins(flat,facing,ramp,side.getOpposite(),x,0,z));
+            assertEquals(0,CopingConnections.joins(ramp,facing,ramp,side,x,0,z));
+            assertEquals(0,CopingConnections.joins(flat,facing,ramp,side,facing.getOffsetX(),0,facing.getOffsetZ()));
+        }
+    }
+
     @Test void differentInclinesJoinOnlyWhenTheirSupportEndpointsMeet() {
         for(Direction facing:Direction.Type.HORIZONTAL) {
             int x=facing.getOffsetX(),z=facing.getOffsetZ();
