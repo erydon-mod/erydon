@@ -61,34 +61,38 @@ public final class GrandCopingMeshLaunchChecks {
             pitchCorners(original,new CopingBakedModel(particle,designs.get(CopingDesign.GEORGIAN)),sprite);
             pitchCorners(grand,renderer,sprite);
             Identifier id=new Identifier("erydon","glacium_coping_georgian_grand");
-            int cases=0,triangles=0,upTriangles=0,projectionWitnesses=0;
+            int cases=0,triangles=0,projectionWitnesses=0;
             for(var profile:CopingBlock.Surface.values()) for(Direction facing:Direction.Type.HORIZONTAL) {
                 BlockState state=grand.getDefaultState().with(CopingBlock.SURFACE,profile).with(CopingBlock.FACING,facing);
                 List<Quad> emitted=emit(renderer,state,Map.of(BlockPos.ORIGIN,state),sprite);
                 require(!emitted.isEmpty(),"A Grand support profile disappeared: "+profile+" "+facing);
                 var fallback=renderer.getQuads(state,null,Random.create(0));
                 require(emitted.size()==fallback.size(),"Fabric and Axiom lost different Grand faces");
-                int capTriangles=0,upCaps=0;
+                int capTriangles=0;
                 for(int q=0;q<emitted.size();q++) {
                     var quad=emitted.get(q); int[] data=fallback.get(q).getVertexData();
                     for(int vertex=0;vertex<4;vertex++) for(int axis=0;axis<3;axis++)
                         require(Math.abs(quad.points[vertex][axis]-Float.intBitsToFloat(data[vertex*8+axis]))<.000003,
                                 "Grand Fabric/Axiom positions diverged: "+profile+" "+facing);
+                    require(quad.plane!=null,"Grand lost its texture plane tag");
                     if(unique(quad.points)==3) {
-                        require(area(quad.points)>.000000001,"A cap triangle collapsed during mesh replay");
+                        Vec3d normal=areaVector(quad.points);
+                        require(normal.length()>2e-9,"A cap triangle collapsed during mesh replay");
+                        if(!profile.aligned()) {
+                            double projected=normal.dotProduct(Vec3d.of(quad.plane.getVector()));
+                            require(projected>=normal.length()/Math.sqrt(3)-1e-9,
+                                    "Corner texture projected edge-on: "+profile+" "+facing+" "+quad.plane);
+                        }
                         // The ordered vertex comparison above also preserves winding;
                         // a renderer reversal cannot pass as the same triangle.
                         capTriangles++;
-                        if(quad.plane==Direction.UP) upCaps++;
                     }
-                    require(quad.plane!=null,"Grand lost its authored texture plane tag");
                     require(SynapheiaRepeatBakedModel.repeatProjectionFace(id,quad.light,null,CopingTexturePlane.tag(quad.plane))==quad.plane,
                             "CTM projected a Grand cap using its slanted lighting face");
                     if(quad.light!=quad.plane) projectionWitnesses++;
                 }
                 require(capTriangles>=32,"Real mesh emission lost an authored triangular corner: "+profile+" "+facing+" count="+capTriangles);
-                require(upCaps>0,"Grand's UP-projected triangular corners lost their CTM plane: "+profile+" "+facing);
-                triangles+=capTriangles; upTriangles+=upCaps; cases++;
+                triangles+=capTriangles; cases++;
             }
             for(Direction facing:Direction.Type.HORIZONTAL) {
                 BlockState state=grand.getDefaultState().with(CopingBlock.FACING,facing);
@@ -101,7 +105,7 @@ public final class GrandCopingMeshLaunchChecks {
             }
             require(projectionWitnesses>0,"CTM plane proof never exercised a slanted face");
             System.out.println("ERYDON_GRAND_COPING_MESH_OK cases="+cases+" retainedTriangles="+triangles
-                    +" upProjectedTriangles="+upTriangles+" slantedTexturePlaneWitnesses="+projectionWitnesses
+                    +" slantedTexturePlaneWitnesses="+projectionWitnesses
                     +" FabricAxiomOrderedPositions=3e-6 winding=preserved allFacings=true productionLoader=bothDesigns");
         }
     }
@@ -130,6 +134,7 @@ public final class GrandCopingMeshLaunchChecks {
                     if(!owner.equals(first)) require(hasTopVertex(mesh,corner.subtract(da.multiply(.4+h*ka)),
                             up.add(db.multiply(kb)).normalize()),"Second coping seam lost: "+label);
                     if(!owner.equals(BlockPos.ORIGIN)) {
+                        checkSideProjection(mesh,owner.equals(first) ? a : b,label);
                         // The outside top edge of the base (Grand's lower lip)
                         // must turn once, at the same point on the two slopes.
                         double band=(block.design()==CopingDesign.GEORGIAN ? 1.944 : 4.594)/16;
@@ -228,11 +233,26 @@ public final class GrandCopingMeshLaunchChecks {
                 && Math.abs(other[1]-point[1])<.0000001 && Math.abs(other[2]-point[2])<.0000001)) found.add(point);
         return found.size();
     }
-    private static double area(float[][] p) {
-        double ax=p[1][0]-p[0][0],ay=p[1][1]-p[0][1],az=p[1][2]-p[0][2];
-        double bx=p[2][0]-p[0][0],by=p[2][1]-p[0][1],bz=p[2][2]-p[0][2];
-        double x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx;
-        return Math.sqrt(x*x+y*y+z*z)/2;
+    private static void checkSideProjection(List<Quad> mesh,Direction run,String label) {
+        Vec3d cross=Vec3d.of(run.rotateYClockwise().getVector());
+        int bevels=0;
+        for(var quad:mesh) {
+            Vec3d normal=areaVector(quad.points);
+            // The broad 67.5-degree side bevels retain their slope outside the mitre.
+            double side=normal.dotProduct(cross);
+            if(Math.abs(Math.abs(side)/normal.length()-Math.sin(Math.toRadians(67.5)))<.0001) {
+                require(quad.plane==(side>0 ? run.rotateYClockwise() : run.rotateYCounterclockwise()),
+                        "Coping bevel projected across its narrow edge: "+label);
+                bevels++;
+            }
+        }
+        require(bevels>0,"No sloping side bevels checked: "+label);
+    }
+
+    private static Vec3d areaVector(float[][] p) {
+        Vec3d a=new Vec3d(p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]);
+        Vec3d b=new Vec3d(p[2][0]-p[0][0],p[2][1]-p[0][1],p[2][2]-p[0][2]);
+        return a.crossProduct(b);
     }
     private static void require(boolean condition,String message) { if(!condition) throw new AssertionError(message); }
 }

@@ -85,6 +85,7 @@ public final class CopingGeometry {
             int edge=edgeMask(name);
             String band=element.has("erydon_coping_band") ? element.get("erydon_coping_band").getAsString() : "upper_band";
             boolean corner=element.has("erydon_coping_corner") && element.get("erydon_coping_corner").getAsBoolean();
+            boolean body=!corner && unrotated(element);
             for (var face : element.getAsJsonObject("faces").entrySet()) {
                 // Preserve original group indices and use the established raw parser for every rotation.
                 JsonObject singleFace = model.deepCopy();
@@ -105,10 +106,11 @@ public final class CopingGeometry {
                         || ((edge == CopingConnections.NORTH || edge == CopingConnections.SOUTH)
                         && (face.getKey().equals("east") || face.getKey().equals("west")));
                 if (edge==0 && !name.isEmpty()) bands.computeIfAbsent(name,ignored -> new ArrayList<>()).addAll(vertices);
-                // Keep the authored texture plane as the profile pitches or its
-                // mitre changes slope. Dominant lighting normals can flip at 45 degrees.
-                Direction direction=Direction.byName(face.getKey());
-                boolean profilePlane=!corner && direction.getAxis()==Direction.Axis.Y && unrotated(element);
+                // An "up" face on a rotated bevel or explicit corner can face sideways.
+                // Choose its plane before cutting mitres, keeping the body's continuous
+                // top and underside on their authored planes through pitch changes.
+                Direction direction=Direction.byName(body ? face.getKey() : snapshot.faceDirection());
+                boolean profilePlane=body && direction.getAxis()==Direction.Axis.Y;
                 List<Normal> normals=profilePlane ? vertices.stream()
                         .map(v -> profileNormal(profile,CopingConnections.Joins.samePlane(profile,0),direction,run(v,profile))).toList() : List.of();
                 result.add(new Surface(List.copyOf(vertices), edge, direction,bandEnd,normals,band));

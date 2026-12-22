@@ -106,8 +106,11 @@ All pieces of a pitched profile belong to its `coping_profile` group, including
 the four bevels. Saved positions and rotations are rendered directly, without
 an additional runtime stretch. The edge names describe their final positions
 before the profile pitch: west/east are the low/high X ends and north/south the
-low/high Z ends. Their authored texture planes remain stable
-across equal inclines and transition stubs instead of following lighting normals.
+low/high Z ends. The body keeps its authored texture planes. For rotated bevels
+and Grand's corner triangles, the loader uses the closest axis to the transformed
+face normal. This lets the long side bevels sample the stone vertically even
+when their local face is named `up`. The chosen planes stay fixed through
+transition stubs and mitre cuts.
 The texture plane is stored in each mesh quad's tag and rotated with the model.
 Fabric mesh replay restores nominal faces from lighting normals, so nominal-face
 metadata alone cannot retain texture alignment at incline mitres.
@@ -115,7 +118,7 @@ Profile tops and undersides use continuous vertex normals through the short
 mitre sections, including a shared normal at each incline join. Straight runs
 blend over 20% of their length. At a pitch corner the blend spans 40% to allow
 for the deeper Grand profile. Rotated bevels keep their sharp normals.
-CTM still uses the authored texture plane.
+CTM uses the plane stored before the join.
 The authored cropped UVs remain within the texture atlas. Covered bevel end faces
 are trimmed against the upper band when rendering, avoiding coplanar flicker
 while preserving the editable source geometry.
