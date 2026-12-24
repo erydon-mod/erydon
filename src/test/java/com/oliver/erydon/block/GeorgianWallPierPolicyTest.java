@@ -61,6 +61,25 @@ class GeorgianWallPierPolicyTest {
     }
 
     @Test
+    void twoJointsPreferEvenSpacingOverAnExtraPier() {
+        for (int interval : new int[]{2, 3, 4, 5}) {
+            for (int spans = 1; spans <= 6; spans++) {
+                boolean[] between = new boolean[spans * interval - 1];
+                between[0] = between[between.length - 1] = true;
+                assertEquals(interval - 1, GeorgianWallConnectionPolicy.periodicPierStart(between, interval, 2, -1),
+                        "interval=" + interval + ", spans=" + spans);
+            }
+        }
+    }
+
+    @Test
+    void aBlockedInteriorPierStillAllowsAShiftBetweenJoints() {
+        boolean[] between = new boolean[11];
+        between[0] = between[3] = between[10] = true;
+        assertEquals(1, GeorgianWallConnectionPolicy.periodicPierStart(between, 4, 2, -1));
+    }
+
+    @Test
     void blockedPositionsDoNotCostPiersWhenAnotherStartFitsMore() {
         boolean[] blockedByJoints = {true, false, false, false, false, false, false, true, true};
         assertEquals(1, GeorgianWallConnectionPolicy.periodicPierStart(blockedByJoints, 4, 2, -1));

@@ -125,6 +125,9 @@ public final class GeorgianWallGallery implements ModInitializer {
                 flatPierSpacing(world, wall, new BlockPos(16 + 24 * FACINGS.indexOf(facing), 10, 1380), facing);
                 layout = "pier spacing from a flat corner " + facing;
                 flatCornerPierSpacing(world, wall, new BlockPos(16 + 24 * FACINGS.indexOf(facing), 10, 1408), facing);
+                layout = "pier spacing between two flat corners " + facing;
+                betweenCornerPiers(world, (DiagonalWallBlock) block("glacium_aged_wall_georgian"),
+                        new BlockPos(24 + 32 * FACINGS.indexOf(facing), 10, 1480), facing);
             }
             layout = "masonry and neighbouring blocks";
             int obstructionLayouts = GeorgianWallObstructionChecks.verify(world, wall, this::check);
@@ -193,6 +196,7 @@ public final class GeorgianWallGallery implements ModInitializer {
                     Nine-block level walls with three piers: X=16, 40, 64, 88; Y=10, Z=1380.
                     Level corners with seven-block arms and spindle tips: X=16, 40, 64, 88; Y=10, Z=1408.
                     Two-by-one diagonals with an Ashlar centre: X=16 to 128 in steps of 16, Y=10, near Z=1440.
+                    Four evenly spaced piers between turns: X=24, 56, 88, 120; Y=10, Z=1480.
                     """);
             if (failures == 0) passedReport = report;
             System.out.println(report);
@@ -341,6 +345,34 @@ public final class GeorgianWallGallery implements ModInitializer {
         verifyFlatCornerPiers(world, joint, facing, armLength);
         check(world.getBlockState(tip).get(Properties.UP), "free tip should retain its spindle at " + tip);
         check(!world.getBlockState(middle).get(Properties.UP), "old pier should become a through section at " + middle);
+    }
+
+    private void betweenCornerPiers(ServerWorld world, DiagonalWallBlock wall, BlockPos start, Direction facing) {
+        int span = 12;
+        BlockPos end = start.offset(facing, span);
+        Direction side = facing.rotateYCounterclockwise();
+        BlockState support = block("glacium_aged_block").getDefaultState();
+        Map<BlockPos, BlockState> supports = new LinkedHashMap<>();
+        for (int i = 0; i <= span; i++) supports.put(start.offset(facing, i), support);
+        for (int i = 1; i <= 3; i++) {
+            supports.put(start.offset(side, i), support);
+            supports.put(end.offset(side, i), support);
+        }
+        placeLayout(world, wall, supports, false);
+        GeorgianWallObstructionChecks.loadNeighbours(world, supports.keySet());
+        wall.scheduledTick(world.getBlockState(start), world, start, world.getRandom());
+        verifyFlatCornerPiers(world, start, facing, span);
+
+        // Restore the old five-pier layout, then repair it from the opposite corner.
+        for (int i = 1; i < span; i++) {
+            BlockPos pos = start.offset(facing, i);
+            WallShape shape = i % 4 == 2 ? WallShape.TALL : WallShape.LOW;
+            BlockState saved = world.getBlockState(pos).with(cardinal(facing), shape)
+                    .with(cardinal(facing.getOpposite()), shape).with(Properties.UP, false);
+            world.setBlockState(pos, saved, Block.FORCE_STATE | Block.NOTIFY_LISTENERS);
+        }
+        GeorgianWallObstructionChecks.recalc(world, wall, end, supports.keySet(), this::check);
+        verifyFlatCornerPiers(world, start, facing, span);
     }
 
     private void verifyFlatCornerPiers(ServerWorld world, BlockPos joint, Direction facing, int armLength) {
