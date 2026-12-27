@@ -516,7 +516,8 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
                 authoredSprites.put(entry.getKey(),
                         textureGetter.apply(new SpriteIdentifier(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE, entry.getValue())));
             }
-            if (sharedGeometry != null) {
+            // The ordinary CPU bake below also preserves overridden textures.
+            if (sharedGeometry != null && RendererAccess.INSTANCE.getRenderer() != null) {
                 return sharedGeometry.materialize(
                         materialBinding,
                         assemblyKey,

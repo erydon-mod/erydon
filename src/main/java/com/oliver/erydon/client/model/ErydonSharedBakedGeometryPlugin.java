@@ -44,7 +44,8 @@ import java.util.function.Supplier;
 public final class ErydonSharedBakedGeometryPlugin implements ModelLoadingPlugin {
     @Override
     public void onInitializeModelLoader(Context context) {
-        if (!ErydonRawModelLoadingPlugin.sharedGeometryEnabled()) {
+        if (!ErydonRawModelLoadingPlugin.sharedGeometryEnabled()
+                || RendererAccess.INSTANCE.getRenderer() == null) {
             return;
         }
 

@@ -1,0 +1,41 @@
+// The 1.20.1 client can use Indigo without Sodium. Let Loader select a single
+// Indium candidate only when the nested mod's own dependencies are satisfied.
+dependencies {
+    include('maven.modrinth:indium:1.0.36+mc1.20.1') { transitive = false }
+}
+
+def verifyIndium = { byte[] bytes ->
+    def sha = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+    if (sha != '8434d0abc8826e2540c26741fea45a1ab9d48f650746de282b36850fa1d01999') {
+        throw new GradleException("Unexpected Indium artifact (SHA-256 ${sha})")
+    }
+}
+
+def verifyRendererBridge = tasks.register('verifyRendererBridge') {
+    group = 'verification'
+    description = 'Verify the unmodified Indium dependency before nesting it.'
+    inputs.files(configurations.include)
+    doLast {
+        def bridge = configurations.include.filter { it.name.startsWith('indium-') }.singleFile
+        verifyIndium(bridge.bytes)
+    }
+}
+tasks.named('check') { dependsOn verifyRendererBridge }
+
+// A dependency on the developer classpath alone would leave players without
+// the bridge. Verify the actual archive whenever a release is packaged.
+tasks.named('remapJar') {
+    dependsOn verifyRendererBridge
+    doLast {
+        new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { zip ->
+            def metadata = zip.getInputStream(zip.getEntry('fabric.mod.json')).withCloseable {
+                new groovy.json.JsonSlurper().parse(it)
+            }
+            def nested = metadata.jars?.findAll { it.file.startsWith('META-INF/jars/indium-') }
+            if (nested?.size() != 1 || !zip.getEntry(nested.first().file)) {
+                throw new GradleException('Expected one declared nested Indium JAR')
+            }
+            zip.getInputStream(zip.getEntry(nested.first().file)).withCloseable { verifyIndium(it.bytes) }
+        }
+    }
+}

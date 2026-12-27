@@ -1,0 +1,11 @@
+{
+  "erydon_renderer.title": "ERYDON benötigt einen Fabric-Renderer",
+  "erydon_renderer.impact": "Diese Details können fehlen oder vereinfacht sein – %s.",
+  "erydon_renderer.sodium": "Sodium 0.5.13 mit Indium 1.0.36 für Fabric 1.20.1 verwenden oder beide samt Sodium-Add-ons entfernen, um Indigo zu nutzen. Minecraft neu starten.",
+  "erydon_renderer.fabric": "Fabric API 0.92.13 für 1.20.1 wiederherstellen, Indigo aktivieren und andere Renderer deaktivieren. Minecraft neu starten.",
+  "erydon_renderer.erydon": "Mauerwerk, Gesimse, Fenster und Verglasung",
+  "erydon_renderer.themelios": "Einlagen und verbundene Steine",
+  "erydon_renderer.daedalon": "Skulpturen und Laternen",
+  "erydon_renderer.oikos": "Regalverbindungen, Glas und Geheimtüren",
+  "erydon_renderer.botanikos": "Rasen und Hecken"
+}

@@ -140,6 +140,8 @@ configurations {
     }
 }
 
+apply from: 'gradle/renderer.gradle'
+
 dependencies {
     // Core
     minecraft "com.mojang:minecraft:${minecraft_version}"

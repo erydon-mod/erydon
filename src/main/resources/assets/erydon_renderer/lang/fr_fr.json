@@ -1,0 +1,11 @@
+{
+  "erydon_renderer.title": "ERYDON requiert un moteur de rendu Fabric",
+  "erydon_renderer.impact": "Ces détails peuvent manquer ou être simplifiés — %s.",
+  "erydon_renderer.sodium": "Utilisez Sodium 0.5.13 avec Indium 1.0.36 pour Fabric 1.20.1 ou retirez les deux et les extensions de Sodium pour utiliser Indigo. Relancez Minecraft.",
+  "erydon_renderer.fabric": "Rétablissez Fabric API 0.92.13 pour 1.20.1, activez Indigo et désactivez les moteurs incompatibles. Relancez Minecraft.",
+  "erydon_renderer.erydon": "maçonnerie, corniches, fenêtres et vitrages",
+  "erydon_renderer.themelios": "incrustations et pierres raccordées",
+  "erydon_renderer.daedalon": "sculptures et lanternes",
+  "erydon_renderer.oikos": "raccords des étagères, verre et portes secrètes",
+  "erydon_renderer.botanikos": "pelouses et haies"
+}

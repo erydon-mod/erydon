@@ -28,8 +28,22 @@ textures. Continuity is neither required nor bundled.
 1. Install Minecraft 1.20.1 and Fabric Loader.
 2. Install Fabric API.
 3. Copy the ERYDON JAR into the instance's `mods` folder.
-4. Optional rendering, recipe-viewer, Mod Menu, EMI, and Axiom integrations are
-   enabled when their compatible mods are installed.
+4. Restart Minecraft. Recipe viewers, Mod Menu and Axiom are optional.
+
+Plain Fabric uses Indigo from Fabric API. For Sodium 0.5.13, builds from this
+source include Indium 1.0.36 for Minecraft 1.20.1. Fabric Loader selects one
+compatible copy, even with multiple Collection mods. You can keep an existing
+working Indium installation. If your older build lacks the bridge, install
+[Indium 1.0.36](https://modrinth.com/mod/indium/version/nQHYSjxO) alongside
+Sodium on the client and restart. For plain Fabric, remove standalone Indium
+along with Sodium and its add-ons. Iris and shaders are optional.
+
+A missing renderer can leave individual pieces where a connected window,
+column or inlay should appear. If the client warns about missing details,
+check the active profile before building. Use Fabric API 0.92.13 for 1.20.1
+with the setup above. Shader reflections and LabPBR relief are separate from
+the base glazing and connected textures. Dedicated servers need no rendering
+add-ons.
 
 Official Collection resource packs are distributed separately so this source
 repository remains a practical size. Use only releases published by ERYDON's
