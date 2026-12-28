@@ -72,6 +72,11 @@ public class LayerVerticalBlock extends Block implements StackableLayer {
     }
 
     @Override
+    public boolean isSideInvisible(BlockState state, BlockState neighbor, Direction side) {
+        return StoneFaceCulling.hidden(state, neighbor, side);
+    }
+
+    @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         return SHAPES[idx(state.get(FACING))][state.get(LAYERS) - 1];
     }

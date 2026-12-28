@@ -64,6 +64,23 @@ These include Java tests, ID migration, CTM path and isolation checks,
 texture-alias validation, Mod Menu checks, model performance checks, block showcase
 structure checks, and the final JAR audit.
 
+Stone face culling is enabled for solid stone layers, vertical layers, posts
+and slices. Only faces fully covered by another supported cuboid are skipped.
+Use `-Derydon.perf.stoneFaceCulling=false` on the client JVM for comparison
+or with a resource pack that changes the shape of these blocks. In a Loom
+client use `-Perydon.perf.stoneFaceCulling=false`. Check both halves, all
+axes, wet and dry variants, and joins of unequal sizes with Themelios loaded.
+
+`./gradlew benchmarkSynapheiaProjection` compares CTM face selection and UV
+projection on the same Indigo quad buffers. It checks the output checksum and
+reports median CPU time per quad. Whole-frame performance needs a client run.
+Enable prepared projection with `-Perydon.perf.synapheia_projection=true` on
+`runClient` or `-Derydon.perf.synapheia_projection=true` on the client JVM.
+The default is off. Compare off/on/off runs in a disposable world with the same
+packs, shaders and camera route. Check repeat phase and inlay alignment on
+slopes, columns, coping, cornices and large spiral stairs, including joins
+across chunk boundaries. Record stationary and flying frame times separately.
+
 `./gradlew verifyShowcaseStructures` checks the Georgian and Gothic structure
 files, their command footprints, assembled forms, translated signs and clear
 central aisles. The older `verifyGeorgianShowcaseStructure` task runs this

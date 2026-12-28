@@ -7,7 +7,6 @@ import com.oliver.erydon.block.ShallowSlopeBlock;
 import com.oliver.erydon.block.ShallowStairsBlockBase;
 import com.oliver.erydon.block.SlopeBlock;
 import com.oliver.erydon.block.SlopeSteepBlock;
-import com.oliver.erydon.client.pom.ColumnMeshNormalTransport;
 import com.oliver.erydon.client.pom.ErydonCuPomRuntimeState;
 import com.oliver.erydon.client.pom.InlaySubstrateTransport;
 import net.fabricmc.fabric.api.renderer.v1.Renderer;
@@ -47,6 +46,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
+
+import static com.oliver.erydon.client.model.SynapheiaBlockPlan.PREPARE_PROJECTION;
 
 /** Applies all active ERYDON repeat and connected-overlay rules to emitted world quads. */
 final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
@@ -123,13 +124,20 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         boolean noExternalTransforms = !context.hasTransform();
         boolean shareWallSplits = wrapped instanceof GeorgianWallSlopeBakedModel && noExternalTransforms
                 && !plan.hasOverlay() && plan.previewGroutRule() == null;
+        // Plain projected stairs select a repeat from the face alone. Grout and
+        // overlays still inspect the original sprite, including on custom packs.
+        boolean needsSource = !PREPARE_PROJECTION || !projectedRepeatGeometry
+                || plan.hasOverlay() || plan.previewGroutRule() != null;
         context.pushTransform(quad -> {
             renderCall.recordInputSurface();
-            Sprite capturedSprite = spriteFinder().find(quad);
-            Identifier sourceSprite = capturedSprite.getContents().getId();
-            Identifier overlaySourceSprite = resolveOverlaySourceSprite(
-                    blockId, sourceSprite, overlaySourceSpriteOverride);
-            Direction face = repeatProjectionFace(blockId, quad.lightFace(), quad.nominalFace(),quad.tag());
+            Sprite capturedSprite = needsSource ? spriteFinder().find(quad) : null;
+            Identifier sourceSprite = needsSource ? capturedSprite.getContents().getId() : null;
+            // The constructor already filters the particle override to handled slopes.
+            Identifier overlaySourceSprite = PREPARE_PROJECTION
+                    ? (overlaySourceSpriteOverride != null ? overlaySourceSpriteOverride : sourceSprite)
+                    : resolveOverlaySourceSprite(blockId, sourceSprite, overlaySourceSpriteOverride);
+            Direction face = SynapheiaProjection.face(blockId, plan.projection(),
+                    quad.lightFace(), quad.nominalFace(), quad.tag());
             SynapheiaManifest.Rule groutRule = plan.groutRule(face, overlaySourceSprite);
             boolean slopeAlreadySelected = groutRule != null && overlaySourceSpriteOverride != null;
             // A regular Tiled model starts on stock tile zero. A slope has already selected its phase.
@@ -149,15 +157,21 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                 }
             }
 
-            SynapheiaCellGeometry.Cell cell = repeatRule == null || geometryPomFallback
-                    ? null : SynapheiaCellGeometry.singleCell(face, quad);
+            SynapheiaCellGeometry.Cell cell = null;
+            if (repeatRule != null && !geometryPomFallback) {
+                cell = PREPARE_PROJECTION ? SynapheiaCellGeometry.projectSingleCell(face, quad)
+                        : SynapheiaCellGeometry.singleCell(face, quad);
+            }
             RepeatDisposition disposition = repeatDisposition(repeatRule, cell);
             if (disposition == RepeatDisposition.CAPTURE_CROSS_CELL) {
                 renderCall.captureCrossCell(capture(quad, repeatRule, face, null, shareWallSplits));
                 return false;
             }
-            Sprite baseSprite = disposition == RepeatDisposition.STREAM_SINGLE_CELL
-                    ? applySingleCellRepeat(quad, repeatRule, state, pos, cell, face) : capturedSprite;
+            Sprite baseSprite = capturedSprite;
+            if (disposition == RepeatDisposition.STREAM_SINGLE_CELL) {
+                baseSprite = PREPARE_PROJECTION ? bakeSingleCellRepeat(quad, repeatRule, state, pos, cell, face)
+                        : applySingleCellRepeat(quad, repeatRule, state, pos, cell, face);
+            }
             if (groutRule != null) {
                 if (slopeAlreadySelected && !groutRule.tiles().contains(sourceSprite)) {
                     int phase = groutRule.repeatSelection().tileIndex(pos.getX(), pos.getY(), pos.getZ(), face);
@@ -182,6 +196,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             context.popTransform();
         }
 
+        if (PREPARE_PROJECTION && !metricsEnabled && !renderCall.hasDeferredQuads()) return;
         QuadEmitter emitter = context.getEmitter();
         int emitted = renderCall.streamedSurfaceCount();
         SynapheiaNeighbourCache neighbourCache = createNeighbourCache(
@@ -256,18 +271,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         return repeatProjectionFace(id,lightingFace,authoredFace,0);
     }
 
-    static Direction repeatProjectionFace(Identifier id, Direction lightingFace, Direction authoredFace,int tag) {
-        if (id != null && Erydon.MOD_ID.equals(id.getNamespace())
-                && (id.getPath().endsWith("_column_circular_double") || com.oliver.erydon.block.ColumnComponents.pilaster(id.getPath()) || id.getPath().endsWith("_ektabron"))) {
-            Direction columnPlane = ColumnMeshNormalTransport.projectionFace(tag);
-            if (columnPlane != null) return columnPlane;
-        }
-        Direction stored=CopingTexturePlane.face(tag);
-        if (stored != null && id != null && Erydon.MOD_ID.equals(id.getNamespace())
-                && id.getPath().contains("_cornice_")) return stored;
-        return id != null && Erydon.MOD_ID.equals(id.getNamespace())
-                && com.oliver.erydon.block.CopingDesign.fromBlockPath(id.getPath())!=null
-                ? (stored != null ? stored : authoredFace != null ? authoredFace : lightingFace) : lightingFace;
+    static Direction repeatProjectionFace(Identifier id, Direction lightingFace, Direction authoredFace, int tag) {
+        return SynapheiaProjection.face(id, null, lightingFace, authoredFace, tag);
     }
 
     static Identifier resolveOverlaySourceSprite(Identifier blockId,
@@ -500,6 +505,15 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                                        BlockState state,
                                        BlockPos pos,
                                        SynapheiaCellGeometry.Cell cell, Direction face) {
+        for (int vertex = 0; vertex < 4; vertex++) {
+            quad.uv(vertex, SynapheiaCellGeometry.u(face, quad, vertex, cell),
+                    SynapheiaCellGeometry.v(face, quad, vertex, cell));
+        }
+        return bakeSingleCellRepeat(quad, rule, state, pos, cell, face);
+    }
+
+    private Sprite bakeSingleCellRepeat(MutableQuadView quad, SynapheiaManifest.Rule rule, BlockState state,
+                                        BlockPos pos, SynapheiaCellGeometry.Cell cell, Direction face) {
         List<Sprite> sprites = SynapheiaService.sprites(snapshot, rule);
         if (sprites == null || sprites.size() != 36) {
             throw new IllegalStateException("Synapheia repeat sprites are unavailable for "
@@ -510,10 +524,6 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         int offsetZ = cell.offsetZ(face);
         int tileIndex = rule.repeatSelection().tileIndex(
                 pos.getX() + offsetX, pos.getY() + offsetY, pos.getZ() + offsetZ, face);
-        for (int vertex = 0; vertex < 4; vertex++) {
-            quad.uv(vertex, SynapheiaCellGeometry.u(face, quad, vertex, cell),
-                    SynapheiaCellGeometry.v(face, quad, vertex, cell));
-        }
         Direction nominal=quad.nominalFace();
         quad.cullFace(cullFaceForOffset(quad.cullFace(), offsetX, offsetY, offsetZ));
         quad.nominalFace(nominal);
