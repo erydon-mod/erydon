@@ -8,8 +8,6 @@ import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -19,16 +17,17 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
-import java.util.TreeMap;
+
+import static com.oliver.erydon.client.model.SynapheiaRuleResources.invalid;
+import static com.oliver.erydon.client.model.SynapheiaRuleResources.parseTextureIds;
 
 /** Builds Synapheia's immutable rule manifest from the active CTM resource stack. */
 final class SynapheiaManifest {
-    private static final List<String> ROOTS = List.of("optifine/ctm", "mcpatcher/ctm");
     private static final Set<Direction> ALL_FACES = Set.copyOf(EnumSet.allOf(Direction.class));
     private static final Comparator<Rule> RULE_ORDER = Comparator
             .comparingInt(Rule::priority).reversed()
             .thenComparing((Rule rule) -> rule.matchTiles().isEmpty())
-            .thenComparing(rule -> rule.resourceId().toString());
+            .thenComparing(rule -> rule.resourceId().getPath());
 
     private SynapheiaManifest() {
     }
@@ -39,36 +38,33 @@ final class SynapheiaManifest {
 
     static Prepared load(ResourceManager manager, boolean shareWithPom) {
         var pom = shareWithPom ? new ErydonCuPomFamilyDiscovery.Accumulator() : null;
-        Map<Identifier, Resource> resources = new TreeMap<>(Comparator.comparing(Identifier::toString));
-        for (String root : ROOTS) {
-            resources.putAll(manager.findResources(root, id -> id.getPath().endsWith(".properties")));
-        }
-
-        List<Rule> rules = new ArrayList<>();
+        var resources = SynapheiaRuleResources.find(manager);
+        List<Rule> rules = new ArrayList<>(resources.size());
         Set<String> sourcePacks = new LinkedHashSet<>();
         SynapheiaTileSequencePool tileSequences = new SynapheiaTileSequencePool();
         int bytesRead = 0;
         int legacyTranslucentOverlayRules = 0;
         boolean metricsEnabled = SynapheiaMetrics.enabled();
-        for (Map.Entry<Identifier, Resource> entry : resources.entrySet()) {
+        for (Map.Entry<Identifier, Resource> entry : resources) {
             Identifier resourceId = entry.getKey();
             Resource resource = entry.getValue();
-            byte[] bytes = read(resourceId, resource);
+            byte[] bytes = SynapheiaRuleResources.read(resourceId, resource);
             bytesRead += bytes.length;
-            Properties properties = loadProperties(resourceId, bytes);
-            if (pom != null) pom.accept(resourceId, properties);
+            Properties properties = SynapheiaRuleResources.loadProperties(resourceId, bytes);
             Set<Identifier> blocks = parseBlocks(properties.getProperty("matchBlocks"));
             if (blocks.isEmpty()) {
                 continue;
             }
 
-            Rule parsedRule = parseRule(resourceId, resource.getResourcePackName(), properties, blocks);
-            if (parsedRule.method() == Method.OVERLAY_CTM && usesLegacyTranslucentLayer(properties)) {
+            Rule rule = parseRule(resourceId, resource.getResourcePackName(), properties, blocks, tileSequences);
+            if (pom != null && rule.method() == Method.REPEAT) {
+                pom.acceptRepeat(resourceId, rule.tiles(), rule.repeatSelection(), rule.grout() != null);
+            }
+            if (rule.method() == Method.OVERLAY_CTM && usesLegacyTranslucentLayer(properties)) {
                 legacyTranslucentOverlayRules++;
             }
-            Rule rule = parsedRule.withTiles(tileSequences.intern(parsedRule.tiles()));
             rules.add(rule);
-            sourcePacks.add(resource.getResourcePackName());
+            sourcePacks.add(rule.sourcePack());
             if (metricsEnabled) {
                 SynapheiaMetrics.event("ctm_rule_parsed", SynapheiaMode.SYNAPHEIA, 0L, fields(
                         "rule_id", rule.id(), "method", rule.method().propertyValue(),
@@ -78,7 +74,7 @@ final class SynapheiaManifest {
         }
 
         if (rules.isEmpty()) {
-            throw new IllegalStateException("No active CTM rules target ERYDON blocks.");
+            throw new IllegalStateException("No active ERYDON rules under minecraft:" + SynapheiaRuleResources.ROOT + "/.");
         }
         rules.sort(RULE_ORDER);
         long repeatCount = rules.stream().filter(rule -> rule.method() == Method.REPEAT).count();
@@ -99,6 +95,11 @@ final class SynapheiaManifest {
                           String sourcePack,
                           Properties properties,
                           Set<Identifier> blocks) {
+        return parseRule(resourceId, sourcePack, properties, blocks, new SynapheiaTileSequencePool());
+    }
+
+    private static Rule parseRule(Identifier resourceId, String sourcePack, Properties properties,
+                                  Set<Identifier> blocks, SynapheiaTileSequencePool tileSequences) {
         Method method;
         try {
             method = Method.fromProperty(require(properties, "method", resourceId));
@@ -173,55 +174,13 @@ final class SynapheiaManifest {
         }
         int priority = parseInt(properties.getProperty("priority", "0"), "priority", resourceId);
 
-        return new Rule(resourceId, sourcePack, method, List.copyOf(tiles), faces,
-                Set.copyOf(blocks), matchTiles, overlayLayer, overlayShape, overlayConnection,
+        return new Rule(resourceId, sourcePack, method, tileSequences.intern(tiles), faces,
+                blocks, matchTiles, overlayLayer, overlayShape, overlayConnection,
                 innerSeams, priority, repeatSelection, grout);
     }
 
     static Set<Identifier> parseBlocks(String value) {
-        if (value == null || value.isBlank()) {
-            return Set.of();
-        }
-        Set<Identifier> blocks = new LinkedHashSet<>();
-        for (String raw : value.trim().split("\\s+")) {
-            String token = raw.trim();
-            if (token.isEmpty() || "\\".equals(token) || token.startsWith("!")) {
-                continue;
-            }
-            int stateStart = token.indexOf('[');
-            if (stateStart >= 0) {
-                token = token.substring(0, stateStart);
-            }
-            Identifier id = token.indexOf(':') >= 0
-                    ? Identifier.tryParse(token)
-                    : Identifier.tryParse("minecraft:" + token);
-            if (id != null && Erydon.MOD_ID.equals(id.getNamespace())) {
-                blocks.add(id);
-            }
-        }
-        return Set.copyOf(blocks);
-    }
-
-    private static byte[] read(Identifier id, Resource resource) {
-        try (var input = resource.getInputStream()) {
-            return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new IllegalStateException("Unable to read CTM rule " + id + ".", exception);
-        }
-    }
-
-    private static Properties loadProperties(Identifier id, byte[] bytes) {
-        if (bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF
-                && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
-            throw invalid(id, "UTF-8 BOM is not permitted");
-        }
-        Properties properties = new Properties();
-        try (var input = new ByteArrayInputStream(bytes)) {
-            properties.load(input);
-            return properties;
-        } catch (IOException exception) {
-            throw new IllegalStateException("Unable to parse CTM rule " + id + ".", exception);
-        }
+        return SynapheiaRuleResources.parseBlocks(value);
     }
 
     private static Set<Direction> parseFaces(String value, Identifier resourceId) {
@@ -247,65 +206,8 @@ final class SynapheiaManifest {
         return Set.copyOf(faces);
     }
 
-    private static List<Identifier> parseTextureIds(String value, Identifier resourceId) {
-        if (value == null || value.isBlank()) {
-            return List.of();
-        }
-        List<Identifier> result = new ArrayList<>();
-        for (String token : value.trim().split("\\s+")) {
-            if (token.isEmpty() || "\\".equals(token) || "<skip>".equals(token)) {
-                continue;
-            }
-            int dash = token.indexOf('-');
-            if (dash > 0 && token.substring(0, dash).chars().allMatch(Character::isDigit)
-                    && token.substring(dash + 1).chars().allMatch(Character::isDigit)) {
-                int first = Integer.parseInt(token.substring(0, dash));
-                int last = Integer.parseInt(token.substring(dash + 1));
-                if (last < first) {
-                    throw invalid(resourceId, "descending tile range " + token);
-                }
-                for (int index = first; index <= last; index++) {
-                    result.add(resolveTextureId(Integer.toString(index), resourceId));
-                }
-            } else {
-                result.add(resolveTextureId(token, resourceId));
-            }
-        }
-        return List.copyOf(result);
-    }
-
     private static boolean usesLegacyTranslucentLayer(Properties properties) {
         return "translucent".equalsIgnoreCase(properties.getProperty("layer", "").trim());
-    }
-
-    private static Identifier resolveTextureId(String token, Identifier resourceId) {
-        String namespace = resourceId.getNamespace();
-        String path = token.replace('\\', '/');
-        int namespaceSeparator = path.indexOf(':');
-        if (namespaceSeparator >= 0) {
-            namespace = path.substring(0, namespaceSeparator);
-            path = path.substring(namespaceSeparator + 1);
-        }
-        if (path.startsWith("textures/")) {
-            path = path.substring("textures/".length());
-        } else if (path.startsWith("./")) {
-            path = parent(resourceId.getPath()) + "/" + path.substring(2);
-        } else if (path.indexOf('/') < 0) {
-            path = parent(resourceId.getPath()) + "/" + path;
-        }
-        if (path.endsWith(".png")) {
-            path = path.substring(0, path.length() - 4);
-        }
-        Identifier id = Identifier.tryParse(namespace + ":" + path);
-        if (id == null) {
-            throw invalid(resourceId, "invalid texture identifier " + token);
-        }
-        return id;
-    }
-
-    private static String parent(String path) {
-        int slash = path.lastIndexOf('/');
-        return slash < 0 ? "" : path.substring(0, slash);
     }
 
     private static String require(Properties properties, String key, Identifier resourceId) {
@@ -322,10 +224,6 @@ final class SynapheiaManifest {
         } catch (NumberFormatException exception) {
             throw invalid(resourceId, label + " must be an integer");
         }
-    }
-
-    private static IllegalStateException invalid(Identifier resourceId, String reason) {
-        return new IllegalStateException("Unsupported ERYDON CTM rule " + resourceId + ": " + reason + ".");
     }
 
     private static Map<String, Object> fields(Object... entries) {

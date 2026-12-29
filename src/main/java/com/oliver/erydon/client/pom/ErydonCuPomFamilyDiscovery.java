@@ -1,17 +1,13 @@
 package com.oliver.erydon.client.pom;
 
-import com.oliver.erydon.Erydon;
 import com.oliver.erydon.client.model.SynapheiaRepeatSelection;
+import com.oliver.erydon.client.model.SynapheiaRuleResources;
 import com.oliver.erydon.mixin.client.ActiveResourceManagerAccessor;
-import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +22,6 @@ public final class ErydonCuPomFamilyDiscovery {
     // Keep its compact result only as long as Minecraft owns that manager.
     private static final Map<ResourceManager, Prepared> BY_RELOAD =
             Collections.synchronizedMap(new WeakHashMap<>());
-    private static final List<String> ROOTS = List.of("optifine/ctm", "mcpatcher/ctm");
 
     record Family(String name, List<Identifier> phases, boolean tileLocal) {
         Family {
@@ -47,26 +42,20 @@ public final class ErydonCuPomFamilyDiscovery {
     }
 
     static List<Family> readActiveResources(ResourceManager manager) {
-        Map<Identifier, Resource> resources = new TreeMap<>((left, right) ->
-                left.toString().compareTo(right.toString()));
-        for (String root : ROOTS) {
-            resources.putAll(manager.findResources(root, id -> id.getPath().endsWith(".properties")));
+        Accumulator accumulator = new Accumulator();
+        for (var entry : SynapheiaRuleResources.find(manager)) {
+            Identifier id = entry.getKey();
+            byte[] bytes = SynapheiaRuleResources.read(id, entry.getValue());
+            accumulator.accept(id, SynapheiaRuleResources.loadProperties(id, bytes));
         }
-
-        Map<Identifier, byte[]> bytesByRule = new LinkedHashMap<>();
-        for (Map.Entry<Identifier, Resource> entry : resources.entrySet()) {
-            try (var input = entry.getValue().getInputStream()) {
-                bytesByRule.put(entry.getKey(), input.readAllBytes());
-            } catch (IOException exception) {
-                throw new IllegalStateException("Unable to read CTM rule " + entry.getKey(), exception);
-            }
-        }
-        return discover(bytesByRule);
+        return accumulator.finish().families();
     }
 
     static List<Family> discover(Map<Identifier, byte[]> rules) {
         Accumulator accumulator = new Accumulator();
-        rules.forEach((id, bytes) -> accumulator.accept(id, loadProperties(id, bytes)));
+        rules.forEach((id, bytes) -> {
+            if (SynapheiaRuleResources.isRule(id)) accumulator.accept(id, SynapheiaRuleResources.loadProperties(id, bytes));
+        });
         return accumulator.finish().families();
     }
 
@@ -83,11 +72,41 @@ public final class ErydonCuPomFamilyDiscovery {
         private final Set<Set<Identifier>> tiledBanks = new LinkedHashSet<>();
         private String error;
 
-        public void accept(Identifier id, Properties properties) {
+        // Used only when shader preparation runs before the terrain manifest is available.
+        private void accept(Identifier id, Properties properties) {
+            if (error != null || !"repeat".equalsIgnoreCase(properties.getProperty("method", "").trim())
+                    || SynapheiaRuleResources.parseBlocks(properties.getProperty("matchBlocks")).isEmpty()) return;
+            try {
+                if (parseInt(properties.getProperty("width"), "width", id) != 6
+                        || parseInt(properties.getProperty("height"), "height", id) != 6) {
+                    throw invalid(id, "repeat grid must be 6x6");
+                }
+                acceptRepeat(id, SynapheiaRuleResources.parseTextureIds(properties.getProperty("tiles"), id),
+                        SynapheiaRepeatSelection.fromProperties(properties), properties.containsKey("synapheiaGrout"));
+            } catch (RuntimeException e) {
+                error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            }
+        }
+
+        /** Reuse terrain's resolved phases. Shader-specific failures stay local to this lookup. */
+        public void acceptRepeat(Identifier id, List<Identifier> phases, SynapheiaRepeatSelection selection,
+                                 boolean sharedGrout) {
             if (error != null) return;
             try {
-                Family family = parseRule(id, properties, tiledBanks);
-                if (family == null) return;
+                if (phases.size() != ErydonCuPomLookupLayout.PHASES_PER_FAMILY) {
+                    throw invalid(id, "expected 36 repeat phases, found " + phases.size());
+                }
+                Set<Identifier> distinct = Set.copyOf(phases);
+                if (distinct.size() != phases.size()) {
+                    throw invalid(id, "repeat phases must use 36 distinct sprite identifiers");
+                }
+                // A grout variant reorders a stock bank. Its ordinary rule owns the atlas records.
+                if (sharedGrout) {
+                    tiledBanks.add(distinct);
+                    return;
+                }
+                Family family = new Family(familyName(id, phases), phases,
+                        selection == SynapheiaRepeatSelection.STAGGERED_RANDOM);
                 String key = family.phases().stream().map(Identifier::toString)
                         .collect(java.util.stream.Collectors.joining("\n"));
                 Family previous = uniqueFamilies.putIfAbsent(key, family);
@@ -119,128 +138,6 @@ public final class ErydonCuPomFamilyDiscovery {
             ordered.addAll(other);
             return new Prepared(List.copyOf(ordered), null);
         }
-    }
-
-    private static Family parseRule(Identifier resourceId, Properties properties, Set<Set<Identifier>> tiledBanks) {
-        if (!"repeat".equalsIgnoreCase(properties.getProperty("method", "").trim())
-                || !targetsErydon(properties.getProperty("matchBlocks"))) {
-            return null;
-        }
-        // Shared grout rules select the same stock sprites in a different order.
-        // The ordinary rules own those atlas records; only collect the bank's membership.
-        if (properties.containsKey("synapheiaGrout")) {
-            String tiles = properties.getProperty("tiles", "");
-            if (!tiles.isBlank()) {
-                Set<Identifier> bank = Set.copyOf(parseTextureIds(tiles, resourceId));
-                if (bank.size() == ErydonCuPomLookupLayout.PHASES_PER_FAMILY) tiledBanks.add(bank);
-            }
-            return null;
-        }
-
-        int width = parseInt(properties.getProperty("width"), "width", resourceId);
-        int height = parseInt(properties.getProperty("height"), "height", resourceId);
-        if (width != 6 || height != 6) {
-            throw invalid(resourceId, "repeat grid must be 6x6");
-        }
-
-        List<Identifier> phases = parseTextureIds(properties.getProperty("tiles"), resourceId);
-        if (phases.size() != ErydonCuPomLookupLayout.PHASES_PER_FAMILY) {
-            throw invalid(resourceId, "expected 36 repeat phases, found " + phases.size());
-        }
-        Set<Identifier> distinct = new LinkedHashSet<>(phases);
-        if (distinct.size() != phases.size()) {
-            throw invalid(resourceId, "repeat phases must use 36 distinct sprite identifiers");
-        }
-        boolean tileLocal = SynapheiaRepeatSelection.fromProperties(properties)
-                == SynapheiaRepeatSelection.STAGGERED_RANDOM;
-        return new Family(familyName(resourceId, phases), phases, tileLocal);
-    }
-
-    private static Properties loadProperties(Identifier resourceId, byte[] bytes) {
-        if (bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF
-                && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
-            throw invalid(resourceId, "UTF-8 BOM is not permitted");
-        }
-        Properties properties = new Properties();
-        try (var input = new ByteArrayInputStream(bytes)) {
-            properties.load(input);
-            return properties;
-        } catch (IOException exception) {
-            throw new IllegalStateException("Unable to parse CTM rule " + resourceId, exception);
-        }
-    }
-
-    private static boolean targetsErydon(String matchBlocks) {
-        if (matchBlocks == null || matchBlocks.isBlank()) {
-            return false;
-        }
-        for (String raw : matchBlocks.trim().split("\\s+")) {
-            String token = raw.trim();
-            if (token.isEmpty() || "\\".equals(token) || token.startsWith("!")) {
-                continue;
-            }
-            int stateStart = token.indexOf('[');
-            if (stateStart >= 0) {
-                token = token.substring(0, stateStart);
-            }
-            if (token.startsWith(Erydon.MOD_ID + ":")) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static List<Identifier> parseTextureIds(String value, Identifier resourceId) {
-        if (value == null || value.isBlank()) {
-            throw invalid(resourceId, "missing tiles");
-        }
-        List<Identifier> result = new ArrayList<>();
-        for (String raw : value.trim().split("\\s+")) {
-            String token = raw.trim();
-            if (token.isEmpty() || "\\".equals(token)) {
-                continue;
-            }
-            int dash = token.indexOf('-');
-            if (dash > 0 && token.substring(0, dash).chars().allMatch(Character::isDigit)
-                    && token.substring(dash + 1).chars().allMatch(Character::isDigit)) {
-                int first = Integer.parseInt(token.substring(0, dash));
-                int last = Integer.parseInt(token.substring(dash + 1));
-                if (last < first) {
-                    throw invalid(resourceId, "descending tile range " + token);
-                }
-                for (int phase = first; phase <= last; phase++) {
-                    result.add(resolveTextureId(Integer.toString(phase), resourceId));
-                }
-            } else {
-                result.add(resolveTextureId(token, resourceId));
-            }
-        }
-        return List.copyOf(result);
-    }
-
-    private static Identifier resolveTextureId(String token, Identifier resourceId) {
-        String namespace = resourceId.getNamespace();
-        String path = token.replace('\\', '/');
-        int namespaceSeparator = path.indexOf(':');
-        if (namespaceSeparator >= 0) {
-            namespace = path.substring(0, namespaceSeparator);
-            path = path.substring(namespaceSeparator + 1);
-        }
-        if (path.startsWith("textures/")) {
-            path = path.substring("textures/".length());
-        } else if (path.startsWith("./")) {
-            path = parent(resourceId.getPath()) + "/" + path.substring(2);
-        } else if (path.indexOf('/') < 0) {
-            path = parent(resourceId.getPath()) + "/" + path;
-        }
-        if (path.endsWith(".png")) {
-            path = path.substring(0, path.length() - 4);
-        }
-        Identifier id = Identifier.tryParse(namespace + ":" + path);
-        if (id == null) {
-            throw invalid(resourceId, "invalid texture identifier " + token);
-        }
-        return id;
     }
 
     private static int parseInt(String value, String label, Identifier resourceId) {

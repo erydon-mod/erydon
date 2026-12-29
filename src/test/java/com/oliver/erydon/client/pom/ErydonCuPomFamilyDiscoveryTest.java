@@ -29,11 +29,11 @@ class ErydonCuPomFamilyDiscoveryTest {
     @Test
     void findsDistinctErydonRepeatFamiliesAndIgnoresOtherRules() {
         Map<Identifier, byte[]> rules = new LinkedHashMap<>();
-        rules.put(id("optifine/ctm/glacium_rock/a.properties"), bytes(repeat("erydon:glacium_rock")));
-        rules.put(id("optifine/ctm/glacium_rock/b.properties"), bytes(repeat("erydon:glacium_rock_slope")));
-        rules.put(id("optifine/ctm/aganite_rock/a.properties"), bytes(repeat("erydon:aganite_rock")));
-        rules.put(id("optifine/ctm/vanilla/a.properties"), bytes(repeat("minecraft:stone")));
-        rules.put(id("optifine/ctm/overlay/a.properties"), bytes("method=overlay_ctm\nmatchBlocks=erydon:glacium\n"));
+        rules.put(id("synapheia/erydon/glacium_rock/a.properties"), bytes(repeat("erydon:glacium_rock")));
+        rules.put(id("synapheia/erydon/glacium_rock/b.properties"), bytes(repeat("erydon:glacium_rock_slope")));
+        rules.put(id("synapheia/erydon/aganite_rock/a.properties"), bytes(repeat("erydon:aganite_rock")));
+        rules.put(id("synapheia/erydon/vanilla/a.properties"), bytes(repeat("minecraft:stone")));
+        rules.put(id("synapheia/erydon/overlay/a.properties"), bytes("method=overlay_ctm\nmatchBlocks=erydon:glacium\n"));
 
         var families = ErydonCuPomFamilyDiscovery.discover(rules);
 
@@ -48,7 +48,7 @@ class ErydonCuPomFamilyDiscoveryTest {
     void rejectsMalformedErydonRepeatRules() {
         String invalid = repeat("erydon:glacium_rock").replace("width=6", "width=5");
         Map<Identifier, byte[]> rules = Map.of(
-                id("optifine/ctm/glacium_rock/a.properties"), bytes(invalid));
+                id("synapheia/erydon/glacium_rock/a.properties"), bytes(invalid));
 
         assertThrows(IllegalArgumentException.class, () -> ErydonCuPomFamilyDiscovery.discover(rules));
     }
@@ -56,8 +56,8 @@ class ErydonCuPomFamilyDiscoveryTest {
     @Test
     void distinguishesTileLocalAndGridFamiliesInTheSameLookup() {
         var families = ErydonCuPomFamilyDiscovery.discover(Map.of(
-                id("optifine/ctm/aganite/base.properties"), bytes(repeat("erydon:aganite_block")),
-                id("optifine/ctm/aganite_tiled/base.properties"), bytes(repeat("erydon:aganite_tiled_block")
+                id("synapheia/erydon/aganite/base.properties"), bytes(repeat("erydon:aganite_block")),
+                id("synapheia/erydon/aganite_tiled/base.properties"), bytes(repeat("erydon:aganite_tiled_block")
                         + "synapheiaRepeatSelection=staggered_random\n")));
 
         assertEquals(2, families.size());
@@ -71,9 +71,9 @@ class ErydonCuPomFamilyDiscoveryTest {
                 .mapToObj(index -> "optifine/ctm/aganite/" + (35 - index))
                 .collect(Collectors.joining(" "));
         var families = ErydonCuPomFamilyDiscovery.discover(Map.of(
-                id("optifine/ctm/aaaa_ordinary/base.properties"), bytes(repeat("erydon:other_block")),
-                id("optifine/ctm/aganite/base.properties"), bytes(repeat("erydon:aganite_block")),
-                id("optifine/ctm/aganite_tiled/base.properties"), bytes(
+                id("synapheia/erydon/aaaa_ordinary/base.properties"), bytes(repeat("erydon:other_block")),
+                id("synapheia/erydon/aganite/base.properties"), bytes(repeat("erydon:aganite_block")),
+                id("synapheia/erydon/aganite_tiled/base.properties"), bytes(
                         repeat("erydon:aganite_tiled_block").replace("0-35", reordered)
                         + "synapheiaRepeatSelection=staggered_random\nsynapheiaGrout=polished_light\n")));
         assertEquals(2, families.size());
@@ -98,7 +98,7 @@ class ErydonCuPomFamilyDiscoveryTest {
         if (pack != null) packs.add(new ZipResourcePack(pack.getFileName().toString(), pack.toFile(), false));
         try (var resources = new LifecycledResourceManagerImpl(ResourceType.CLIENT_RESOURCES, packs)) {
             Set<Identifier> expected = new HashSet<>();
-            for (var rule : resources.findResources("optifine/ctm",
+            for (var rule : resources.findResources("synapheia/erydon",
                     id -> id.getPath().contains("_tiled/") && id.getPath().endsWith(".properties")).values()) {
                 var properties = new Properties();
                 try (var input = rule.getInputStream()) {

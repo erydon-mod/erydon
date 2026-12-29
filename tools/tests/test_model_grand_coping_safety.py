@@ -133,7 +133,7 @@ class GrandCopingSafetyTests(unittest.TestCase):
     def test_each_native_rule_is_bom_free_and_reuses_existing_pack_tile_paths(self):
         for material, finish, block_id, _ in grand.variants():
             prefix = material + ("_" + finish if finish else "")
-            folder = grand.RESOURCES / f"assets/minecraft/optifine/ctm/{prefix}"
+            folder = grand.RESOURCES / f"assets/minecraft/synapheia/erydon/{prefix}"
             original = (folder / "coping.properties").read_bytes()
             payload = (folder / "coping_georgian_grand.properties").read_bytes()
             self.assertFalse(payload.startswith(b"\xef\xbb\xbf"))

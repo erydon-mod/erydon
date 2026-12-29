@@ -63,7 +63,7 @@ def audit(packs):
     assert blocks, "No wall lights discovered in the actual registry"
     native = Resources()
     rules = {}
-    for path in NATIVE.glob("assets/minecraft/optifine/ctm/**/*light_wall.properties"):
+    for path in NATIVE.glob("assets/minecraft/synapheia/erydon/**/*light_wall.properties"):
         rule = properties(path.read_bytes())
         for block in rule.get("matchBlocks", "").split():
             rules[block] = path.relative_to(NATIVE).as_posix()

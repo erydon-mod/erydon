@@ -25,7 +25,7 @@ class CircularPilasterCtmTest {
         for (String env : List.of("ERYDON_CTM32", "ERYDON_CTM64")) {
             Path rules = Path.of(System.getenv(env)), pack = temp.resolve(env);
             assertTrue(Files.isRegularFile(rules.resolve("aganite/a_aganite_base.properties")), env);
-            Path root = pack.resolve("assets/minecraft/optifine/ctm");
+            Path root = pack.resolve("assets/minecraft/synapheia/erydon");
             try (var paths = Files.walk(rules)) {
                 for (Path p : paths.filter(f -> f.toString().endsWith(".properties")).toList()) {
                     Path dst = root.resolve(rules.relativize(p));
@@ -60,7 +60,7 @@ class CircularPilasterCtmTest {
                     stone = new Identifier(JsonParser.parseReader(r).getAsJsonObject()
                             .getAsJsonObject("textures").get("particle").getAsString());
                 }
-                var baseId = new Identifier("minecraft", "optifine/ctm/" + finish + "/a_" + finish + "_base.properties");
+                var baseId = new Identifier("minecraft", "synapheia/erydon/" + finish + "/a_" + finish + "_base.properties");
                 var props = new Properties();
                 try (var r = rm.getResourceOrThrow(baseId).getReader()) { props.load(r); }
                 var reference = SynapheiaManifest.parseRule(baseId, "material", props, Set.of(id));

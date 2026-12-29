@@ -16,7 +16,7 @@ class DoubleCircularColumnAssetsTest(unittest.TestCase):
             language: json.loads((ASSETS / f"lang/{language}.json").read_text(encoding="utf-8"))
             for language in ("en_us", "de_de", "es_es")
         }
-        ctm = ROOT / "assets/minecraft/optifine/ctm"
+        ctm = ROOT / "assets/minecraft/synapheia/erydon"
         for source in sources:
             target = source + "_double"
             with self.subTest(block=target):

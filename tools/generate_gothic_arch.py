@@ -611,9 +611,9 @@ def _add_ctm_matches(
 def _ctm_updates(repo_root: Path, modern_ids: list[str]) -> dict[Path, bytes]:
     mapping = {f"erydon:{source}": f"erydon:{_gothic_id(source)}" for source in modern_ids}
     roots = (
-        (repo_root / "src" / "main" / "resources" / "assets" / "minecraft" / "optifine" / "ctm", True),
-        (repo_root / "run-dev" / "resourcepacks" / "erydon-rp-16x-lite" / "assets" / "minecraft" / "optifine" / "ctm", False),
-        (repo_root / "run-dev" / "resourcepacks" / "erydon-rp-64x-pbr" / "assets" / "minecraft" / "optifine" / "ctm", False),
+        (repo_root / "src" / "main" / "resources" / "assets" / "minecraft" / "synapheia" / "erydon", True),
+        (repo_root / "run-dev" / "resourcepacks" / "erydon-rp-16x-lite" / "assets" / "minecraft" / "synapheia" / "erydon", False),
+        (repo_root / "run-dev" / "resourcepacks" / "erydon-rp-64x-pbr" / "assets" / "minecraft" / "synapheia" / "erydon", False),
     )
     updates: dict[Path, bytes] = {}
     for root, require_complete in roots:

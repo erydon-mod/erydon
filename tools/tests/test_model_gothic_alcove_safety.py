@@ -210,9 +210,9 @@ class AlcoveSafetyTests(unittest.TestCase):
             self.assertIn("tooltip.erydon.family.alcove_gothic.2", document)
 
         ctm_roots = (
-            RESOURCES / "assets" / "minecraft" / "optifine" / "ctm",
-            REPO_ROOT / "run-dev" / "resourcepacks" / "erydon-rp-16x-lite" / "assets" / "minecraft" / "optifine" / "ctm",
-            REPO_ROOT / "run-dev" / "resourcepacks" / "erydon-rp-64x-pbr" / "assets" / "minecraft" / "optifine" / "ctm",
+            RESOURCES / "assets" / "minecraft" / "synapheia" / "erydon",
+            REPO_ROOT / "run-dev" / "resourcepacks" / "erydon-rp-16x-lite" / "assets" / "minecraft" / "synapheia" / "erydon",
+            REPO_ROOT / "run-dev" / "resourcepacks" / "erydon-rp-64x-pbr" / "assets" / "minecraft" / "synapheia" / "erydon",
         )
         mapping = {
             f"erydon:{source}": f"erydon:{target}"

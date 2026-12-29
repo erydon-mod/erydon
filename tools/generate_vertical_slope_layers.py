@@ -14,7 +14,7 @@ from sync_layer_placement_ctm import aliases, properties
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "src/main/resources"
 ASSETS = RES / "assets/erydon"
-CTM = RES / "assets/minecraft/optifine/ctm"
+CTM = RES / "assets/minecraft/synapheia/erydon"
 WRAPPED = "block/internal/wrapped"
 STOCK_SUFFIX = "_slope_vertical"
 LAYER_SUFFIX = STOCK_SUFFIX + "_layer"

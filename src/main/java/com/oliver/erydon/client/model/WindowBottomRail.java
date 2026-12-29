@@ -2,7 +2,9 @@ package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.block.WindowArchBlock;
 import com.oliver.erydon.block.WindowFrenchGeorgianBlock;
+import net.fabricmc.fabric.api.renderer.v1.model.ForwardingBakedModel;
 import net.minecraft.block.BlockState;
+import net.minecraft.client.render.model.BasicBakedModel;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.render.model.BakedQuadFactory;
@@ -99,6 +101,62 @@ public final class WindowBottomRail {
         if (bottom) return child;
         if (child instanceof VariantModel variant) child = variant.original;
         return WindowBottomCaps.withoutGeorgianCaps(child);
+    }
+
+    /** The two ends of a turn are reused by both the world and Axiom. */
+    static final class CornerCuts extends ForwardingBakedModel {
+        enum Kind { OPEN, CLOSED, SILL }
+        final Kind kind;
+        final BakedModel left, right, alternateLeft, alternateRight;
+
+        CornerCuts(BakedModel original, Kind kind) {
+            wrapped = original;
+            this.kind = kind;
+            List<BakedQuad> source = sourceQuads(original, null);
+            if (kind == Kind.OPEN) {
+                // A single solid four-by-four post owns the whole joint, including the glass behind it.
+                left = piece(clipChild(source, new Box(0, 0, 0, FRAME_DEPTH, 1, 1)));
+                right = piece(clipChild(source, new Box(1 - FRAME_DEPTH, 0, 0, 1, 1, 1)));
+                alternateLeft = left;
+                alternateRight = right;
+            } else if (kind == Kind.SILL) {
+                left = piece(gothicMitre(source, false, true, false));
+                right = piece(gothicMitre(source, true, true, false));
+                // The inward placement reverses the sill after we cut it, exchanging its ends.
+                alternateLeft = piece(gothicMitre(source, true, true, true));
+                alternateRight = piece(gothicMitre(source, false, true, true));
+            } else {
+                left = piece(gothicMitre(source, false, false, false));
+                right = piece(gothicMitre(source, true, false, false));
+                List<BakedQuad> base = clipChild(source, CLOSED_SASH);
+                alternateLeft = piece(gothicMitre(base, false, false, false));
+                alternateRight = piece(gothicMitre(base, true, false, false));
+            }
+        }
+
+        private BakedModel piece(List<BakedQuad> quads) {
+            return new BasicBakedModel(quads, WindowGothicBakedModel.Parts.emptySides(), wrapped.useAmbientOcclusion(),
+                    wrapped.hasDepth(), wrapped.isSideLit(), wrapped.getParticleSprite(),
+                    wrapped.getTransformation(), wrapped.getOverrides());
+        }
+    }
+
+    static BakedModel georgianArm(BakedModel child, boolean bottom, BlockState state, Direction facing) {
+        var corner = state.get(WindowFrenchGeorgianBlock.CORNER);
+        BakedModel unwrapped = georgianRow(child, false);
+        if (corner == WindowFrenchGeorgianBlock.Corner.NONE || !(unwrapped instanceof CornerCuts cuts))
+            return bottom ? child : unwrapped;
+        boolean right = (corner == WindowFrenchGeorgianBlock.Corner.RIGHT)
+                == (state.get(WindowFrenchGeorgianBlock.FACING) == facing);
+        if (cuts.kind == CornerCuts.Kind.SILL) {
+            // With no projecting sill the existing union rail supplies both arms in one pass.
+            if (noSill(state, false)) return child;
+            if (state.get(WindowFrenchGeorgianBlock.SILL_SIDE) == WindowFrenchGeorgianBlock.SillSide.INWARD)
+                return right ? cuts.alternateRight : cuts.alternateLeft;
+        } else if (bottom && noSill(state, false)) {
+            return right ? cuts.alternateRight : cuts.alternateLeft;
+        }
+        return right ? cuts.right : cuts.left;
     }
 
     /** The input has already received conditional missing-bottom caps. */
@@ -252,7 +310,7 @@ public final class WindowBottomRail {
         if (polygon.size() < 3) return;
         if (polygon.size() == 4) addQuad(output, prototype, polygon.get(0), polygon.get(1), polygon.get(2), polygon.get(3));
         else for (int i = 1; i + 1 < polygon.size(); i++)
-            addQuad(output, prototype, polygon.get(0), polygon.get(i), polygon.get(i + 1), polygon.get(i + 1));
+            addQuad(output, prototype, polygon.get(0), polygon.get(i), polygon.get(i + 1), polygon.get(0));
     }
 
     private static void addQuad(List<BakedQuad> output, BakedQuad prototype, Vertex a, Vertex b, Vertex c, Vertex d) {

@@ -29,7 +29,7 @@ class GothicColumnControlsSafetyTests(unittest.TestCase):
     def test_native_repeat_rules_cover_all_existing_gothic_ids_without_bom(self):
         expected = {f"erydon:{path.stem}" for path in (ASSETS / "blockstates").glob("*column_gothic.json")}
         covered = set()
-        rules = ROOT / "src/main/resources/assets/minecraft/optifine/ctm"
+        rules = ROOT / "src/main/resources/assets/minecraft/synapheia/erydon"
         for path in rules.rglob("*.properties"):
             data = path.read_bytes()
             text = data.decode("utf-8-sig").replace("\\\n", " ").replace("\\\r\n", " ")

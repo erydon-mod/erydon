@@ -10,6 +10,7 @@ import com.oliver.erydon.ErydonConfig;
 import com.oliver.erydon.client.model.DynamicBakedModelCache;
 import com.oliver.erydon.client.model.ErydonSlopeModelClassifier;
 import com.oliver.erydon.client.model.LayerVerticalBakedModel;
+import com.oliver.erydon.client.model.SynapheiaRuleResources;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.fabricmc.loader.api.FabricLoader;
@@ -364,31 +365,29 @@ public final class ErydonLoadProfiler {
         int otherRules = 0;
         int rulesHandledByErydon = 0;
 
-        for (String root : List.of("optifine/ctm", "mcpatcher/ctm")) {
-            Map<Identifier, List<Resource>> resources = manager.findAllResources(root, id -> id.getPath().endsWith(".properties"));
-            for (Map.Entry<Identifier, List<Resource>> entry : resources.entrySet()) {
-                propertiesByNamespace.merge(entry.getKey().getNamespace(), entry.getValue().size(), Integer::sum);
-                for (Resource resource : entry.getValue()) {
-                    Properties properties = new Properties();
-                    try (InputStream input = resource.getInputStream()) {
-                        properties.load(input);
-                    } catch (IOException exception) {
-                        Erydon.LOGGER.warn("[{}] Failed to read CTM properties from {}.", Erydon.MOD_ID, resource.getPack().getName(), exception);
-                        continue;
-                    }
+        var resources = manager.findAllResources(SynapheiaRuleResources.ROOT, SynapheiaRuleResources::isRule);
+        for (Map.Entry<Identifier, List<Resource>> entry : resources.entrySet()) {
+            propertiesByNamespace.merge(entry.getKey().getNamespace(), entry.getValue().size(), Integer::sum);
+            for (Resource resource : entry.getValue()) {
+                Properties properties = new Properties();
+                try (InputStream input = resource.getInputStream()) {
+                    properties.load(input);
+                } catch (IOException exception) {
+                    Erydon.LOGGER.warn("[{}] Failed to read CTM properties from {}.", Erydon.MOD_ID, resource.getPack().getName(), exception);
+                    continue;
+                }
 
-                    String method = properties.getProperty("method", "").trim();
-                    if ("repeat".equalsIgnoreCase(method)) {
-                        repeatRules++;
-                    } else if ("overlay_ctm".equalsIgnoreCase(method)) {
-                        overlayCtmRules++;
-                    } else {
-                        otherRules++;
-                    }
+                String method = properties.getProperty("method", "").trim();
+                if ("repeat".equalsIgnoreCase(method)) {
+                    repeatRules++;
+                } else if ("overlay_ctm".equalsIgnoreCase(method)) {
+                    overlayCtmRules++;
+                } else {
+                    otherRules++;
+                }
 
-                    if (matchBlocksIncludeHandledErydonSlope(properties.getProperty("matchBlocks"))) {
-                        rulesHandledByErydon++;
-                    }
+                if (matchBlocksIncludeHandledErydonSlope(properties.getProperty("matchBlocks"))) {
+                    rulesHandledByErydon++;
                 }
             }
         }

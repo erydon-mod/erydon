@@ -177,7 +177,7 @@ class AlcoveModelRoutingTest {
 
     @Test
     void olderCollectionMaterialRulesCannotReplaceModernAlcoveCoverage() throws Exception {
-        Path ctm = Path.of("src/main/resources/assets/minecraft/optifine/ctm/alcove_modern");
+        Path ctm = Path.of("src/main/resources/assets/minecraft/synapheia/erydon/alcove_modern");
         List<Path> rules;
         try (var paths = Files.list(ctm)) {
             rules = paths.filter(path -> path.toString().endsWith(".properties")).toList();

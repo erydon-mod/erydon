@@ -355,7 +355,7 @@ def ctm_properties(material: str, forms: tuple[str, ...]) -> str:
 
 
 def write_ctm_properties(materials: list[str]) -> None:
-    root = RESOURCES / "assets" / "minecraft" / "optifine" / "ctm"
+    root = RESOURCES / "assets" / "minecraft" / "synapheia" / "erydon"
     for material in materials:
         target = root / f"{material}_rock"
         target.mkdir(parents=True, exist_ok=True)
@@ -554,7 +554,7 @@ def validate_outputs() -> None:
                 raise RuntimeError(f"Rock mirror mismatch: {target}")
 
     ctm_texture_root = RESOURCES / "assets" / "minecraft" / "textures" / "optifine" / "ctm"
-    ctm_property_root = RESOURCES / "assets" / "minecraft" / "optifine" / "ctm"
+    ctm_property_root = RESOURCES / "assets" / "minecraft" / "synapheia" / "erydon"
     block_texture_root = RESOURCES / "assets" / "erydon" / "textures" / "block"
     for material in materials:
         tile_dir = ctm_texture_root / f"{material}_rock"

@@ -255,7 +255,7 @@ tasks.register('auditErydonHighStateBlocks') {
         ctmRoots.each { entry ->
             def props = filesUnder(entry.root) { file ->
                 def rel = entry.root.exists() ? entry.root.toPath().relativize(file.toPath()).toString().replace(File.separator, '/') : ''
-                file.name.endsWith('.properties') && (rel.contains('/optifine/ctm/') || rel.contains('/mcpatcher/ctm/'))
+                file.name.endsWith('.properties') && rel.startsWith('assets/minecraft/synapheia/erydon/')
             }
             ctmPropertyCountByRoot[entry.label] = props.size()
             props.each { file ->

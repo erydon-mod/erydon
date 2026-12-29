@@ -118,11 +118,11 @@ def resource_documents() -> dict[Path, str]:
         })
         # Unique native file survives an older pack replacing a_*_base.properties.
         # Tile identifiers still resolve to the active pack's authored material tiles.
-        rule = (RES / f"assets/minecraft/optifine/ctm/{finish}/a_{finish}_base.properties").read_text(encoding="utf-8-sig")
+        rule = (RES / f"assets/minecraft/synapheia/erydon/{finish}/a_{finish}_base.properties").read_text(encoding="utf-8-sig")
         properties = dict(re.findall(r"(?m)^([A-Za-z]+)=([^\r\n]*)", rule))
         if properties.get("method") != "repeat":
             raise ValueError(f"Ektabron needs an explicit repeat-material rule for {finish}")
-        documents[RES / f"assets/minecraft/optifine/ctm/{finish}/a_ektabron.properties"] = (
+        documents[RES / f"assets/minecraft/synapheia/erydon/{finish}/a_ektabron.properties"] = (
             "method=repeat\n"
             f"width={properties['width']}\nheight={properties['height']}\n"
             f"tiles={properties['tiles']}\nmatchBlocks=erydon:{target}\n"

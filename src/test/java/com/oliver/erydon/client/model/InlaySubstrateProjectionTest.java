@@ -54,11 +54,11 @@ class InlaySubstrateProjectionTest {
     @Test void slopeBaseRuleUsesOnlyItsExactAuthoredParticleAndNeverRepeatsAnExistingOutput() {
         Identifier block = new Identifier("erydon", "nerium_trim_bronze_slope");
         Identifier particle = new Identifier("erydon", "block/nerium_block_bronzetrim");
-        var base = new SynapheiaManifest.Rule(new Identifier("minecraft", "optifine/ctm/nerium/base.properties"),
+        var base = new SynapheiaManifest.Rule(new Identifier("minecraft", "synapheia/erydon/nerium/base.properties"),
                 "test", SynapheiaManifest.Method.REPEAT, IntStream.range(0, 36)
                 .mapToObj(i -> new Identifier("minecraft", "optifine/ctm/nerium/" + i)).toList(),
                 Set.of(Direction.values()), Set.of(block), Set.of(particle), false, 0);
-        var overlay = new SynapheiaManifest.Rule(new Identifier("minecraft", "optifine/ctm/nerium/overlay.properties"),
+        var overlay = new SynapheiaManifest.Rule(new Identifier("minecraft", "synapheia/erydon/nerium/overlay.properties"),
                 "test", SynapheiaManifest.Method.OVERLAY_CTM, IntStream.range(0, 47)
                 .mapToObj(i -> new Identifier("minecraft", "optifine/ctm/overlay/trim/bronze/" + i)).toList(),
                 Set.of(Direction.values()), Set.of(block), Set.of(particle), SynapheiaManifest.OverlayShape.SOURCE, false, 20);
@@ -75,7 +75,7 @@ class InlaySubstrateProjectionTest {
     @Test void everySharedOverlayHasTheCorrespondingRepeatBaseForItsAuthoredTexture() throws Exception {
         Path root = Path.of("src/main/resources/assets/minecraft");
         List<SynapheiaManifest.Rule> rules = new ArrayList<>();
-        try (var paths = Files.walk(root.resolve("optifine/ctm"))) {
+        try (var paths = Files.walk(root.resolve("synapheia/erydon"))) {
             for (Path path : paths.filter(p -> p.toString().endsWith(".properties")).toList()) {
                 Properties properties = new Properties();
                 try (var stream = Files.newInputStream(path)) { properties.load(stream); }

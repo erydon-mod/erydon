@@ -25,7 +25,7 @@ HEWN_TAG = BLOCK_TAG_ROOT / "hewn.json"
 ROCK_TAG = BLOCK_TAG_ROOT / "rock.json"
 MULTIFACE_TAG = BLOCK_TAG_ROOT / "layer_multiface.json"
 MOD_BLOCKS = JAVA_ROOT / "ModBlocks.java"
-CTM_ROOT = RESOURCES / "assets" / "minecraft" / "optifine" / "ctm"
+CTM_ROOT = RESOURCES / "assets" / "minecraft" / "synapheia" / "erydon"
 
 LANGUAGES = ("en_us.json", "de_de.json", "es_es.json")
 EXPECTED_MATERIALS = 27

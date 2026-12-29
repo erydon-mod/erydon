@@ -128,7 +128,7 @@ def outputs() -> dict[Path, bytes]:
             source = head + b"\n" + b",\n".join(("  "+json.dumps(key)+": "+json.dumps(value, ensure_ascii=False)).encode() for key, value in missing.items()) + b"\n}" + source[closing+1:]
         result[path] = source
     # Add each registered coping to its existing native material rule; optional packs are untouched.
-    ctm = RESOURCES / "assets/minecraft/optifine/ctm"
+    ctm = RESOURCES / "assets/minecraft/synapheia/erydon"
     for material, finish, block_id, _ in variants():
         directory = ctm / (material + ("_" + finish if finish else ""))
         candidates = sorted(directory.glob("a_*_base.properties"))

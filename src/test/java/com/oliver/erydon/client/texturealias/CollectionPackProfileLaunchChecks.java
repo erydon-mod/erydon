@@ -15,16 +15,16 @@ import java.util.concurrent.atomic.AtomicReference;
 /** Real profile mixins: marker decisions and descriptions agree, without recursive/full pack loading. */
 public final class CollectionPackProfileLaunchChecks {
     private static final String VALID = "{\"schema\":1,\"family_asset_generation\":2,"
-            + "\"family_compatibility_generation\":2,\"release\":\"1.5.17\",\"resolution\":64}";
+            + "\"family_compatibility_generation\":3,\"release\":\"1.5.17\",\"resolution\":64}";
     private CollectionPackProfileLaunchChecks() { }
 
     public static void run() {
-        verify("file/ERYDON-Collection-64x-compat2-v2.0.0.zip", null,
+        verify("file/ERYDON-Collection-64x-compat3-v2.0.0.zip", null,
                 CollectionResourcePackCompatibility.Reason.MISSING_MARKER);
         verify("file/ERYDON-Collection-64x-compat1-v1.0.0.zip", VALID,
                 CollectionResourcePackCompatibility.Reason.COMPATIBLE);
         verify("file/renamed.zip", VALID, CollectionResourcePackCompatibility.Reason.COMPATIBLE);
-        verify("file/ERYDON-Collection-64x-compat2-v2.0.0.zip",
+        verify("file/ERYDON-Collection-64x-compat3-v2.0.0.zip",
                 VALID.replace("\"family_asset_generation\":2", "\"family_asset_generation\":3"),
                 CollectionResourcePackCompatibility.Reason.WRONG_ASSET_GENERATION);
         verify("file/my-erydon-block-fix.zip", null, CollectionResourcePackCompatibility.Reason.NOT_COLLECTION);
@@ -67,7 +67,7 @@ public final class CollectionPackProfileLaunchChecks {
     }
 
     private static void refreshOnAssetReload() {
-        String id = "file/ERYDON-Collection-64x-compat2-v2.0.0.zip";
+        String id = "file/ERYDON-Collection-64x-compat3-v2.0.0.zip";
         AtomicInteger opens = new AtomicInteger();
         AtomicReference<String> marker = new AtomicReference<>(VALID);
         var profile = profile(id, () -> {
@@ -78,7 +78,7 @@ public final class CollectionPackProfileLaunchChecks {
         });
         var diagnostic = (CollectionPackProfile) (Object) profile;
         require(diagnostic.erydon$collectionStatus().compatible(), "Initial marker was not compatible");
-        marker.set(VALID.replace("\"family_compatibility_generation\":2", "\"family_compatibility_generation\":3"));
+        marker.set(VALID.replace("\"family_compatibility_generation\":3", "\"family_compatibility_generation\":2"));
         try (ResourcePack loaded = profile.createResourcePack()) {
             require(loaded.getNamespaces(ResourceType.CLIENT_RESOURCES).isEmpty(), "Reload accepted changed incompatible assets");
         }

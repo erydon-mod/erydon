@@ -126,7 +126,7 @@ public final class EktabronMeshLaunchChecks {
                 String material = aged ? "aganite_aged" : "aganite";
                 Identifier id = new Identifier("erydon", material + "_ektabron");
                 EktabronBlock block = registered(id);
-                Identifier resource = new Identifier("minecraft", "optifine/ctm/" + material + "/a_ektabron.properties");
+                Identifier resource = new Identifier("minecraft", "synapheia/erydon/" + material + "/a_ektabron.properties");
                 Properties properties = new Properties();
                 try (InputStream input = EktabronMeshLaunchChecks.class.getResourceAsStream("/assets/" + resource.getNamespace() + "/" + resource.getPath())) {
                     require(input != null, "Real Ektabron material rule missing from the prepared classpath: " + resource);

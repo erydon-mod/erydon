@@ -16,95 +16,33 @@ def ctmPathAudit = { List<Map<String, Object>> propertyResources,
         }
         String propertyNamespace = resourceMatcher.group(1)
         String propertyPath = resourceMatcher.group(2)
-        int lastSlash = propertyPath.lastIndexOf('/')
-        String propertyDirectory = lastSlash >= 0 ? propertyPath.substring(0, lastSlash + 1) : ''
-
-        if (token.endsWith('<skip>') || token.endsWith('<skip>.png')
-                || token.endsWith('<default>') || token.endsWith('<default>.png')) {
-            return []
+        String root = 'synapheia/erydon/'
+        if (propertyNamespace != 'minecraft' || !propertyPath.startsWith(root)) {
+            throw new GradleException("Rule outside the ERYDON Synapheia directory: ${propertyEntry}")
         }
-
-        String[] rangeParts = token.split('-', 2)
-        if (rangeParts.length == 2) {
-            try {
-                int first = Integer.parseInt(rangeParts[0])
-                int last = Integer.parseInt(rangeParts[1])
-                if (first <= last) {
-                    return (first..last).collect { value ->
-                        String path = "${propertyDirectory}${value}.png"
-                        String resourcePath = "assets/${propertyNamespace}/${path}"
-                        [
-                                token                   : token,
-                                namespace               : propertyNamespace,
-                                parsedPath              : path,
-                                resolvedResource        : resourcePath,
-                                exists                  : availablePaths.contains(resourcePath),
-                                texturePrefixedResource : "assets/${propertyNamespace}/textures/${path}",
-                                texturePrefixedExists   : availablePaths.contains("assets/${propertyNamespace}/textures/${path}"),
-                                rangeElement            : value
-                        ]
-                    }
-                }
-                return []
-            } catch (NumberFormatException ignored) {
-                // Continuity falls through to normal path parsing for non-numeric dash tokens.
+        String directory = 'optifine/ctm/' + propertyPath.substring(root.length(), propertyPath.lastIndexOf('/') + 1)
+        if (token == '<skip>' || token == '\\') return []
+        if (token ==~ /[0-9]+-[0-9]+/) {
+            def (first, last) = token.split('-').collect { it.toInteger() }
+            if (last < first || last - first >= 47) throw new GradleException("Invalid tile range in ${propertyEntry}")
+            return (first..last).collect { value ->
+                resolveToken(propertyEntry, value.toString(), availablePaths).first() + [rangeElement: value]
             }
         }
-
-        String namespace = null
-        String path
         int colon = token.indexOf(':')
-        if (colon >= 0) {
-            namespace = token.substring(0, colon)
-            path = token.substring(colon + 1)
-        } else {
-            path = token
-        }
-
-        if (!path.endsWith('.png')) {
-            path += '.png'
-        }
-
-        if (namespace == null) {
-            if (path.startsWith('assets/minecraft/')) {
-                path = path.substring('assets/minecraft/'.length())
-            } else if (path.startsWith('./')) {
-                path = propertyDirectory + path.substring(2)
-            } else if (path.startsWith('~/')) {
-                path = 'optifine/' + path.substring(2)
-            } else if (path.startsWith('/')) {
-                path = 'optifine/' + path.substring(1)
-            }
-
-            if (!path.startsWith('textures/') && !path.startsWith('optifine/')) {
-                path = propertyDirectory + path
-            }
-            if (path.startsWith('optifine/')) {
-                namespace = propertyNamespace
-            }
+        String namespace = colon < 0 ? propertyNamespace : token.substring(0, colon)
+        String path = token.substring(colon + 1).replace('\\', '/')
+        if (path.startsWith('textures/')) {
+            path = path.substring('textures/'.length())
+        } else if (path.startsWith('./')) {
+            path = directory + path.substring(2)
         } else if (!path.contains('/')) {
-            path = 'textures/block/' + path
-        } else if (!path.startsWith('textures/') && !path.startsWith('optifine/')) {
-            path = 'textures/' + path
+            path = directory + path
         }
-
-        if (namespace == null || namespace.isEmpty()) {
-            namespace = 'minecraft'
-        }
-
-        String resourcePath = "assets/${namespace}/${path}"
-        String texturePrefixedPath = path.startsWith('textures/') ? path : "textures/${path}"
-        String texturePrefixedResource = "assets/${namespace}/${texturePrefixedPath}"
-        [[
-                token                   : token,
-                namespace               : namespace,
-                parsedPath              : path,
-                resolvedResource        : resourcePath,
-                exists                  : availablePaths.contains(resourcePath),
-                texturePrefixedResource : texturePrefixedResource,
-                texturePrefixedExists   : availablePaths.contains(texturePrefixedResource),
-                rangeElement            : null
-        ]]
+        if (!path.endsWith('.png')) path += '.png'
+        String resourcePath = "assets/${namespace}/textures/${path}"
+        [[token: token, namespace: namespace, parsedPath: path, resolvedResource: resourcePath,
+          exists: availablePaths.contains(resourcePath), rangeElement: null]]
     }
 
     def lineNumberForTiles = { byte[] bytes ->
@@ -114,10 +52,14 @@ def ctmPathAudit = { List<Map<String, Object>> propertyResources,
         index >= 0 ? index + 1 : null
     }
 
+    if (propertyResources.isEmpty()) throw new GradleException('Missing ERYDON Synapheia rules')
     def references = []
     def propertiesWithoutTiles = []
     propertyResources.sort { it.entry as String }.each { item ->
         String entry = item.entry as String
+        if (!entry.startsWith('assets/minecraft/synapheia/erydon/')) {
+            throw new GradleException("Rule exposed to external CTM readers: ${entry}")
+        }
         byte[] bytes = item.bytes as byte[]
         def properties = new Properties()
         new ByteArrayInputStream(bytes).withCloseable { input -> properties.load(input) }
@@ -128,7 +70,7 @@ def ctmPathAudit = { List<Map<String, Object>> propertyResources,
         }
 
         Integer line = lineNumberForTiles(bytes)
-        String[] tokens = tilesValue.trim().split('[ ,]')
+        String[] tokens = tilesValue.trim().split(/\s+/)
         tokens.findAll { !it.isEmpty() }.eachWithIndex { token, tokenIndex ->
             resolveToken(entry, token).each { resolved ->
                 references << ([
@@ -144,52 +86,20 @@ def ctmPathAudit = { List<Map<String, Object>> propertyResources,
 
     def fixtureChecks = []
     def fixtureResources = [
-            'assets/minecraft/textures/optifine/ctm/fixture/texture_rooted.png',
-            'assets/minecraft/optifine/ctm/fixture/0.png',
-            'assets/minecraft/optifine/ctm/fixture/1.png',
-            'assets/fixture/textures/optifine/ctm/namespaced.png',
-            'assets/fixture/optifine/ctm/raw/valid.png'
+            'assets/minecraft/textures/optifine/ctm/fixture/0.png',
+            'assets/minecraft/textures/optifine/ctm/fixture/1.png',
+            'assets/fixture/textures/optifine/ctm/namespaced.png'
     ] as Set<String>
-    String fixtureProperty = 'assets/minecraft/optifine/ctm/fixture/rule.properties'
-    def fixtureCheck = { String label, boolean passed, String detail ->
-        fixtureChecks << [label: label, passed: passed, detail: detail]
+    String fixtureProperty = 'assets/minecraft/synapheia/erydon/fixture/rule.properties'
+    ['0-1', './0.png', 'textures/optifine/ctm/fixture/0', 'optifine/ctm/fixture/0',
+     'fixture:textures/optifine/ctm/namespaced', 'fixture:optifine/ctm/namespaced'].each { token ->
+        def resolved = resolveToken(fixtureProperty, token, fixtureResources)
+        fixtureChecks << [label: token, passed: resolved.size() == (token == '0-1' ? 2 : 1)
+                && resolved.every { it.exists }, detail: resolved.collect { it.resolvedResource }.join(', ')]
     }
-
-    def rooted = resolveToken(fixtureProperty, 'textures/optifine/ctm/fixture/texture_rooted', fixtureResources).first()
-    fixtureCheck('texture-rooted tile resolves', rooted.exists,
-            "${rooted.resolvedResource} exists")
-
-    def broken = resolveToken(fixtureProperty, 'optifine/ctm/fixture/texture_rooted', fixtureResources).first()
-    fixtureCheck('raw optifine path does not alias the texture root',
-            !broken.exists && broken.texturePrefixedExists,
-            "${broken.resolvedResource} is missing while ${broken.texturePrefixedResource} exists")
-
-    def range = resolveToken(fixtureProperty, '0-1', fixtureResources)
-    fixtureCheck('relative numeric range resolves beside the properties file',
-            range.size() == 2 && range.every { it.exists },
-            range.collect { it.resolvedResource }.join(', '))
-
-    def namespaced = resolveToken(fixtureProperty, 'fixture:textures/optifine/ctm/namespaced', fixtureResources).first()
-    fixtureCheck('namespace-qualified texture resolves', namespaced.exists,
-            "${namespaced.resolvedResource} exists")
-
-    def raw = resolveToken(fixtureProperty, 'fixture:optifine/ctm/raw/valid', fixtureResources).first()
-    fixtureCheck('valid raw non-textures resource remains valid', raw.exists && !raw.texturePrefixedExists,
-            "${raw.resolvedResource} exists and needs no rewrite")
-
-    def specials = resolveToken(fixtureProperty, '<skip>', fixtureResources) + resolveToken(fixtureProperty, '<default>', fixtureResources)
-    fixtureCheck('special sprite tokens require no resource', specials.isEmpty(),
-            '<skip> and <default> are preserved')
-
     def missing = references.findAll { !it.exists }
-    def repairCandidates = missing.findAll { it.texturePrefixedExists }
-    def brokenOptifineCtm = repairCandidates.findAll {
-        (it.parsedPath as String).startsWith('optifine/ctm/')
-    }
-
     def uniqueReferences = references.collect { "${it.namespace}:${it.parsedPath}" }.toSet()
     def uniqueMissing = missing.collect { "${it.namespace}:${it.parsedPath}" }.toSet()
-    def uniqueRepairCandidates = repairCandidates.collect { "${it.namespace}:${it.parsedPath}" }.toSet()
     String minecraftTexturePrefix = 'assets/minecraft/textures/'
     def referencedAtlasDirectories = references.collect { reference ->
         String resource = reference.resolvedResource as String
@@ -202,14 +112,12 @@ def ctmPathAudit = { List<Map<String, Object>> propertyResources,
     }.findAll { it != null }.toSet()
     def missingAtlasDirectories = (referencedAtlasDirectories - atlasDirectorySources).toList().sort()
     def report = [
-            schemaVersion : 1,
+            schemaVersion : 2,
             inputKind    : inputKind,
             resolverOracle: [
-                    implementation : 'Continuity 3.0.0+1.20.1 BaseCtmProperties.parseTiles/resolveTiles',
+                    implementation : 'Synapheia sprite resolution',
                     textureRooted  : 'textures/<path> resolves through the normal block atlas',
-                    rawRedirect    : 'non-textures paths resolve through ResourceRedirectHandler at the raw resource path',
-                    tokenSplit     : '[ ,]',
-                    rangeHandling  : 'inclusive numeric ranges resolve relative to the CTM properties directory'
+                    rangeHandling  : 'relative to the corresponding optifine/ctm sprite directory'
             ],
             fixtureChecks : fixtureChecks,
             summary       : [
@@ -219,17 +127,12 @@ def ctmPathAudit = { List<Map<String, Object>> propertyResources,
                     uniqueResolvedIdentifiers : uniqueReferences.size(),
                     missingReferences         : missing.size(),
                     uniqueMissingIdentifiers  : uniqueMissing.size(),
-                    repairCandidateReferences : repairCandidates.size(),
-                    uniqueRepairCandidates    : uniqueRepairCandidates.size(),
-                    brokenOptifineCtmReferences: brokenOptifineCtm.size(),
-                    affectedFiles             : brokenOptifineCtm.collect { it.file }.toSet().size(),
                     atlasDirectorySources     : atlasDirectorySources.size(),
                     referencedAtlasDirectories: referencedAtlasDirectories.size(),
                     missingAtlasDirectories   : missingAtlasDirectories.size()
             ],
             propertiesWithoutTiles: propertiesWithoutTiles,
             missingReferences: missing,
-            repairCandidates: repairCandidates,
             missingAtlasDirectories: missingAtlasDirectories
     ]
     report
@@ -251,6 +154,10 @@ def writeCtmPathReport = { File output, Map report ->
 }
 
 def assertCtmPathReport = { Map report, boolean allowMissing, File output ->
+    logger.lifecycle("Synapheia ${report.inputKind} audit: files=${report.summary.propertyFiles}, refs=${report.summary.tileReferences}, missing=${report.summary.missingReferences}, missingAtlasDirs=${report.summary.missingAtlasDirectories}")
+    if (!report.propertiesWithoutTiles.isEmpty()) {
+        throw new GradleException("Missing tiles in Synapheia rule ${report.propertiesWithoutTiles.first()}")
+    }
     def failedFixtures = report.fixtureChecks.findAll { !it.passed }
     if (!failedFixtures.isEmpty()) {
         throw new GradleException("CTM path resolver fixtures failed: ${failedFixtures.collect { it.label }.join(', ')}")
@@ -269,12 +176,13 @@ def assertCtmPathReport = { Map report, boolean allowMissing, File output ->
 
 tasks.register('validateCtmTilePaths') {
     group = 'verification'
-    description = 'Validates source CTM tile paths using Continuity 3.0.0+1.20.1 path semantics.'
+    description = 'Validates source CTM tile paths using Synapheia sprite paths.'
 
     def resourcesRoot = file('src/main/resources')
     def tiles = fileTree(resourcesRoot) { include '**/*.png' }
     def rules = fileTree(resourcesRoot) {
-        include '**/optifine/ctm/**/*.properties', '**/mcpatcher/ctm/**/*.properties'
+        include 'assets/minecraft/synapheia/erydon/**/*.properties', 'assets/*/optifine/ctm/**/*.properties',
+                'assets/*/mcpatcher/ctm/**/*.properties'
     }
     def atlasFile = file('src/main/resources/assets/minecraft/atlases/blocks.json')
     def relativePath = { File entry -> resourcesRoot.toPath().relativize(entry.toPath()).toString().replace(File.separator, '/') }
@@ -296,14 +204,13 @@ tasks.register('validateCtmTilePaths') {
         Set<String> atlasDirectorySources = readAtlasDirectorySources(atlasFile.bytes, atlasFile.path)
         Map report = ctmPathAudit(properties, tilePaths.get().toSet(), 'source', atlasDirectorySources)
         writeCtmPathReport(output.get(), report)
-        logger.lifecycle("ERYDON source CTM path audit: files=${report.summary.propertyFiles}, refs=${report.summary.tileReferences}, missing=${report.summary.missingReferences}, missingAtlasDirs=${report.summary.missingAtlasDirectories}, repairCandidates=${report.summary.repairCandidateReferences}")
         assertCtmPathReport(report, allowMissing.get(), output.get())
     }
 }
 
 tasks.register('auditCtmTilePathsJar') {
     group = 'verification'
-    description = 'Validates CTM tile paths in the remapped ERYDON JAR using Continuity 3.0.0+1.20.1 path semantics.'
+    description = 'Validates CTM tile paths in the remapped ERYDON JAR using Synapheia sprite paths.'
     dependsOn tasks.named('remapJar')
     def archive = tasks.named('remapJar').flatMap { it.archiveFile }
     def allowMissing = providers.gradleProperty('erydon.ctmPathAudit.allowMissing').map { it.toBoolean() }.orElse(false)
@@ -321,7 +228,7 @@ tasks.register('auditCtmTilePathsJar') {
             Set<String> resourcePaths = entries.collect { it.name }.toSet()
             def properties = entries.findAll { entry ->
                 entry.name.endsWith('.properties')
-                        && (entry.name.contains('/optifine/ctm/') || entry.name.contains('/mcpatcher/ctm/'))
+                        && entry.name.startsWith('assets/minecraft/synapheia/erydon/')
             }.collect { entry ->
                 [entry: entry.name, bytes: zip.getInputStream(entry).withCloseable { it.bytes }]
             }
@@ -335,7 +242,6 @@ tasks.register('auditCtmTilePathsJar') {
                     atlasEntry.name)
             Map report = ctmPathAudit(properties, resourcePaths, 'jar', atlasDirectorySources)
             writeCtmPathReport(output.get(), report)
-            logger.lifecycle("ERYDON JAR CTM path audit: files=${report.summary.propertyFiles}, refs=${report.summary.tileReferences}, missing=${report.summary.missingReferences}, missingAtlasDirs=${report.summary.missingAtlasDirectories}, repairCandidates=${report.summary.repairCandidateReferences}")
             assertCtmPathReport(report, allowMissing.get(), output.get())
         } finally {
             zip.close()

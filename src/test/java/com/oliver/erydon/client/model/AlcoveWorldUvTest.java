@@ -27,7 +27,7 @@ class AlcoveWorldUvTest {
     @Test
     void everyRegisteredAlcoveFinishHasNativeRepeatCoverageAndBoundComponentModels() throws Exception {
         Set<String> repeatBlocks = new TreeSet<>();
-        try (var paths = Files.walk(Path.of("src/main/resources/assets/minecraft/optifine/ctm"))) {
+        try (var paths = Files.walk(Path.of("src/main/resources/assets/minecraft/synapheia/erydon"))) {
             for (Path path : paths.filter(p -> p.toString().endsWith(".properties")).toList()) {
                 Properties rule = new Properties();
                 try (var stream = Files.newInputStream(path)) {
