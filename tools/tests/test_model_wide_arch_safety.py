@@ -16,7 +16,7 @@ class WideArchResourcesTest(unittest.TestCase):
         with (RESOURCES / "data/erydon/id_migration.tsv").open(encoding="utf-8", newline="") as handle:
             aliases = {row["old_path"]: row["canonical_path"] for row in csv.DictReader(handle, delimiter="\t")}
         covered = set()
-        for path in (RESOURCES / "assets/minecraft/optifine/ctm").rglob("*.properties"):
+        for path in (RESOURCES / "assets/minecraft/synapheia/erydon").rglob("*.properties"):
             content = path.read_bytes()
             text = content.decode("utf-8-sig").replace("\\\n", " ").replace("\\\r\n", " ")
             properties = dict(re.findall(r"^([^#\s=]+)\s*=\s*(.*)$", text, re.MULTILINE))

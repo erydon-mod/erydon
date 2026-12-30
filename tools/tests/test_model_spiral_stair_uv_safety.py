@@ -28,7 +28,7 @@ ID_MIGRATION_MANIFEST = (
     REPO_ROOT / "src" / "main" / "resources" / "data" / "erydon" / "id_migration.tsv"
 )
 CORE_CTM_ROOT = (
-    REPO_ROOT / "src" / "main" / "resources" / "assets" / "minecraft" / "optifine" / "ctm"
+    REPO_ROOT / "src" / "main" / "resources" / "assets" / "minecraft" / "synapheia" / "erydon"
 )
 OPTIONAL_COLLECTION_CTM_ROOTS = (
     REPO_ROOT
@@ -37,16 +37,16 @@ OPTIONAL_COLLECTION_CTM_ROOTS = (
     / "erydon-rp-16x-lite"
     / "assets"
     / "minecraft"
-    / "optifine"
-    / "ctm",
+    / "synapheia"
+    / "erydon",
     REPO_ROOT
     / "run-dev"
     / "resourcepacks"
     / "erydon-rp-64x-pbr"
     / "assets"
     / "minecraft"
-    / "optifine"
-    / "ctm",
+    / "synapheia"
+    / "erydon",
 )
 
 def load_json(path: Path) -> dict:

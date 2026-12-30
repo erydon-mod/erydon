@@ -65,7 +65,7 @@ class EktabronResourcesTest(unittest.TestCase):
     def test_native_rules_are_isolated_and_keep_every_material_tile_available(self):
         for source in material_sources():
             finish = source.removesuffix("_column_circular")
-            path = RES / f"assets/minecraft/optifine/ctm/{finish}/a_ektabron.properties"
+            path = RES / f"assets/minecraft/synapheia/erydon/{finish}/a_ektabron.properties"
             with self.subTest(rule=finish):
                 rule = rule_properties(path.read_bytes())
                 self.assertEqual("repeat", rule["method"])
@@ -131,11 +131,11 @@ class EktabronResourcesTest(unittest.TestCase):
                     continue
                 marker = json.loads(archive.read(marker_path))
                 self.assertEqual(2, marker["family_asset_generation"])
-                self.assertEqual(2, marker["family_compatibility_generation"])
+                self.assertEqual(3, marker["family_compatibility_generation"])
                 names = set(archive.namelist())
                 for source in material_sources():
                     finish = source.removesuffix("_column_circular")
-                    rule_path = f"assets/minecraft/optifine/ctm/{finish}/a_ektabron.properties"
+                    rule_path = f"assets/minecraft/synapheia/erydon/{finish}/a_ektabron.properties"
                     native = (RES / rule_path).read_bytes()
                     rule = rule_properties(archive.read(rule_path) if rule_path in names else native)
                     self.assertIn("erydon:" + finish + "_ektabron", rule["matchBlocks"].split())

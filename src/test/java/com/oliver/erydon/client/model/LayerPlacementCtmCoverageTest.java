@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Uses production rule parsing and selection against older material-rule overrides. */
 class LayerPlacementCtmCoverageTest {
     private static final Path ASSETS = Path.of("src/main/resources/assets");
-    private static final Path CTM = ASSETS.resolve("minecraft/optifine/ctm");
+    private static final Path CTM = ASSETS.resolve("minecraft/synapheia/erydon");
     private static final String PREFIX = "z_layer_placement_";
     private static final Pattern FORMS = Pattern.compile(".+_(slice_horizontal|slice_vertical|post|layer|layer_vertical|layer_multiface)");
     private static final Pattern ROUGH_STONE = Pattern.compile(".+_(hewn|rusticated)_(stairs|wall)");
@@ -157,7 +157,7 @@ class LayerPlacementCtmCoverageTest {
     }
 
     private static SynapheiaManifest.Rule rule(Path path, Properties props, Set<Identifier> blocks, String pack) {
-        Identifier resource = new Identifier("minecraft", "optifine/ctm/" + CTM.relativize(path).toString().replace('\\', '/'));
+        Identifier resource = new Identifier("minecraft", "synapheia/erydon/" + CTM.relativize(path).toString().replace('\\', '/'));
         return SynapheiaManifest.parseRule(resource, pack, props, blocks);
     }
 

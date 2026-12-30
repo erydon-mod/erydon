@@ -37,7 +37,7 @@ tasks.register('frameRecorderJar', Jar) {
     description = 'Builds the optional standalone frame recorder in named development mappings.'
     from sourceSets.frameRecorder.output
     from('LICENSE-CODE.md')
-    archiveBaseName = 'erydon-frame-recorder-fabric-mc1.20.1-compat2'
+    archiveBaseName = "erydon-frame-recorder-fabric-mc1.20.1-compat${family_compatibility_generation}"
     archiveVersion = recorderVersion
     archiveClassifier = 'dev'
     destinationDirectory = layout.buildDirectory.dir('frame-recorder')
@@ -51,7 +51,7 @@ tasks.register('remapFrameRecorderJar', frameRecorderRemapTaskType) {
     inputFile = tasks.named('frameRecorderJar').flatMap { it.archiveFile }
     classpath.from(sourceSets.frameRecorder.compileClasspath)
     addNestedDependencies = false
-    archiveBaseName = 'erydon-frame-recorder-fabric-mc1.20.1-compat2'
+    archiveBaseName = "erydon-frame-recorder-fabric-mc1.20.1-compat${family_compatibility_generation}"
     archiveVersion = recorderVersion
     archiveClassifier = ''
     destinationDirectory = layout.buildDirectory.dir('frame-recorder')

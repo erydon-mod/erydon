@@ -45,6 +45,8 @@ public final class ErydonClient implements ClientModInitializer {
         } else {
             PreparableModelLoadingPlugin.register(ErydonRawModelLoadingPlugin::load, new ErydonRawModelLoadingPlugin());
         }
+        com.oliver.erydon.client.model.SurfaceMeshes.register();
+        com.oliver.erydon.client.model.WindowMeshBaker.register();
         ModelLoadingPlugin.register(new ErydonSharedBakedGeometryPlugin());
         PreparableModelLoadingPlugin.register(DoubleColumnMeshBaker::load,
                 (prepared, context) -> new ErydonFamilyModelLoadingPlugin(prepared)

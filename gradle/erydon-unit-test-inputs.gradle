@@ -11,7 +11,7 @@ tasks.named('test', Test) { unitTest ->
     // test resources. Raw CTM bytes and canonical texture files are also examined.
     // Read source inputs directly so a targeted test can exclude processResources.
     inputs.files(fileTree('src/main/resources') {
-        include 'assets/*/optifine/ctm/**/*.properties', 'assets/*/mcpatcher/ctm/**/*.properties',
+        include 'assets/minecraft/synapheia/erydon/**/*.properties',
                 'assets/*/textures/**/*.png', 'assets/*/textures/**/*.png.mcmeta',
                 'resourcepacks/high_polish_glazing/assets/erydon/textures/block/*.png',
                 'resourcepacks/high_polish_glazing/pack.mcmeta'

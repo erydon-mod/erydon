@@ -29,7 +29,7 @@ class CopingCtmCoverageTest {
             assertNotNull(design,block.toString());
             byDesign.merge(design,1,Integer::sum);
             String prefix=block.getPath().substring(0,block.getPath().length()-design.idSuffix().length()-1);
-            Path directory=root.resolve("assets/minecraft/optifine/ctm/"+prefix);
+            Path directory=root.resolve("assets/minecraft/synapheia/erydon/"+prefix);
             String ruleFile=design==CopingDesign.GEORGIAN ? "coping.properties" : design.idSuffix()+".properties";
             Path file=directory.resolve(ruleFile);
             byte[] bytes=Files.readAllBytes(file);
@@ -37,7 +37,7 @@ class CopingCtmCoverageTest {
             Properties props=new Properties();
             try(var input=Files.newInputStream(file)) { props.load(input); }
             assertEquals(Set.of(block),SynapheiaManifest.parseBlocks(props.getProperty("matchBlocks")));
-            var rule=SynapheiaManifest.parseRule(new Identifier("minecraft","optifine/ctm/"+prefix+"/"+ruleFile),
+            var rule=SynapheiaManifest.parseRule(new Identifier("minecraft","synapheia/erydon/"+prefix+"/"+ruleFile),
                     "native",props,Set.of(block));
             active.add(rule);
             assertEquals(36,rule.tiles().size());
@@ -49,7 +49,7 @@ class CopingCtmCoverageTest {
                 assertEquals(olderPack.getProperty("tiles"),props.getProperty("tiles"),"Use the pack's existing tile paths");
                 // The active pack owns this path and explicitly contains only its older block.
                 Set<Identifier> olderBlocks=Set.of(new Identifier("erydon",prefix+"_block"));
-                active.add(SynapheiaManifest.parseRule(new Identifier("minecraft","optifine/ctm/"+prefix+"/a_base.properties"),
+                active.add(SynapheiaManifest.parseRule(new Identifier("minecraft","synapheia/erydon/"+prefix+"/a_base.properties"),
                         "older-pack",olderPack,olderBlocks));
             }
         }

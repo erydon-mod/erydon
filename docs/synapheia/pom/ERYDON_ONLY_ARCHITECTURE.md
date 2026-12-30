@@ -9,7 +9,7 @@ Automatic activation is limited to the reviewed `shaders.properties` SHA-256 val
 ## Data flow
 
 1. At block-atlas upload, ERYDON binds an invalid 1x1 lookup so shader sampling is always safe.
-2. After stitching, ERYDON reads the active `optifine/ctm` and `mcpatcher/ctm` rules. It accepts only `method=repeat`, 6x6 rules that target ERYDON blocks, resolves their ordered 36-tile lists, and deduplicates shared families.
+2. Synapheia passes the resolved 36-tile lists from ERYDON repeat rules to the reload-local shader lookup. If the active resource manager has no prepared result, shader discovery reads the winning rules from `assets/minecraft/synapheia/erydon/` directly. Both paths use the existing atlas sprite IDs, deduplicate ordered families and reserve the first records for stock banks used by shared grout.
 3. Every selected family must contain 36 distinct stitched sprites with a common per-family sprite size and one common atlas size. A malformed or missing family leaves the invalid placeholder active.
 4. ERYDON encodes stitched sprite bounds and occupancy in a runtime RGBA8 texture. Atlases up to 16384 pixels on each side use the original 1024x1057 protocol-v4 layout. Each additional 16384x16384 region adds one 1024x1024 occupancy page after the records (4 MiB per page). This supports atlases up to 32768x32768 and keeps the addresses of all sprite records fixed. Both shader stages read exact texels to locate the full sprite even when a model element uses only part of it.
 5. Optional Iris mixins add the dedicated `erydonCtmPomLookup` custom sampler and atomically adapt only `gbuffers_terrain` in memory. The directive is `texture.erydonCtmPomLookup=erydon:ctm_pom_lookup`; the shader ZIP stays unchanged.

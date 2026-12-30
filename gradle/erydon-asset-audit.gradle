@@ -139,7 +139,7 @@ tasks.register('auditErydonAssets') {
             def files = filesUnder(root) { true }
             def props = files.findAll { file ->
                 def rel = localRelPath(root, file)
-                file.name.endsWith('.properties') && (rel.contains('/optifine/ctm/') || rel.contains('/mcpatcher/ctm/'))
+                file.name.endsWith('.properties') && rel.startsWith('assets/minecraft/synapheia/erydon/')
             }
             def pngs = files.findAll { file ->
                 def rel = localRelPath(root, file)

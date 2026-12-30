@@ -14,9 +14,9 @@ import static com.oliver.erydon.client.texturealias.CollectionResourcePackCompat
 import static org.junit.jupiter.api.Assertions.*;
 
 class CollectionResourcePackCompatibilityTest {
-    private static final String OFFICIAL = "file/ERYDON-Collection-64x-compat2-v2.0.0.zip";
+    private static final String OFFICIAL = "file/ERYDON-Collection-64x-compat3-v2.0.0.zip";
     private static final String CURRENT = "{\"schema\":1,\"family_asset_generation\":2,"
-            + "\"family_compatibility_generation\":2,\"release\":\"1.5.17\",\"resolution\":64}";
+            + "\"family_compatibility_generation\":3,\"release\":\"1.5.17\",\"resolution\":64}";
 
     @Test void aCompatibilityFilenameCannotExcuseAMissingMarker() {
         var pack = new TextureAliasTestSupport.FakePack("lying-name");
@@ -33,7 +33,7 @@ class CollectionResourcePackCompatibilityTest {
             assertFalse(status.rejected());
             assertEquals(COMPATIBLE, status.reason());
             assertEquals(2, status.assetGeneration());
-            assertEquals(2, status.familyGeneration());
+            assertEquals(3, status.familyGeneration());
             assertEquals("1.5.17", status.release());
             assertEquals(64, status.resolution());
             assertSame(pack, gate(id, pack));
@@ -63,15 +63,15 @@ class CollectionResourcePackCompatibilityTest {
             String id = "file/ERYDON-Stone-Fix-32x-v1.0.0.zip";
             var pack = new TextureAliasTestSupport.FakePack("versioned-third-party-override");
             assertFalse(CollectionResourcePackCompatibility.looksLikeOfficialCollectionPack(id, description));
-            assertEquals(NOT_COLLECTION, CollectionResourcePackCompatibility.inspect(id, description, pack, 2).reason());
-            assertSame(pack, CollectionResourcePackCompatibility.disableIfLegacy(id, description, pack, 2));
+            assertEquals(NOT_COLLECTION, CollectionResourcePackCompatibility.inspect(id, description, pack, 3).reason());
+            assertSame(pack, CollectionResourcePackCompatibility.disableIfLegacy(id, description, pack, 3));
         }
     }
 
     @Test void assetAndFamilyGenerationsHaveDistinctReasons() {
         var assets = marker(CURRENT.replace("\"family_asset_generation\":2", "\"family_asset_generation\":3"));
         assertEquals(WRONG_ASSET_GENERATION, inspect(OFFICIAL, assets).reason());
-        var family = marker(CURRENT.replace("\"family_compatibility_generation\":2", "\"family_compatibility_generation\":3"));
+        var family = marker(CURRENT.replace("\"family_compatibility_generation\":3", "\"family_compatibility_generation\":2"));
         assertEquals(WRONG_FAMILY_GENERATION, inspect(OFFICIAL, family).reason());
         assertNotSame(family, gate(OFFICIAL, family));
     }
@@ -88,7 +88,7 @@ class CollectionResourcePackCompatibilityTest {
 
     @Test void generationsMustBeActualIntegralNumbersWithoutTruncationOrOverflow() {
         for (String key : List.of("schema", "family_asset_generation", "family_compatibility_generation")) {
-            String original = key.equals("schema") ? "1" : "2";
+            String original = key.equals("schema") ? "1" : key.equals("family_asset_generation") ? "2" : "3";
             for (String invalid : List.of("2.5", "\"2\"", "true", "null", "[]", "4294967298")) {
                 var pack = marker(CURRENT.replace("\"" + key + "\":" + original, "\"" + key + "\":" + invalid));
                 assertEquals(MALFORMED_MARKER, inspect(OFFICIAL, pack).reason(), key + "=" + invalid);
@@ -116,8 +116,8 @@ class CollectionResourcePackCompatibilityTest {
     @Test void theAssetGateUsesTheSameExplicitExpectedGeneration() {
         var pack = marker(CURRENT);
         assertEquals(WRONG_FAMILY_GENERATION,
-                CollectionResourcePackCompatibility.inspect(OFFICIAL, "", pack, 3).reason());
-        assertNotSame(pack, CollectionResourcePackCompatibility.disableIfLegacy(OFFICIAL, "", pack, 3));
+                CollectionResourcePackCompatibility.inspect(OFFICIAL, "", pack, 2).reason());
+        assertNotSame(pack, CollectionResourcePackCompatibility.disableIfLegacy(OFFICIAL, "", pack, 2));
     }
 
     @Test void inspectionReadsOnlyTheSmallMarkerAndDoesNotCloseTheOwnersPack() {
@@ -163,9 +163,9 @@ class CollectionResourcePackCompatibilityTest {
         return pack;
     }
     private static CollectionResourcePackCompatibility.Report inspect(String id, ResourcePack pack) {
-        return CollectionResourcePackCompatibility.inspect(id, "", pack, 2);
+        return CollectionResourcePackCompatibility.inspect(id, "", pack, 3);
     }
     private static ResourcePack gate(String id, ResourcePack pack) {
-        return CollectionResourcePackCompatibility.disableIfLegacy(id, "", pack, 2);
+        return CollectionResourcePackCompatibility.disableIfLegacy(id, "", pack, 3);
     }
 }

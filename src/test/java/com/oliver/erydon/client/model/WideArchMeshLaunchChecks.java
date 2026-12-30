@@ -98,6 +98,7 @@ public final class WideArchMeshLaunchChecks {
         GothicWideArchTopLaunchChecks.run(families[2], families[1], sprite, layout);
         ArchRepeatSourceLaunchChecks.run(families, sprite);
         RawArchModelLoadingLaunchChecks.run(sprite);
+        SurfaceMeshLaunchChecks.run();
         System.out.println("ERYDON_WIDE_ARCH_MESH_OK cases=" + cases);
     }
 

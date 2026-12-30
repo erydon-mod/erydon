@@ -289,7 +289,7 @@ class GeorgianWindowCornerSafetyTest(unittest.TestCase):
             aliases = {row["old_path"]: row["canonical_path"] for row in csv.DictReader(manifest, delimiter="\t")
                        if row["mode"] == "PERMANENT_ALIAS"}
         rules = []
-        for path in (ROOT / "src/main/resources/assets/minecraft/optifine/ctm").rglob("*window_french_georgian*.properties"):
+        for path in (ROOT / "src/main/resources/assets/minecraft/synapheia/erydon").rglob("*window_french_georgian*.properties"):
             data = path.read_bytes()
             self.assertFalse(data.startswith(b"\xef\xbb\xbf"), str(path))
             properties = dict(line.split("=", 1) for line in data.decode().replace("\\\r\n", " ").replace("\\\n", " ").splitlines()

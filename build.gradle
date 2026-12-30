@@ -56,7 +56,7 @@ tasks.register('verifyGothicWindows', Exec) {
         include 'erydon/blockstates/*_window_french_georgian.json'
         include 'erydon/blockstates/*_window_gothic.json', 'erydon/models/item/*_window_gothic.json'
         include 'erydon/models/block/internal/wrapped/*_window_gothic.json', 'erydon/models/block/window/gothic/*.json'
-        include 'minecraft/optifine/ctm/*/a_*_window_french_georgian.properties', 'minecraft/optifine/ctm/*/a_*_window_gothic.properties'
+        include 'minecraft/synapheia/erydon/*/a_*_window_french_georgian.properties', 'minecraft/synapheia/erydon/*/a_*_window_gothic.properties'
     })
     inputs.property('python', project.ext.verificationPython('python'))
     project.ext.recordVerificationPass(delegate)
@@ -594,8 +594,11 @@ tasks.register('auditErydonJar') {
             }
 
             def ctmEntries = entries.findAll { entry ->
-                entry.name.endsWith('.properties')
-                        && (entry.name.contains('/optifine/ctm/') || entry.name.contains('/mcpatcher/ctm/'))
+                entry.name.startsWith('assets/minecraft/synapheia/erydon/') && entry.name.endsWith('.properties')
+            }
+            if (ctmEntries.isEmpty()) metadataErrors.add('no Synapheia rules were packaged')
+            if (entries.any { it.name ==~ /assets\/[^\/]+\/(optifine|mcpatcher)\/ctm\/.*\.properties/ }) {
+                metadataErrors.add('public CTM rules were packaged alongside Synapheia')
             }
             def ctmEntriesWithUtf8Bom = ctmEntries.findAll { entry ->
                 zip.getInputStream(entry).withCloseable { input ->

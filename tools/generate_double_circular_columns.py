@@ -86,7 +86,7 @@ def add_to_tags(source: str, target: str) -> None:
 def add_to_ctm(source: str, target: str) -> None:
     # Use the registered block ID. Model filenames still use the old aged suffix.
     finish = source.removesuffix("_column_circular")
-    path = ROOT / "assets/minecraft/optifine/ctm" / finish / f"a_{finish}_base.properties"
+    path = ROOT / "assets/minecraft/synapheia/erydon" / finish / f"a_{finish}_base.properties"
     content = path.read_bytes()
     single, double = f"erydon:{source}".encode(), f"erydon:{target}".encode()
     if double in content.split():

@@ -79,7 +79,7 @@ class SynapheiaStreamingQuadPipelineTest {
                         "minecraft", "optifine/ctm/" + name + "/" + index))
                 .toList();
         return new SynapheiaManifest.Rule(
-                new Identifier("minecraft", "optifine/ctm/" + name + "/rule.properties"),
+                new Identifier("minecraft", "synapheia/erydon/" + name + "/rule.properties"),
                 "test", method, tiles, Set.of(Direction.values()), Set.of(block),
                 Set.of(), true, 10);
     }

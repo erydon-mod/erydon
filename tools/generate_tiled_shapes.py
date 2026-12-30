@@ -173,7 +173,7 @@ def generate_ctm(outputs):
         for stone in (material, material + "_aged"):
             tiled = stone + "_tiled"
             base_dir = f"optifine/ctm/{stone}"
-            tiled_dir = f"optifine/ctm/{tiled}"
+            tiled_dir = f"synapheia/erydon/{tiled}"
             tiles = " ".join(f"textures/{base_dir}/{index}" for index in phases)
             finish = "aged" if stone.endswith("_aged") else "polished"
             tone = "dark" if material in DARK_GROUT else "light"

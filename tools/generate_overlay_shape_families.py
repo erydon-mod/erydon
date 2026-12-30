@@ -299,7 +299,7 @@ def set_property(text: str, key: str, value: str) -> str:
 
 
 def update_overlay_property_tree(writer: Writer, assets_root: Path) -> None:
-    ctm_root = assets_root / "minecraft" / "optifine" / "ctm"
+    ctm_root = assets_root / "minecraft" / "synapheia" / "erydon"
     overlay_paths = sorted(ctm_root.rglob("*.properties"))
     overlay_paths = [
         path for path in overlay_paths
@@ -335,7 +335,7 @@ def update_overlay_property_tree(writer: Writer, assets_root: Path) -> None:
 def update_repeat_property_tree(writer: Writer,
                                 assets_root: Path,
                                 require_all: bool = True) -> None:
-    ctm_root = assets_root / "minecraft" / "optifine" / "ctm"
+    ctm_root = assets_root / "minecraft" / "synapheia" / "erydon"
     for material in MATERIALS:
         path = ctm_root / material / f"e_{material}_trim_base.properties"
         if not path.is_file():

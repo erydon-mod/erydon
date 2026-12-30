@@ -18,10 +18,15 @@ worlds, local runtime state, or the separately distributed ERYDON Collection
 - Fabric Loader `0.16.10` or newer compatible 1.20.1 release
 - Fabric API `0.92.11+1.20.1` or newer compatible 1.20.1 release
 - Java 17
-- Family compatibility generation `2` (`compat2`)
+- Family compatibility generation `3` (`compat3`)
 
 ERYDON uses its built-in Synapheia engine for repeat and connected-overlay
 textures. Continuity is neither required nor bundled.
+
+Pack authors should put ERYDON rules in `assets/minecraft/synapheia/erydon/`.
+Use the matching Collection packs for high-resolution overrides. Older OptiFine
+and MCPatcher rule files are ignored by Synapheia. Keep existing texture paths.
+See [migrating a pack](docs/synapheia/ARCHITECTURE.md#migrating-a-pack).
 
 ## Installation
 
@@ -122,7 +127,7 @@ match. Use `clean build` for a from-scratch build, as CI does.
 
 The release-shaped output is written to:
 
-`build/libs/erydon-fabric-mc1.20.1-compat2-2.1.4.jar`
+`build/libs/erydon-fabric-mc1.20.1-compat3-2.1.7.jar`
 
 The standard `build` task runs compilation, tests, source audits, texture-alias
 validation, restored-family fixture checks, and the final JAR audit. For the

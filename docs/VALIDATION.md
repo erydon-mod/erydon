@@ -18,6 +18,10 @@ its allocation and diagnostics unit tests. The build still reports the
 original failure. Use `./gradlew check --rerun-tasks` for a fresh run of
 every standard check. CI uses `clean build` and runs the model geometry audit.
 
+## Compiled geometry
+
+See [compiled stone surfaces](SURFACE_MESHES.md) and [window meshes](WINDOW_MESHES.md) for regeneration, fallback and comparison checks.
+
 ## Coverage
 
 `python tools/sync_catalogue_tags.py` fills missing catalogue/material/finish,
@@ -140,7 +144,7 @@ images: the stack test proves rule selection and ordered sprite IDs, not the
 appearance of 32x/64x pixels.
 
 From the repo root, export `ERYDON_CTM32` and `ERYDON_CTM64` as absolute paths
-to the respective `assets/minecraft/optifine/ctm` trees. After registration and
+to the respective `assets/minecraft/synapheia/erydon` trees. After registration and
 models land, run:
 
 ```sh

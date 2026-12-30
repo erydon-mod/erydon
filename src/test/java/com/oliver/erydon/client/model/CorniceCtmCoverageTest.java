@@ -27,12 +27,11 @@ class CorniceCtmCoverageTest {
         for (var value : values) cornices.add(new Identifier(value.getAsString()));
         assertEquals(216, cornices.size());
         List<SynapheiaManifest.Rule> rules = new ArrayList<>();
-        try (var paths = Files.walk(root.resolve("assets"))) {
-            for (Path path : paths.filter(file -> file.toString().endsWith(".properties")
-                    && file.toString().replace('\\', '/').contains("/ctm/")).toList()) {
+        try (var paths = Files.walk(root.resolve("assets/minecraft").resolve(SynapheiaRuleResources.ROOT))) {
+            for (Path path : paths.filter(file -> file.toString().endsWith(".properties")).toList()) {
                 byte[] bytes = Files.readAllBytes(path);
                 Properties properties = new Properties();
-                try (var input = Files.newInputStream(path)) { properties.load(input); }
+                try (var input = new java.io.ByteArrayInputStream(bytes)) { properties.load(input); }
                 Set<Identifier> blocks = SynapheiaManifest.parseBlocks(properties.getProperty("matchBlocks"));
                 boolean matchesCornice = blocks.stream().map(id -> new Identifier(id.getNamespace(),
                         ErydonIdMigration.canonicalPath(id.getPath()))).anyMatch(cornices::contains);

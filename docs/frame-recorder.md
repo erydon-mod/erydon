@@ -12,7 +12,7 @@ Build only when a test artifact has been authorised:
 gradlew -Perydon.frameRecorder=true frameRecorderTest verifyFrameRecorderIsolation remapFrameRecorderJar
 ```
 
-The installable output is `build/frame-recorder/erydon-frame-recorder-fabric-mc1.20.1-compat2-1.1.2.jar`. The adjacent `-dev.jar` is not an installable remapped artifact. Install the ordinary JAR in the selected closed client's `mods` folder, then start Minecraft normally. It has its own mod ID/version and can be removed independently. Its sources, resources and mixins are excluded from ordinary ERYDON builds, including when the opt-in tasks are present.
+The installable output is `build/frame-recorder/erydon-frame-recorder-fabric-mc1.20.1-compat3-1.1.3.jar`. The adjacent `-dev.jar` is not an installable remapped artifact. Install the ordinary JAR in the selected closed client's `mods` folder, then start Minecraft normally. It has its own mod ID/version and can be removed independently. Its sources, resources and mixins are excluded from ordinary ERYDON builds, including when the opt-in tasks are present.
 
 No service, scheduled task, driver, Java agent, launch argument or security change is required. Compilation/unit tests do not replace first-launch verification that the mixin loaded and a real game capture completed.
 

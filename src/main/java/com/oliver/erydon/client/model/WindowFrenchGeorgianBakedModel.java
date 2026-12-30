@@ -153,7 +153,7 @@ public final class WindowFrenchGeorgianBakedModel implements BakedModel, FabricB
     private void emit(BlockState state, String suffix, boolean bottom, Direction facing, boolean inward,
                       RenderContext context, List<BakedQuad> output, Direction face, Random random) {
         BakedModel model = MinecraftClient.getInstance().getBakedModelManager().getModel(parts.get(suffix));
-        model = WindowBottomRail.georgianRow(model, bottom);
+        model = WindowBottomRail.georgianArm(model, bottom, state, facing);
         int rotation = rotationForFacing(inward ? facing.getOpposite() : facing);
         if (context != null) {
             if (inward) context.pushTransform(new WindowSillTransform(facing));

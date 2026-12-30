@@ -498,6 +498,10 @@ class TextureDedupeReferenceTest(unittest.TestCase):
                 "matchTiles=minecraft:block/example\ntiles=0\n",
                 encoding="ascii",
             )
+            for owner in ("erydon", "themelios"):
+                private = namespace_root / "synapheia" / owner / "example" / "relative.properties"
+                private.parent.mkdir(parents=True)
+                private.write_text("tiles=0\n", encoding="ascii")
             source = texture_dedupe.SourceConfig(
                 source_id="source",
                 tier="native",
@@ -521,6 +525,10 @@ class TextureDedupeReferenceTest(unittest.TestCase):
             item = records[0]
             self.assertEqual("normal", item["role"])
             self.assertTrue(item["is_ctm"])
+            self.assertIn("assets/minecraft/synapheia/erydon/example/relative.properties",
+                          item["known_references"])
+            self.assertNotIn("assets/minecraft/synapheia/themelios/example/relative.properties",
+                             item["known_references"])
             self.assertIn(
                 "assets/minecraft/optifine/ctm/example/example.properties",
                 item["known_references"],

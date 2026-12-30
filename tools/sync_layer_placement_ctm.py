@@ -15,7 +15,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ROOT / "src/main/resources"
-CTM = RESOURCES / "assets/minecraft/optifine/ctm"
+CTM = RESOURCES / "assets/minecraft/synapheia/erydon"
 PREFIX = "z_layer_placement_"
 FORMS = re.compile(r"_(slice_horizontal|slice_vertical|post|layer|layer_vertical|layer_multiface"
                    r"|(?:hewn|rusticated)_(?:stairs|wall))$")

@@ -12,10 +12,11 @@ tasks.register('auditErydonRestoredFamilyGeometry') {
     }).withPropertyName('currentModels').withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(fileTree('src/test/resources/restored-family-geometry/legacy-assets'))
             .withPropertyName('legacyModels').withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.files(fileTree('src/main/resources') { include '**/*.properties' })
-            .withPropertyName('nativeRules').withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.files(fileTree('run-dev/resourcepacks') { include '**/*.properties' })
-            .withPropertyName('localRules').withPathSensitivity(PathSensitivity.RELATIVE)
+    def rulesPath = 'assets/minecraft/synapheia/erydon/**/*.properties'
+    def nativeRules = fileTree('src/main/resources') { include rulesPath }
+    def localRules = fileTree('run-dev/resourcepacks') { include "*/${rulesPath}" }
+    inputs.files(nativeRules).withPropertyName('nativeRules').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(localRules).withPropertyName('localRules').withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.file(layout.buildDirectory.file('reports/erydon-restored-family-geometry.json'))
 
     doLast {
@@ -31,17 +32,6 @@ tasks.register('auditErydonRestoredFamilyGeometry') {
 
         def relPath = { File file ->
             projectRoot.toPath().relativize(file.toPath()).toString().replace(File.separator, '/')
-        }
-        def filesUnder = { File root, Closure<Boolean> keep ->
-            def result = []
-            if (root.exists()) {
-                root.eachFileRecurse(groovy.io.FileType.FILES) { file ->
-                    if (keep(file)) {
-                        result << file
-                    }
-                }
-            }
-            result.sort { relPath(it) }
         }
         def parseJson = { File file ->
             try {
@@ -365,10 +355,11 @@ tasks.register('auditErydonRestoredFamilyGeometry') {
             normalized.hash = sha256(normalized)
             normalized
         }
-        def ctmProperties = filesUnder(file('run-dev/resourcepacks')) {
-            it.name.endsWith('.properties')
-        } + filesUnder(file('src/main/resources')) {
-            it.name.endsWith('.properties')
+        // The same rules apply to every sample. Read each file once, in a stable order.
+        def ctmProperties = [localRules, nativeRules].collectMany { tree ->
+            tree.files.toList().sort { relPath(it) }.collect { rule ->
+                [file: relPath(rule), text: rule.getText('UTF-8')]
+            }
         }
         def ctmMatchesForSprites = { Collection<String> sprites ->
             def tokens = new TreeSet<String>()
@@ -378,13 +369,10 @@ tasks.register('auditErydonRestoredFamilyGeometry') {
                 tokens << noNamespace.tokenize('/').last()
             }
             def matches = []
-            ctmProperties.each { propertyFile ->
-                String text = propertyFile.getText('UTF-8')
-                if (tokens.any { token -> token && text.contains(token) }) {
-                    matches << [
-                            file: relPath(propertyFile),
-                            hash: sha256(text)
-                    ]
+            ctmProperties.each { rule ->
+                if (tokens.any { token -> token && rule.text.contains(token) }) {
+                    if (rule.hash == null) rule.hash = sha256(rule.text)
+                    matches << [file: rule.file, hash: rule.hash]
                 }
             }
             [

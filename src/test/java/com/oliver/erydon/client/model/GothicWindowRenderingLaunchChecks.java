@@ -60,13 +60,14 @@ public final class GothicWindowRenderingLaunchChecks {
             var families = new HashMap<>(Map.of(PATH, parts));
             for (String suffix : WindowGothicBakedModel.MODEL_SUFFIXES) {
                 Identifier id = WindowGothicBakedModel.modelId(PATH, suffix);
-                BakedModel child = component(id, suffix, sprite);
+                BakedModel child = suffix.equals("head") ? WindowMeshLaunchChecks.run(sprite) : component(id, suffix, sprite);
                 models.put(id, child);
                 WindowGothicBakedModel.prepare(families, id, child);
             }
             BakedModel head = models.get(WindowGothicBakedModel.modelId(PATH, "head"));
             require(head != null, "Missing Gothic head");
             var uncut = head.getQuads(null, null, Random.create(0));
+            require(uncut.size() == 108, "Expected compact Gothic stone and unchanged glass and leading");
             require(uncut.stream().anyMatch(quad -> quad.getColorIndex() == -1), "Missing Gothic head frame");
             require(uncut.stream().filter(quad -> quad.getColorIndex() == 0).count() == 2,
                     "Expected both glass faces in the Gothic head");

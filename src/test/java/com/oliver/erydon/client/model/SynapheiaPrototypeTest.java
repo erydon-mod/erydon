@@ -403,7 +403,7 @@ final class SynapheiaPrototypeTest {
                 .toList();
         Identifier block = new Identifier("erydon", "aganite_block");
         SynapheiaManifest.Rule rule = new SynapheiaManifest.Rule(
-                new Identifier("minecraft", "optifine/ctm/aganite/a_aganite_base.properties"),
+                new Identifier("minecraft", "synapheia/erydon/aganite/a_aganite_base.properties"),
                 "test", SynapheiaManifest.Method.REPEAT, tiles,
                 Set.of(Direction.values()), Set.of(block), Set.of(), true, 10);
         SynapheiaManifest.Prepared prepared = new SynapheiaManifest.Prepared(
@@ -436,7 +436,7 @@ final class SynapheiaPrototypeTest {
                 .toList();
         Identifier spiral = new Identifier("erydon", "aganite_stairs_spiral_large");
         SynapheiaManifest.Rule rule = new SynapheiaManifest.Rule(
-                new Identifier("minecraft", "optifine/ctm/aganite/a_aganite_base.properties"),
+                new Identifier("minecraft", "synapheia/erydon/aganite/a_aganite_base.properties"),
                 "test", SynapheiaManifest.Method.REPEAT, tiles,
                 Set.of(Direction.values()), Set.of(spiral), Set.of(), true, 10);
         SynapheiaService.Snapshot snapshot = SynapheiaService.publish(
@@ -461,7 +461,7 @@ final class SynapheiaPrototypeTest {
         Identifier legacy = new Identifier("erydon", "aganite_block_aged");
         Identifier canonical = new Identifier("erydon", "aganite_aged_block");
         SynapheiaManifest.Rule rule = new SynapheiaManifest.Rule(
-                new Identifier("minecraft", "optifine/ctm/aganite_aged/base.properties"),
+                new Identifier("minecraft", "synapheia/erydon/aganite_aged/base.properties"),
                 "test", SynapheiaManifest.Method.REPEAT, tiles,
                 Set.of(Direction.values()), Set.of(legacy), Set.of(), true, 10);
 
@@ -487,7 +487,7 @@ final class SynapheiaPrototypeTest {
         repeat.setProperty("innerSeams", "true");
         repeat.setProperty("priority", "10");
         SynapheiaManifest.Rule repeatRule = SynapheiaManifest.parseRule(
-                new Identifier("minecraft", "optifine/ctm/aganite/base.properties"),
+                new Identifier("minecraft", "synapheia/erydon/aganite/base.properties"),
                 "test", repeat, Set.of(block));
         assertEquals(SynapheiaManifest.Method.REPEAT, repeatRule.method());
         assertEquals(SynapheiaRepeatSelection.GRID, repeatRule.repeatSelection());
@@ -522,7 +522,7 @@ final class SynapheiaPrototypeTest {
         overlay.setProperty("priority", "20");
         overlay.setProperty("layer", "cutout_mipped");
         SynapheiaManifest.Rule overlayRule = SynapheiaManifest.parseRule(
-                new Identifier("minecraft", "optifine/ctm/aganite/overlay.properties"),
+                new Identifier("minecraft", "synapheia/erydon/aganite/overlay.properties"),
                 "test", overlay, Set.of(block));
         assertEquals(SynapheiaManifest.Method.OVERLAY_CTM, overlayRule.method());
         assertEquals(47, overlayRule.tiles().size());
@@ -537,7 +537,7 @@ final class SynapheiaPrototypeTest {
         sourceOverlay.setProperty("SynapheiaOverlayShape", "source");
         sourceOverlay.setProperty("SynapheiaOverlayConnect", "rule");
         SynapheiaManifest.Rule sourceOverlayRule = SynapheiaManifest.parseRule(
-                new Identifier("minecraft", "optifine/ctm/aganite/source_overlay.properties"),
+                new Identifier("minecraft", "synapheia/erydon/aganite/source_overlay.properties"),
                 "test", sourceOverlay, Set.of(block));
         assertEquals(SynapheiaManifest.OverlayShape.SOURCE, sourceOverlayRule.overlayShape());
         assertEquals(SynapheiaManifest.OverlayConnection.RULE,
@@ -547,7 +547,7 @@ final class SynapheiaPrototypeTest {
         fineOverlay.putAll(overlay);
         fineOverlay.setProperty("layer", "cutout");
         SynapheiaManifest.Rule fineOverlayRule = SynapheiaManifest.parseRule(
-                new Identifier("minecraft", "optifine/ctm/aganite/fine_overlay.properties"),
+                new Identifier("minecraft", "synapheia/erydon/aganite/fine_overlay.properties"),
                 "test", fineOverlay, Set.of(block));
         assertEquals(SynapheiaManifest.OverlayLayer.CUTOUT,
                 fineOverlayRule.overlayLayer());
@@ -556,21 +556,21 @@ final class SynapheiaPrototypeTest {
         invalidOverlay.putAll(overlay);
         invalidOverlay.setProperty("SynapheiaOverlayShape", "stretched");
         assertThrows(IllegalStateException.class, () -> SynapheiaManifest.parseRule(
-                new Identifier("minecraft", "optifine/ctm/aganite/invalid_overlay.properties"),
+                new Identifier("minecraft", "synapheia/erydon/aganite/invalid_overlay.properties"),
                 "test", invalidOverlay, Set.of(block)));
 
         Properties invalidConnection = new Properties();
         invalidConnection.putAll(overlay);
         invalidConnection.setProperty("SynapheiaOverlayConnect", "appearance");
         assertThrows(IllegalStateException.class, () -> SynapheiaManifest.parseRule(
-                new Identifier("minecraft", "optifine/ctm/aganite/invalid_connection.properties"),
+                new Identifier("minecraft", "synapheia/erydon/aganite/invalid_connection.properties"),
                 "test", invalidConnection, Set.of(block)));
 
         Properties legacyOverlay = new Properties();
         legacyOverlay.putAll(overlay);
         legacyOverlay.setProperty("layer", "translucent");
         SynapheiaManifest.Rule legacyOverlayRule = SynapheiaManifest.parseRule(
-                new Identifier("minecraft", "optifine/ctm/aganite/legacy_overlay.properties"),
+                new Identifier("minecraft", "synapheia/erydon/aganite/legacy_overlay.properties"),
                 "legacy-test", legacyOverlay, Set.of(block));
         assertEquals(SynapheiaManifest.Method.OVERLAY_CTM, legacyOverlayRule.method());
         assertEquals(47, legacyOverlayRule.tiles().size());
@@ -637,7 +637,7 @@ final class SynapheiaPrototypeTest {
         Set<Identifier> gothicWindows = new java.util.HashSet<>();
         Set<Identifier> grandCopings = new java.util.HashSet<>();
         Set<String> diaphanesForms = new java.util.HashSet<>();
-        try (var paths = Files.walk(namespaceRoot.resolve("optifine/ctm"))) {
+        try (var paths = Files.walk(namespaceRoot.resolve("synapheia/erydon"))) {
             for (Path path : paths.filter(file -> file.toString().endsWith(".properties")).toList()) {
                 Properties properties = new Properties();
                 try (InputStream input = Files.newInputStream(path)) {
@@ -675,7 +675,7 @@ final class SynapheiaPrototypeTest {
                     }
                     continue;
                 }
-                if (relative.startsWith("optifine/ctm/arch_georgian/")) {
+                if (relative.startsWith("synapheia/erydon/arch_georgian/")) {
                     assertEquals(SynapheiaManifest.Method.REPEAT, rule.method(), relative);
                     assertEquals(1, blocks.size(), relative);
                     Identifier block = blocks.iterator().next();
@@ -696,7 +696,7 @@ final class SynapheiaPrototypeTest {
                 }
                 if (relative.endsWith("_diaphanes_forms.properties")) {
                     String family = path.getParent().getFileName().toString();
-                    assertEquals("optifine/ctm/" + family + "/a_" + family + "_forms.properties", relative);
+                    assertEquals("synapheia/erydon/" + family + "/a_" + family + "_forms.properties", relative);
                     assertTrue(diaphanesForms.add(family), "Duplicate Diaphanes forms rule: " + family);
                     assertEquals(SynapheiaManifest.Method.REPEAT, rule.method(), relative);
                     assertEquals(SynapheiaRepeatSelection.GRID, rule.repeatSelection(), relative);

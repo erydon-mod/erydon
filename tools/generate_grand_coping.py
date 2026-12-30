@@ -211,7 +211,7 @@ def outputs():
                     "display": {"gui": {"rotation": [30, 225, 0], "translation": [0, 3, 0], "scale": [.6, .6, .6]}}})
         result[RESOURCES / f"data/erydon/loot_tables/blocks/{block_id}.json"] = encoded({"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": "erydon:" + block_id}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
         prefix = material + ("_" + finish if finish else "")
-        native = RESOURCES / f"assets/minecraft/optifine/ctm/{prefix}/coping.properties"
+        native = RESOURCES / f"assets/minecraft/synapheia/erydon/{prefix}/coping.properties"
         source = native.read_bytes()
         rule = re.sub(rb"(?m)^matchBlocks=.*$", ("matchBlocks=erydon:" + block_id).encode(), source)
         if rule == source or rule.startswith(b"\xef\xbb\xbf"):

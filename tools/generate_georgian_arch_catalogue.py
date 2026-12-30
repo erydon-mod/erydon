@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = Path("src/main/resources/assets/erydon")
-CTM = Path("src/main/resources/assets/minecraft/optifine/ctm")
+CTM = Path("src/main/resources/assets/minecraft/synapheia/erydon")
 SOURCE_SUFFIX = "_arch_modern"
 TARGET_SUFFIX = "_arch_georgian"
 

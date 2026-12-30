@@ -137,7 +137,7 @@ class SynapheiaBlockPlanTest {
         Identifier stairs = id("erydon", "nerium_trim_bronze_stairs");
         Identifier guilloche = id("erydon", "nerium_block_bronzeguilloche");
         SynapheiaManifest.Rule groupedOverlay = new SynapheiaManifest.Rule(
-                id("minecraft", "optifine/ctm/nerium/trim_overlay.properties"),
+                id("minecraft", "synapheia/erydon/nerium/trim_overlay.properties"),
                 "test", SynapheiaManifest.Method.OVERLAY_CTM,
                 IntStream.range(0, 47)
                         .mapToObj(index -> id("minecraft", "optifine/ctm/trim/" + index))
@@ -173,7 +173,7 @@ class SynapheiaBlockPlanTest {
                 .mapToObj(index -> id("minecraft", "optifine/ctm/" + name + "/" + index))
                 .toList();
         return new SynapheiaManifest.Rule(
-                id("minecraft", "optifine/ctm/" + name + "/rule.properties"),
+                id("minecraft", "synapheia/erydon/" + name + "/rule.properties"),
                 "test", method, tiles, faces, Set.of(block), matchTiles, true, 10);
     }
 

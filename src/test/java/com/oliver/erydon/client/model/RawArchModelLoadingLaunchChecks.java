@@ -82,7 +82,12 @@ final class RawArchModelLoadingLaunchChecks {
                     "Native fixture did not reproduce Fabric's grouped resource provenance: " + grouped + "/" + underlying);
             System.out.println("ERYDON_RAW_ARCH_FABRIC_PROVENANCE_OK getResource=" + grouped + " getAllResources=" + underlying
                     + " legacyOverrideMisclassification=confirmed");
+            System.clearProperty(property);
+            var plans = SurfaceMeshes.read("raw");
             ModelResolver baseline = load(resources, "baseline");
+            // Compare the two renderers on identical geometry. The original
+            // authored bake is also checked separately for omissions and cost.
+            ModelResolver unshared = load(compiledSources(resources, plans), "baseline");
             // This reproduces the old omission without changing production code: the strict
             // index sees neither new arch family and silently returns their empty JSON anchors.
             ResourceManager missingRoots = (ResourceManager) Proxy.newProxyInstance(ResourceManager.class.getClassLoader(),
@@ -100,7 +105,7 @@ final class RawArchModelLoadingLaunchChecks {
             // Clear the property to cover the actual new default, rather than forcing it on.
             ModelResolver shared = load(resources, null);
             externalOverrideProof(resources, shared, sprite);
-            int components = 0, emptyCells = 0, emitted = 0, wrapped = 0;
+            int components = 0, emptyCells = 0, emitted = 0, authored = 0, wrapped = 0;
             try (ContinuityFixture continuity = new ContinuityFixture(sprite)) {
                 for (String style : List.of("romanesque", "georgian"))
                     for (String material : List.of("aganite", "aganite_aged", "aganite_ashlar", "aterzon")) {
@@ -122,7 +127,11 @@ final class RawArchModelLoadingLaunchChecks {
                             BakedModel before = bake(baseline, id, sprite);
                             BakedModel after = bake(shared, id, sprite);
                             require(after instanceof SharedGeometryChildModel, "Default mode bypassed shared raw geometry: " + id);
-                            List<float[]> expected = emit(before, sprite);
+                            List<float[]> original = emit(before, sprite);
+                            require(!original.isEmpty(), "Baseline omitted " + id);
+                            authored += original.size();
+                            List<float[]> expected = plans.has(source.getPath())
+                                    ? emit(bake(unshared, id, sprite), sprite) : original;
                             List<float[]> actual = emit(after, sprite);
                             require(!actual.isEmpty(), "Actual Fabric emission is empty: " + id);
                             same(expected, actual, id.toString());
@@ -134,10 +143,11 @@ final class RawArchModelLoadingLaunchChecks {
                             components++; emitted += actual.size();
                         }
                     }
+                require(emitted <= authored, "Compiled arches exceeded the original emission budget");
                 require(!continuity.present || continuity.processed > 0,
                         "Continuity fixture did not execute its connected-texture processor");
                 System.out.println("ERYDON_RAW_ARCH_MODEL_LOADING_OK components=" + components + " authoredEmptyCells=" + emptyCells + " emittedQuads=" + emitted
-                        + " baselineSharedParity=exactPositions atlasUvs=1e-6 realContinuityChildren=" + wrapped
+                        + " authoredQuads=" + authored + " unsharedSharedParity=exactPositions atlasUvs=1e-6 realContinuityChildren=" + wrapped
                         + " ctmProcessorCalls=" + continuity.processed + " omittedRootNegativeControl=confirmed defaultMode=shared_geometry");
             }
         } finally {
@@ -255,6 +265,22 @@ final class RawArchModelLoadingLaunchChecks {
     private static Identifier modelId(String block, String suffix, String style) {
         return style.equals("romanesque") ? ArchRomanesqueBakedModel.modelId(block, suffix)
                 : ArchGeorgianBakedModel.modelId(block, suffix);
+    }
+
+    private static ResourceManager compiledSources(ResourceManager resources, com.google.gson.JsonObject plans) {
+        return (ResourceManager) Proxy.newProxyInstance(ResourceManager.class.getClassLoader(),
+                new Class<?>[]{ResourceManager.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("getResource") && args[0] instanceof Identifier id
+                            && "erydon".equals(id.getNamespace()) && plans.has(id.getPath())) {
+                        var source = resources.getResource(id).orElseThrow();
+                        try (var input = source.getInputStream()) {
+                            byte[] json = SurfaceMeshes.raw(plans, id.getPath(), input.readAllBytes())
+                                    .toString().getBytes(StandardCharsets.UTF_8);
+                            return Optional.of(new Resource(source.getPack(), () -> new ByteArrayInputStream(json)));
+                        }
+                    }
+                    return method.invoke(resources, args);
+                });
     }
 
     private static ModelResolver load(ResourceManager resources, String mode) {

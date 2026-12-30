@@ -427,8 +427,8 @@ def _ctm_updates(
         / "resources"
         / "assets"
         / "minecraft"
-        / "optifine"
-        / "ctm",
+        / "synapheia"
+        / "erydon",
             True,
         ),
         (
@@ -438,8 +438,8 @@ def _ctm_updates(
         / "erydon-rp-16x-lite"
         / "assets"
         / "minecraft"
-        / "optifine"
-        / "ctm",
+        / "synapheia"
+        / "erydon",
             False,
         ),
         (
@@ -449,8 +449,8 @@ def _ctm_updates(
         / "erydon-rp-64x-pbr"
         / "assets"
         / "minecraft"
-        / "optifine"
-        / "ctm",
+        / "synapheia"
+        / "erydon",
             False,
         ),
     )

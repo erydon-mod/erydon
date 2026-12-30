@@ -16,7 +16,7 @@ Cinzel
 ERYDON licence files
 --------------------
 
-- Current primary terms: the root LICENSE_erydon-fabric-mc1.20.1-compat2 file
+- Current primary terms: the root LICENSE_erydon-fabric-mc1.20.1-compat3 file
   (Oliver's Minecraft Mods Restricted License 1.0)
 - Code scope and preserved previous MIT grant: META-INF/licenses/ERYDON-CODE.md
 - Asset scope and preserved previous CC BY-SA grant: META-INF/licenses/ERYDON-ASSETS.md

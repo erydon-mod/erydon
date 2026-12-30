@@ -55,7 +55,7 @@ class GeorgianArchCatalogueTests(unittest.TestCase):
                 self.assertEqual(load(icon)["parent"], "erydon:block/arch/georgian/arch_georgian_icon")
 
     def test_dedicated_native_ctm_covers_every_finish(self) -> None:
-        rules = RES / "assets/minecraft/optifine/ctm/arch_georgian"
+        rules = RES / "assets/minecraft/synapheia/erydon/arch_georgian"
         self.assertEqual({path.name for path in rules.glob("*.properties")},
                          {f"a_{block_id}.properties" for block_id in self.ids})
         for block_id in sorted(self.ids):

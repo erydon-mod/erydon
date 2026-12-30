@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class CombinedCollectionPackProfileLaunchChecks {
     private static final List<String> PACKAGES = List.of("com.oliver.erydon", "com.oliver.erydonthemelios", "com.oliver.daedalon");
     private static final String VALID = "{\"schema\":1,\"family_asset_generation\":2,"
-            + "\"family_compatibility_generation\":2,\"release\":\"1.6.1\",\"resolution\":64}";
+            + "\"family_compatibility_generation\":3,\"release\":\"1.6.1\",\"resolution\":64}";
 
     public static void run() throws Exception {
         for (String mod : List.of("erydon", "themelios", "daedalon"))
@@ -47,7 +47,7 @@ public final class CombinedCollectionPackProfileLaunchChecks {
         AtomicInteger opens = new AtomicInteger();
         AtomicReference<String> marker = new AtomicReference<>(VALID);
         List<TextureAliasTestSupport.FakePack> rawPacks = new ArrayList<>();
-        String id = "file/ERYDON-Collection-64x-compat2-v1.6.1.zip";
+        String id = "file/ERYDON-Collection-64x-compat3-v1.6.1.zip";
         var profile = ResourcePackProfile.of(id, Text.literal(id), false, ignored -> {
             opens.incrementAndGet();
             var raw = new TextureAliasTestSupport.FakePack(id);
@@ -64,7 +64,7 @@ public final class CombinedCollectionPackProfileLaunchChecks {
         require(opens.get() == 3, "Each family must lazily inspect exactly one raw marker initially");
         assertCached(accessors, profile, first, opens, 3);
 
-        marker.set(VALID.replace("\"family_compatibility_generation\":2", "\"family_compatibility_generation\":3"));
+        marker.set(VALID.replace("\"family_compatibility_generation\":3", "\"family_compatibility_generation\":2"));
         reload(profile, true);
         require(opens.get() == 4, "Leader re-opened a second pack while applying its asset gate");
         List<Object> rejected = reports(accessors, profile, "WRONG_FAMILY_GENERATION");

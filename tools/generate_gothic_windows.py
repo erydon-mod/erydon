@@ -5,7 +5,7 @@ from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parents[1] / "src/main/resources/assets"
 ROOT = ASSETS / "erydon"
-CTM = ASSETS / "minecraft/optifine/ctm"
+CTM = ASSETS / "minecraft/synapheia/erydon"
 FOLDER = "block/window/gothic/"
 MODELS = ROOT / "models" / FOLDER
 GEORGIAN = "_window_french_georgian"

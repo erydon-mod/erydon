@@ -27,7 +27,7 @@ class DiaphanesCtmCoverageTest {
             for (String stone : STONES) {
                 String family = stone + "_diaphanes";
                 for (String suffix : List.of("light_wall", "forms", "base")) {
-                    String file = "optifine/ctm/" + family + "/a_" + family + "_" + suffix + ".properties";
+                    String file = "synapheia/erydon/" + family + "/a_" + family + "_" + suffix + ".properties";
                     Properties props = new Properties();
                     try (var in = Files.newInputStream(ASSETS.resolve("minecraft").resolve(file))) {
                         props.load(in);

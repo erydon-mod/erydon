@@ -266,6 +266,11 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
     }
 
     private static PreparedModels loadPreparedModels(ResourceManager resourceManager, SharedGeometryMode mode) {
+        ModelOverrideIndex overrides = mode == SharedGeometryMode.SHARED_GEOMETRY
+                ? ModelOverrideIndex.scan(resourceManager)
+                : ModelOverrideIndex.EMPTY;
+        JsonObject plans = SurfaceMeshes.rawPlans(resourceManager,
+                overrides.nativeBack ? AUTHORING_MODELS.get("alcove_georgian/back") : null);
         Map<String, RawModelData> models = new LinkedHashMap<>();
         for (Map.Entry<String, Identifier> entry : AUTHORING_MODELS.entrySet()) {
             // Georgian slope geometry is registered here for complete raw-model
@@ -282,13 +287,13 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
             }
 
             long openStarted = System.nanoTime();
-            try (BufferedReader reader = resource.get().getReader()) {
+            try (var input = resource.get().getInputStream()) {
                 long openNanos = System.nanoTime() - openStarted;
                 ErydonSharedGeometryMetrics.resourceOpened(
                         entry.getValue(), resource.get().getResourcePackName(), openNanos, true,
                         isGothicColumnKey(entry.getKey()));
                 long parseStarted = System.nanoTime();
-                JsonElement root = JsonParser.parseReader(reader);
+                JsonElement root = SurfaceMeshes.raw(plans, entry.getValue().getPath(), input.readAllBytes());
                 RawModelData parsed = RawModelData.parse(entry.getKey(), entry.getValue(), root);
                 models.put(entry.getKey(), parsed);
                 ErydonSharedGeometryMetrics.modelParsed(
@@ -301,9 +306,6 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
             }
         }
 
-        ModelOverrideIndex overrides = mode == SharedGeometryMode.SHARED_GEOMETRY
-                ? ModelOverrideIndex.scan(resourceManager)
-                : ModelOverrideIndex.EMPTY;
         return new PreparedModels(models, mode, overrides);
     }
 
@@ -999,11 +1001,14 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
     }
 
     private static final class ModelOverrideIndex {
-        private static final ModelOverrideIndex EMPTY = new ModelOverrideIndex(Map.of(), false);
+        private static final ModelOverrideIndex EMPTY = new ModelOverrideIndex(Map.of(), false, false);
         private final Map<String, ModelOverrideDecision> decisions;
         private final boolean strict;
 
-        private ModelOverrideIndex(Map<String, ModelOverrideDecision> decisions, boolean strict) {
+        private final boolean nativeBack;
+
+        private ModelOverrideIndex(Map<String, ModelOverrideDecision> decisions, boolean strict, boolean nativeBack) {
+            this.nativeBack = nativeBack;
             this.decisions = Map.copyOf(decisions);
             this.strict = strict;
         }
@@ -1026,6 +1031,7 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
                 }
             }
 
+            boolean nativeBack = builtInPack != null && !unsafeParentKeys.contains("alcove_georgian/back");
             Map<String, ModelOverrideDecision> decisions = new LinkedHashMap<>();
             Map<Identifier, Resource> activeModels = new LinkedHashMap<>();
             // Every raw family needs an override decision before resolution.
@@ -1059,6 +1065,9 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
                     continue;
                 }
 
+                // The common back can own coincident stone only for the stock
+                // assembly. An independent material or geometry edit takes priority.
+                if (component.modelKey.startsWith("alcove_georgian/")) nativeBack = false;
                 JsonObject child = readActiveModel(resourceManager, resourceId);
                 if (!safeSharedChild(child, component.parentModelId().toString())) {
                     decisions.put(modelId.toString(), ModelOverrideDecision.fallback(defaultBinding));
@@ -1081,7 +1090,7 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
                     fallbacks,
                     builtInPack == null ? "unknown" : builtInPack
             );
-            return new ModelOverrideIndex(decisions, true);
+            return new ModelOverrideIndex(decisions, true, nativeBack);
         }
 
         private static RawComponent representative(String modelKey) {
