@@ -1,5 +1,13 @@
 package com.oliver.erydon.block;
 
+import net.minecraft.server.network.ServerPlayerEntity;
+import com.oliver.erydon.options.OptionPolicy;
+import com.oliver.erydon.item.CoverItem;
+import com.oliver.erydon.item.CorniceItem;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.ActionResult;
+import net.minecraft.entity.player.PlayerEntity;
 import com.oliver.erydon.Erydon;
 import com.oliver.erydon.util.ClusterRecalcSafety;
 import net.minecraft.block.Block;
@@ -63,6 +71,17 @@ public class CeilingBlock extends Block implements Waterloggable, ClusterRebuild
 
     public static int luminance(BlockState state) {
         return CeilingCoverLighting.luminance(state.get(LIGHT).level);
+    }
+
+    @Override
+    public ActionResult onUse(BlockState state, World world, BlockPos pos,
+                              PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (!OptionPolicy.primary(state, player, hand)) return ActionResult.PASS;
+        var held = player.getStackInHand(hand).getItem();
+        if (held instanceof CorniceItem || held instanceof CoverItem) return ActionResult.PASS;
+        if (world.isClient) return ActionResult.SUCCESS;
+        return player instanceof ServerPlayerEntity server && OptionPolicy.apply(server, pos, state, state.cycle(LIGHT))
+                ? ActionResult.CONSUME : ActionResult.FAIL;
     }
 
     @Override

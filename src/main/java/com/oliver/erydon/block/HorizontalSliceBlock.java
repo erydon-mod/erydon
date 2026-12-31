@@ -93,9 +93,7 @@ public class HorizontalSliceBlock extends Block implements StackableLayer {
 
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext ctx) {
-        if (ctx.getPlayer() != null && ctx.getPlayer().isSneaking()) {
-            return StackableLayer.canThickenClickedLayer(state, ctx);
-        }
+        if (StackableLayer.placeSeparately(ctx)) return false;
         if (ctx.getStack().isOf(this.asItem())) {
             return state.get(LAYERS) < 8 && ctx.getSide().getAxis() == Direction.Axis.Y;
         }

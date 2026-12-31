@@ -43,6 +43,11 @@ class SlopePomQuadsTest {
                             assertFalse(capture.quads.isEmpty());
                             String label = model.getSimpleName() + " " + method.getName() + " " + x + "/" + y + " " + variant;
                             for (float[][] quad : capture.quads) validate(quad, label);
+                            if (method.getName().equals("emitNativeOuterCorner")
+                                    && (model == SlopeBakedModel.class || model == ShallowSlopeBakedModel.class)) {
+                                checkOuterRoof(capture, FixedSlopeRotation.of(x, y),
+                                        model == ShallowSlopeBakedModel.class, variant == 1, label);
+                            }
                             double beforeArea = capture.sources.stream().mapToDouble(q ->
                                     area(q[0], q[1], q[2]) + area(q[0], q[2], q[3])).sum();
                             double afterArea = capture.quads.stream().mapToDouble(q ->
@@ -56,6 +61,43 @@ class SlopePomQuadsTest {
             }
         }
         assertEquals(160, meshes);
+    }
+
+    // Inspect the actual world-projected primitives after POM subdivision.
+    // The two triangular tips must meet on one diagonal without a second roof.
+    private static void checkOuterRoof(Capture capture, FixedSlopeRotation transform,
+                                       boolean shallow, boolean upper, String label) {
+        Direction roof = transform.mapFace(Direction.UP);
+        float startX = transform.positionX(0, 0, 0), startZ = transform.positionZ(0, 0, 0);
+        double area = 0;
+        int xHalf = 0, zHalf = 0;
+        for (int index = 0; index < capture.quads.size(); index++) {
+            if (capture.faces.get(index) != roof) continue;
+            assertNull(capture.culls.get(index), label);
+            float[][] q = capture.quads.get(index);
+            for (int i = 1; i <= 2; i++) {
+                float[] a = q[0], b = q[i], c = q[i + 1];
+                double twice = ((b[2]-a[2])*(c[0]-a[0]) - (b[0]-a[0])*(c[2]-a[2])) * roof.getOffsetY();
+                if (twice == 0) continue; // POM ghost corner
+                assertTrue(twice > 0, label);
+                area += twice / 2;
+                int corners = 0;
+                for (float[] p : List.of(a, b, c)) {
+                    float x = Math.abs(p[0] - startX), z = Math.abs(p[2] - startZ);
+                    if (Math.max(x, z) > 1F / 16 + 1.e-6F) continue;
+                    float y = (shallow && !upper ? 0.5F : 1) - Math.max(x, z) * (shallow ? 0.5F : 1);
+                    assertEquals(roof == Direction.UP ? y : 1 - y, p[1], 1.e-6, label);
+                    assertEquals(p[0] * 16, p[3], 1.e-4, label);
+                    assertEquals((roof == Direction.UP ? p[2] : 1 - p[2]) * 16, p[4], 1.e-4, label);
+                    corners |= 1 << (Math.round(16*x) + 2*Math.round(16*z));
+                }
+                if (corners == 0b1011) xHalf++;
+                if (corners == 0b1101) zHalf++;
+            }
+        }
+        assertEquals(1, xHalf, label);
+        assertEquals(1, zHalf, label);
+        assertEquals(1, area, 1.e-5, "Incomplete or doubled roof " + label);
     }
 
     @Test
@@ -124,6 +166,7 @@ class SlopePomQuadsTest {
         boolean[] normals = new boolean[4];
         final List<float[][]> quads = new ArrayList<>();
         final List<Direction> faces = new ArrayList<>();
+        final List<Direction> culls = new ArrayList<>();
         final List<float[][]> sources = new ArrayList<>();
         final Map<String, Object> properties = new HashMap<>();
         final QuadEmitter emitter = (QuadEmitter) Proxy.newProxyInstance(
@@ -132,6 +175,7 @@ class SlopePomQuadsTest {
                     int count = args == null ? 0 : args.length;
                     if (name.equals("emit")) {
                         faces.add((Direction) properties.get("nominalFace"));
+                        culls.add((Direction) properties.get("cullFace"));
                         quads.add(Arrays.stream(data).map(float[]::clone).toArray(float[][]::new));
                         data = new float[4][8];
                         normals = new boolean[4];

@@ -2,6 +2,7 @@ package com.oliver.erydon.client.model;
 
 import com.google.gson.JsonParser;
 import com.oliver.erydon.block.ArchRomanesqueBlock;
+import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.model.ForwardingBakedModel;
@@ -162,8 +163,8 @@ final class ArchBoundaryVisibilityLaunchChecks {
         }
     }
 
-    private static List<Object> emit(ArchRepeatCtmRenderer renderer, BlockState state, BlockState neighbour,
-                                     boolean externalTransform, boolean knownUvOnly) {
+    static Mesh emitMesh(ArchRepeatCtmRenderer renderer, BlockState state, BlockState neighbour,
+                         boolean externalTransform, boolean knownUvOnly) {
         MeshBuilder mesh = IndigoRenderer.INSTANCE.meshBuilder();
         RenderContext context = (RenderContext) Proxy.newProxyInstance(ArchBoundaryVisibilityLaunchChecks.class.getClassLoader(),
                 new Class<?>[]{RenderContext.class}, (proxy, method, args) -> switch (method.getName()) {
@@ -175,8 +176,13 @@ final class ArchBoundaryVisibilityLaunchChecks {
         BlockRenderView view = view(neighbour, externalTransform && !knownUvOnly);
         if (knownUvOnly) renderer.emitBlockQuads(view, state, new BlockPos(-16, 73, 15), () -> Random.create(0), context, true);
         else renderer.emitBlockQuads(view, state, new BlockPos(-16, 73, 15), () -> Random.create(0), context);
+        return mesh.build();
+    }
+
+    private static List<Object> emit(ArchRepeatCtmRenderer renderer, BlockState state, BlockState neighbour,
+                                     boolean externalTransform, boolean knownUvOnly) {
         List<Object> output = new ArrayList<>();
-        mesh.build().forEach(quad -> {
+        emitMesh(renderer, state, neighbour, externalTransform, knownUvOnly).forEach(quad -> {
             List<Object> words = new ArrayList<>();
             words.add(quad.cullFace()); words.add(quad.nominalFace()); words.add(quad.lightFace());
             words.add(quad.material()); words.add(quad.colorIndex()); words.add(quad.tag());

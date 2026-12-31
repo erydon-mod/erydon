@@ -24,7 +24,7 @@ final class ArchitecturalInteractionShapes {
             new AtomicReferenceArray<>(Family.values().length * FORM_COUNT * 2);
     private static final AtomicReferenceArray<VoxelShape> LARGE = new AtomicReferenceArray<>(FORM_COUNT * 12);
     private static final AtomicReferenceArray<VoxelShape> SURROUND =
-            new AtomicReferenceArray<>(3 * SurroundBlock.Section.values().length * 4);
+            new AtomicReferenceArray<>(SurroundStyle.values().length * SurroundBlock.Section.values().length * 4);
     private static final AtomicReferenceArray<VoxelShape> ALCOVE =
             new AtomicReferenceArray<>(AlcoveBlock.GeometryProfile.values().length * 4 * 6 * 4);
     private static final AtomicReferenceArray<VoxelShape> ARCH =
@@ -113,7 +113,7 @@ final class ArchitecturalInteractionShapes {
     }
 
     enum SurroundStyle {
-        GEORGIAN("georgian"), BYZANTINE("guilloche"), GOTHIC_ORNATE("gothic_ornate");
+        GEORGIAN("georgian"), BYZANTINE("guilloche"), GOTHIC_ORNATE("gothic_ornate"), ROMANESQUE("romanesque");
         final String folder;
         SurroundStyle(String folder) { this.folder = folder; }
     }
@@ -122,12 +122,14 @@ final class ArchitecturalInteractionShapes {
         SurroundBlock.Section section = state.get(SurroundBlock.SECTION);
         if (section.isEmpty()) return VoxelShapes.empty();
         Direction facing = state.get(SurroundBlock.FACING);
-        int key = (style.ordinal() + 3 * section.ordinal()) * 4 + facing.getHorizontal();
+        int key = (style.ordinal() + SurroundStyle.values().length * section.ordinal()) * 4 + facing.getHorizontal();
         VoxelShape result = SURROUND.get(key);
         if (result != null) return result;
         return prepare(SURROUND, key, () -> {
             List<double[]> rotated = new ArrayList<>();
-            addSurround(rotated, style.folder, section.outerPiece, facing);
+            var outside = style == SurroundStyle.ROMANESQUE
+                    ? HandedSurroundBlock.romanesqueOuter(section) : section.outerPiece;
+            addSurround(rotated, style.folder, outside, facing);
             addSurround(rotated, style.folder, section.innerPiece, facing);
             return AlcoveVoxelShapes.fromBoxes(rotated, true);
         });
@@ -154,7 +156,8 @@ final class ArchitecturalInteractionShapes {
         var facing = state.get(AlcoveBlock.FACING);
         boolean crown = part == AlcoveBlock.AlcovePart.SINGLE || part == AlcoveBlock.AlcovePart.TOP;
         boolean georgian = profile == AlcoveBlock.GeometryProfile.GEORGIAN;
-        int row = crown ? 0 : georgian ? part.ordinal() : 1;
+        boolean carved = profile == AlcoveBlock.GeometryProfile.ROMANESQUE || profile == AlcoveBlock.GeometryProfile.BYZANTINE;
+        int row = carved ? part.ordinal() : crown ? 0 : georgian ? part.ordinal() : 1;
         int key = ((profile.ordinal() * 4 + row) * 6 + span.ordinal()) * 4 + facing.getHorizontal();
         VoxelShape result = ALCOVE.get(key);
         if (result != null) return result;
@@ -163,7 +166,14 @@ final class ArchitecturalInteractionShapes {
                 case GEORGIAN -> "alcove_georgian";
                 case GOTHIC -> "alcove_gothic";
                 case MODERN -> "alcove_modern";
+                case ROMANESQUE -> "alcove_romanesque";
+                case BYZANTINE -> "alcove_byzantine";
             };
+            if (carved) {
+                String suffix = part.asString() + "_" + span.asString();
+                return AlcoveVoxelShapes.fromBoxes(boxes(folder, suffix).stream()
+                        .map(box -> rotateFromNorth(box, facing.getOpposite())).toList(), true);
+            }
             List<double[]> south = new ArrayList<>();
             // All three native back components are a 16 x 16 x 2 slab.
             south.add(new double[]{0, 0, 0, 1, 1, .125});
@@ -208,7 +218,9 @@ final class ArchitecturalInteractionShapes {
     }
 
     private static Map<String, List<double[]>> load() {
-        return load("assets/erydon/interaction_shapes/columns_surrounds.json");
+        var all = new HashMap<>(load("assets/erydon/interaction_shapes/columns_surrounds.json"));
+        all.putAll(load("assets/erydon/interaction_shapes/carved_stone.json"));
+        return Map.copyOf(all);
     }
 
     private static final class Pilasters {

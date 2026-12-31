@@ -4,6 +4,8 @@ import com.oliver.erydon.state.ArchShapeCaches;
 import com.oliver.erydon.state.ArchStateTransitions;
 import com.oliver.erydon.item.EktabronBlockItem;
 import com.mojang.authlib.GameProfile;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 import net.minecraft.Bootstrap;
@@ -56,9 +58,9 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
         try {
             SharedConstants.createGameVersion();
             Bootstrap.initialize();
-            block = Registry.register(Registries.BLOCK, new Identifier("erydon_ektabron_probe", "first"),
+            block = Registry.register(Registries.BLOCK, new Identifier("erydon", "ektabron_probe_first"),
                     new EktabronBlock(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque()));
-            otherMaterial = Registry.register(Registries.BLOCK, new Identifier("erydon_ektabron_probe", "second"),
+            otherMaterial = Registry.register(Registries.BLOCK, new Identifier("erydon", "ektabron_probe_second"),
                     new EktabronBlock(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque()));
             layoutsAndTransforms();
             compactTransitions();
@@ -424,7 +426,7 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
     }
 
     private void debugAndPaidLayers() throws Exception {
-        EktabronBlockItem item = Registry.register(Registries.ITEM, new Identifier("erydon_ektabron_probe", "first"),
+        EktabronBlockItem item = Registry.register(Registries.ITEM, new Identifier("erydon", "ektabron_probe_first"),
                 new EktabronBlockItem(block, new Item.Settings()));
         var world = CorniceAssemblyLaunchChecks.world();
         TestPlayer player = DoubleColumnRepairLaunchProbe.allocate(TestPlayer.class);
@@ -433,7 +435,6 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
         player.abilities.allowModifyWorld = true;
         player.abilities.creativeMode = true;
         player.op = true;
-        player.inventory = new PlayerInventory(player);
         player.messages = new java.util.ArrayList<>();
         BlockPos centre = new BlockPos(15, 4, 15);
         world.states.put(centre, block.getDefaultState());
@@ -465,6 +466,10 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
         require(Boolean.FALSE.equals(use.invoke(Items.DEBUG_STICK, player, world.getBlockState(centre), world,
                         centre, true, stick)) && world.states.equals(before), "Debug resize bypassed Creative/operator access");
         player.op = true;
+        player.abilities.allowModifyWorld = false;
+        require(Boolean.FALSE.equals(use.invoke(Items.DEBUG_STICK, player, world.getBlockState(centre), world,
+                        centre, true, stick)) && world.states.equals(before), "Debug resize bypassed world permissions");
+        player.abilities.allowModifyWorld = true;
         var blockedWorld = CorniceAssemblyLaunchChecks.world();
         player.fixture = blockedWorld;
         blockedWorld.states.put(centre, block.getDefaultState());
@@ -484,7 +489,18 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
         EktabronPlacement.resize(EktabronPlacement.access(world, player), centre, 4);
         world.states.put(centre.up().east(), Blocks.GLASS.getDefaultState());
         // D4 has21 owners; one glass obstruction leaves20 paid new cells.
-        player.abilities.creativeMode = false;
+        paidLayers(item, world, centre);
+    }
+
+    private void paidLayers(EktabronBlockItem item, CorniceAssemblyLaunchChecks.MemoryWorld world, BlockPos centre)
+            throws Exception {
+        // Test the Survival inventory path without loading a server's advancement and loot data.
+        var player = DoubleColumnRepairLaunchProbe.allocate(SurvivalPlayer.class);
+        player.fixture = world;
+        player.abilities = new PlayerAbilities();
+        player.abilities.allowModifyWorld = true;
+        player.inventory = new PlayerInventory(player);
+        Map<BlockPos, BlockState> before;
         player.held = new ItemStack(item, 2);
         player.inventory.main.set(0, player.held);
         player.inventory.main.set(1, new ItemStack(item, 18));
@@ -516,7 +532,7 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
         require(world.states.equals(before) && player.held.getCount() == 32,
                 "An entity-blocked layer mutated the world or consumed paid pieces");
         world.placementAllowed = true;
-        cases += 21;
+        cases += 22;
     }
 
     private Fixture seed(BlockPos centre) {
@@ -604,24 +620,40 @@ public final class EktabronLaunchProbe implements PreLaunchEntrypoint {
         @Override public int topY() { return maxY; }
     }
 
-    private static final class TestPlayer extends PlayerEntity {
-        World fixture;
-        ItemStack held;
+    private static final class TestPlayer extends ServerPlayerEntity {
+        ServerWorld fixture;
         PlayerAbilities abilities;
-        PlayerInventory inventory;
         java.util.List<Text> messages;
         boolean sneaking, op;
-        private TestPlayer() { super(null, BlockPos.ORIGIN, 0, new GameProfile(java.util.UUID.randomUUID(), "fixture")); }
+        private TestPlayer() { super(null, null, null); }
+        @Override public ServerWorld getServerWorld() { return fixture; }
+        @Override public boolean canModifyBlocks() { return abilities.allowModifyWorld; }
         @Override public World getWorld() { return fixture; }
-        @Override public ItemStack getStackInHand(Hand hand) { return held; }
-        @Override public ItemStack getMainHandStack() { return held; }
         @Override public boolean isSneaking() { return sneaking; }
         @Override public boolean shouldCancelInteraction() { return sneaking; }
         @Override public PlayerAbilities getAbilities() { return abilities; }
-        @Override public PlayerInventory getInventory() { return inventory; }
         @Override public boolean isCreative() { return abilities.creativeMode; }
         @Override public boolean isSpectator() { return false; }
         @Override public boolean isCreativeLevelTwoOp() { return op; }
         @Override public void sendMessage(Text message, boolean overlay) { messages.add(message); }
+    }
+
+    private static final class SurvivalPlayer extends PlayerEntity {
+        World fixture;
+        ItemStack held;
+        PlayerAbilities abilities;
+        PlayerInventory inventory;
+        private SurvivalPlayer() {
+            super(null, BlockPos.ORIGIN, 0, new GameProfile(java.util.UUID.randomUUID(), "fixture"));
+        }
+        @Override public World getWorld() { return fixture; }
+        @Override public ItemStack getStackInHand(Hand hand) { return held; }
+        @Override public ItemStack getMainHandStack() { return held; }
+        @Override public boolean isSneaking() { return false; }
+        @Override public PlayerAbilities getAbilities() { return abilities; }
+        @Override public PlayerInventory getInventory() { return inventory; }
+        @Override public boolean isCreative() { return false; }
+        @Override public boolean isSpectator() { return false; }
+        @Override public void sendMessage(Text message, boolean overlay) { }
     }
 }

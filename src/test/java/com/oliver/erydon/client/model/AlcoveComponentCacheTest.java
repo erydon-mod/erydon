@@ -83,10 +83,10 @@ class AlcoveComponentCacheTest {
                 resolutions.incrementAndGet();
                 return child;
             });
-            assertEquals(14, resolutions.get());
+            assertEquals(style.equals("modern") ? 15 : 14, resolutions.get());
             assertEquals(3, cache.forState(AlcoveBlock.AlcovePart.TOP, AlcoveBlock.AlcoveSpan.SINGLE).size());
             assertEquals(2, cache.forState(AlcoveBlock.AlcovePart.MIDDLE, AlcoveBlock.AlcoveSpan.SINGLE).size());
-            assertEquals(14, resolutions.get());
+            assertEquals(style.equals("modern") ? 15 : 14, resolutions.get());
         }
     }
 
@@ -98,6 +98,24 @@ class AlcoveComponentCacheTest {
         var selected = cache.forState(AlcoveBlock.AlcovePart.BASE, AlcoveBlock.AlcoveSpan.SINGLE);
         assertEquals(3, selected.size());
         assertThrows(UnsupportedOperationException.class, () -> selected.add(child));
+    }
+
+    @Test
+    void modernBaseIsSharedByAllWidthsAndOnlyTheLowestCourse() {
+        var floor = model(new AtomicInteger());
+        var body = model(new AtomicInteger());
+        for (var block : List.of("glacium_alcove_modern", "glacium_alcove_modern_aged",
+                "glacium_alcove_gothic", "glacium_alcove_georgian")) {
+            var cache = new AlcoveBakedModel.ComponentModels(block, id ->
+                    id.equals(AlcoveBakedModel.modelId(block, "base")) ? floor : body);
+            for (var part : AlcoveBlock.AlcovePart.values()) {
+                boolean lower = part == AlcoveBlock.AlcovePart.SINGLE || part == AlcoveBlock.AlcovePart.BASE;
+                assertSame(block.contains("_modern") && lower ? floor : null, cache.floor(part));
+                for (var span : AlcoveBlock.AlcoveSpan.values()) {
+                    assertEquals(0, cache.forState(part, span).stream().filter(m -> m == floor).count());
+                }
+            }
+        }
     }
 
     private static BakedModel model(AtomicInteger quadCalls) {

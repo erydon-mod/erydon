@@ -245,7 +245,7 @@ public final class WindowGothicBakedModel extends ForwardingBakedModel {
         return sprite;
     }
 
-    private static void emit(BakedModel model, Direction facing, boolean inward, RenderContext context,
+    static void emit(BakedModel model, Direction facing, boolean inward, RenderContext context,
                              List<BakedQuad> output, Random random) {
         int rotation = switch (inward ? facing.getOpposite() : facing) {
             case EAST -> 90;

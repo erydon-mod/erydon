@@ -1,5 +1,7 @@
 package com.oliver.erydon.block;
 
+import net.minecraft.server.network.ServerPlayerEntity;
+import com.oliver.erydon.options.OptionPolicy;
 import com.oliver.erydon.state.ClusterManualLockState;
 import com.oliver.erydon.state.AuthoredBlockSettings;
 import net.minecraft.server.world.ServerWorld;
@@ -408,8 +410,7 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         }
         // Let BlockItem handle targeting, replacement, collision, sound and item consumption.
         // In particular, a top click must offset upward before considering a corner merge.
-        if ((held.getItem() instanceof BlockItem bi && bi.getBlock() == this)
-                || player.isSneaking() || hit.getSide().getAxis() == Direction.Axis.Y) {
+        if (!OptionPolicy.primary(state, player, hand) || hit.getSide().getAxis() == Direction.Axis.Y) {
             return ActionResult.PASS;
         }
 
@@ -417,7 +418,8 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         if (world.isClient) return ActionResult.SUCCESS;
 
         boolean newOpen = !state.get(OPEN);
-        syncSettings(world, pos, newOpen, null, null);
+        if (!(player instanceof ServerPlayerEntity server)
+                || !OptionPolicy.apply(server, pos, state, state.with(OPEN, newOpen))) return ActionResult.FAIL;
 
         world.playSound(
                 null,
@@ -971,4 +973,11 @@ public class WindowFrenchGeorgianBlock extends Block implements ClusterRebuildab
         return shape;
     }
 
+
+    public boolean applyOptions(ServerPlayerEntity player, BlockPos pos, BlockState desired) {
+        var world = player.getServerWorld();
+        if (!OptionPolicy.editable(player, collectConnectedComponent(world, pos))) return false;
+        syncSettings(world, pos, desired.get(OPEN), desired.get(GLASS), desired.get(SILL_SIDE));
+        return true;
+    }
 }

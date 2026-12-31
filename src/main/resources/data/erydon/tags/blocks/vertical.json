@@ -2544,6 +2544,7 @@
     "erydon:striatus_slope_vertical_layer",
     "erydon:striatus_tiled_slope_vertical_layer",
     "erydon:striatus_trim_bronze_slope_vertical_layer",
-    "erydon:striatus_trim_silver_slope_vertical_layer"
+    "erydon:striatus_trim_silver_slope_vertical_layer",
+    "#erydon:arch_layer"
   ]
 }

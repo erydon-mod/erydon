@@ -105,9 +105,7 @@ public class LayerBlock extends Block implements StackableLayer {
 
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext context) {
-        if (context.getPlayer() != null && context.getPlayer().isSneaking()) {
-            return StackableLayer.canThickenClickedLayer(state, context);
-        }
+        if (StackableLayer.placeSeparately(context)) return false;
         int layers = state.get(LAYERS);
         if (layers < 8 && context.getStack().getItem() instanceof BlockItem blockItem && blockItem.getBlock() == this) {
             Direction side = context.getSide();

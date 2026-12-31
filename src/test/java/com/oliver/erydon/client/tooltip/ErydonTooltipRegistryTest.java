@@ -59,6 +59,7 @@ class ErydonTooltipRegistryTest {
                 Map.entry("glazing_framed_bronze_shallow_slope_lower", "glazing_shallow"),
                 Map.entry("glazing_framed_crystal_slope", "slope"),
                 Map.entry("glazing_silver_layer_vertical", "layer_vertical"),
+                Map.entry("aganite_aged_arch_layer_gothic", "arch_layer"),
                 Map.entry("nerium_slope_vertical_layer", "slope_vertical_layer"));
         forms.forEach((path, family) -> {
             var lines = ErydonTooltipRegistry.findRawLines(path, key ->

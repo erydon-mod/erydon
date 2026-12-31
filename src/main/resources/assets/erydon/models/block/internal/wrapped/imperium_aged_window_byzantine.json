@@ -1,0 +1,10 @@
+{
+  "textures": {
+    "particle": "erydon:block/imperium_block_aged",
+    "pane": "erydon:block/glazing_crystal",
+    "lead": "erydon:block/lead_black",
+    "bronze": "erydon:block/cover_bronze_gloss",
+    "mirror": "erydon:block/window_arch_mirror"
+  },
+  "elements": []
+}

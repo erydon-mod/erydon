@@ -104,9 +104,11 @@ final class RawArchModelLoadingLaunchChecks {
             }
             // Clear the property to cover the actual new default, rather than forcing it on.
             ModelResolver shared = load(resources, null);
+            gothicCells(baseline, shared, sprite);
             externalOverrideProof(resources, shared, sprite);
             int components = 0, emptyCells = 0, emitted = 0, authored = 0, wrapped = 0;
             try (ContinuityFixture continuity = new ContinuityFixture(sprite)) {
+                GothicReliefLaunchChecks.run(baseline, shared, sprite, continuity.present);
                 for (String style : List.of("romanesque", "georgian"))
                     for (String material : List.of("aganite", "aganite_aged", "aganite_ashlar", "aterzon")) {
                         String block = material + "_arch_" + style;
@@ -153,6 +155,45 @@ final class RawArchModelLoadingLaunchChecks {
         } finally {
             if (previousMode == null) System.clearProperty(property); else System.setProperty(property, previousMode);
         }
+    }
+
+    private static void gothicCells(ModelResolver baseline, ModelResolver shared, Sprite sprite) throws Exception {
+        for (String finish : List.of("aganite", "aganite_aged")) {
+            String arch = finish + "_arch_gothic";
+            var plain = new ArchRomanesqueBakedModel.ChildModels(arch, id -> bake(baseline, id, sprite));
+            var pooled = new ArchRomanesqueBakedModel.ChildModels(arch, id -> bake(shared, id, sprite));
+            for (String suffix : List.of("corner_medium", "corner_small", "corner_large_upper", "corner_short")) {
+                var model = pooled.get(suffix);
+                require(model instanceof SharedGeometryChildModel, "Missing fitted Gothic cell " + suffix);
+                var emitted = emit(model,sprite);
+                require(emitted.size() >= 500, "Missing carved Gothic relief " + suffix);
+                same(emit(plain.get(suffix),sprite),emitted,arch + " " + suffix);
+                int front = 0, back = 0;
+                for (var quad : model.getQuads(null, null, Random.create(0))) {
+                    int[] half = ArchLayerBakedModel.fit(quad, Direction.SOUTH, 4, false).getVertexData();
+                    for (int i = 2; i < 32; i += 8) {
+                        float depth = Float.intBitsToFloat(half[i]);
+                        if (depth < 0) back++;
+                        if (depth > .5f) front++;
+                    }
+                }
+                require(front > 0 && back > 0, "Gothic layer lost a carved face " + suffix);
+            }
+            String alcove = finish + "_alcove_gothic";
+            var niche = new AlcoveBakedModel.ComponentModels(alcove, id -> bake(shared,id,sprite));
+            for (var part : com.oliver.erydon.block.AlcoveBlock.AlcovePart.values()) {
+                for (var span : com.oliver.erydon.block.AlcoveBlock.AlcoveSpan.values()) {
+                    var cell = niche.forState(part,span);
+                    require(cell.size() == 1, "Gothic jamb was drawn twice " + part + " " + span);
+                    var emitted = emit(cell.get(0),sprite);
+                    boolean raised = emitted.stream().anyMatch(q -> q[5] > 1 || q[10] > 1 || q[15] > 1 || q[20] > 1);
+                    boolean crown = part == com.oliver.erydon.block.AlcoveBlock.AlcovePart.SINGLE
+                            || part == com.oliver.erydon.block.AlcoveBlock.AlcovePart.TOP;
+                    require(raised == crown, "Incorrect Gothic alcove relief " + part + " " + span);
+                }
+            }
+        }
+        System.out.println("ERYDON_GOTHIC_CELL_ASSEMBLY_OK");
     }
 
     private static List<ResourcePack> packStack(Path nativeRoot) throws Exception {
@@ -313,13 +354,13 @@ final class RawArchModelLoadingLaunchChecks {
         return resolver.resolveModel(context);
     }
 
-    private static BakedModel bake(ModelResolver resolver, Identifier id, Sprite sprite) {
+    static BakedModel bake(ModelResolver resolver, Identifier id, Sprite sprite) {
         UnbakedModel model = resolve(resolver, id);
         require(model != null, "Raw family silently fell through to its empty vanilla anchor: " + id);
         return model.bake(null, ignored -> sprite, ModelRotation.X0_Y0, id);
     }
 
-    private static List<float[]> emit(BakedModel model, Sprite sprite) throws Exception {
+    static List<float[]> emit(BakedModel model, Sprite sprite) throws Exception {
         MeshBuilder builder = IndigoRenderer.INSTANCE.meshBuilder();
         QuadEmitter delegate = builder.getEmitter();
         var transforms = new ArrayDeque<RenderContext.QuadTransform>();
@@ -384,7 +425,7 @@ final class RawArchModelLoadingLaunchChecks {
         }
     }
 
-    private static void same(List<float[]> before, List<float[]> after, String label) {
+    static void same(List<float[]> before, List<float[]> after, String label) {
         require(before.size() == after.size(), label + " lost or duplicated emitted faces");
         for (int q = 0; q < before.size(); q++) for (int i = 0; i < before.get(q).length; i++) {
             float a = before.get(q)[i], b = after.get(q)[i];

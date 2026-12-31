@@ -83,6 +83,11 @@ def synchronise(check=False):
         missing = expected - resolved(tags, key)
         tag["values"].extend("erydon:" + value for value in sorted(missing))
 
+    def include(tags, parent, child):
+        entries = tags.setdefault(parent, {"replace": False, "values": []})["values"]
+        if "#erydon:" + child not in entries:
+            entries.append("#erydon:" + child)
+
     extend(blocks, "erydon_blocks", ids)
     material_members = {}
     for material in materials:
@@ -113,17 +118,34 @@ def synchronise(check=False):
         extend(blocks, name, set().union(*(material_members[material] for material in stone_set)))
     for parent in ("layer", "slope", "slope_vertical", "diagonal"):
         for tags in (blocks, items):
-            family = tags[parent]["values"]
-            if "#erydon:slope_vertical_layer" not in family:
-                family.append("#erydon:slope_vertical_layer")
+            include(tags, parent, "slope_vertical_layer")
     extend(blocks, "slope_vertical_layer", {path for path in ids if path.endswith("_slope_vertical_layer")})
     extend(items, "slope_vertical_layer", resolved(blocks, "slope_vertical_layer"))
+    # Keep the full-depth arch tags specific to the original blocks. Each layer
+    # belongs to both browser families and its own architectural style.
+    for style in ("romanesque", "modern", "gothic", "georgian"):
+        form = "arch_layer_" + style
+        layers = {path for path in ids if path.endswith("_" + form)}
+        for tags in (blocks, items):
+            extend(tags, form, layers)
+            include(tags, "arch_layer", form)
+            include(tags, style, form)
+    for tags in (blocks, items):
+        for parent in ("arch", "layer", "vertical"):
+            include(tags, parent, "arch_layer")
+    # These block tags already link to arch and layer through other tags.
+    for parent in ("cladding", "surface", "masonry", "structural", "vaulting"):
+        include(items, parent, "arch_layer")
     for form in ("slab", "stairs", "layer", "layer_multiface", "layer_vertical", "pane",
                  "slope", "slope_shallow_lower", "slope_shallow_upper", "slope_steep_lower", "slope_steep_upper",
                  "slope_vertical", "slope_vertical_shallow_broad", "slope_vertical_shallow_narrow", "vertical_diagonal",
                  "stairs_shallow_bottom", "stairs_shallow_top", "stairs_spiral_large", "column_square", "column_gothic", "column_circular_pilaster",
                  "arch_modern", "arch_gothic", "arch_romanesque", "arch_georgian", "alcove_georgian", "alcove_gothic", "alcove_modern",
                  "chimney_circular", "window_arch", "window_french_georgian", "window_gothic", "post", "ektabron"):
+        extend(blocks, form, {path for path in ids if path.endswith("_" + form)})
+    additions = ("window_modern", "window_romanesque", "window_byzantine", "wall_gothic",
+                 "alcove_romanesque", "alcove_byzantine", "cornice_romanesque", "surround_romanesque")
+    for form in additions:
         extend(blocks, form, {path for path in ids if path.endswith("_" + form)})
     blocks.setdefault("gothic_window", {"replace": False, "values": ["#erydon:window_gothic"]})
     # Ektabron is a circular architectural base, not a full cube or a column.
@@ -161,7 +183,7 @@ def synchronise(check=False):
         matches = {path for path in ids if path.endswith("_shallow_slope_" + position)}
         extend(blocks, "slope_shallow_" + position, matches)
         extend(blocks, "slope_shallow", matches)
-    wall_ids = {path for path in ids if path.endswith("_wall_georgian")
+    wall_ids = {path for path in ids if path.endswith(("_wall_georgian", "_wall_gothic"))
                 or (path.endswith("_wall") and "_light_" not in path)}
     for name in ("wall", "walls"):
         extend(blocks, name, wall_ids)
@@ -172,8 +194,9 @@ def synchronise(check=False):
     extra_tags[vanilla_walls_path] = vanilla_walls
     pickaxe_path = RES / "data/minecraft/tags/blocks/mineable/pickaxe.json"
     pickaxe = read(pickaxe_path)
-    if "#erydon:slope_vertical_layer" not in pickaxe["values"]:
-        pickaxe["values"].append("#erydon:slope_vertical_layer")
+    for family in ("#erydon:slope_vertical_layer", "#erydon:arch_layer", *("#erydon:" + name for name in additions)):
+        if family not in pickaxe["values"]:
+            pickaxe["values"].append(family)
     extra_tags[pickaxe_path] = pickaxe
     ornate = {path for path in ids if path.endswith("_surround_gothic_ornate")}
     # Gothic Ornate is a separate family, never an alias for plain Gothic.
@@ -185,6 +208,7 @@ def synchronise(check=False):
     extend(blocks, "gothic_ornate", ornate)
     extend(blocks, "gothic", {path for path in ids if "gothic" in path.split("_")} - ornate)
     blocks.setdefault("byzantine", {"replace": False, "values": ["#erydon:guilloche"]})
+    extend(blocks, "byzantine", {path for path in ids if path.endswith("_byzantine")})
     for name in ("moulding", "decorative", "facade", "structural"):
         if "#erydon:coping" not in blocks[name]["values"]:
             blocks[name]["values"].append("#erydon:coping")

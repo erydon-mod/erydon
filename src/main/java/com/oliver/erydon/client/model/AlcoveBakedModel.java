@@ -21,6 +21,9 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
+import net.minecraft.util.function.BooleanBiFunction;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockRenderView;
 
 import java.util.ArrayList;
@@ -99,9 +102,80 @@ public final class AlcoveBakedModel implements BakedModel, FabricBakedModel {
         if (components == null) {
             return;
         }
-        for (BakedModel component : components.forState(state.get(AlcoveBlock.PART), state.get(AlcoveBlock.SPAN))) {
-            emit(context, component, degrees);
+        var part = state.get(AlcoveBlock.PART);
+        BakedModel floor = components.floor(part);
+        // Replace the separate underside strips of the back and jambs with
+        // one fitted surface. Stacked interior cells keep their open profile.
+        if (floor != null) context.pushTransform(q -> !bottom(q.y(0), q.y(1), q.y(2), q.y(3)));
+        try {
+            for (BakedModel component : components.forState(part, state.get(AlcoveBlock.SPAN))) {
+                emit(context, component, degrees);
+            }
+        } finally {
+            if (floor != null) context.popTransform();
         }
+        if (floor != null) {
+            VoxelShape cover = VoxelShapes.empty();
+            if (view != null && pos != null) {
+                BlockPos below = pos.down();
+                BlockState support = view.getBlockState(below);
+                if (!support.isAir()) cover = support.getCullingFace(view, below, Direction.UP);
+            }
+            emitFloor(context, floor, cover);
+        }
+    }
+
+    private static boolean bottom(float a, float b, float c, float d) {
+        return a == 0 && b == 0 && c == 0 && d == 0;
+    }
+
+    private static boolean bottom(BakedQuad quad) {
+        int[] data = quad.getVertexData();
+        int step = data.length / 4;
+        return bottom(Float.intBitsToFloat(data[1]), Float.intBitsToFloat(data[step + 1]),
+                Float.intBitsToFloat(data[2 * step + 1]), Float.intBitsToFloat(data[3 * step + 1]));
+    }
+
+    static VoxelShape exposedFloor(VoxelShape cover) {
+        if (cover.isEmpty()) return VoxelShapes.fullCube();
+        if (cover == VoxelShapes.fullCube()) return VoxelShapes.empty();
+        return VoxelShapes.combineAndSimplify(VoxelShapes.fullCube(), cover, BooleanBiFunction.ONLY_FIRST);
+    }
+
+    // The base is a world-aligned unit square with an up and a down face.
+    // On partial supports, crop both faces and their UVs to the uncovered area.
+    private static void emitFloor(RenderContext context, BakedModel floor, VoxelShape cover) {
+        VoxelShape exposed = exposedFloor(cover);
+        if (exposed == VoxelShapes.fullCube()) {
+            emit(context, floor, 0);
+            return;
+        }
+        if (exposed.isEmpty()) return;
+        exposed.forEachBox((x0, y0, z0, x1, y1, z1) -> {
+            context.pushTransform(q -> {
+                float u = q.u(0), v = q.v(0);
+                int across = q.x(1) != q.x(0) ? 1 : 3;
+                int along = 4 - across;
+                float duX = (q.u(across) - u) * (q.x(across) - q.x(0));
+                float dvX = (q.v(across) - v) * (q.x(across) - q.x(0));
+                float duZ = (q.u(along) - u) * (q.z(along) - q.z(0));
+                float dvZ = (q.v(along) - v) * (q.z(along) - q.z(0));
+                float startX = q.x(0), startZ = q.z(0);
+                for (int i = 0; i < 4; i++) {
+                    float x = (float) (q.x(i) < .5f ? x0 : x1);
+                    float z = (float) (q.z(i) < .5f ? z0 : z1);
+                    q.pos(i, x, 0, z);
+                    q.uv(i, u + (x - startX) * duX + (z - startZ) * duZ,
+                            v + (x - startX) * dvX + (z - startZ) * dvZ);
+                }
+                return true;
+            });
+            try {
+                emit(context, floor, 0);
+            } finally {
+                context.popTransform();
+            }
+        });
     }
 
     @Override
@@ -237,17 +311,31 @@ public final class AlcoveBakedModel implements BakedModel, FabricBakedModel {
     static final class ComponentModels {
         private final List<List<BakedModel>> selections;
         private final BakedModel icon;
+        private final BakedModel modernFloor;
 
         ComponentModels(String blockPath, Function<Identifier, BakedModel> resolver) {
             boolean georgian = ErydonModelFamilyIndex.isGeorgianAlcoveBlock(blockPath);
+            boolean carved = ErydonModelFamilyIndex.isCarvedAlcoveBlock(blockPath);
             Map<String, BakedModel> children = new HashMap<>();
             for (String suffix : modelSuffixes(blockPath)) {
                 children.put(suffix, resolver.apply(modelId(blockPath, suffix)));
             }
+            boolean fittedGothic = ErydonModelFamilyIndex.isGothicAlcoveBlock(blockPath)
+                    && ErydonRawModelLoadingPlugin.fitGothicCells(children);
             icon = children.get("icon");
+            modernFloor = ErydonModelFamilyIndex.isModernAlcoveBlock(blockPath) ? children.get("base") : null;
             List<List<BakedModel>> states = new ArrayList<>(AlcoveBlock.AlcovePart.values().length * SPAN_COUNT);
             for (var part : AlcoveBlock.AlcovePart.values()) {
                 for (var span : AlcoveBlock.AlcoveSpan.values()) {
+                    if (carved) {
+                        states.add(List.of(children.get(part.asString() + "_" + span.asString())));
+                        continue;
+                    }
+                    if (fittedGothic) {
+                        boolean crown = part == AlcoveBlock.AlcovePart.SINGLE || part == AlcoveBlock.AlcovePart.TOP;
+                        states.add(List.of(children.get(crown ? topSuffix(span) : sideSuffix(span))));
+                        continue;
+                    }
                     List<BakedModel> selected = new ArrayList<>(4);
                     for (String suffix : componentSuffixes(part, span, georgian)) {
                         BakedModel child = children.get(suffix);
@@ -259,6 +347,10 @@ public final class AlcoveBakedModel implements BakedModel, FabricBakedModel {
                 }
             }
             selections = List.copyOf(states);
+        }
+
+        BakedModel floor(AlcoveBlock.AlcovePart part) {
+            return part == AlcoveBlock.AlcovePart.SINGLE || part == AlcoveBlock.AlcovePart.BASE ? modernFloor : null;
         }
 
         List<BakedModel> forState(AlcoveBlock.AlcovePart part, AlcoveBlock.AlcoveSpan span) {
@@ -274,6 +366,8 @@ public final class AlcoveBakedModel implements BakedModel, FabricBakedModel {
     }
 
     private static String modelRoot(String blockPath) {
+        if (blockPath.endsWith("_alcove_romanesque")) return "block/alcove/romanesque/";
+        if (blockPath.endsWith("_alcove_byzantine")) return "block/alcove/byzantine/";
         if (ErydonModelFamilyIndex.isModernAlcoveBlock(blockPath)) {
             return MODERN_MODEL_ROOT;
         }
@@ -283,9 +377,11 @@ public final class AlcoveBakedModel implements BakedModel, FabricBakedModel {
     }
 
     public static List<String> modelSuffixes(String blockPath) {
+        if (ErydonModelFamilyIndex.isCarvedAlcoveBlock(blockPath)) return CarvedStoneModels.ALCOVE_PARTS;
         List<String> suffixes = new ArrayList<>(BASE_MODEL_SUFFIXES.size() + TRIPLE_MODEL_SUFFIXES.size());
         suffixes.addAll(BASE_MODEL_SUFFIXES);
         suffixes.addAll(TRIPLE_MODEL_SUFFIXES);
+        if (ErydonModelFamilyIndex.isModernAlcoveBlock(blockPath)) suffixes.add("base");
         if (ErydonModelFamilyIndex.isGeorgianAlcoveBlock(blockPath)) {
             suffixes.addAll(GEORGIAN_BODY_MODEL_SUFFIXES);
         }
@@ -313,8 +409,14 @@ public final class AlcoveBakedModel implements BakedModel, FabricBakedModel {
         if (components == null) {
             return quads;
         }
-        for (BakedModel component : components.forState(state.get(AlcoveBlock.PART), state.get(AlcoveBlock.SPAN))) {
+        var part = state.get(AlcoveBlock.PART);
+        for (BakedModel component : components.forState(part, state.get(AlcoveBlock.SPAN))) {
             AxiomFallbackQuads.add(quads, component, degrees, face, random, true);
+        }
+        BakedModel floor = components.floor(part);
+        if (floor != null) {
+            quads.removeIf(AlcoveBakedModel::bottom);
+            AxiomFallbackQuads.add(quads, floor, 0, face, random, true);
         }
         return quads;
     }

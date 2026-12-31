@@ -41,6 +41,8 @@ final class CorniceInteractionShapes {
 
     /** Rolled mouldings and rotated ornaments use their actual authored element envelopes. */
     static double[][] profileBoxes(String style, double[][] existingBoxes) {
+        // This profile is a fitted mesh. Its interaction bands are shared by all finishes.
+        if ("romanesque".equals(style)) return existingBoxes;
         return PROFILE_BOXES.computeIfAbsent(style, ignored -> loadProfileBoxes(style, existingBoxes));
     }
 

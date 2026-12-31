@@ -52,6 +52,7 @@ public final class ErydonReiClientPlugin implements REIClientPlugin {
         registerGroup(registry, orderedItems, "slopes", "ERYDON Slopes",
                 path -> ErydonBlockCategories.isSlope(path) && !isFramedGlazing(path));
         registerGroup(registry, orderedItems, "arches", "ERYDON Arches", ErydonBlockCategories::isArch);
+        registerGroup(registry, orderedItems, "alcoves", "ERYDON Alcoves", ErydonBlockCategories::isAlcove);
         registerGroup(registry, orderedItems, "columns", "ERYDON Columns", ErydonBlockCategories::isColumn);
         registerGroup(registry, orderedItems, "ektabron", "ERYDON Ektabron", ErydonBlockCategories::isEktabron);
         registerGroup(registry, orderedItems, "chimneys", "ERYDON Chimneys", ErydonBlockCategories::isChimney);
@@ -78,6 +79,7 @@ public final class ErydonReiClientPlugin implements REIClientPlugin {
         registerSubset(registry, orderedItems, "ERYDON/Shapes/Slices and Posts", ErydonBlockCategories::isSliceOrPost);
         registerSubset(registry, orderedItems, "ERYDON/Shapes/Slopes", ErydonBlockCategories::isSlope);
         registerSubset(registry, orderedItems, "ERYDON/Architecture/Arches", ErydonBlockCategories::isArch);
+        registerSubset(registry, orderedItems, "ERYDON/Architecture/Alcoves", ErydonBlockCategories::isAlcove);
         registerSubset(registry, orderedItems, "ERYDON/Architecture/Columns", ErydonBlockCategories::isColumn);
         registerSubset(registry, orderedItems, "ERYDON/Architecture/Ektabron", ErydonBlockCategories::isEktabron);
         registerSubset(registry, orderedItems, "ERYDON/Architecture/Chimneys", ErydonBlockCategories::isChimney);

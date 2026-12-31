@@ -12,6 +12,45 @@ required to build its JAR. It does not contain old Git history, development
 worlds, local runtime state, or the separately distributed ERYDON Collection
 32x/64x pack ZIPs.
 
+Inventory and Axiom item views share the same framing for each shape.
+Hewn, rusticated and ashlar Gothic arches keep a plain stone profile,
+including thin arches. Other finishes and Gothic alcoves retain their carving.
+
+## Adjusting blocks
+
+In Creative, aim at a block and press **J** to see its available settings.
+With Oikos installed, **Shift+J** opens the Oikos designer.
+
+- Right-click a window from the side to open it. Right-click a column near
+  the top or bottom to cycle its capital or base. A different item in your
+  hand works too. Sneak with a building block to place it.
+- Use the matching wall light to change its style or the matching pendant
+  to resize it. Right-click with an empty hand to switch the light.
+- With a Debug Stick, left-click to select a setting and right-click to
+  change it. Hold Shift to cycle backwards. Use this to adjust arch width
+  or wall pier spacing. Connections and structural parts stay automatic.
+
+## Building a thin arch
+
+Search for **Arch Layer** in Creative. Georgian, Gothic, Modern and Romanesque
+arches come in the same stones and finishes as their full-depth counterparts.
+For example, try `/give @s erydon:aganite_arch_layer_georgian 32`.
+
+1. Place a piece against a wall or on the edge of a vertical layer. It starts
+   one eighth of a block deep.
+2. Click a side, top or bottom edge to extend the frame. The arch grows to six
+   blocks wide before starting another span. You can mix stones of the same style.
+3. Click the exposed front with the same item to thicken that section by one
+   eighth. Eight layers give a full-depth arch.
+
+Hold Shift with the matching piece to place a separate layer, slice, post
+or arch in the next space. Multiface layers use Shift to thicken all their
+faces together. A normal click adds a face.
+
+The original arches remain separate. When copying layer arches, include block
+entity data to keep the shape of each section. If an editor copied only the
+blocks, use `/recalc arches radius 12` nearby to rebuild the openings.
+
 ## Supported platform
 
 - Minecraft `1.20.1`

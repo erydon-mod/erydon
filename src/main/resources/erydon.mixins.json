@@ -59,6 +59,8 @@
     "client.HighPolishCommandSuggestionsMixin",
     "client.BakedQuadFactoryMixin",
     "client.MultipartUnbakedModelMixin",
+    "client.MultipartModelLoadMixin",
+    "client.MultipartComponentPredicateMixin",
     "client.FluidRendererMixin",
     "client.SpriteAtlasTextureMixin",
     "client.ActiveResourceManagerAccessor",

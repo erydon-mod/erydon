@@ -1,5 +1,6 @@
 package com.oliver.erydon.client.model;
 
+import com.oliver.erydon.block.DiagonalWallBlock;
 import com.oliver.erydon.block.GeorgianWallOblique;
 import com.oliver.erydon.block.GeorgianWallSlopeResolver;
 import com.oliver.erydon.block.GeorgianWallPierFooting;
@@ -23,12 +24,23 @@ import java.util.function.Supplier;
 
 final class GeorgianWallSlopeBakedModel implements BakedModel, FabricBakedModel {
     private final BakedModel wrapped;
+    private final GeorgianWallRenderMeshes meshes;
     private final GeorgianWallSlopeModelLoadingPlugin.PreparedModels models;
 
     GeorgianWallSlopeBakedModel(BakedModel wrapped,
                                 GeorgianWallSlopeModelLoadingPlugin.PreparedModels models) {
+        this(wrapped, models, null);
+    }
+
+    GeorgianWallSlopeBakedModel(BakedModel wrapped, GeorgianWallSlopeModelLoadingPlugin.PreparedModels models,
+                                GeorgianWallRenderMeshes meshes) {
+        this.meshes = meshes;
         this.wrapped = wrapped;
         this.models = models;
+    }
+
+    boolean usesNativeMesh() {
+        return meshes != null;
     }
 
     @Override
@@ -43,6 +55,14 @@ final class GeorgianWallSlopeBakedModel implements BakedModel, FabricBakedModel 
                                BlockPos pos,
                                Supplier<Random> randomSupplier,
                                RenderContext context) {
+        if (meshes != null && state != null && state.getBlock() instanceof DiagonalWallBlock) {
+            meshes.resolve(view, state, pos).emit(context, wrapped.getParticleSprite());
+            return;
+        }
+        if (models == null) {
+            context.fallbackConsumer().accept(wrapped);
+            return;
+        }
         if (models.obliqueArms != null) {
             for (int bits = GeorgianWallOblique.visibleMask(view, pos, state); bits != 0; bits &= bits - 1) {
                 models.obliqueArms[Integer.numberOfTrailingZeros(bits)].emit(context, wrapped.getParticleSprite());

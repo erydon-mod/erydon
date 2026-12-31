@@ -3,6 +3,9 @@ package com.oliver.erydon.client.model;
 import com.oliver.erydon.block.ArchGothicBlock;
 import com.oliver.erydon.block.ArchModernBlock;
 import com.oliver.erydon.block.ArchRomanesqueBlock;
+import com.oliver.erydon.client.pom.ErydonCuPomLookupLayout;
+import com.oliver.erydon.client.pom.ErydonCuPomRuntimeState;
+import com.oliver.erydon.client.pom.InlaySubstrateTransport;
 import net.fabricmc.fabric.api.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.material.RenderMaterial;
@@ -16,6 +19,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.texture.Sprite;
+import net.minecraft.registry.Registries;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
@@ -40,6 +44,7 @@ public final class ArchRepeatCtmRenderer extends ForwardingBakedModel {
     private static final Object GEOMETRY_LOCK = new Object();
     private static final Map<StateKey, Geometry> GEOMETRY_BY_STATE =
             new ConcurrentHashMap<>();
+    private static final Map<Sprite[], VerifiedBank> EXACT_BANKS = new ConcurrentHashMap<>();
     private static final boolean BOUNDARY_CULLING = !Boolean.getBoolean("erydon.perf.disableArchBoundaryCulling");
 
     private static volatile RenderMaterial standardMaterial;
@@ -87,6 +92,14 @@ public final class ArchRepeatCtmRenderer extends ForwardingBakedModel {
         }
 
         ErydonCtmService ctmService = ErydonCtmService.get(null);
+        Sprite[] repeatSprites = ctmService.repeatSprites(ctmSet);
+        boolean carved = fittedGothic(state);
+        // Keep cell clipping and the original UVs on carved spandrels. A
+        // renderer without parallax needs no extra UV-rectangle subdivision.
+        boolean noPom = carved && ErydonCuPomRuntimeState.activeState() == ErydonCuPomRuntimeState.State.NO_POM;
+        float midpointMargin = !noPom && family == Family.GOTHIC && knownGeometry
+                && InlaySubstrateTransport.supportsTileLocalContext(context)
+                ? exactMidpointMargin(state, repeatSprites) : 0.0F;
         StateKey key = new StateKey(
                 family,
                 state.get(ArchRomanesqueBlock.ARRANGEMENT),
@@ -94,13 +107,15 @@ public final class ArchRepeatCtmRenderer extends ForwardingBakedModel {
                 state.get(ArchRomanesqueBlock.FACING),
                 state.get(ArchRomanesqueBlock.REFLECTED),
                 firstSourceFace,
-                sourceMetadata != null
+                sourceMetadata != null,
+                carved,
+                noPom,
+                midpointMargin
         );
         Geometry geometry = geometryForState(
                 key, state, randomSupplier, context.getEmitter());
         int hiddenFaces = BOUNDARY_CULLING && knownGeometry
                 ? ArchBoundaryVisibility.opaqueNeighbourMask(view, pos, geometry.eligibleFaces) : 0;
-        Sprite[] repeatSprites = ctmService.repeatSprites(ctmSet);
         QuadEmitter emitter = context.getEmitter();
 
         for (QuadTemplate template : geometry.templates) {
@@ -124,6 +139,16 @@ public final class ArchRepeatCtmRenderer extends ForwardingBakedModel {
 
     static void clearGeometryCache() {
         GEOMETRY_BY_STATE.clear();
+        EXACT_BANKS.clear();
+    }
+
+    // The CTM cache shares geometry across stone colours. Plain and carved
+    // spandrels can have identical arrangements, but never share a mesh.
+    private boolean fittedGothic(BlockState state) {
+        if (family != Family.GOTHIC) return false;
+        if (sourceMetadata instanceof ArchRomanesqueBakedModel arch) return arch.fittedGothic(state);
+        return ArchRomanesqueBakedModel.usesGothicRelief(
+                Registries.BLOCK.getId(state.getBlock()).getPath());
     }
 
     private Geometry geometryForState(StateKey key,
@@ -138,7 +163,8 @@ public final class ArchRepeatCtmRenderer extends ForwardingBakedModel {
         synchronized (GEOMETRY_LOCK) {
             cached = GEOMETRY_BY_STATE.get(key);
             if (cached == null) {
-                List<QuadTemplate> templates = buildGeometry(state, randomSupplier, decoder);
+                List<QuadTemplate> templates = buildGeometry(state, randomSupplier, decoder,
+                        key.midpointMargin, !key.noPom);
                 int eligibleFaces = 0;
                 for (QuadTemplate template : templates) {
                     if (template.hiddenBoundaryFace != null) eligibleFaces |= 1 << template.hiddenBoundaryFace.ordinal();
@@ -153,6 +179,20 @@ public final class ArchRepeatCtmRenderer extends ForwardingBakedModel {
     private List<QuadTemplate> buildGeometry(BlockState state,
                                              Supplier<Random> randomSupplier,
                                              QuadEmitter decoder) {
+        return buildGeometry(state, randomSupplier, decoder, 0.0F);
+    }
+
+    private List<QuadTemplate> buildGeometry(BlockState state,
+                                             Supplier<Random> randomSupplier,
+                                             QuadEmitter decoder,
+                                             float midpointMargin) {
+        return buildGeometry(state, randomSupplier, decoder, midpointMargin, true);
+    }
+
+    private List<QuadTemplate> buildGeometry(BlockState state,
+                                             Supplier<Random> randomSupplier,
+                                             QuadEmitter decoder,
+                                             float midpointMargin, boolean preservePomBounds) {
         RenderMaterial defaultMaterial = wrapped.useAmbientOcclusion()
                 ? standardMaterial
                 : noAmbientOcclusionMaterial;
@@ -208,11 +248,69 @@ public final class ArchRepeatCtmRenderer extends ForwardingBakedModel {
                         ? SpiralStairCtmGeometry.splitPreservingThinSurfaces(lightFace, vertices)
                         : SpiralStairCtmGeometry.split(lightFace, vertices);
                 for (SpiralStairCtmGeometry.Fragment fragment : fragments) {
-                    appendFragment(result, properties, fragment, family == Family.GOTHIC);
+                    appendFragment(result, properties, fragment, preservePomBounds && family == Family.GOTHIC
+                            && !hasExactPomMidpoints(fragment.vertices(), midpointMargin));
                 }
             }
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * The linked CU vertex shader replaces the inferred rectangle with full
+     * atlas bounds via the quad midpoint. Require the final, stitched repeat
+     * bank (including every phase), not just a recognized arch block name.
+     * Zero keeps the geometry-only fallback for all unverified paths.
+     */
+    private static float exactMidpointMargin(BlockState state, Sprite[] sprites) {
+        if (sprites.length != ErydonCuPomLookupLayout.PHASES_PER_FAMILY) return 0.0F;
+        var plan = SynapheiaService.current().planFor(Registries.BLOCK.getId(state.getBlock()));
+        if (plan == null || plan.hasOverlay() || plan.previewGroutRule() != null) return 0.0F;
+        // Arrays use identity. The service retires both sprite and geometry
+        // caches on reload. Recheck the lookup in case it was invalidated.
+        if (InlaySubstrateTransport.recordForSprite(sprites[0].getContents().getId()) < 0) return 0.0F;
+        VerifiedBank verified = EXACT_BANKS.get(sprites);
+        if (verified != null && verified.plan == plan) return verified.margin;
+        float minSpan = 1.0F;
+        for (Sprite sprite : sprites) {
+            var id = sprite.getContents().getId();
+            if (!plan.isRepeatOutput(id) || InlaySubstrateTransport.recordForSprite(id) < 0) return 0.0F;
+            minSpan = Math.min(minSpan, Math.min(sprite.getMaxU() - sprite.getMinU(),
+                    sprite.getMaxV() - sprite.getMinV()));
+        }
+        // Iris XHFP rounds the average of all four UVs to 1/32768 of the
+        // atlas. Leave a full step at either edge, including flipped UVs.
+        if (!(minSpan > 0.0F)) return 0.0F;
+        float margin = 1.0F / (32768.0F * minSpan);
+        EXACT_BANKS.put(sprites, new VerifiedBank(plan, margin));
+        return margin;
+    }
+
+    static boolean hasExactPomMidpoints(List<SpiralStairCtmGeometry.CellVertex> vertices, float margin) {
+        if (!(margin > 0.0F) || vertices.size() < 3) return false;
+        var a = vertices.get(0);
+        var b = vertices.get(1);
+        var c = vertices.get(2);
+        if (vertices.size() == 4) {
+            var d = vertices.get(3);
+            return interior(a.localS(), b.localS(), c.localS(), d.localS(), margin)
+                    && interior(a.localT(), b.localT(), c.localT(), d.localT(), margin);
+        }
+        // The triangle fan uses a duplicated position with a fourth UV.
+        // Test that UV as well, since it participates in mc_midTexCoord.
+        for (int i = 1; i + 1 < vertices.size(); i++) {
+            b = vertices.get(i);
+            c = vertices.get(i + 1);
+            var d = pomSafeTriangleGhost(a, b, c);
+            if (!interior(a.localS(), b.localS(), c.localS(), d.localS(), margin)
+                    || !interior(a.localT(), b.localT(), c.localT(), d.localT(), margin)) return false;
+        }
+        return true;
+    }
+
+    private static boolean interior(float a, float b, float c, float d, float margin) {
+        float mid = (a + b + c + d) * 0.25F;
+        return mid >= margin && mid <= 1.0F - margin;
     }
 
     private static void appendFragment(List<QuadTemplate> output,
@@ -758,13 +856,18 @@ public final class ArchRepeatCtmRenderer extends ForwardingBakedModel {
         }
     }
 
+    private record VerifiedBank(SynapheiaBlockPlan plan, float margin) {}
+
     private record StateKey(Family family,
                             ArchRomanesqueBlock.Arrangement arrangement,
                             int width,
                             Direction facing,
                             boolean reflected,
                             int firstSourceFace,
-                            boolean sourceMetadata) {
+                            boolean sourceMetadata,
+                            boolean fittedGothic,
+                            boolean noPom,
+                            float midpointMargin) {
     }
 
     private record Geometry(List<QuadTemplate> templates, int eligibleFaces) {}

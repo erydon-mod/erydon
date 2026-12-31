@@ -37,6 +37,8 @@ public final class ReiSearchLaunchChecks {
                 StandardCharsets.UTF_8)).getAsJsonObject();
         int full=0,copings=0,standard=0,checked=0,georgianArches=0,tiled=0,ektabrons=0,pilasters=0;
         int gothicWindows=0,standardGothicWindows=0;
+        int casements=0,traceryWalls=0,carvedStone=0;
+        int archLayers=0,standardArchLayers=0;
         int slopeLayers=0,standardSlopeLayers=0,tiledSlopeLayers=0;
         var copingDesigns=new java.util.EnumMap<CopingDesign,Integer>(CopingDesign.class);
         for(var name:language.entrySet()) {
@@ -74,6 +76,27 @@ public final class ReiSearchLaunchChecks {
             }
             if(standardFinish) standard++;
             if(path.endsWith("_arch_georgian")) georgianArches++;
+            if(path.contains("_arch_layer_")) {
+                if(!language.has(name.getKey().replace("_arch_layer_", "_arch_"))
+                        || !ErydonBlockCategories.isArch(path) || !ErydonBlockCategories.isLayer(path)
+                        || !indexed.contains("arch layer") || !indexed.contains("thin arch")
+                        || indexed.contains("full block"))
+                    throw new AssertionError("Wrong Arch Layer search classification: "+path);
+                if(standardFinish) standardArchLayers++;
+                archLayers++;
+            }
+            if(path.endsWith("_wall_gothic")) {
+                if (!ErydonBlockCategories.isWall(path) || !indexed.contains("tracery") || !indexed.contains("quatrefoil"))
+                    throw new AssertionError("Wrong Gothic wall search terms for "+path);
+                traceryWalls++;
+            }
+            if(path.endsWith("_window_modern") || path.endsWith("_window_romanesque") || path.endsWith("_window_byzantine")) {
+                if (!ErydonBlockCategories.isWindow(path) || !indexed.contains("casement") || !indexed.contains("crystal"))
+                    throw new AssertionError("Wrong casement search terms for "+path);
+                casements++;
+            }
+            if(path.endsWith("_cornice_romanesque") || path.endsWith("_surround_romanesque")
+                    || path.endsWith("_alcove_romanesque") || path.endsWith("_alcove_byzantine")) carvedStone++;
             if(path.endsWith("_window_gothic")) {
                 if(!indexed.contains("tracery") || !indexed.contains("lancet") || indexed.contains("full block"))
                     throw new AssertionError("Wrong Gothic Window search classification: "+path);
@@ -111,8 +134,13 @@ public final class ReiSearchLaunchChecks {
         int expectedStandardSlopeLayers = 27;
         int expectedTiledSlopeLayers = 54;
         int expectedGothicWindows = 27 * 3;
-        if(full!=440+54 || copings!=270 || standard!=1440+27+27+27+27+expectedStandardSlopeLayers+27
-                || checked!=9698+162+135+expectedStockTiled+expectedEktabrons+expectedPilasters+expectedSlopeLayers+expectedGothicWindows
+        int expectedStandardArchLayers = 27 * 4;
+        int expectedArchLayers = expectedStandardArchLayers * 6;
+        int newCasements=3*27*3, newWalls=27*3, newCarvings=2*27*6+2*27*2;
+        if(casements!=newCasements || traceryWalls!=newWalls || carvedStone!=newCarvings
+                || full!=440+54 || copings!=270 || standard!=1440+27+27+27+27+expectedStandardSlopeLayers+27+expectedStandardArchLayers+8*27
+                || checked!=9698+162+135+expectedStockTiled+expectedEktabrons+expectedPilasters+expectedSlopeLayers+expectedGothicWindows+expectedArchLayers+newCasements+newWalls+newCarvings
+                || archLayers!=expectedArchLayers || standardArchLayers!=expectedStandardArchLayers
                 || gothicWindows!=expectedGothicWindows || standardGothicWindows!=27
                 || georgianArches!=162 || tiled!=expectedStockTiled+expectedTiledSlopeLayers
                 || ektabrons!=expectedEktabrons || pilasters!=expectedPilasters
@@ -120,6 +148,7 @@ public final class ReiSearchLaunchChecks {
                 || tiledSlopeLayers!=expectedTiledSlopeLayers
                 || java.util.Arrays.stream(CopingDesign.values()).anyMatch(design -> !Integer.valueOf(135).equals(copingDesigns.get(design))))
             throw new AssertionError("Incomplete REI catalogue check: full="+full+" coping="+copings+" standard="+standard
+                    +" archLayers="+archLayers+" standardArchLayers="+standardArchLayers
                     +" gothicWindows="+gothicWindows+" standardGothicWindows="+standardGothicWindows
                     +" catalogue="+checked+" georgianArches="+georgianArches+" tiled="+tiled+" ektabrons="+ektabrons
                     +" pilasters="+pilasters+" slopeLayers="+slopeLayers+" standardSlopeLayers="+standardSlopeLayers

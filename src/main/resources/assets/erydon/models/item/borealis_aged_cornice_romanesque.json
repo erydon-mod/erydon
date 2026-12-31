@@ -1,0 +1,21 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "stone": "erydon:block/borealis_block_aged",
+    "particle": "erydon:block/borealis_block_aged"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        18,
+        32,
+        0
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    }
+  }
+}

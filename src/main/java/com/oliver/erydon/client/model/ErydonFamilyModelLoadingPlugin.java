@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.Erydon;
+import com.oliver.erydon.block.CasementWindowBlock;
 import com.oliver.erydon.block.WindowArchBlock;
 import com.oliver.erydon.block.WindowFrenchGeorgianBlock;
 import com.oliver.erydon.migration.ErydonIdMigration;
@@ -40,6 +41,7 @@ public final class ErydonFamilyModelLoadingPlugin implements ModelLoadingPlugin 
         var gothicWindows = new ConcurrentHashMap<String, WindowGothicBakedModel.Parts>();
         var corniceProfiles = new ConcurrentHashMap<String, List<BakedQuad>>();
         EktabronMeshGeometry ektabronGeometry = new EktabronMeshGeometry();
+        var archLayers = new ArchLayerBakedModel.Geometry();
         pluginContext.addModels(extraModels());
 
         pluginContext.modifyModelAfterBake().register((model, context) -> {
@@ -75,6 +77,16 @@ public final class ErydonFamilyModelLoadingPlugin implements ModelLoadingPlugin 
 
             String path = mid.getPath();
             boolean itemModel = "inventory".equals(mid.getVariant());
+            if (path.contains("_arch_layer_")) {
+                return wrap(cache, mid, model, wrapped -> new ArchLayerBakedModel(wrapped, archLayers,
+                        itemModel ? path.replace("_arch_layer_", "_arch_") : null), "arch_layers", itemModel);
+            }
+            var casement = CasementWindowBlock.Style.fromPath(path);
+            if (casement != null) {
+                return wrap(cache, mid, model, wrapped -> new CasementWindowBakedModel(wrapped,
+                        casement, itemModel, com.oliver.erydon.client.ErydonHighPolish.twoWayEnabled(),
+                        context.textureGetter()), "casement_windows", itemModel);
+            }
             if (ErydonModelFamilyIndex.isWindowGothicBlock(path) && !itemModel) {
                 return wrap(cache, mid, model, wrapped -> new WindowGothicBakedModel(wrapped,
                         gothicWindows.computeIfAbsent(path, WindowGothicBakedModel.Parts::new),

@@ -27,6 +27,7 @@ public final class GothicArchCtmGeometryAudit {
         verifyFrontFaceCellSplit();
         verifyPomSafeTriangleUv();
         verifyPomSafeTessellation();
+        verifyExactPomMidpoints();
         verifyRotatedRectangleSweep();
         verifyAuthoredGothicModels();
         System.out.println("Gothic arch CTM geometry audit passed.");
@@ -164,6 +165,26 @@ public final class GothicArchCtmGeometryAudit {
                 cellVertex(0.3883F, 0.1700F),
                 cellVertex(0.1476F, 0.0028F)
         ));
+    }
+
+    private static void verifyExactPomMidpoints() {
+        var slant = List.of(cellVertex(0.08F, 0.08F), cellVertex(0.081F, 0.08F),
+                cellVertex(0.921F, 0.92F), cellVertex(0.92F, 0.92F));
+        float margin = 1.0F / 128.0F; // 64px phase, 16384px atlas, 15-bit midpoint
+        if (ArchRepeatCtmRenderer.hasExactPomMidpoints(slant, 0.0F)
+                || !ArchRepeatCtmRenderer.hasExactPomMidpoints(slant, margin)
+                || ArchRepeatCtmRenderer.pomSafePrimitives(slant).size() < 1024) {
+            throw new IllegalStateException("Unverified and linked Gothic paths did not separate");
+        }
+        // The first triangle of this clipped fan rounds onto a neighbouring
+        // phase even though the polygon as a whole has an interior midpoint.
+        var edge = List.of(cellVertex(0.996F, 0.1F), cellVertex(1, 0.2F), cellVertex(1, 0.7F),
+                cellVertex(0.3F, 0.8F), cellVertex(0.2F, 0.5F));
+        if (ArchRepeatCtmRenderer.hasExactPomMidpoints(edge, margin)
+                || ArchRepeatCtmRenderer.hasExactPomMidpoints(edge.subList(0, 3), margin)
+                || !ArchRepeatCtmRenderer.hasExactPomMidpoints(edge.subList(1, 4), margin)) {
+            throw new IllegalStateException("Gothic triangle midpoint escaped the repeat sprite");
+        }
     }
 
     private static void verifyRotatedRectangleSweep() {

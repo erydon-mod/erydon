@@ -26342,6 +26342,15 @@ public final class ModBlocks {
         return new WallLightBlock(AbstractBlock.Settings.copy(AGANITE_BLOCK).nonOpaque().luminance(LightBlock::luminance));
     }
 
+    private static void registerGothicWalls() {
+        for (String stone : GEORGIAN_WALL_MATERIALS) {
+            for (String finish : java.util.List.of("", "_aged", "_ashlar")) {
+                registerBlock(stone + finish + "_wall_gothic",
+                        new DiagonalWallBlock(AbstractBlock.Settings.copy(AGANITE_BLOCK).nonOpaque(), true));
+            }
+        }
+    }
+
     private static void registerGeorgianWalls() {
         for (String material : GEORGIAN_WALL_MATERIALS) {
             registerBlock(material + "_wall_georgian", createGeorgianWall());
@@ -26426,6 +26435,8 @@ public final class ModBlocks {
                 AbstractBlock.Settings.copy(sourceBlock(sourceBlockName)).nonOpaque(),
                 maxClusterWidth, name.endsWith("_alcove_gothic") ? AlcoveBlock.GeometryProfile.GOTHIC
                         : name.endsWith("_alcove_georgian") ? AlcoveBlock.GeometryProfile.GEORGIAN
+                        : name.endsWith("_alcove_romanesque") ? AlcoveBlock.GeometryProfile.ROMANESQUE
+                        : name.endsWith("_alcove_byzantine") ? AlcoveBlock.GeometryProfile.BYZANTINE
                         : AlcoveBlock.GeometryProfile.MODERN));
     }
 
@@ -26440,6 +26451,33 @@ public final class ModBlocks {
 
     private static void registerGothicWindow(String name, Block stone) {
         registerBlock(name, new WindowGothicBlock(AbstractBlock.Settings.copy(stone).nonOpaque().dynamicBounds()));
+    }
+
+    private static void registerCasementWindows() {
+        for (String material : ErydonMaterialSources.materialPrefixes()) {
+            for (String finish : new String[]{"", "_aged", "_ashlar"}) {
+                Block stone = sourceBlock(material + (finish.equals("_ashlar") ? "_ashlar_block" : "_block"));
+                for (CasementWindowBlock.Style style : CasementWindowBlock.Style.values()) {
+                    registerBlock(material + finish + style.suffix, new CasementWindowBlock(
+                            AbstractBlock.Settings.copy(stone).nonOpaque().dynamicBounds(), style));
+                }
+            }
+        }
+    }
+
+    private static void registerCarvedStone() {
+        registerAlcoves("romanesque");
+        registerAlcoves("byzantine");
+        for (String material : CORNICE_GOTHIC_MATERIALS) {
+            for (String finish : new String[]{"", "_aged"}) {
+                String prefix = material + finish;
+                Block stone = sourceBlock(material + "_block" + finish);
+                registerBlock(prefix + "_cornice_romanesque",
+                        new CorniceBlock(AbstractBlock.Settings.copy(stone).nonOpaque()));
+                registerBlock(prefix + "_surround_romanesque",
+                        new HandedSurroundBlock(AbstractBlock.Settings.copy(stone).nonOpaque()));
+            }
+        }
     }
 
     private static void registerGothicCornices() {
@@ -26548,6 +26586,19 @@ public final class ModBlocks {
         }
     }
 
+    private static void registerArchLayers() {
+        var arches = Registries.BLOCK.getIds().stream()
+                .filter(id -> Erydon.MOD_ID.equals(id.getNamespace())
+                        && Registries.BLOCK.get(id) instanceof ArchRomanesqueBlock)
+                .sorted(java.util.Comparator.comparing(Identifier::toString))
+                .toList();
+        for (Identifier id : arches) {
+            var source = (ArchRomanesqueBlock) Registries.BLOCK.get(id);
+            registerBlock(id.getPath().replace("_arch_", "_arch_layer_"),
+                    new ArchLayerBlock(AbstractBlock.Settings.copy(source), source));
+        }
+    }
+
     private static void registerVerticalSlopeLayers() {
         var sources = Registries.BLOCK.getIds().stream()
                 .filter(id -> Erydon.MOD_ID.equals(id.getNamespace())
@@ -26626,13 +26677,17 @@ public final class ModBlocks {
         registerModernArches();
         registerGothicArches();
         registerGeorgianArches();
+        registerArchLayers();
         registerAlcoves("georgian");
         registerAlcoves("gothic");
         registerAlcoves("modern");
+        registerCarvedStone();
         registerGothicCornices();
         registerGothicColumns();
         registerGothicWindows();
+        registerCasementWindows();
         registerGeorgianWalls();
+        registerGothicWalls();
         registerDoubleCircularColumns();
         registerEktabrons();
 

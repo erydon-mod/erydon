@@ -272,6 +272,7 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
         JsonObject plans = SurfaceMeshes.rawPlans(resourceManager,
                 overrides.nativeBack ? AUTHORING_MODELS.get("alcove_georgian/back") : null);
         Map<String, RawModelData> models = new LinkedHashMap<>();
+        Map<String, String> gothicSources = new HashMap<>();
         for (Map.Entry<String, Identifier> entry : AUTHORING_MODELS.entrySet()) {
             // Georgian slope geometry is registered here for complete raw-model
             // source auditing, but its dedicated renderer owns parsing and reuse.
@@ -293,7 +294,12 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
                         entry.getValue(), resource.get().getResourcePackName(), openNanos, true,
                         isGothicColumnKey(entry.getKey()));
                 long parseStarted = System.nanoTime();
-                JsonElement root = SurfaceMeshes.raw(plans, entry.getValue().getPath(), input.readAllBytes());
+                byte[] bytes = input.readAllBytes();
+                String path = entry.getValue().getPath();
+                if (entry.getKey().startsWith("arch_gothic/") || entry.getKey().startsWith("alcove_gothic/")) {
+                    gothicSources.put(path, PlanarMeshFace.digest(bytes));
+                }
+                JsonElement root = SurfaceMeshes.raw(plans, path, bytes);
                 RawModelData parsed = RawModelData.parse(entry.getKey(), entry.getValue(), root);
                 models.put(entry.getKey(), parsed);
                 ErydonSharedGeometryMetrics.modelParsed(
@@ -306,7 +312,15 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
             }
         }
 
-        return new PreparedModels(models, mode, overrides);
+        prepareGothicCells(models, gothicSources);
+        return new PreparedModels(models, mode, overrides, CarvedStoneModels.load(resourceManager,
+                (key, id, json) -> {
+                    RawModelData mesh = RawModelData.parse(key, id, json);
+                    SharedGeometry shared = mode == SharedGeometryMode.SHARED_GEOMETRY
+                            ? new SharedGeometry(new GeometryKey(mesh.geometryKey()), mesh) : null;
+                    return texture -> new RawUnbakedModel(mesh, new MaterialBinding(texture, texture),
+                            shared, new AssemblyKey(key));
+                }));
     }
 
     @Override
@@ -314,7 +328,7 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
         pluginContext.resolveModel().register(context -> {
             RawComponent component = RawComponent.from(context.id());
             if (component == null) {
-                return null;
+                return data.carved.resolve(context.id());
             }
 
             RawModelData model = data.models.get(component.modelKey);
@@ -353,10 +367,12 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
         private final Map<String, SharedGeometry> sharedGeometries;
         private final SharedGeometryMode mode;
         private final ModelOverrideIndex overrides;
+        private final CarvedStoneModels carved;
 
         private PreparedModels(Map<String, RawModelData> models,
                                SharedGeometryMode mode,
-                               ModelOverrideIndex overrides) {
+                               ModelOverrideIndex overrides, CarvedStoneModels carved) {
+            this.carved = carved;
             this.models = Map.copyOf(models);
             Map<String, SharedGeometry> geometry = new LinkedHashMap<>();
             if (mode == SharedGeometryMode.SHARED_GEOMETRY) {
@@ -529,6 +545,11 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
                         authoredSprites
                 );
             }
+            if (data.sourceId.getPath().startsWith("meshes/carved_stone/")) {
+                return new CarvedStoneModels.Deferred(particle, () -> RawBakedModel.bake(
+                        data, sprite, particle, authoredSprites, modelId,
+                        materialBinding.stableValue(), BakePurpose.BASELINE));
+            }
             return RawBakedModel.bake(
                     data,
                     sprite,
@@ -541,15 +562,111 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
         }
     }
 
+    // A spandrel crosses both the corner and its jamb. Only switch an entire
+    // family of native children together. Packs that replace a master or an
+    // individual structural child retain their ordinary multipart assembly.
+    private static void prepareGothicCells(Map<String, RawModelData> models, Map<String, String> sources) {
+        for (String family : List.of("arch", "alcove")) {
+            String name = "meshes/gothic/" + family + ".json";
+            try (var input = ErydonRawModelLoadingPlugin.class.getResourceAsStream("/assets/erydon/" + name)) {
+                if (input == null) throw new IOException("Missing " + name);
+                JsonObject plan = JsonParser.parseReader(new java.io.InputStreamReader(input,
+                        java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                if (!matchesGothicSources(plan.getAsJsonObject("sources"), sources)) continue;
+                var cells = new HashMap<String, SharedGeometry>();
+                for (var entry : plan.getAsJsonObject("cells").entrySet()) {
+                    String key = family + "_gothic/" + entry.getKey();
+                    var id = new Identifier(Erydon.MOD_ID, "meshes/gothic/" + key);
+                    RawModelData cell = gothicCell(id, entry.getValue().getAsJsonArray());
+                    cells.put(entry.getKey(), new SharedGeometry(new GeometryKey(cell.geometryKey()), cell));
+                }
+                var fitted = Map.copyOf(cells);
+                models.forEach((key, raw) -> {
+                    if (key.startsWith(family + "_gothic/")) raw.gothicCells = fitted;
+                });
+            } catch (IOException | RuntimeException error) {
+                Erydon.LOGGER.warn("Cannot load {}. Keeping original Gothic parts.", name, error);
+            }
+        }
+    }
+
+    static boolean matchesGothicSources(JsonObject required, Map<String, String> active) {
+        return required.size() > 0 && required.entrySet().stream().allMatch(entry ->
+                entry.getValue().getAsString().equals(active.get(entry.getKey())));
+    }
+
+    private static RawModelData gothicCell(Identifier id, JsonArray faces) {
+        var surfaces = new ArrayList<RawSurface>(faces.size());
+        var material = new RawFace(null, "#stone", null, new float[2], false, 0, null, true);
+        for (var face : faces) {
+            JsonArray points = face.getAsJsonArray();
+            if (points.size() != 3 && points.size() != 4) throw new IllegalArgumentException("Invalid face in " + id);
+            Vector3f[] vertices = new Vector3f[4];
+            for (int i = 0; i < 4; i++) {
+                vertices[i] = new Vector3f(vector3(points.get(Math.min(i, points.size() - 1)), "point"));
+            }
+            // The small fillets are below the legacy cuboid area tolerance.
+            // The two diagonals also handle triangles with a repeated tail.
+            Vector3f normal = new Vector3f(vertices[2]).sub(vertices[0])
+                    .cross(new Vector3f(vertices[3]).sub(vertices[1]));
+            if (!(normal.lengthSquared() > 0)) throw new IllegalArgumentException("Degenerate face in " + id);
+            Direction side = Direction.getFacing(normal.x, normal.y, normal.z);
+            surfaces.add(new RawSurface(vertices, RawElement.defaultUv(vertices, side), side, null, material));
+        }
+        var data = new RawModelData(id.getPath(), id, List.of(), Map.of(), true);
+        data.cachedWorldUvSurfaces = splitWorldUvSurfaces(surfaces, true);
+        return data;
+    }
+
+    /** Reuse each loader's shared meshes, sprites, projected UVs and CPU fallback. */
+    static boolean fitGothicCells(Map<String, BakedModel> children) {
+        if (children.isEmpty()) return false;
+        Map<String, SharedGeometry> cells = null;
+        // Continuity can wrap even a plain stone child for emissive rendering.
+        // Inspect its original geometry and binding without changing the placed
+        // model's wrapper chain. Reject the whole fit if any part was replaced.
+        Map<String, BakedModel> sources = new HashMap<>();
+        for (var entry : children.entrySet()) {
+            BakedModel child = ArchQuadSources.findSource(entry.getValue(),
+                    model -> model instanceof SharedRawBakedModel || model instanceof RawBakedModel);
+            var next = child instanceof SharedRawBakedModel shared ? shared.data.gothicCells
+                    : child instanceof RawBakedModel raw ? raw.gothicCells : null;
+            if (next == null || (cells != null && cells != next)) return false;
+            sources.put(entry.getKey(), child);
+            cells = next;
+        }
+        if (cells == null) return false;
+        Map<String, BakedModel> fitted = new HashMap<>();
+        for (var entry : cells.entrySet()) {
+            String suffix = entry.getKey();
+            BakedModel child = sources.get(suffix.equals("corner_short") ? "corner_medium" : suffix);
+            if (child == null) return false;
+            SharedGeometry cell = entry.getValue();
+            if (child instanceof SharedRawBakedModel shared) {
+                fitted.put(suffix, cell.materialize(shared.materialBinding, shared.assemblyKey, shared.modelId,
+                        shared.surfaceSprite, shared.particleSprite, shared.authoredSprites));
+            } else {
+                Sprite sprite = child.getParticleSprite();
+                fitted.put(suffix, RawBakedModel.bake(cell.data, sprite, sprite, Map.of(),
+                        cell.data.sourceId, cell.key.value, BakePurpose.BASELINE));
+            }
+        }
+        children.putAll(fitted);
+        return true;
+    }
+
     private static final class RawBakedModel implements BakedModel {
         private final List<BakedQuad> unculled;
         private final Map<Direction, List<BakedQuad>> culled;
         private final Sprite particle;
+        private final Map<String, SharedGeometry> gothicCells;
 
-        private RawBakedModel(List<BakedQuad> unculled, Map<Direction, List<BakedQuad>> culled, Sprite particle) {
+        private RawBakedModel(List<BakedQuad> unculled, Map<Direction, List<BakedQuad>> culled, Sprite particle,
+                              Map<String, SharedGeometry> gothicCells) {
             this.unculled = unculled;
             this.culled = culled;
             this.particle = particle;
+            this.gothicCells = gothicCells;
         }
 
         private static RawBakedModel bake(RawModelData data,
@@ -582,7 +699,7 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
                 immutableCulled.put(direction, List.copyOf(culled.get(direction)));
             }
             RawBakedModel baked = new RawBakedModel(
-                    List.copyOf(unculled), immutableCulled, particleSprite);
+                    List.copyOf(unculled), immutableCulled, particleSprite, data.gothicCells);
             long durationNanos = System.nanoTime() - startedNanos;
             if (purpose == BakePurpose.BASELINE) {
                 ErydonSharedGeometryMetrics.baselineGeometryCreated(
@@ -1318,6 +1435,11 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
                 RawFace face = entry.getValue();
                 Vector3f[] vertices = element.transformedVertices(entry.getKey());
                 Direction nominalFace = RawBakedModel.closestDirection(vertices);
+                // Tiny carved edges can fall below closestDirection's tolerance.
+                // The compiler saved their dominant plane before float conversion.
+                if (nominalFace == Direction.UP && data.sourceId.getPath().startsWith("meshes/carved_stone/")) {
+                    nominalFace = entry.getKey();
+                }
                 float[] uv = face.uv == null
                         ? RawElement.defaultUv(vertices, nominalFace)
                         : RawBakedModel.rectUv(face.uv);
@@ -1488,7 +1610,14 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
     static List<SurfaceSnapshot> surfaceSnapshots(String modelKey,
                                                   Identifier sourceId,
                                                   JsonElement root) {
-        RawModelData data = RawModelData.parse(modelKey, sourceId, root);
+        return snapshots(RawModelData.parse(modelKey, sourceId, root));
+    }
+
+    static List<SurfaceSnapshot> gothicCellSnapshots(Identifier sourceId, JsonArray faces) {
+        return snapshots(gothicCell(sourceId, faces));
+    }
+
+    private static List<SurfaceSnapshot> snapshots(RawModelData data) {
         List<SurfaceSnapshot> snapshots = new ArrayList<>();
         for (RawSurface surface : rawSurfaces(data)) {
             float[][] positions = new float[4][3];
@@ -1559,6 +1688,7 @@ public final class ErydonRawModelLoadingPlugin implements PreparableModelLoading
         private final boolean splitAllWorldUv;
         private final String geometryKey;
         private volatile List<RawSurface> cachedWorldUvSurfaces;
+        private Map<String, SharedGeometry> gothicCells;
 
         private RawModelData(String modelKey,
                              Identifier sourceId,

@@ -1,7 +1,10 @@
 package com.oliver.erydon.block;
 
+import net.minecraft.server.network.ServerPlayerEntity;
+import com.oliver.erydon.options.OptionPolicy;
 import com.oliver.erydon.state.ClusterManualLockState;
 import com.oliver.erydon.util.ClusterRecalcSafety;
+import net.minecraft.text.Text;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockRenderType;
 import net.minecraft.block.BlockState;
@@ -14,7 +17,6 @@ import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.DirectionProperty;
@@ -766,53 +768,28 @@ public class ArchRomanesqueBlock extends HorizontalFacingBlock implements Waterl
 
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        ItemStack held = player.getStackInHand(hand);
-
-        // Let the vanilla debug stick expose width and waterlogged as normal properties.
-        if (isDebugStick(held)) {
+        if (!OptionPolicy.primary(state, player, hand) || hit.getSide().getAxis() != state.get(FACING).getAxis())
             return ActionResult.PASS;
-        }
-
-        // Sneak right click should stay free for placing blocks against the arch.
-        if (player.isSneaking()) {
-            return ActionResult.PASS;
-        }
-
-        // Keep the outer sides and horizontal faces available for block placement.
-        if (hit.getSide().getAxis() != state.get(FACING).getAxis()) {
-            return ActionResult.PASS;
-        }
-
-        // Normal right click: toggle the circular column set on the whole connected component.
-        if (hand == Hand.MAIN_HAND) {
-            if (world.isClient) {
-                return ActionResult.SUCCESS;
-            }
-            toggleStyleForComponent(world, pos);
+        if (world.isClient) return ActionResult.SUCCESS;
+        if (!(player instanceof ServerPlayerEntity server)) return ActionResult.PASS;
+        return ClusterRecalcSafety.run(server.getServerWorld(), () -> {
+            var cluster = discoverCluster(world, pos);
+            if (cluster == null || !OptionPolicy.editable(server, cluster.blocks)) return ActionResult.FAIL;
+            reflowCluster(world, cluster, inferComponentStyle(world, cluster).toggle());
             return ActionResult.SUCCESS;
-        }
-
-        return ActionResult.PASS;
+        });
     }
 
-    private boolean isDebugStick(ItemStack stack) {
-        if (stack.isEmpty()) {
-            return false;
-        }
-        // Vanilla debug stick (creative-only).
-        return stack.isOf(Items.DEBUG_STICK);
-    }
-
-    private void toggleStyleForComponent(World world, BlockPos pos) {
-        ClusterInfo cluster = discoverCluster(world, pos);
-        if (cluster == null || cluster.blocks.isEmpty()) {
-            return;
-        }
-
-        StyleSet newStyle = inferComponentStyle(world, cluster).toggle();
-
-        // Reflow with an explicit style so every segment changes consistently.
-        reflowCluster(world, cluster, newStyle);
+    public boolean debugWidth(ServerPlayerEntity player, BlockPos pos, boolean update, boolean reverse) {
+        var world = player.getServerWorld();
+        return ClusterRecalcSafety.run(world, () -> {
+            var cluster = discoverCluster(world, pos);
+            if (cluster == null || !OptionPolicy.editable(player, cluster.blocks)) return false;
+            int width = update ? cycleDebugWidth(world, pos, reverse) : inferClusterWidth(world, cluster);
+            player.sendMessage(Text.translatable(update ? "item.minecraft.debug_stick.update"
+                    : "item.minecraft.debug_stick.select", "width", Integer.toString(width)), true);
+            return true;
+        });
     }
 
     private void applyWidthToCluster(World world, BlockPos pos, int width) {

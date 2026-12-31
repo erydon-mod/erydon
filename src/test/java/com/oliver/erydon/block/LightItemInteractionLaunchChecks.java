@@ -1,12 +1,10 @@
 package com.oliver.erydon.block;
 
-import com.mojang.authlib.GameProfile;
 import com.oliver.erydon.ModBlocks;
 import com.oliver.erydon.item.ErydonBlockItem;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -229,13 +227,17 @@ final class LightItemInteractionLaunchChecks {
         if (!condition) throw new AssertionError(message);
     }
 
-    private static final class ProbePlayer extends PlayerEntity {
+    private static final class ProbePlayer extends net.minecraft.server.network.ServerPlayerEntity {
         World world;
         ItemStack mainHand;
         ItemStack offHand;
         boolean sneaking;
 
-        private ProbePlayer() { super(null, BlockPos.ORIGIN, 0, new GameProfile(new java.util.UUID(0, 1), "light_probe")); }
+        private ProbePlayer() { super(null, null, null); }
+        @Override public net.minecraft.server.world.ServerWorld getServerWorld() {
+            return (net.minecraft.server.world.ServerWorld) world;
+        }
+        @Override public boolean canModifyBlocks() { return true; }
         @Override public World getWorld() { return world; }
         @Override public ItemStack getStackInHand(Hand hand) { return hand == Hand.MAIN_HAND ? mainHand : offHand; }
         @Override public boolean isCreative() { return false; }

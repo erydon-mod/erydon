@@ -67,22 +67,30 @@ public enum GeorgianWallOblique {
 
     public static int visibleMask(BlockView world, BlockPos pos, BlockState state) {
         return mask(world, pos, candidates(DiagonalWallBlock.cardinalMask(state),
-                DiagonalWallBlock.diagonalMask(state), state.get(DiagonalWallBlock.UP)));
+                DiagonalWallBlock.diagonalMask(state), state.get(DiagonalWallBlock.UP)), state);
     }
 
-    static int placementMask(BlockView world, BlockPos pos, int rails) {
+    static int northFirst(int rails) {
         // GeorgianWallJunction uses Minecraft's south-first numbering. The
         // flat components and candidate masks instead start with north.
-        int northFirst = ((rails & 0x33) << 2) | ((rails & 0xcc) >>> 2);
-        return mask(world, pos, candidates(northFirst & 15, northFirst >>> 4, true));
+        return ((rails & 0x33) << 2) | ((rails & 0xcc) >>> 2);
+    }
+
+    static int placementMask(BlockView world, BlockPos pos, int rails, BlockState state) {
+        int northFirst = northFirst(rails);
+        return mask(world, pos, candidates(northFirst & 15, northFirst >>> 4, true), state);
     }
 
     // Placement and recalc must ignore old side flags until both ends have been refreshed.
     static int mask(BlockView world, BlockPos pos) {
-        return mask(world, pos, 0xff);
+        return mask(world, pos, loadedState(world, pos));
     }
 
-    static int mask(BlockView world, BlockPos pos, int candidates) {
+    static int mask(BlockView world, BlockPos pos, BlockState state) {
+        return mask(world, pos, 0xff, state);
+    }
+
+    static int mask(BlockView world, BlockPos pos, int candidates, BlockState state) {
         if (candidates == 0) return 0;
         if (world == EmptyBlockView.INSTANCE
                 || world instanceof ServerWorld server && !server.getServer().isOnThread()) return 0;
@@ -92,15 +100,15 @@ public enum GeorgianWallOblique {
         for (int bits = candidates; bits != 0; bits &= bits - 1) {
             GeorgianWallOblique arm = first(bits);
             int tx = x + arm.dx, tz = z + arm.dz;
-            if (!(loadedState(world, probe.set(tx, y, tz)).getBlock() instanceof DiagonalWallBlock)) continue;
+            if (!GeorgianWallSlopeResolver.isWall(world, probe.set(tx, y, tz), state)) continue;
             // Both ends inspect the same two intervening cells. Neither a nearer
             // rail nor masonry can be bypassed, even if the target is loaded first.
             if (!clear(loadedState(world, probe.set(x + arm.stepX, y, z + arm.stepZ)))
                     || !clear(loadedState(world, probe.set(tx - arm.stepX, y, tz - arm.stepZ)))) continue;
             // Give the short cardinal connections at either end priority. This
             // also prevents crossed links between parallel lines of railing.
-            if (GeorgianWallSlopeResolver.isWall(world, probe.set(x, y, z).move(arm.major, 2))
-                    || GeorgianWallSlopeResolver.isWall(world, probe.set(tx, y, tz).move(arm.major, -2))) continue;
+            if (GeorgianWallSlopeResolver.isWall(world, probe.set(x, y, z).move(arm.major, 2), state)
+                    || GeorgianWallSlopeResolver.isWall(world, probe.set(tx, y, tz).move(arm.major, -2), state)) continue;
             // Keep the new horizontal links off the stair and ramp sections of flights.
             if (inclined(loadedState(world, probe.set(x, y - 1, z)))
                     || inclined(loadedState(world, probe.set(tx, y - 1, tz)))) continue;
@@ -123,7 +131,11 @@ public enum GeorgianWallOblique {
     }
 
     static void addNeighbours(BlockView world, BlockPos pos, Set<BlockPos> neighbours) {
-        for (int bits = mask(world, pos); bits != 0; bits &= bits - 1) {
+        addNeighbours(world, pos, neighbours, loadedState(world, pos));
+    }
+
+    static void addNeighbours(BlockView world, BlockPos pos, Set<BlockPos> neighbours, BlockState state) {
+        for (int bits = mask(world, pos, state); bits != 0; bits &= bits - 1) {
             neighbours.add(first(bits).target(pos));
         }
     }

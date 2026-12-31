@@ -401,7 +401,7 @@ public class ShallowSlopeBlock extends HorizontalFacingBlock implements Waterlog
         VoxelShape current = shape;
 
         for (int i = 0; i < n; i++) {
-            final VoxelShape[] rotatedHolder = {VoxelShapes.empty()};
+            var slices = new java.util.ArrayList<VoxelShape>();
 
             current.forEachBox((minX, minY, minZ, maxX, maxY, maxZ) -> {
                 // 90° clockwise around Y: (x, z) -> (1 - z, x)
@@ -410,13 +410,10 @@ public class ShallowSlopeBlock extends HorizontalFacingBlock implements Waterlog
                 double newMaxX = 1.0 - minZ;
                 double newMaxZ = maxX;
 
-                rotatedHolder[0] = VoxelShapes.union(
-                        rotatedHolder[0],
-                        VoxelShapes.cuboid(newMinX, minY, newMinZ, newMaxX, maxY, newMaxZ)
-                );
+                slices.add(VoxelShapes.cuboid(newMinX, minY, newMinZ, newMaxX, maxY, newMaxZ));
             });
 
-            current = rotatedHolder[0];
+            current = ShapeUnion.of(slices);
         }
 
         return current;

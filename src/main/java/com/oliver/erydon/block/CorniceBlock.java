@@ -42,9 +42,17 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
         MODERN,
         GEORGIAN,
         GUILLOCHE,
-        GOTHIC
+        GOTHIC,
+        ROMANESQUE
     }
 
+    // Shared profile for the straight run and the angled and mitred shape builders.
+    private static final double[][] ROMANESQUE_STRAIGHT_BOXES = {
+            {0, 8, 0, 16, 8.3, 1.5}, {0, 8.3, 0, 16, 9, 2.1},
+            {0, 9, 0, 16, 13.5, 2.15}, {0, 13.5, 0, 16, 13.95, 2.3},
+            {0, 13.95, 0, 16, 14.35, 3.1}, {0, 14.35, 0, 16, 15.15, 3.48},
+            {0, 15.15, 0, 16, 16, 4.25}
+    };
     private static final double[][] MODERN_STRAIGHT_BOXES = new double[][] {
             {0.0D, 8.0D, 0.0D, 16.0D, 10.0D, 2.0D},
             {0.0D, 10.0D, 0.0D, 16.0D, 12.0D, 4.0D},
@@ -141,6 +149,14 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
             {13.19733D, 8.0D, 0.0D, 14.19733D, 9.09408D, 0.26999D}
     };
 
+    private static final VoxelShape[] ROMANESQUE_RUN_SHAPES = orientedShapes(Direction.NORTH, createShape(ROMANESQUE_STRAIGHT_BOXES));
+    private static final VoxelShape[] ROMANESQUE_INNER_SHAPES = innerShapes(ROMANESQUE_RUN_SHAPES);
+    private static final VoxelShape[] ROMANESQUE_OUTER_SHAPES = orientedShapes(Direction.NORTH, createShape(new double[][]{
+            {0, 8, 0, 1.5, 8.3, 1.5}, {0, 8.3, 0, 2.1, 9, 2.1}, {0, 9, 0, 1.8, 13.5, 1.8},
+            {0, 10.51, 0, 2.17, 10.96, 2.17}, {0, 13.5, 0, 2.3, 13.95, 2.3},
+            {0, 13.95, 0, 3.1, 14.35, 3.1}, {0, 14.35, 0, 3.48, 15.15, 3.48},
+            {0, 15.15, 0, 4.25, 16, 4.25}
+    }));
     private static final VoxelShape[] MODERN_RUN_SHAPES = orientedShapes(Direction.NORTH, createShape(MODERN_STRAIGHT_BOXES));
     private static final VoxelShape[] MODERN_INNER_SHAPES = innerShapes(MODERN_RUN_SHAPES);
     private static final VoxelShape[] MODERN_OUTER_SHAPES = orientedShapes(Direction.NORTH, createShape(MODERN_OUTER_BOXES));
@@ -232,6 +248,9 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
         if (path.contains("_cornice_guilloche")) {
             return CorniceProfile.GUILLOCHE;
         }
+        if (path.contains("_cornice_romanesque")) {
+            return CorniceProfile.ROMANESQUE;
+        }
         if (path.contains("_cornice_gothic")) {
             return CorniceProfile.GOTHIC;
         }
@@ -246,6 +265,7 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
         return switch (profile) {
             case GEORGIAN -> GEORGIAN_RUN_SHAPES;
             case GUILLOCHE -> GUILLOCHE_RUN_SHAPES;
+            case ROMANESQUE -> ROMANESQUE_RUN_SHAPES;
             case GOTHIC -> GOTHIC_RUN_SHAPES;
             case MODERN -> MODERN_RUN_SHAPES;
         };
@@ -255,6 +275,7 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
         return switch (profile) {
             case GEORGIAN -> GEORGIAN_INNER_SHAPES;
             case GUILLOCHE -> GUILLOCHE_INNER_SHAPES;
+            case ROMANESQUE -> ROMANESQUE_INNER_SHAPES;
             case GOTHIC -> GOTHIC_INNER_SHAPES;
             case MODERN -> MODERN_INNER_SHAPES;
         };
@@ -264,6 +285,7 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
         return switch (profile) {
             case GEORGIAN -> GEORGIAN_OUTER_SHAPES;
             case GUILLOCHE -> GUILLOCHE_OUTER_SHAPES;
+            case ROMANESQUE -> ROMANESQUE_OUTER_SHAPES;
             case GOTHIC -> GOTHIC_OUTER_SHAPES;
             case MODERN -> MODERN_OUTER_SHAPES;
         };
@@ -764,12 +786,14 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
             double[][] boxes = switch (profile) {
                 case GEORGIAN -> GEORGIAN_STRAIGHT_BOXES;
                 case GUILLOCHE -> GUILLOCHE_STRAIGHT_BOXES;
+                case ROMANESQUE -> ROMANESQUE_STRAIGHT_BOXES;
                 case GOTHIC -> GOTHIC_STRAIGHT_BOXES;
                 case MODERN -> MODERN_STRAIGHT_BOXES;
             };
             String style = switch (profile) {
                 case GEORGIAN -> "georgian";
                 case GUILLOCHE -> "guilloche";
+                case ROMANESQUE -> "romanesque";
                 case GOTHIC -> "gothic";
                 case MODERN -> "modern";
             };
@@ -778,14 +802,17 @@ public class CorniceBlock extends HorizontalFacingBlock implements ClusterRebuil
         }
 
         if (shape == CorniceShape.OUTER_CORNER) {
+            if (profile == CorniceProfile.ROMANESQUE) return runShape(outerShapes(profile), facing);
             double[][] boxes = switch (profile) {
                 case GEORGIAN -> GEORGIAN_STRAIGHT_BOXES;
                 case GUILLOCHE -> GUILLOCHE_STRAIGHT_BOXES;
+                case ROMANESQUE -> ROMANESQUE_STRAIGHT_BOXES;
                 case GOTHIC -> GOTHIC_STRAIGHT_BOXES;
                 case MODERN -> MODERN_STRAIGHT_BOXES;
             };
             String style = switch (profile) {
                 case GEORGIAN -> "georgian"; case GUILLOCHE -> "guilloche";
+                case ROMANESQUE -> "romanesque";
                 case GOTHIC -> "gothic"; case MODERN -> "modern";
             };
             return CorniceInteractionShapes.outerShape(CorniceInteractionShapes.profileBoxes(style, boxes), facing);

@@ -979,6 +979,7 @@
     "erydon:solistra_tiled_layer",
     "erydon:striatus_aged_tiled_layer",
     "erydon:striatus_tiled_layer",
-    "#erydon:slope_vertical_layer"
+    "#erydon:slope_vertical_layer",
+    "#erydon:arch_layer"
   ]
 }

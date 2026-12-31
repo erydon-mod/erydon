@@ -1,5 +1,12 @@
 package com.oliver.erydon.block;
 
+import net.minecraft.server.network.ServerPlayerEntity;
+import com.oliver.erydon.options.OptionPolicy;
+import net.minecraft.world.World;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.ActionResult;
+import net.minecraft.entity.player.PlayerEntity;
 import com.oliver.erydon.ErydonConfig;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockRenderType;
@@ -43,6 +50,15 @@ public final class OilBurnerBlock extends Block implements ConfigurableLuminance
 
     public static int luminance(BlockState state) {
         return ErydonConfig.oilBurnerLightLevel();
+    }
+
+    @Override
+    public ActionResult onUse(BlockState state, World world, BlockPos pos,
+                              PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (!OptionPolicy.primary(state, player, hand)) return ActionResult.PASS;
+        if (world.isClient) return ActionResult.SUCCESS;
+        return player instanceof ServerPlayerEntity server && OptionPolicy.apply(server, pos, state, state.cycle(OFFSET))
+                ? ActionResult.CONSUME : ActionResult.FAIL;
     }
 
     @Override

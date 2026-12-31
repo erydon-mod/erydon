@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.GsonBuilder;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.shape.VoxelShapes;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
@@ -146,6 +147,34 @@ class AlcoveWorldUvTest {
                 "witness", witness)) + "\n");
         System.out.println("ALCOVE_UV_OK " + style + " width=" + width
                 + " facings=4 unstable_source_cells=" + unstableInputs + " normal_primitives=" + checked);
+    }
+
+    @Test
+    void exposedModernFloorFacesMeetAcrossThreeCellsWithNoSurfaceOverSupports() throws Exception {
+        var path = RAW.resolve("alcove_modern_single_base.json");
+        var faces = ErydonRawModelLoadingPlugin.surfaceSnapshots("alcove_modern/base",
+                new Identifier("erydon", "authoring_models/block/alcove/" + path.getFileName()),
+                JsonParser.parseString(Files.readString(path)));
+        assertEquals(2, faces.size());
+        assertEquals(Set.of("up", "down"), Set.of(faces.get(0).faceDirection(), faces.get(1).faceDirection()));
+        for (var face : faces) {
+            for (int turns = 0; turns < 4; turns++) {
+                var points = rotated(face.vertexPositions(), turns);
+                Set<Integer> corners = new TreeSet<>();
+                for (var p : points) {
+                    assertEquals(0, p.y(), 1e-6);
+                    assertTrue(p.x() == 0 || p.x() == 1);
+                    assertTrue(p.z() == 0 || p.z() == 1);
+                    corners.add((int) (2 * p.x() + p.z()));
+                }
+                assertEquals(4, corners.size());
+            }
+        }
+        assertSame(VoxelShapes.fullCube(), AlcoveBakedModel.exposedFloor(VoxelShapes.empty()));
+        assertTrue(AlcoveBakedModel.exposedFloor(VoxelShapes.fullCube()).isEmpty());
+        var leftHalf = VoxelShapes.cuboid(0, 0, 0, .5, 1, 1);
+        var rightHalf = VoxelShapes.cuboid(.5, 0, 0, 1, 1, 1);
+        assertEquals(rightHalf.getBoundingBoxes(), AlcoveBakedModel.exposedFloor(leftHalf).getBoundingBoxes());
     }
 
     private static List<String> suffixes(int width) {

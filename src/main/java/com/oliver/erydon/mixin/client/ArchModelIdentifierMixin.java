@@ -1,6 +1,7 @@
 package com.oliver.erydon.mixin.client;
 
 import com.oliver.erydon.block.ArchRomanesqueBlock;
+import com.oliver.erydon.block.ArchLayerBlock;
 import com.oliver.erydon.block.EktabronBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.render.block.BlockModels;
@@ -24,7 +25,8 @@ public abstract class ArchModelIdentifierMixin {
             at = @At("HEAD"), cancellable = true)
     private static void erydon$sharedArchModel(Identifier id, BlockState state,
                                               CallbackInfoReturnable<ModelIdentifier> cir) {
-        if (state.getBlock() instanceof ArchRomanesqueBlock || state.getBlock() instanceof EktabronBlock) {
+        if (state.getBlock() instanceof ArchRomanesqueBlock || state.getBlock() instanceof ArchLayerBlock
+                || state.getBlock() instanceof EktabronBlock) {
             cir.setReturnValue(erydon$archIds.computeIfAbsent(id, key -> new ModelIdentifier(key, "")));
         }
     }

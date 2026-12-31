@@ -1,5 +1,7 @@
 package com.oliver.erydon.block;
 
+import net.minecraft.server.network.ServerPlayerEntity;
+import com.oliver.erydon.options.OptionPolicy;
 import com.oliver.erydon.ErydonConfig;
 import com.oliver.erydon.ModBlocks;
 import com.oliver.erydon.util.ClusterRecalcSafety;
@@ -11,8 +13,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.EnumProperty;
@@ -170,32 +170,15 @@ public final class LightPendantBlock extends Block implements ClusterRebuildable
         if (hand == Hand.MAIN_HAND && held.isEmpty() && player.getStackInHand(Hand.OFF_HAND).isOf(lightItem)) {
             return ActionResult.PASS;
         }
-        if (held.isOf(lightItem)) {
-            if (player.shouldCancelInteraction()) return ActionResult.PASS;
-            if (!world.isClient) resizeCluster(world, pos, player);
-            return ActionResult.SUCCESS;
-        }
-
-        if (held.isOf(Items.DEBUG_STICK)) {
-            if (!player.isSneaking()
-                    && state.get(BODY) == Body.SMALL
-                    && isDebugBodySelected(held, state)
-                    && !checkLargeBodyClearance(world, findClusterBottom(world, pos), player)) {
-                return ActionResult.SUCCESS;
-            }
+        boolean resize = held.isOf(lightItem);
+        if (resize ? player.shouldCancelInteraction()
+                : !OptionPolicy.primary(state, player, hand) || hit.getSide().getAxis().isVertical())
             return ActionResult.PASS;
-        }
-
-        if (!hit.getSide().getAxis().isHorizontal()) {
-            return ActionResult.PASS;
-        }
-
-        if (world.isClient) {
-            return ActionResult.SUCCESS;
-        }
-
-        reflowCluster(world, pos, state.with(LIT, !state.get(LIT)));
-        return ActionResult.SUCCESS;
+        if (world.isClient) return ActionResult.SUCCESS;
+        if (!(player instanceof ServerPlayerEntity server)) return ActionResult.PASS;
+        // Claim a matching-item resize even if blocked, so vanilla cannot place a spare lamp.
+        boolean changed = OptionPolicy.apply(server, pos, state, resize ? state.cycle(BODY) : state.cycle(LIT));
+        return changed || resize ? ActionResult.CONSUME : ActionResult.FAIL;
     }
 
     @Override
@@ -269,12 +252,24 @@ public final class LightPendantBlock extends Block implements ClusterRebuildable
         reflowCluster(world, findClusterBottom(world, seed), findClusterTop(world, seed), source);
     }
 
-    private void resizeCluster(World world, BlockPos pos, PlayerEntity player) {
-        if (REFLOWING.get()) return;
-        BlockPos bottom = findClusterBottom(world, pos);
-        BlockState resized = world.getBlockState(bottom).cycle(BODY);
-        if (resized.get(BODY) == Body.LARGE && !checkLargeBodyClearance(world, bottom, player)) return;
-        reflowCluster(world, bottom, findClusterTop(world, pos), resized);
+    public boolean applyOptions(ServerPlayerEntity player, BlockPos pos, BlockState desired) {
+        var world = player.getServerWorld();
+        if (REFLOWING.get() || ClusterRecalcSafety.unsafeResult(java.util.Set.of(pos)) != null) return false;
+        var bottom = findClusterBottom(world, pos);
+        var top = findClusterTop(world, pos);
+        boolean large = desired.get(BODY) == Body.LARGE;
+        if (large && (world.getBlockState(bottom).get(BODY) != Body.LARGE || desired.get(LIT))
+                && !checkLargeBodyClearance(world, bottom, player)) return false;
+        for (var center : BlockPos.iterate(bottom, top)) {
+            if (!OptionPolicy.editable(player, center)) return false;
+            for (var halo : haloPositions(center)) {
+                if ((center.equals(bottom) && large && desired.get(LIT)
+                        || world.getBlockState(halo).isOf(ModBlocks.LIGHT_PENDANT_HALO))
+                        && !OptionPolicy.editable(player, halo)) return false;
+            }
+        }
+        reflowCluster(world, bottom, top, desired);
+        return true;
     }
 
     private void reflowCluster(World world, BlockPos bottom, BlockPos top, BlockState source) {
@@ -445,16 +440,6 @@ public final class LightPendantBlock extends Block implements ClusterRebuildable
 
         Part part = state.get(PART);
         return part == Part.SINGLE || part == Part.BOTTOM;
-    }
-
-    private static boolean isDebugBodySelected(ItemStack stack, BlockState state) {
-        NbtCompound debugProperties = stack.getSubNbt("DebugProperty");
-        if (debugProperties == null) {
-            return false;
-        }
-
-        String selectedProperty = debugProperties.getString(state.getBlock().getTranslationKey());
-        return BODY.getName().equals(selectedProperty);
     }
 
     public enum Body implements StringIdentifiable {

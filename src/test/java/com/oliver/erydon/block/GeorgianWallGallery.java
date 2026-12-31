@@ -123,12 +123,27 @@ public final class GeorgianWallGallery implements ModInitializer {
             for (Direction facing : FACINGS) {
                 layout = "flat pier spacing " + facing;
                 flatPierSpacing(world, wall, new BlockPos(16 + 24 * FACINGS.indexOf(facing), 10, 1380), facing);
+                layout = "Gothic wall, all spacing settings " + facing;
+                var gothic = (DiagonalWallBlock) block("glacium_aged_wall_gothic");
+                BlockPos gothicStart = new BlockPos(16 + 24 * FACINGS.indexOf(facing), 10, 1520);
+                flatPierSpacing(world, gothic, gothicStart, facing);
+                for (int index = 0; index < 9; ++index) {
+                    BlockPos position = gothicStart.offset(facing, index);
+                    var section = GothicWallLayout.resolve(world, world.getBlockState(position), position);
+                    check(section.pier() == (index % 4 == 0), "wrong Gothic pier at " + position);
+                    check(section.arms().size() == (index == 0 || index == 8 ? 1 : 2), "lost Gothic rail at " + position);
+                    check(section.shape().getMax(Direction.Axis.Y) == (section.pier() ? 1.849 : 1.0),
+                            "Gothic selection does not cover its finial or rail at " + position);
+                }
                 layout = "pier spacing from a flat corner " + facing;
                 flatCornerPierSpacing(world, wall, new BlockPos(16 + 24 * FACINGS.indexOf(facing), 10, 1408), facing);
                 layout = "pier spacing between two flat corners " + facing;
                 betweenCornerPiers(world, (DiagonalWallBlock) block("glacium_aged_wall_georgian"),
                         new BlockPos(24 + 32 * FACINGS.indexOf(facing), 10, 1480), facing);
             }
+            layout = "Georgian and Gothic wall boundaries";
+            int styleBoundaries = GeorgianWallStyleChecks.verify(world, wall,
+                    (DiagonalWallBlock) block("aganite_wall_gothic"), this::check);
             layout = "masonry and neighbouring blocks";
             int obstructionLayouts = GeorgianWallObstructionChecks.verify(world, wall, this::check);
             layout = "level two-by-one diagonals";
@@ -146,6 +161,9 @@ public final class GeorgianWallGallery implements ModInitializer {
             int connectionPairs = 0;
             try {
                 connectionPairs = GeorgianWallConnectionMatrix.verify(wall);
+                int traceryPairs = GeorgianWallConnectionMatrix.verify((DiagonalWallBlock) block("aganite_ashlar_wall_gothic"));
+                check(traceryPairs == connectionPairs, "Gothic landing matrix differs from Georgian");
+                System.out.println("ERYDON_GOTHIC_WALL_OK landingPairs=" + traceryPairs);
             } catch (AssertionError error) {
                 layout = "all lower/upper landing combinations";
                 check(false, error.toString());
@@ -153,7 +171,8 @@ public final class GeorgianWallGallery implements ModInitializer {
             var summary = new StringBuilder().append(slopeRuns).append(" slope runs, ").append(cornerSupports)
                     .append(" corner supports, ").append(landings).append(" shared landings, 256 flat neighbourhoods, ")
                     .append(obliqueLayouts).append(" two-by-one diagonals, ").append(obstructionLayouts)
-                    .append(" obstruction layouts, ").append(directJunctions)
+                    .append(" obstruction layouts, ").append(styleBoundaries).append(" mixed-style layouts, ")
+                    .append(directJunctions)
                     .append(" direct flight junction layouts, ").append(smoothSlopes).append(" solid smooth-slope layouts, ")
                     .append(glazedSlopes).append(" framed glazing layouts, ").append(pierLayouts)
                     .append(" slope-joint pier layouts, ").append(checks).append(" checks, ")
@@ -197,6 +216,7 @@ public final class GeorgianWallGallery implements ModInitializer {
                     Level corners with seven-block arms and spindle tips: X=16, 40, 64, 88; Y=10, Z=1408.
                     Two-by-one diagonals with an Ashlar centre: X=16 to 128 in steps of 16, Y=10, near Z=1440.
                     Four evenly spaced piers between turns: X=24, 56, 88, 120; Y=10, Z=1480.
+                    Independent Georgian and Gothic runs: X=32, 96, 160, 224; Y=10, Z=1584 or 1648.
                     """);
             if (failures == 0) passedReport = report;
             System.out.println(report);

@@ -22,7 +22,7 @@ public final class ArchPropertyMaps {
     private static Class<?> family(Class<?> type) {
         if (type == ArchRomanesqueBlock.class || type == ArchGeorgianBlock.class) return ArchRomanesqueBlock.class;
         if (type == ArchModernBlock.class || type == ArchGothicBlock.class) return ArchModernBlock.class;
-        if (type == DiagonalWallBlock.class || type == CeilingBlock.class || type == AlcoveBlock.class
+        if (type == ArchLayerBlock.class || type == DiagonalWallBlock.class || type == CeilingBlock.class || type == AlcoveBlock.class
                 || type == EktabronBlock.class || type == WindowArchBlock.class
                 || type == ColumnBlock.class || type == CircularPilasterBlock.class) return type;
         return null;

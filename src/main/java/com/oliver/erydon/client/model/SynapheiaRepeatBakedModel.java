@@ -68,6 +68,21 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
     private final SynapheiaBlockPlan plan;
     private final SynapheiaService.Snapshot snapshot;
     private final boolean projectedRepeatGeometry;
+    // Only the shipped cutout inlays require the legacy layered fallback.
+    // Resolve ownership once at bake time. New rule targets must supply fitted geometry.
+    private static final java.util.regex.Pattern LEGACY_INLAY = java.util.regex.Pattern.compile(
+            "(?:aganite|aterzon|borealis|brectite|calacattum|chalstrom|chrysonyx|etruscus|gelastrum|glacium|"
+            + "hesperion|imperium|kylorion|laurentium|mielonyx|nerium|noxoplis|porphyros|portorium|rosinium|"
+            + "sanguenite|selenephos|solistra|striatus)_(?:guilloche|quatrefoil|rosette|trim)_(?:bronze|silver)_"
+            + "(?:block|layer_multiface|stairs(?:_shallow_(?:bottom|top))?|slope(?:_(?:shallow|steep)_(?:lower|upper)"
+            + "|_vertical(?:_layer|_shallow_(?:broad|narrow))?)?)");
+
+    static boolean legacyInlay(String namespace, String path) {
+        return "erydon".equals(namespace) && LEGACY_INLAY.matcher(
+                com.oliver.erydon.migration.ErydonIdMigration.canonicalPath(path)).matches();
+    }
+
+    private final boolean legacyInlay;
     private final boolean highPolish;
     private final Identifier overlaySourceSpriteOverride;
 
@@ -78,6 +93,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         this.wrapped = wrapped;
         this.modelId = modelId;
         this.blockId = plan.blockId();
+        this.legacyInlay = plan.hasOverlay() && legacyInlay(blockId.getNamespace(), blockId.getPath());
         this.highPolish = com.oliver.erydon.client.ErydonHighPolish.usesHighPolish(
                 blockId.getNamespace(), blockId.getPath());
         this.plan = plan;
@@ -122,6 +138,10 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         boolean transportTiled = plan.previewGroutRule() != null && InlaySubstrateTransport.supportsTileLocalContext(context);
         RenderCallState renderCall = new RenderCallState(plan.hasOverlay(), metricsEnabled);
         boolean noExternalTransforms = !context.hasTransform();
+        // Keep the source projection of every prepared fragment. Lighting can
+        // break a 45-degree tie differently after clipping a face into cells.
+        boolean preparedWall = noExternalTransforms && wrapped instanceof GeorgianWallSlopeBakedModel wall
+                && wall.usesNativeMesh();
         boolean shareWallSplits = wrapped instanceof GeorgianWallSlopeBakedModel && noExternalTransforms
                 && !plan.hasOverlay() && plan.previewGroutRule() == null;
         // Plain projected stairs select a repeat from the face alone. Grout and
@@ -136,8 +156,9 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             Identifier overlaySourceSprite = PREPARE_PROJECTION
                     ? (overlaySourceSpriteOverride != null ? overlaySourceSpriteOverride : sourceSprite)
                     : resolveOverlaySourceSprite(blockId, sourceSprite, overlaySourceSpriteOverride);
-            Direction face = SynapheiaProjection.face(blockId, plan.projection(),
-                    quad.lightFace(), quad.nominalFace(), quad.tag());
+            Direction face = preparedWall && quad.nominalFace() != null ? quad.nominalFace()
+                    : SynapheiaProjection.face(blockId, plan.projection(),
+                            quad.lightFace(), quad.nominalFace(), quad.tag());
             SynapheiaManifest.Rule groutRule = plan.groutRule(face, overlaySourceSprite);
             boolean slopeAlreadySelected = groutRule != null && overlaySourceSpriteOverride != null;
             // A regular Tiled model starts on stock tile zero. A slope has already selected its phase.
@@ -734,7 +755,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         emitter.colorIndex(-1);
         assignOverlayUvs(emitter, overlay.sprite());
         emitter.material(overlay.material());
-        offsetPolishedOverlay(emitter, face, highPolish);
+        if (legacyInlay) offsetPolishedOverlay(emitter, face, highPolish);
         emitter.emit();
         recordOverlaySelection(pos, face, rule, overlay);
     }
@@ -803,9 +824,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         // can expose that copy. Only the slope loader supplies a separate bounds vertex.
         if (overlaySourceSpriteOverride != null) restoreTriangleOverlayBounds(emitter);
         emitter.spriteBake(overlay.sprite(), MutableQuadView.BAKE_NORMALIZED);
-        // The supported composite replaces the whole face, including its stone. Separate
-        // coincident surfaces even when the player disables the stone finish controls.
-        offsetSourceOverlay(emitter, face, highPolish, sourceOverlay.substrateRecord());
+        if (legacyInlay) offsetSourceOverlay(emitter, face, highPolish, sourceOverlay.substrateRecord());
         InlaySubstrateTransport.emit(emitter, sourceOverlay.substrateRecord());
         var whole=overlay.trimSurface();
         if(whole!=null) {
@@ -817,7 +836,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                 var fragments=SynapheiaDiagonalTrim.compose(face,whole,surfaces,folded);
                 if(partialSource) fragments=SynapheiaDiagonalTrim.clipToSource(face,fragments,vertices);
                 else if (isFullCube(state)) fragments = clipToVisibleCube(face, whole, surfaces, fragments);
-                if(!fragments.isEmpty()) SynapheiaDiagonalTrim.emit(emitter,fragments,vertices,face,
+                if(!fragments.isEmpty()) SynapheiaDiagonalTrim.emit(emitter,fragments,vertices,face,legacyInlay,
                         source.cullFace(),source.nominalFace(),source.tag(),overlay.material(),
                         SynapheiaService.sprites(snapshot,sourceOverlay.rule()).get(SynapheiaDiagonalTrim.EDGE_TILE),
                         state.getBlock() instanceof ShallowStairsBlockBase && sourceOverlay.cell() != null
@@ -1445,7 +1464,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         return current;
     }
 
-    /** Separate the cutout inlay from its stone without adding surfaces. */
+    /** Compatibility only for the original alpha-cut inlay and its continuous stone backing. */
     static void offsetPolishedOverlay(MutableQuadView quad, Direction face, boolean highPolish) {
         if (!highPolish) return;
         float offset = 1.0F / 1024.0F;

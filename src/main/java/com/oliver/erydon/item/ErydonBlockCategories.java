@@ -52,11 +52,12 @@ public final class ErydonBlockCategories {
     }
 
     public static boolean isWall(String path) {
-        return (matchesSuffix(path, "_wall") || matchesSuffix(path, "_wall_georgian")) && !isLight(path);
+        return (matchesSuffix(path, "_wall") || matchesSuffix(path, "_wall_georgian") || matchesSuffix(path, "_wall_gothic")) && !isLight(path);
     }
 
     public static boolean isLayer(String path) {
-        return matchesSuffix(path, "_layer")
+        return path.contains("_arch_layer_")
+                || matchesSuffix(path, "_layer")
                 || matchesSuffix(path, "_layer_multiface")
                 || matchesSuffix(path, "_layer_vertical");
     }
@@ -93,6 +94,10 @@ public final class ErydonBlockCategories {
 
     public static boolean isArch(String path) {
         return path.contains("_arch_") && !isWindow(path);
+    }
+
+    public static boolean isAlcove(String path) {
+        return path.contains("_alcove_");
     }
 
     public static boolean isCornice(String path) {
@@ -153,6 +158,7 @@ public final class ErydonBlockCategories {
 
     public static boolean isArchitecture(String path) {
         return isArch(path)
+                || isAlcove(path)
                 || isColumn(path)
                 || isEktabron(path)
                 || isChimney(path)
@@ -207,6 +213,7 @@ public final class ErydonBlockCategories {
         }
         if (isWall(path)) {
             addAll(terms, "fence", "barrier");
+            if (path.endsWith("_wall_gothic")) addAll(terms, "balustrade", "tracery", "quatrefoil", "pier");
         }
         if (isGlass(path)) {
             addAll(terms, "glass", "pane", "transparent");
@@ -217,6 +224,9 @@ public final class ErydonBlockCategories {
         }
         if (isWindow(path)) {
             addAll(terms, "window", "frame");
+            if (path.endsWith("_window_modern")) addAll(terms, "casement", "faceted", "crystal");
+            if (path.endsWith("_window_romanesque")) addAll(terms, "casement", "oculus", "paired arch", "crystal");
+            if (path.endsWith("_window_byzantine")) addAll(terms, "casement", "sun fan", "fanlight", "crystal");
             if (path.endsWith("_window_gothic")) {
                 addAll(terms, "gothic window", "pointed arch", "lancet", "tracery", "leaded glass", "diamond panes");
                 terms.add(Text.translatable("search.erydon.window_gothic").getString());
@@ -239,8 +249,16 @@ public final class ErydonBlockCategories {
                     "reeded", "fluted", "carved", "stackable", "resizable", "architecture");
             terms.add(Text.translatable("search.erydon.ektabron").getString());
         }
+        if (isAlcove(path)) {
+            addAll(terms, "alcove", "niche");
+            if (path.endsWith("_alcove_byzantine")) addAll(terms, "shell", "guilloche");
+        }
         if (isArch(path)) {
             addAll(terms, "archway", "doorway");
+            if (isLayer(path)) {
+                addAll(terms, "arch layer", "arch layers", "vertical layer", "thin arch", "profiled arch", "eighth");
+                terms.add(Text.translatable("search.erydon.arch_layer").getString());
+            }
         }
         if (isCornice(path) || isSurround(path) || isDecoratedBlock(path)) {
             addAll(terms, "trim", "decorative");

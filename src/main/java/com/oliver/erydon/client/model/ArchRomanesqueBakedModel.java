@@ -260,6 +260,7 @@ public final class ArchRomanesqueBakedModel implements BakedModel, FabricBakedMo
     static final class ChildModels {
         private final Map<String, BakedModel> resolved;
         private final boolean romanesque;
+        private final boolean fittedGothic;
 
         ChildModels(String blockPath, Function<Identifier, BakedModel> resolver) {
             romanesque = blockPath != null && isRomanesqueArch(blockPath);
@@ -269,10 +270,25 @@ public final class ArchRomanesqueBakedModel implements BakedModel, FabricBakedMo
                     models.put(suffix, resolver.apply(modelId(blockPath, suffix)));
                 }
             }
+            fittedGothic = blockPath != null && usesGothicRelief(blockPath)
+                    && ErydonRawModelLoadingPlugin.fitGothicCells(models);
             resolved = Collections.unmodifiableMap(models);
         }
 
         BakedModel get(String suffix) { return resolved.get(suffix); }
+    }
+
+    // Arch layers use the same full-depth source. Keep the original jambs, crowns
+    // and inventory icon together on finishes that do not carry the carving.
+    static boolean usesGothicRelief(String blockPath) {
+        return ErydonModelFamilyIndex.isArchGothicBlock(blockPath)
+                && !blockPath.endsWith("_hewn_arch_gothic")
+                && !blockPath.endsWith("_rusticated_arch_gothic")
+                && !blockPath.endsWith("_ashlar_arch_gothic");
+    }
+
+    boolean fittedGothic(BlockState state) {
+        return childrenFor(state.getBlock()).fittedGothic;
     }
 
     static String sideSuffix(ArchRomanesqueBlock.Side side, ArchRomanesqueBlock.Corner corner,
@@ -287,6 +303,11 @@ public final class ArchRomanesqueBakedModel implements BakedModel, FabricBakedMo
     }
 
     private String sideSuffix(BlockState state, ArchRomanesqueBlock.Side side) {
+        // A fitted crown incorporates the jamb beneath the border bead.
+        if (childrenFor(state.getBlock()).fittedGothic
+                && state.get(ArchRomanesqueBlock.ARRANGEMENT).corner() != ArchRomanesqueBlock.Corner.NONE) {
+            return null;
+        }
         if (childrenFor(state.getBlock()).romanesque) {
             return state.get(ArchRomanesqueBlock.ARRANGEMENT).authoredSideSuffix(side);
         }
@@ -295,6 +316,10 @@ public final class ArchRomanesqueBakedModel implements BakedModel, FabricBakedMo
     }
 
     private String cornerSuffix(BlockState state, ArchRomanesqueBlock.Corner corner) {
+        var arrangement = state.get(ArchRomanesqueBlock.ARRANGEMENT);
+        if (childrenFor(state.getBlock()).fittedGothic && corner == ArchRomanesqueBlock.Corner.MEDIUM
+                && (arrangement.sideL() == ArchRomanesqueBlock.Side.LARGE
+                || arrangement.sideR() == ArchRomanesqueBlock.Side.LARGE)) return "corner_short";
         if (childrenFor(state.getBlock()).romanesque) {
             return state.get(ArchRomanesqueBlock.ARRANGEMENT).authoredCornerSuffix();
         }

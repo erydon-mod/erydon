@@ -1,15 +1,14 @@
 package com.oliver.erydon.block;
 
+import net.minecraft.server.network.ServerPlayerEntity;
+import com.oliver.erydon.options.OptionPolicy;
 import com.oliver.erydon.state.ClusterManualLockState;
 import com.oliver.erydon.util.ClusterRecalcSafety;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.EnumProperty;
@@ -80,93 +79,58 @@ public class ColumnBlock extends Block implements ClusterRebuildableBlock {
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos,
                               PlayerEntity player, Hand hand, BlockHitResult hit) {
-        ItemStack held = player.getStackInHand(hand);
-
-        if (held.isOf(Items.DEBUG_STICK)) {
-            if (player.isSneaking()) {
-                if (world.isClient) {
-                    return ActionResult.SUCCESS;
-                }
-
-                boolean locked = toggleManualLock(world, pos);
-                player.sendMessage(Text.literal("Column mode: " + (locked ? "manual" : "auto")), true);
-
-                if (!locked) {
-                    BlockState updated = recompute(state, world, pos);
-                    if (!updated.equals(state)) {
-                        world.setBlockState(pos, updated, Block.NOTIFY_ALL);
-                    }
-                    updateNeighbor(world, pos.up());
-                    updateNeighbor(world, pos.down());
-                }
-
-                return ActionResult.CONSUME;
-            }
-
-            // Allow vanilla debug stick to handle property cycling.
+        if (hand != Hand.MAIN_HAND || hit.getSide().getAxis().isVertical()) return ActionResult.PASS;
+        boolean turn = player.isSneaking() && player.getStackInHand(hand).isEmpty()
+                && player.getStackInHand(Hand.OFF_HAND).isEmpty();
+        if (!turn && !OptionPolicy.primary(state, player, hand)) return ActionResult.PASS;
+        boolean head = getToggleTarget(state, hit) == ColumnToggleTarget.CAPITAL;
+        if (!turn && (!head && isGothicColumn(state) || state.get(PART) == ColumnPart.PLINTH))
             return ActionResult.PASS;
+        if (world.isClient) return ActionResult.SUCCESS;
+        if (!(player instanceof ServerPlayerEntity server)) return ActionResult.PASS;
+        BlockPos start = head ? findTop(world, pos) : findBottom(world, pos);
+        BlockState source = world.getBlockState(start);
+        BlockState desired;
+        if (turn) {
+            boolean both = ColumnComponents.turnsTogether(source);
+            var property = head || both ? CAPITAL_ORIENTATION : BASE_ORIENTATION;
+            var orientation = both ? ColumnComponents.orientation(source) : source.get(property);
+            desired = source.with(property, orientation.next());
+            if (both) desired = desired.with(BASE_ORIENTATION, orientation.next());
+            if (OptionPolicy.apply(server, start, source, desired))
+                reportOrientation(player, both ? "orientation" : property.getName(), orientation.next());
+        } else {
+            desired = head ? OptionPolicy.cycle(world, start, source, CAPITAL, false) : source.cycle(BASE);
+            return OptionPolicy.apply(server, start, source, desired) ? ActionResult.SUCCESS : ActionResult.FAIL;
         }
-
-        if (hit.getSide().getAxis() == Direction.Axis.Y || isHoldingBlock(player)) {
-            return ActionResult.PASS;
-        }
-
-        if (player.isSneaking()) {
-            if (!held.isEmpty()) {
-                return ActionResult.PASS;
-            }
-            if (!world.isClient) {
-                if (ColumnComponents.turnsTogether(state)) {
-                    turnColumn(state, world, pos, player);
-                } else {
-                    boolean head = getToggleTarget(state, hit) == ColumnToggleTarget.CAPITAL;
-                    var property = head ? CAPITAL_ORIENTATION : BASE_ORIENTATION;
-                    BlockPos bottom = findBottom(world, pos);
-                    BlockPos top = findTop(world, pos);
-                    Orientation next = world.getBlockState(head ? top : bottom).get(property).next();
-                    updateStack(state, world, bottom, top, s -> s.with(property, next));
-                    reportOrientation(player, property.getName(), next);
-                }
-            }
-            return ActionResult.success(world.isClient);
-        }
-
-        ColumnToggleTarget target = getToggleTarget(state, hit);
-        if (isGothicColumn(state) && target == ColumnToggleTarget.BASE) {
-            return ActionResult.PASS;
-        }
-        if (!world.isClient) {
-            BlockPos bottom = findBottom(world, pos);
-            BlockPos top = findTop(world, pos);
-            if (target == ColumnToggleTarget.CAPITAL) {
-                BlockState topState = world.getBlockState(top);
-                CapitalStyle next = topState.get(CAPITAL).next(isCircularColumn(topState));
-                updateStack(state, world, bottom, top, s -> s.with(CAPITAL, next));
-            } else {
-                BaseStyle next = world.getBlockState(bottom).get(BASE).next();
-                updateStack(state, world, bottom, top, s -> s.with(BASE, next));
-            }
-        }
-        return ActionResult.SUCCESS;
+        return ActionResult.CONSUME;
     }
 
-    /** Shared by the empty-hand control and the debug stick on square and Gothic stacks. */
-    public void turnColumn(BlockState state, WorldAccess world, BlockPos pos, PlayerEntity player) {
-        Orientation next = ColumnComponents.orientation(state).next();
-        updateStack(state, world, findBottom(world, pos), findTop(world, pos),
-                s -> s.with(CAPITAL_ORIENTATION, next).with(BASE_ORIENTATION, next));
-        reportOrientation(player, "orientation", next);
+    public boolean applyOptions(ServerPlayerEntity player, BlockPos pos, BlockState before, BlockState desired) {
+        var world = player.getServerWorld();
+        BlockPos bottom = findBottom(world, pos), top = findTop(world, pos);
+        for (var cell : BlockPos.iterate(bottom, top)) if (!OptionPolicy.editable(player, cell)) return false;
+        boolean together = ColumnComponents.turnsTogether(before);
+        updateStack(before, world, bottom, top, current -> {
+            if (before.get(CAPITAL) != desired.get(CAPITAL)) current = current.with(CAPITAL, desired.get(CAPITAL));
+            if (before.get(BASE) != desired.get(BASE)) current = current.with(BASE, desired.get(BASE));
+            if (together && (before.get(CAPITAL_ORIENTATION) != desired.get(CAPITAL_ORIENTATION)
+                    || before.get(BASE_ORIENTATION) != desired.get(BASE_ORIENTATION))) {
+                var next = desired.get(CAPITAL_ORIENTATION);
+                return current.with(CAPITAL_ORIENTATION, next).with(BASE_ORIENTATION, next);
+            }
+            if (before.get(CAPITAL_ORIENTATION) != desired.get(CAPITAL_ORIENTATION))
+                current = current.with(CAPITAL_ORIENTATION, desired.get(CAPITAL_ORIENTATION));
+            if (before.get(BASE_ORIENTATION) != desired.get(BASE_ORIENTATION))
+                current = current.with(BASE_ORIENTATION, desired.get(BASE_ORIENTATION));
+            return current;
+        });
+        return true;
     }
 
     private static void reportOrientation(PlayerEntity player, String property, Orientation next) {
         player.sendMessage(Text.translatable("message.erydon.column." + property,
                 Text.translatable("option.erydon.column.orientation." + next.asString())), true);
-    }
-
-    // Minecraft can try both hands for one click, including after a blocked placement.
-    static boolean isHoldingBlock(PlayerEntity player) {
-        return player.getStackInHand(Hand.MAIN_HAND).getItem() instanceof BlockItem
-                || player.getStackInHand(Hand.OFF_HAND).getItem() instanceof BlockItem;
     }
 
     protected boolean stacksWith(BlockState anchor, BlockState candidate) {

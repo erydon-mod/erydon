@@ -1,6 +1,7 @@
 package com.oliver.erydon.command;
 
 import com.oliver.erydon.block.AlcoveBlock;
+import com.oliver.erydon.block.ArchLayerBlock;
 import com.oliver.erydon.block.ArchRomanesqueBlock;
 import com.oliver.erydon.block.CeilingBlock;
 import com.oliver.erydon.block.ChimneyBlock;
@@ -30,7 +31,7 @@ import java.util.function.Predicate;
 enum RecalcType {
     ALL(block -> true),
     ALCOVES(block -> block instanceof AlcoveBlock),
-    ARCHES(block -> block instanceof ArchRomanesqueBlock),
+    ARCHES(block -> block instanceof ArchRomanesqueBlock || block instanceof ArchLayerBlock),
     CEILINGS(block -> block instanceof CeilingBlock),
     CHIMNEYS(block -> block instanceof ChimneyBlock),
     COLUMNS(block -> block instanceof ColumnBlock || block instanceof DoubleCircularColumnBlock),

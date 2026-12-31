@@ -1,5 +1,7 @@
 package com.oliver.erydon.block;
 
+import net.minecraft.server.network.ServerPlayerEntity;
+import com.oliver.erydon.options.OptionPolicy;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -100,39 +102,45 @@ public final class DoubleCircularColumnBlock extends Block implements ClusterReb
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
                                         PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (hit.getSide().getAxis() == Direction.Axis.Y || player.isSneaking() || ColumnBlock.isHoldingBlock(player))
+        if (!OptionPolicy.primary(state, player, hand) || hit.getSide().getAxis().isVertical())
             return ActionResult.PASS;
         if (world.isClient) return ActionResult.SUCCESS;
-        BlockPos anchor = pos.add(-state.get(X), 0, -state.get(Z));
-        BlockPos bottom = anchor;
-        while (true) {
-            BlockState row = layerState(world, bottom.down());
-            if (row == null) return ActionResult.PASS;
-            if (!row.isOf(this)) break;
-            bottom = bottom.down();
-        }
-        BlockPos top = anchor;
-        while (true) {
-            BlockState row = layerState(world, top.up());
-            if (row == null) return ActionResult.PASS;
-            if (!row.isOf(this)) break;
-            top = top.up();
-        }
-        boolean base = state.get(SECTION) == Section.BASE_LOWER || state.get(SECTION) == Section.BASE_UPPER;
-        boolean capital = state.get(SECTION) == Section.CAPITAL_LOWER || state.get(SECTION) == Section.CAPITAL_UPPER;
-        if (!base && !capital) base = hit.getPos().y - pos.getY() <= 0.45;
-        ColumnBlock.BaseStyle nextBase = base ? layerState(world, bottom).get(BASE).next() : null;
-        ColumnBlock.CapitalStyle nextCapital = base ? null
-                : layerState(world, top).get(CAPITAL).next(true);
-        for (int y = bottom.getY(); y <= top.getY(); y++) {
-            for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
-                BlockPos cell = new BlockPos(anchor.getX() + x, y, anchor.getZ() + z);
-                BlockState current = world.getBlockState(cell);
-                if (belongsToLayer(current, x, z)) world.setBlockState(cell,
-                        base ? current.with(BASE, nextBase) : current.with(CAPITAL, nextCapital), Block.NOTIFY_LISTENERS);
+        if (!(player instanceof ServerPlayerEntity server)) return ActionResult.PASS;
+        boolean base = switch (state.get(SECTION)) {
+            case BASE_LOWER, BASE_UPPER -> true;
+            case CAPITAL_LOWER, CAPITAL_UPPER -> false;
+            case SHAFT -> hit.getPos().y - pos.getY() <= .45;
+        };
+        return OptionPolicy.apply(server, pos, state, base ? state.cycle(BASE) : state.cycle(CAPITAL))
+                ? ActionResult.SUCCESS : ActionResult.FAIL;
+    }
+
+    public boolean applyOptions(ServerPlayerEntity player, BlockPos pos, BlockState before, BlockState desired) {
+        var world = player.getServerWorld();
+        BlockPos corner = anchor(before, pos);
+        Set<BlockPos> members = new LinkedHashSet<>();
+        for (Direction direction : new Direction[]{Direction.DOWN, Direction.UP}) {
+            var layer = direction == Direction.DOWN ? corner : corner.up();
+            while (!world.isOutOfHeightLimit(layer)) {
+                BlockState row = layerState(world, layer);
+                if (row == null) return false;
+                if (!row.isOf(this)) break;
+                for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
+                    var cell = layer.add(x, 0, z);
+                    if (belongsToLayer(world.getBlockState(cell), x, z)) members.add(cell);
+                }
+                layer = layer.offset(direction);
             }
         }
-        return ActionResult.SUCCESS;
+        if (!OptionPolicy.editable(player, members)) return false;
+        for (var cell : members) {
+            var current = world.getBlockState(cell);
+            var next = current;
+            if (before.get(BASE) != desired.get(BASE)) next = next.with(BASE, desired.get(BASE));
+            if (before.get(CAPITAL) != desired.get(CAPITAL)) next = next.with(CAPITAL, desired.get(CAPITAL));
+            if (next != current) world.setBlockState(cell, next, Block.NOTIFY_LISTENERS);
+        }
+        return true;
     }
 
     @Override public @Nullable BlockState getPlacementState(ItemPlacementContext context) {

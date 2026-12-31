@@ -55,7 +55,7 @@ class AlcoveModelRoutingTest {
                         textureId.get(component), id.toString());
             }
         }
-        assertEquals(14, AlcoveBakedModel.modelSuffixes("aganite_alcove_modern").size());
+        assertEquals(15, AlcoveBakedModel.modelSuffixes("aganite_alcove_modern").size());
         assertEquals(14, AlcoveBakedModel.modelSuffixes("aganite_alcove_gothic").size());
     }
 
