@@ -48,18 +48,18 @@ public final class ErydonCuPomRuntimeState {
         return state;
     }
 
-    public static boolean requiresGeometryFallback() {
-        if (!FabricLoader.getInstance().isModLoaded("iris")) {
-            return false;
-        }
+    /** Confirm the active shader on this render pass, even after toggling a previously linked pack off. */
+    public static State activeState() {
+        if (!FabricLoader.getInstance().isModLoaded("iris")) return State.NO_POM;
         try {
-            if (!IrisAccess.isShaderPackInUse()) {
-                return false;
-            }
+            return IrisAccess.isShaderPackInUse() ? state : State.NO_POM;
         } catch (LinkageError | RuntimeException unavailableIrisApi) {
-            return true;
+            return State.UNSUPPORTED;
         }
-        State current = state;
+    }
+
+    public static boolean requiresGeometryFallback() {
+        State current = activeState();
         return current != State.EXACT_BOUNDS && current != State.NO_POM;
     }
 

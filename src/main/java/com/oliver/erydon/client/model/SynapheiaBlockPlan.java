@@ -10,13 +10,17 @@ import java.util.Set;
 
 /** Immutable render-time rule plan compiled once for one covered block. */
 final class SynapheiaBlockPlan {
+    static final boolean PREPARE_PROJECTION = Boolean.getBoolean("erydon.perf.synapheia_projection");
     private final Identifier blockId;
     private final CompiledRules rules;
+    private final SynapheiaProjection projection;
 
     private SynapheiaBlockPlan(Identifier blockId,
                                CompiledRules rules) {
         this.blockId = blockId;
         this.rules = rules;
+        // CompiledRules is shared by unrelated shapes. Projection belongs to the block.
+        this.projection = PREPARE_PROJECTION ? SynapheiaProjection.forBlock(blockId) : null;
     }
 
     static SynapheiaBlockPlan compile(Identifier blockId,
@@ -45,6 +49,10 @@ final class SynapheiaBlockPlan {
 
     Identifier blockId() {
         return blockId;
+    }
+
+    SynapheiaProjection projection() {
+        return projection;
     }
 
     boolean hasRepeat() {

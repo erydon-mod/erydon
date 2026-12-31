@@ -19,6 +19,7 @@ from shapely import Polygon, STRtree, set_precision, unary_union
 
 import model_z_fighting_safety as audit
 from generate_large_column_meshes import SEAMS, polygons, prism_faces, quadrangulate
+from mesh_panel_order import panel_order
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "src/main/resources/assets/erydon"
@@ -66,7 +67,7 @@ def material(face, raw):
         return None
     if not raw and (props.get("rotation", 0) or face.element.get("rotation", {}).get("angle", 0)):
         return None
-    # Explicit vertices and a reviewed separation are geometry, never material.
+    # Explicit vertices and legacy offsets are geometry, never material.
     return json.dumps({k: v for k, v in props.items()
                        if k not in ("erydon_vertices", "erydon_normal_offset")}, sort_keys=True)
 
@@ -367,84 +368,95 @@ def protect_alcove_joins(root, templates):
                 del templates[key]
 
 
-def end_caps(doc, groups):
-    """Undo bounded .001-unit outward staggers on overlapping stone end caps.
+# These shipped end-cap joins include incident-edge bindings. Never infer
+# new depth changes from the spacing between two surfaces. The fingerprint
+# covers source SHA, face addresses, every oriented panel and every binding.
+FROZEN_CAPS = {
+    "models/block/surround/gothic_ornate/surround_gothic_ornate_plinth.json":
+        "97befcd70e28318e67e284d9663d356352244f2c6e4a9f4e979a89f53cfd6cf8",
+    "models/block/surround/gothic_ornate/surround_gothic_ornate_plinth_lh.json":
+        "60f9c8a238284db953068cdeade2f27633d3a72eca97fc9584faf6ec74f769b1",
+    "models/block/surround/gothic_ornate/surround_gothic_ornate_plinth_rh.json":
+        "0b03c852eaa28a8b12c879f93fceaafea00e5998b99dfebcb38680aa1dcc632d",
+    "models/block/surround/gothic_ornate/surround_gothic_ornate_shaft.json":
+        "80af466b031751a7bbf4ac9351e54c51cd3d07a3dc18ec93ecafea0cb1f2f2d4",
+    "models/block/surround/gothic_ornate/surround_gothic_ornate_shaft_lh.json":
+        "bc7c6cb0d0eb3e9d30f3806750a05ad647c3abbf112471cac117ed8ef1a6ecbf",
+    "models/block/surround/gothic_ornate/surround_gothic_ornate_short_jamb.json":
+        "11fee1e0680571521f30b7a2d6af06f7f75941e2800b90604f4650846931ea08",
+    "models/block/surround/gothic_ornate/surround_gothic_ornate_short_jamb_lh.json":
+        "335d92d1cc2d81872cb575ed28cabd5293e61c251e9b8e1489caccfe843378b7",
+    "models/block/surround/gothic_ornate/surround_gothic_ornate_short_jamb_rh.json":
+        "37bfb16d1b2ef9fb708fc6cf1bb438d440285108411d0c977f891b969261703d",
+    "models/block/surround/guilloche/surround_guilloche_hearth.json":
+        "9b2a1913674755668fd4decf4cb21a76608b3371f47eb7a2a9126b58573196be",
+}
 
-    A rotation about the cap's normal leaves its depth unchanged. Only move
-    those endpoints, carrying the incident side vertices and their existing UVs
-    with them. Do not quantise arbitrary model coordinates or bridge air.
-    """
-    from dataclasses import replace
-    faces, errors = audit._build_faces(doc["elements"])
-    if any(e["reason"] != "zero-thickness element is unsupported" for e in errors):
-        return []
-    occupied = {i//6 for ids, _ in groups for i in ids}
-    sections = defaultdict(list)
-    planes = defaultdict(list)
-    for f in faces:
-        axis = max(range(3), key=lambda i: abs(f.normal[i]))
-        if abs(f.normal[axis]) < 1 - GRID:
-            continue
-        u, v = (axis+1) % 3, (axis+2) % 3
-        shape = Polygon([(p[u], p[v]) for p in f.vertices])
-        sign = 1 if f.normal[axis] > 0 else -1
-        planes[axis, sign, round(f.plane_d, 7)].append((f, shape))
-        elem = f.element
-        rot = elem.get("rotation", {})
-        if (f.element_index in occupied or f.face.get("texture") != "#stone"
-                or not elem.get("shade", True) or "uv" in f.face or "tintindex" in f.face
-                or (rot.get("angle", 0) and rot.get("axis") != "xyz"[axis])
-                or any(p[u] < 0 or p[u] > 16 or p[v] < 0 or p[v] > 16 for p in f.vertices)
-                or elem["to"][axis] - elem["from"][axis] < .05):
-            continue
-        # Staggered ends have identical fractional parts modulo the old step.
-        phase = round(f.plane_d - round(f.plane_d * 1000) / 1000, 7)
-        sections[axis, sign, phase, f.face.get("cullface")].append((f, shape))
 
-    candidates = []
-    for (axis, sign, _, _), items in sections.items():
-        if len(items) < 2:
-            continue
-        items.sort(key=lambda pair: pair[0].plane_d)
-        first = 0
-        while first < len(items):
-            stop = first + 1
-            while stop < len(items) and items[stop][0].plane_d - items[first][0].plane_d <= .008 + GRID:
-                stop += 1
-            cluster = items[first:stop]
-            first = stop
-            if len(cluster) < 2:
-                continue
-            footprints = [poly for f, poly in cluster]
-            for selected in components(footprints):
-                shapes = [footprints[i] for i in selected]
-                records = [cluster[i][0] for i in selected]
-                depth = records[0].plane_d
-                if records[-1].plane_d - depth < .00099:
-                    continue
-                region = unary_union(shapes)
-                if sum(p.area for p in shapes) - region.area < GRID:
-                    continue
-                ids = {address(f) for f in records}
-                if any(address(f) not in ids and region.intersection(poly).area > GRID
-                       for f, poly in planes[axis, sign, round(depth, 7)]):
-                    continue
-                def flattened(p):
-                    return tuple(depth * sign if i == axis else coord for i, coord in enumerate(p))
-                aligned = [replace(f, plane_d=depth, vertices=tuple(map(flattened, f.vertices))) for f in records]
-                output = tessellate(aligned, shapes, (axis, (axis+1)%3, (axis+2)%3), False)
-                if not output or len(output) > len(ids):
-                    continue
-                moves = [[f.element_index, axis, round(f.plane_d * sign, 8), round(depth * sign, 8)]
-                         for f in records if f.plane_d - depth > GRID]
-                candidates.append((sorted(ids), output, moves))
-
-    result = []
-    for group in sorted(candidates, key=lambda g: (len(g[1])-len(g[0]), g[0])):
-        if not any(i//6 in occupied for i in group[0]):
-            occupied.update(i//6 for i in group[0])
-            result.append(group)
+def reviewed_caps(previous):
+    result = {}
+    for key, expected in FROZEN_CAPS.items():
+        plan = previous.get(key)
+        if not plan or group_digest(plan) != expected:
+            raise ValueError(f"{key}: missing or edited legacy cap plan. Review the cap and incident edges.")
+        source = ASSETS / key
+        if not source.is_file() or digest(source) != plan["sha256"]:
+            raise ValueError(f"{key}: missing or edited cap master. Rebuild the shared outline and "
+                             f"incident edges for face addresses {plan['groups'][0][0]} before regeneration.")
+        result[key] = plan
+    print(f"Retaining {len(result)} hash-verified legacy cap joins. Automatic depth changes are disabled.")
     return result
+
+
+# These families still need the released fallback and compiled plan together.
+# Running this compiler directly must not silently bless an edited legacy
+# master by replacing its recorded digest.
+FROZEN_RAW = ("arch_georgian_", "arch_romanesque_", "alcove_georgian_")
+RAW_PLAN_SHA256 = "f0c608cdaf869d5811b0dce50ca099c9393aaaca366cb5e54b0282276f4f011a"
+
+
+def check_raw_bindings(plans, previous):
+    def frozen(data):
+        return {k: value for k, value in data.items() if Path(k).stem.startswith(FROZEN_RAW)}
+
+    old, new = frozen(previous), frozen(plans)
+    for key in sorted(old.keys() | new.keys()):
+        if group_digest(old.get(key)) != group_digest(new.get(key)):
+            raise ValueError(f"{key}: changed frozen raw binding. Review the master, icon and assembled "
+                             "joins together before changing this surface plan.")
+    encoded = json.dumps(old, sort_keys=True, separators=(",", ":")).encode()
+    if hashlib.sha256(encoded).hexdigest() != RAW_PLAN_SHA256:
+        raise ValueError("Frozen arch or alcove plan drift in surfaces/raw.json. Review the master digests.")
+
+
+def verify_legacy_faces(root):
+    """Check all raw models before selection, even icons and uncompiled parts.
+
+    Only unchanged fallback masters may contain historical normal offsets.
+    Neither a matching family prefix nor an unrecognised new filename grants
+    an exception. The manifest is review evidence, never generator output.
+    """
+    manifest = Path(__file__).with_name("validation") / "legacy_raw_masters.json"
+    from authoring_surfaces import FROZEN_JOINS
+
+    reviewed = json.loads(manifest.read_bytes())
+    for path in sorted(root.rglob("*.json")):
+        name = path.relative_to(root).as_posix()
+        body = path.read_bytes()
+        if path.stem in FROZEN_JOINS:
+            expected, conflict = FROZEN_JOINS[path.stem]
+            if digest(path) != expected:
+                raise ValueError(f"{name}: unresolved Gothic overlap at {conflict}. Review the assembly.")
+        if name in reviewed:
+            if digest(path) != reviewed[name]:
+                raise ValueError(f"{name}: changed legacy fallback. Review its face ownership, "
+                                 "icon and compiled plan before regeneration.")
+            continue
+        for i, element in enumerate(json.loads(body).get("elements", [])):
+            for side, face in element.get("faces", {}).items():
+                if "erydon_normal_offset" in face:
+                    raise ValueError(f"{path}: elements[{i}].{side} contains a new normal offset. "
+                                     "Resolve the exposed surfaces before compiling.")
 
 
 def build(raw):
@@ -452,6 +464,11 @@ def build(raw):
     templates = {}
     counts = defaultdict(Counter)
     sources = {}
+    reference = ASSETS / "meshes/surfaces" / ("raw.json" if raw else "standard.json")
+    previous = json.loads(reference.read_text(encoding="utf-8")) if reference.is_file() else {}
+    if raw:
+        verify_legacy_faces(root)
+    frozen = {} if raw else reviewed_caps(previous)
     for family in (RAW_FAMILIES if raw else FAMILIES):
         for path in sorted((root/family).rglob("*.json")):
             if "icon" in path.stem:
@@ -461,7 +478,11 @@ def build(raw):
                 continue
             stats = counts[family]
             stats["masters"] += 1
-            moves = []
+            key = path.relative_to(ASSETS).as_posix()
+            if key in frozen:
+                templates[key] = frozen[key]
+                sources[key] = family, doc
+                continue
             covered = set()
             if raw and path.stem.startswith("alcove_georgian_") and path.name != Path(BACK).name:
                 covered = covered_by_back(doc)
@@ -469,10 +490,6 @@ def build(raw):
                 groups = swept_groups(path.stem, doc)
             else:
                 groups = budget(candidate_groups(doc, raw, covered))
-                if not raw:
-                    for ids, pieces, changes in end_caps(doc, groups):
-                        groups.append((ids, pieces))
-                        moves.extend(changes)
             if raw and groups and findings(apply_raw(doc, groups)):
                 # A source group can also conflict with an incompatible neighbour.
                 # Preserve all of its original offsets in this case.
@@ -481,16 +498,15 @@ def build(raw):
                     groups = []
             if not groups:
                 continue
-            key = path.relative_to(ASSETS).as_posix()
             templates[key] = dict(sha256=digest(path), groups=groups)
             if covered and any(not pieces for ids, pieces in groups):
                 templates[key]["back"] = digest(ASSETS/BACK)
-            if moves:
-                templates[key]["moves"] = moves
-                stats["welds"] += len(moves)
             sources[key] = family, doc
     if raw:
         protect_alcove_joins(root, templates)
+        check_raw_bindings(templates, previous)
+    else:
+        preserve_order(templates, previous)
     for key, data in templates.items():
         family, doc = sources[key]
         stats = counts[family]
@@ -505,10 +521,57 @@ def build(raw):
     return templates
 
 
+# The same pinned Shapely wheel version produces a different cap partition on
+# Windows. The base profile differs too. Do not round away those differences,
+# substitute this result for a shipped mesh, or accept any unknown variation.
+# Each entry pins the source, approved groups and known alternate groups.
+FROZEN_SWEEPS = {
+    "models/block/column/circular/column_circular_base.json": (
+        "658f22e289b258ffc1d99ffb7ced81cbcfd71dc82801b964c311fe531704723b",
+        "5809c81773c9add296913656fca4985586bdfdef5450d617252fd26127b7b86a",
+        "62d001c5007da98a8690a2479c3a58539d7002ddc2abcc1dac6ac2ed11f04ad4"),
+    "models/block/column/circular/column_circular_pillar.json": (
+        "fe2e1a14dcfe344f85a051ceeba1dc3bdbdbd0e3a74df909f3a5ba289885f0fc",
+        "9ea513e71dae2c8bab98f39eaca742fb9a563cfe5975725221684a56fa3000f1",
+        "0b6fc2fe3d3b9c91ca703e205434fb95ee1382d9f512171b3b7ecf9a8669d5f7"),
+}
+
+
+def group_digest(groups):
+    return hashlib.sha256(json.dumps(groups, separators=(",", ":")).encode()).hexdigest()
+
+
+def preserve_order(data, previous):
+    for key, (source, approved, alternate) in FROZEN_SWEEPS.items():
+        plan, old = data.get(key, {}), previous.get(key, {})
+        if plan.get("sha256") != source:
+            raise ValueError(f"{key}: missing or edited swept master. Review the source and cap joins together.")
+        candidate = group_digest(plan["groups"])
+        if candidate == approved:
+            continue
+        if (candidate != alternate or old.get("sha256") != source
+                or group_digest(old.get("groups")) != approved):
+            raise ValueError(f"{key}: unreviewed sweep {candidate} or missing/changed approved mesh. "
+                             "Regeneration blocked. Review the outer profile and cap partition.")
+        print(f"{key}: retaining frozen, hash-verified groups. The platform sweep differs.")
+        plan["groups"] = old["groups"]
+
+    for key, plan in data.items():
+        if key in FROZEN_SWEEPS or key in FROZEN_CAPS:
+            continue
+        old = previous.get(key, {})
+        if plan["sha256"] != old.get("sha256"):
+            continue
+        by_source = {tuple(ids): faces for ids, faces in old["groups"]}
+        plan["groups"] = [(ids, panel_order(faces, by_source.get(tuple(ids), [])))
+                          for ids, faces in plan["groups"]]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    pending = {}
     for kind in ("raw", "standard"):
         data = build(kind == "raw")
         path = OUT / f"{kind}.json"
@@ -518,9 +581,13 @@ def main():
         if args.check:
             if path.read_text(encoding="utf-8") != text:
                 raise SystemExit(f"Stale surface meshes in {path.name}")
-        else:
-            OUT.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8", newline="\n")
+        elif not path.is_file() or path.read_text(encoding="utf-8") != text:
+            pending[path] = text
+    # Preflight both plans before writing either. A blocked sweep must not
+    # leave an unrelated raw plan partially regenerated.
+    for path, text in pending.items():
+        OUT.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import com.oliver.erydon.block.GlazingSlopeGeometry;
 import com.oliver.erydon.block.GlazingSlopeGeometry.Profile;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin;
+import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.minecraft.client.util.ModelIdentifier;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.resource.ResourceManager;
@@ -56,6 +57,9 @@ public final class GlazingSlopeModelLoadingPlugin implements PreparableModelLoad
     }
 
     @Override public void onInitializeModelLoader(Map<Profile, GlazingSlopeGeometry.Template> templates, ModelLoadingPlugin.Context context) {
+        // Even getQuads builds a mesh for this wrapper. Keep each rotated JSON
+        // model (straight pane) when a renderer cannot build shaped corners.
+        if (RendererAccess.INSTANCE.getRenderer() == null) return;
         Map<String, GlazingSlopeBakedModel> wrappers = new HashMap<>();
         context.modifyModelAfterBake().register((model, modification) -> {
             if (model == null || !(modification.id() instanceof ModelIdentifier id)

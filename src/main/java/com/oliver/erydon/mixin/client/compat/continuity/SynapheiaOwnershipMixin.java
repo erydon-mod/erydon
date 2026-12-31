@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableList;
 import com.oliver.erydon.Erydon;
 import com.oliver.erydon.block.ArchRomanesqueBlock;
+import com.oliver.erydon.block.ArchLayerBlock;
 import com.oliver.erydon.block.EktabronBlock;
 import com.oliver.erydon.client.model.SynapheiaModelLoadingPlugin;
 import com.oliver.erydon.client.profile.ErydonLoadProfiler;
@@ -29,7 +30,8 @@ public abstract class SynapheiaOwnershipMixin {
             target = "Lnet/minecraft/state/StateManager;getStates()Lcom/google/common/collect/ImmutableList;",
             remap = true), require = 1, expect = 1, allow = 1, remap = false)
     private static ImmutableList<BlockState> erydon$sharedArchModelStates(StateManager<Block, BlockState> states) {
-        if (states.getOwner() instanceof ArchRomanesqueBlock || states.getOwner() instanceof EktabronBlock) {
+        if (states.getOwner() instanceof ArchRomanesqueBlock || states.getOwner() instanceof ArchLayerBlock
+                || states.getOwner() instanceof EktabronBlock) {
             return ImmutableList.of(states.getOwner().getDefaultState());
         }
         return states.getStates();

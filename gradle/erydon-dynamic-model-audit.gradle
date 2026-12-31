@@ -370,6 +370,39 @@ tasks.register('auditErydonDynamicModels') {
                         note: 'Fixed authored component profiles are prederived for widths 1-6; unpublished child resources use canonical block IDs directly.'
                 ],
                 [
+                        key: 'casement_windows',
+                        label: 'Stone casements',
+                        plugin: 'ErydonFamilyModelLoadingPlugin',
+                        bakedSources: ['CasementWindowBakedModel.java'],
+                        matches: { String blockId -> blockId ==~ /.*_window_(modern|romanesque|byzantine)/ },
+                        folderMatches: { String path -> false },
+                        familyParent: { String parent -> false },
+                        expectedModels: { String blockId -> [] },
+                        note: 'Shared casement_windows mesh sections are selected by layout and hinge.'
+                ],
+                [
+                        key: 'gothic_walls',
+                        label: 'Gothic tracery walls',
+                        plugin: 'GothicWallModel',
+                        bakedSources: ['GothicWallMesh.java'],
+                        matches: { String blockId -> blockId.endsWith('_wall_gothic') },
+                        folderMatches: { String path -> false },
+                        familyParent: { String parent -> false },
+                        expectedModels: { String blockId -> [] },
+                        note: 'Shared indexed Gothic wall arms and sockets, prepared on demand.'
+                ],
+                [
+                        key: 'carved_stone',
+                        label: 'Carved alcoves, cornices and surrounds',
+                        plugin: 'ErydonFamilyModelLoadingPlugin',
+                        bakedSources: ['AlcoveBakedModel.java', 'CorniceBakedModel.java', 'SurroundBakedModel.java'],
+                        matches: { String blockId -> blockId ==~ /.*_(alcove_(romanesque|byzantine)|(cornice|surround)_romanesque)/ },
+                        folderMatches: { String path -> false },
+                        familyParent: { String parent -> false },
+                        expectedModels: { String blockId -> [] },
+                        note: 'Stone profiles share carved parts across finishes.'
+                ],
+                [
                         key: 'window_gothic',
                         label: 'Gothic windows',
                         plugin: 'ErydonFamilyModelLoadingPlugin',

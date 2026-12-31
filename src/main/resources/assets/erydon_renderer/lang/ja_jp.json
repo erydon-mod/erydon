@@ -1,0 +1,11 @@
+{
+  "erydon_renderer.title": "ERYDON には Fabric レンダラーが必要です",
+  "erydon_renderer.impact": "次の装飾が欠けたり簡略化されたりすることがあります。%s。",
+  "erydon_renderer.sodium": "Fabric 1.20.1 用の Sodium 0.5.13 と Indium 1.0.36 を併用するか、両方と Sodium 用のアドオンを外して Indigo を使用してください。Minecraft を再起動してください。",
+  "erydon_renderer.fabric": "1.20.1 用の Fabric API 0.92.13 を復元し、Indigo を有効にし、競合するレンダラーを無効にしてください。Minecraft を再起動してください。",
+  "erydon_renderer.erydon": "石積み、コーニス、窓、ガラス",
+  "erydon_renderer.themelios": "象嵌と石のつなぎ目",
+  "erydon_renderer.daedalon": "彫像とランタン",
+  "erydon_renderer.oikos": "本棚のつなぎ目、ガラス、隠し扉",
+  "erydon_renderer.botanikos": "芝生と生垣"
+}

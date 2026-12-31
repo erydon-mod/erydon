@@ -14,7 +14,11 @@ public class HandedSurroundBlock extends SurroundBlock {
     @Override
     protected VoxelShape interactionShape(BlockState state) {
         if (this instanceof ModernSurroundBlock) return super.interactionShape(state);
-        boolean ornate = Registries.BLOCK.getId(this).getPath().contains("_surround_gothic_ornate");
+        String path = Registries.BLOCK.getId(this).getPath();
+        if (path.endsWith("_surround_romanesque")) {
+            return ArchitecturalInteractionShapes.surround(state, ArchitecturalInteractionShapes.SurroundStyle.ROMANESQUE);
+        }
+        boolean ornate = path.contains("_surround_gothic_ornate");
         return ArchitecturalInteractionShapes.surround(state, ornate ? ArchitecturalInteractionShapes.SurroundStyle.GOTHIC_ORNATE
                 : ArchitecturalInteractionShapes.SurroundStyle.BYZANTINE);
     }
@@ -43,6 +47,20 @@ public class HandedSurroundBlock extends SurroundBlock {
         };
     }
 
+
+    /** Match the jamb to the end of its lintel or hearth, including legacy
+     * centred and mirrored combinations available through the debug stick. */
+    public static PieceType romanesqueOuter(Section section) {
+        return switch (section.innerPiece) {
+            case MANTEL_STUB_LH -> PieceType.CORBEL_RH;
+            case MANTEL_STUB_RH -> PieceType.CORBEL_LH;
+            case SHORT_MANTEL_STUB_LH -> PieceType.SHORT_JAMB_RH;
+            case SHORT_MANTEL_STUB_RH -> PieceType.SHORT_JAMB_LH;
+            case HEARTH_STUB_LH -> PieceType.PLINTH_LH;
+            case HEARTH_STUB_RH -> PieceType.PLINTH_RH;
+            default -> section.outerPiece;
+        };
+    }
 
     // Debug-stick MANUAL cycling list for handed-edge styles
     private static final Section[] MANUAL_SECTIONS_HANDED = new Section[] {

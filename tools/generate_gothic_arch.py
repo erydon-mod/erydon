@@ -25,6 +25,7 @@ TOOLS_ROOT = Path(__file__).resolve().parent
 if str(TOOLS_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOLS_ROOT))
 
+import authoring_surfaces as surfaces
 import model_raw_uv_safety as raw_uv
 from generate_georgian_arch_catalogue import ARCH_TOOLTIPS
 
@@ -66,37 +67,6 @@ TOOLTIPS = {
     ),
 }
 
-# Locked, sub-pixel corrections remove coplanar overlaps and align filler
-# joins. The icon uses a smaller inset to avoid meeting nearby trim.
-GEOMETRY_NUDGES = {
-    # Keep fillers behind the overlapping curve surfaces, within the same
-    # lighting region. Boundary-flush fillers sample different block light.
-    "corner_medium": (
-        (11, "from", 2, 0.0, 0.009),
-        (11, "to", 2, 16.0, 15.995),
-        (11, "to", 1, 13.95, 13.80677),
-        (11, "to", 0, 14.50184, 14.5),
-    ),
-    "corner_small": (
-        (17, "from", 2, 0.001, 0.029),
-        (18, "from", 2, 0.001, 0.029),
-        (17, "to", 2, 16.0, 16.024),
-        (18, "to", 2, 16.0, 16.024),
-    ),
-    "top_large": (
-        (5, "from", 2, 0.0, 0.001),
-        (5, "to", 2, 16.0, 15.999),
-        (5, "to", 1, 16.00795, 16.00695),
-    ),
-    "icon": (
-        (9, "from", 2, 7.6059, 7.6061),
-        (9, "to", 2, 15.6059, 15.6057),
-        (9, "to", 1, 16.00267, 16.00247),
-        (19, "to", 2, 15.6059, 15.6056),
-    ),
-}
-
-
 def _json_bytes(value: object) -> bytes:
     return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
@@ -109,16 +79,6 @@ def _load_json(path: Path) -> object:
 def _normalize_authoring_model(model: dict, *, suffix: str) -> dict:
     """Bind the neutral stone texture while preserving authored geometry."""
     result = copy.deepcopy(model)
-    for element_index, member, axis, before, after in GEOMETRY_NUDGES.get(suffix, ()):
-        values = result["elements"][element_index][member]
-        current = float(values[axis])
-        if abs(current - before) <= 1.0e-9:
-            values[axis] = after
-        elif abs(current - after) > 1.0e-9:
-            raise ValueError(
-                f"Unexpected Gothic Arch nudge source at {suffix} "
-                f"elements[{element_index}].{member}[{axis}]: {current}"
-            )
     result["textures"] = {
         "particle": STONE_TEXTURE,
         "stone": STONE_TEXTURE,
@@ -660,6 +620,8 @@ def generate(repo_root: Path, *, check: bool) -> list[Path]:
     _merge_updates(expected, _language_updates(repo_root, modern_ids))
     _merge_updates(expected, _ctm_updates(repo_root, modern_ids))
 
+    # Preflight the entire batch before even a catalogue file can change.
+    surfaces.require_binding_only(expected, resources / "assets/erydon/authoring_models")
     changed = []
     for path, content in sorted(expected.items(), key=lambda item: str(item[0])):
         current = path.read_bytes() if path.exists() else None

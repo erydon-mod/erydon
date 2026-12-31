@@ -675,6 +675,7 @@
     "erydon:striatus_ashlar_arch_georgian",
     "erydon:striatus_hewn_arch_georgian",
     "erydon:striatus_rock_arch_georgian",
-    "erydon:striatus_rusticated_arch_georgian"
+    "erydon:striatus_rusticated_arch_georgian",
+    "#erydon:arch_layer"
   ]
 }

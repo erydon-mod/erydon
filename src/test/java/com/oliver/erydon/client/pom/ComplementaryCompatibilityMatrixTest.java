@@ -36,7 +36,8 @@ class ComplementaryCompatibilityMatrixTest {
         for (Path path : InstalledShaderTestSupport.shaderPaths()) {
             try (var zip = new ZipFile(path.toFile())) {
                 String properties = HighPolishShaderPackTest.read(zip, "shaders/shaders.properties");
-                boolean supported = !path.getFileName().toString().matches(".*_r5\\.5(?:\\.1)?\\.zip");
+                // Use the audited properties, including when the verified input has a local filename.
+                boolean supported = !ComplementaryShaderProfiles.diagnostic(properties).contains("r5.5.1");
                 assertTrue(ComplementaryShaderProfiles.supported(properties), path.toString());
                 String candidateProperties = supported ? properties + "\n# future compatible revision\n" : properties;
                 // These audited releases predate profile.COMPLEMENTARY. An unknown

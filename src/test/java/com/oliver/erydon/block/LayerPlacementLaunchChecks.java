@@ -77,13 +77,7 @@ public final class LayerPlacementLaunchChecks {
             }
         }
         var world = CorniceAssemblyLaunchChecks.world();
-        TestPlayer player = DoubleColumnRepairLaunchProbe.allocate(TestPlayer.class);
-        player.fixture = world;
-        player.abilities = new PlayerAbilities();
-        player.offHand = ItemStack.EMPTY;
-        Field pos = Entity.class.getDeclaredField("pos");
-        pos.setAccessible(true);
-        pos.set(player, new Vec3d(4, 4, 4));
+        TestPlayer player = player(world);
         BlockPos owner = new BlockPos(15, 6, 15);
         int placements = 0, adjacent = 0, stacked = 0, facesAdded = 0, controls = 0;
         for (Block block : blocks) for (BlockState source : block.getStateManager().getStates()) {
@@ -98,7 +92,7 @@ public final class LayerPlacementLaunchChecks {
                 BlockHitResult hit = block instanceof HorizontalSliceBlock || block instanceof VerticalSliceBlock
                         || block instanceof PostBlock ? hitPieceSurface(source, owner, side) : hit(owner, side);
                 boolean increment = source.get(Properties.LAYERS) < 8
-                        && (sneak || stacksOnOrdinaryClick(source, side));
+                        && (sneak ? block instanceof LayerMultifaceBlock : stacksOnOrdinaryClick(source, side));
                 boolean addFace = block instanceof LayerMultifaceBlock && !sneak && !hasFace(source, side);
                 ActionResult result = interact(world, player, Hand.MAIN_HAND, hit);
                 require(result.isAccepted(), "Layer placement failed: " + source + " " + side + " sneak=" + sneak);
@@ -151,7 +145,7 @@ public final class LayerPlacementLaunchChecks {
         }
         for (Block block : blocks) {
             reset(world);
-            player.sneaking = true;
+            player.sneaking = block instanceof LayerMultifaceBlock;
             player.held = new ItemStack(block.asItem(), 3);
             var copied = new net.minecraft.nbt.NbtCompound();
             copied.putString("layers", "1");
@@ -183,8 +177,10 @@ public final class LayerPlacementLaunchChecks {
                 result = interact(world, player, Hand.MAIN_HAND, hit);
                 require(result.isAccepted() && player.held.getCount() == 3,
                         "Creative placement consumed a piece");
-                if (sneak) require(world.getBlockState(owner) == original.with(Properties.LAYERS, 4),
-                        "Creative sneak click did not thicken the target");
+                if (sneak && !(block instanceof LayerMultifaceBlock)) {
+                    require(world.getBlockState(owner) == original && world.getBlockState(owner.up()).isOf(block),
+                            "Creative sneak placement changed thickness");
+                }
                 controls++;
             }
             player.abilities.creativeMode = false;
@@ -216,7 +212,7 @@ public final class LayerPlacementLaunchChecks {
             if (block instanceof LayerMultifaceBlock) target = target.with(LayerMultifaceBlock.DOWN, true);
             world.states.put(owner.up(), target);
             var existingHit = hit(owner.up(), Direction.UP);
-            player.sneaking = true;
+            player.sneaking = block instanceof LayerMultifaceBlock;
             ActionResult added = interact(world, player, Hand.MAIN_HAND, existingHit);
             require(added.isAccepted() && world.getBlockState(owner.up()) == target.with(Properties.LAYERS, 4),
                     "Property pick replaced the destination settings while thickening an existing piece: " + target);
@@ -335,11 +331,20 @@ public final class LayerPlacementLaunchChecks {
                 player.held = new ItemStack(Blocks.DIRT, 3);
                 player.offHand = new ItemStack(source.getBlock(), 3);
                 var hit = new BlockHitResult(point, side, owner, false);
-                require(interact(world, player, Hand.OFF_HAND, hit).isAccepted()
-                                && world.getBlockState(owner) == source.with(Properties.LAYERS, 4)
-                                && world.writes.equals(java.util.Set.of(owner))
-                                && player.held.getCount() == 3 && player.offHand.getCount() == 2,
-                        "Offhand sneak edge or recessed hit missed the layer: " + source + " " + hit);
+                boolean thickens = source.getBlock() instanceof LayerMultifaceBlock;
+                require(interact(world, player, Hand.OFF_HAND, hit).isAccepted() == thickens
+                                && world.getBlockState(owner) == (thickens ? source.with(Properties.LAYERS, 4) : source)
+                                && world.writes.equals(thickens ? java.util.Set.of(owner) : java.util.Set.of())
+                                && player.held.getCount() == 3 && player.offHand.getCount() == (thickens ? 2 : 3),
+                        "Offhand sneak click changed a blocked layer: " + source + " " + hit);
+                if (!thickens) {
+                    world.states.remove(owner.offset(side));
+                    require(interact(world, player, Hand.OFF_HAND, hit).isAccepted()
+                                    && world.getBlockState(owner) == source
+                                    && world.getBlockState(owner.offset(side)).isOf(source.getBlock())
+                                    && player.offHand.getCount() == 2,
+                            "Offhand sneak click failed to place separately: " + source + " " + hit);
+                }
                 checks++;
             }
             reset(world);
@@ -374,7 +379,18 @@ public final class LayerPlacementLaunchChecks {
         if (!condition) throw new AssertionError(message);
     }
 
-    private static final class TestPlayer extends PlayerEntity {
+    static TestPlayer player(World world) throws Exception {
+        TestPlayer player = DoubleColumnRepairLaunchProbe.allocate(TestPlayer.class);
+        player.fixture = world;
+        player.abilities = new PlayerAbilities();
+        player.offHand = ItemStack.EMPTY;
+        Field pos = Entity.class.getDeclaredField("pos");
+        pos.setAccessible(true);
+        pos.set(player, new Vec3d(4, 4, 4));
+        return player;
+    }
+
+    static final class TestPlayer extends PlayerEntity {
         World fixture;
         ItemStack held;
         ItemStack offHand;

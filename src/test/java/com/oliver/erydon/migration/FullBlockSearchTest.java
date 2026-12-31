@@ -59,7 +59,15 @@ class FullBlockSearchTest {
                 "Every stone has exactly one standard-finish Vertical Slope Layer");
         assertEquals(27, expected.stream().filter(path -> path.endsWith("_window_gothic")).count(),
                 "Every stone has exactly one standard-finish Gothic Window");
-        assertEquals(1_575 + 27, expected.size());
+        for (String style : List.of("georgian", "gothic", "modern", "romanesque")) {
+            assertEquals(27, expected.stream().filter(path -> path.endsWith("_arch_layer_" + style)).count(),
+                    "One standard-finish arch layer per stone for " + style);
+        }
+        for (String form : List.of("window_modern", "window_byzantine", "window_romanesque",
+                "wall_gothic", "alcove_romanesque", "alcove_byzantine", "cornice_romanesque", "surround_romanesque")) {
+            assertEquals(27, expected.stream().filter(path -> path.endsWith("_" + form)).count(), form);
+        }
+        assertEquals(1_575 + 27 + 4 * 27 + 8 * 27, expected.size());
         for (String kind : List.of("blocks", "items")) {
             for (String finish : List.of("polished", "honed", "mirror")) {
                 assertEquals(expected, tagMembers(kind, finish), kind + ": " + finish);

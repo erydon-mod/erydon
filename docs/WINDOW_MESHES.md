@@ -28,6 +28,8 @@ The Gothic family prepares its usual corner cuts after replacement. The French G
 
 Install the authoring dependencies from `requirements.txt` to regenerate with `python tools/generate_window_meshes.py`. Review the selected element ranges and profile dimensions before updating a master digest. The ordinary source safety tests require only the Python standard library.
 
+Different geometry library builds may start a panel on different corners. When the master digest and selected elements match, the compiler preserves the existing panel order only for exactly equal oriented polygons, including their multiplicity. Reversing the winding or moving a vertex fails this comparison.
+
 ```sh
 python tools/generate_window_meshes.py --check
 python -m unittest discover -s tools/tests -p 'test_model_window_mesh_safety.py'

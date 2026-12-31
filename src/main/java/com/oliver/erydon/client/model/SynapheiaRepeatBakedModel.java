@@ -7,7 +7,6 @@ import com.oliver.erydon.block.ShallowSlopeBlock;
 import com.oliver.erydon.block.ShallowStairsBlockBase;
 import com.oliver.erydon.block.SlopeBlock;
 import com.oliver.erydon.block.SlopeSteepBlock;
-import com.oliver.erydon.client.pom.ColumnMeshNormalTransport;
 import com.oliver.erydon.client.pom.ErydonCuPomRuntimeState;
 import com.oliver.erydon.client.pom.InlaySubstrateTransport;
 import net.fabricmc.fabric.api.renderer.v1.Renderer;
@@ -48,6 +47,8 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
+import static com.oliver.erydon.client.model.SynapheiaBlockPlan.PREPARE_PROJECTION;
+
 /** Applies all active ERYDON repeat and connected-overlay rules to emitted world quads. */
 final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
     private static final Object MATERIAL_LOCK = new Object();
@@ -67,6 +68,21 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
     private final SynapheiaBlockPlan plan;
     private final SynapheiaService.Snapshot snapshot;
     private final boolean projectedRepeatGeometry;
+    // Only the shipped cutout inlays require the legacy layered fallback.
+    // Resolve ownership once at bake time. New rule targets must supply fitted geometry.
+    private static final java.util.regex.Pattern LEGACY_INLAY = java.util.regex.Pattern.compile(
+            "(?:aganite|aterzon|borealis|brectite|calacattum|chalstrom|chrysonyx|etruscus|gelastrum|glacium|"
+            + "hesperion|imperium|kylorion|laurentium|mielonyx|nerium|noxoplis|porphyros|portorium|rosinium|"
+            + "sanguenite|selenephos|solistra|striatus)_(?:guilloche|quatrefoil|rosette|trim)_(?:bronze|silver)_"
+            + "(?:block|layer_multiface|stairs(?:_shallow_(?:bottom|top))?|slope(?:_(?:shallow|steep)_(?:lower|upper)"
+            + "|_vertical(?:_layer|_shallow_(?:broad|narrow))?)?)");
+
+    static boolean legacyInlay(String namespace, String path) {
+        return "erydon".equals(namespace) && LEGACY_INLAY.matcher(
+                com.oliver.erydon.migration.ErydonIdMigration.canonicalPath(path)).matches();
+    }
+
+    private final boolean legacyInlay;
     private final boolean highPolish;
     private final Identifier overlaySourceSpriteOverride;
 
@@ -77,6 +93,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         this.wrapped = wrapped;
         this.modelId = modelId;
         this.blockId = plan.blockId();
+        this.legacyInlay = plan.hasOverlay() && legacyInlay(blockId.getNamespace(), blockId.getPath());
         this.highPolish = com.oliver.erydon.client.ErydonHighPolish.usesHighPolish(
                 blockId.getNamespace(), blockId.getPath());
         this.plan = plan;
@@ -121,15 +138,27 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         boolean transportTiled = plan.previewGroutRule() != null && InlaySubstrateTransport.supportsTileLocalContext(context);
         RenderCallState renderCall = new RenderCallState(plan.hasOverlay(), metricsEnabled);
         boolean noExternalTransforms = !context.hasTransform();
+        // Keep the source projection of every prepared fragment. Lighting can
+        // break a 45-degree tie differently after clipping a face into cells.
+        boolean preparedWall = noExternalTransforms && wrapped instanceof GeorgianWallSlopeBakedModel wall
+                && wall.usesNativeMesh();
         boolean shareWallSplits = wrapped instanceof GeorgianWallSlopeBakedModel && noExternalTransforms
                 && !plan.hasOverlay() && plan.previewGroutRule() == null;
+        // Plain projected stairs select a repeat from the face alone. Grout and
+        // overlays still inspect the original sprite, including on custom packs.
+        boolean needsSource = !PREPARE_PROJECTION || !projectedRepeatGeometry
+                || plan.hasOverlay() || plan.previewGroutRule() != null;
         context.pushTransform(quad -> {
             renderCall.recordInputSurface();
-            Sprite capturedSprite = spriteFinder().find(quad);
-            Identifier sourceSprite = capturedSprite.getContents().getId();
-            Identifier overlaySourceSprite = resolveOverlaySourceSprite(
-                    blockId, sourceSprite, overlaySourceSpriteOverride);
-            Direction face = repeatProjectionFace(blockId, quad.lightFace(), quad.nominalFace(),quad.tag());
+            Sprite capturedSprite = needsSource ? spriteFinder().find(quad) : null;
+            Identifier sourceSprite = needsSource ? capturedSprite.getContents().getId() : null;
+            // The constructor already filters the particle override to handled slopes.
+            Identifier overlaySourceSprite = PREPARE_PROJECTION
+                    ? (overlaySourceSpriteOverride != null ? overlaySourceSpriteOverride : sourceSprite)
+                    : resolveOverlaySourceSprite(blockId, sourceSprite, overlaySourceSpriteOverride);
+            Direction face = preparedWall && quad.nominalFace() != null ? quad.nominalFace()
+                    : SynapheiaProjection.face(blockId, plan.projection(),
+                            quad.lightFace(), quad.nominalFace(), quad.tag());
             SynapheiaManifest.Rule groutRule = plan.groutRule(face, overlaySourceSprite);
             boolean slopeAlreadySelected = groutRule != null && overlaySourceSpriteOverride != null;
             // A regular Tiled model starts on stock tile zero. A slope has already selected its phase.
@@ -149,15 +178,21 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                 }
             }
 
-            SynapheiaCellGeometry.Cell cell = repeatRule == null || geometryPomFallback
-                    ? null : SynapheiaCellGeometry.singleCell(face, quad);
+            SynapheiaCellGeometry.Cell cell = null;
+            if (repeatRule != null && !geometryPomFallback) {
+                cell = PREPARE_PROJECTION ? SynapheiaCellGeometry.projectSingleCell(face, quad)
+                        : SynapheiaCellGeometry.singleCell(face, quad);
+            }
             RepeatDisposition disposition = repeatDisposition(repeatRule, cell);
             if (disposition == RepeatDisposition.CAPTURE_CROSS_CELL) {
                 renderCall.captureCrossCell(capture(quad, repeatRule, face, null, shareWallSplits));
                 return false;
             }
-            Sprite baseSprite = disposition == RepeatDisposition.STREAM_SINGLE_CELL
-                    ? applySingleCellRepeat(quad, repeatRule, state, pos, cell, face) : capturedSprite;
+            Sprite baseSprite = capturedSprite;
+            if (disposition == RepeatDisposition.STREAM_SINGLE_CELL) {
+                baseSprite = PREPARE_PROJECTION ? bakeSingleCellRepeat(quad, repeatRule, state, pos, cell, face)
+                        : applySingleCellRepeat(quad, repeatRule, state, pos, cell, face);
+            }
             if (groutRule != null) {
                 if (slopeAlreadySelected && !groutRule.tiles().contains(sourceSprite)) {
                     int phase = groutRule.repeatSelection().tileIndex(pos.getX(), pos.getY(), pos.getZ(), face);
@@ -182,6 +217,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
             context.popTransform();
         }
 
+        if (PREPARE_PROJECTION && !metricsEnabled && !renderCall.hasDeferredQuads()) return;
         QuadEmitter emitter = context.getEmitter();
         int emitted = renderCall.streamedSurfaceCount();
         SynapheiaNeighbourCache neighbourCache = createNeighbourCache(
@@ -256,18 +292,8 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         return repeatProjectionFace(id,lightingFace,authoredFace,0);
     }
 
-    static Direction repeatProjectionFace(Identifier id, Direction lightingFace, Direction authoredFace,int tag) {
-        if (id != null && Erydon.MOD_ID.equals(id.getNamespace())
-                && (id.getPath().endsWith("_column_circular_double") || com.oliver.erydon.block.ColumnComponents.pilaster(id.getPath()) || id.getPath().endsWith("_ektabron"))) {
-            Direction columnPlane = ColumnMeshNormalTransport.projectionFace(tag);
-            if (columnPlane != null) return columnPlane;
-        }
-        Direction stored=CopingTexturePlane.face(tag);
-        if (stored != null && id != null && Erydon.MOD_ID.equals(id.getNamespace())
-                && id.getPath().contains("_cornice_")) return stored;
-        return id != null && Erydon.MOD_ID.equals(id.getNamespace())
-                && com.oliver.erydon.block.CopingDesign.fromBlockPath(id.getPath())!=null
-                ? (stored != null ? stored : authoredFace != null ? authoredFace : lightingFace) : lightingFace;
+    static Direction repeatProjectionFace(Identifier id, Direction lightingFace, Direction authoredFace, int tag) {
+        return SynapheiaProjection.face(id, null, lightingFace, authoredFace, tag);
     }
 
     static Identifier resolveOverlaySourceSprite(Identifier blockId,
@@ -500,6 +526,15 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                                        BlockState state,
                                        BlockPos pos,
                                        SynapheiaCellGeometry.Cell cell, Direction face) {
+        for (int vertex = 0; vertex < 4; vertex++) {
+            quad.uv(vertex, SynapheiaCellGeometry.u(face, quad, vertex, cell),
+                    SynapheiaCellGeometry.v(face, quad, vertex, cell));
+        }
+        return bakeSingleCellRepeat(quad, rule, state, pos, cell, face);
+    }
+
+    private Sprite bakeSingleCellRepeat(MutableQuadView quad, SynapheiaManifest.Rule rule, BlockState state,
+                                        BlockPos pos, SynapheiaCellGeometry.Cell cell, Direction face) {
         List<Sprite> sprites = SynapheiaService.sprites(snapshot, rule);
         if (sprites == null || sprites.size() != 36) {
             throw new IllegalStateException("Synapheia repeat sprites are unavailable for "
@@ -510,10 +545,6 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         int offsetZ = cell.offsetZ(face);
         int tileIndex = rule.repeatSelection().tileIndex(
                 pos.getX() + offsetX, pos.getY() + offsetY, pos.getZ() + offsetZ, face);
-        for (int vertex = 0; vertex < 4; vertex++) {
-            quad.uv(vertex, SynapheiaCellGeometry.u(face, quad, vertex, cell),
-                    SynapheiaCellGeometry.v(face, quad, vertex, cell));
-        }
         Direction nominal=quad.nominalFace();
         quad.cullFace(cullFaceForOffset(quad.cullFace(), offsetX, offsetY, offsetZ));
         quad.nominalFace(nominal);
@@ -724,7 +755,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         emitter.colorIndex(-1);
         assignOverlayUvs(emitter, overlay.sprite());
         emitter.material(overlay.material());
-        offsetPolishedOverlay(emitter, face, highPolish);
+        if (legacyInlay) offsetPolishedOverlay(emitter, face, highPolish);
         emitter.emit();
         recordOverlaySelection(pos, face, rule, overlay);
     }
@@ -793,9 +824,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         // can expose that copy. Only the slope loader supplies a separate bounds vertex.
         if (overlaySourceSpriteOverride != null) restoreTriangleOverlayBounds(emitter);
         emitter.spriteBake(overlay.sprite(), MutableQuadView.BAKE_NORMALIZED);
-        // The supported composite replaces the whole face, including its stone. Separate
-        // coincident surfaces even when the player disables the stone finish controls.
-        offsetSourceOverlay(emitter, face, highPolish, sourceOverlay.substrateRecord());
+        if (legacyInlay) offsetSourceOverlay(emitter, face, highPolish, sourceOverlay.substrateRecord());
         InlaySubstrateTransport.emit(emitter, sourceOverlay.substrateRecord());
         var whole=overlay.trimSurface();
         if(whole!=null) {
@@ -807,7 +836,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
                 var fragments=SynapheiaDiagonalTrim.compose(face,whole,surfaces,folded);
                 if(partialSource) fragments=SynapheiaDiagonalTrim.clipToSource(face,fragments,vertices);
                 else if (isFullCube(state)) fragments = clipToVisibleCube(face, whole, surfaces, fragments);
-                if(!fragments.isEmpty()) SynapheiaDiagonalTrim.emit(emitter,fragments,vertices,face,
+                if(!fragments.isEmpty()) SynapheiaDiagonalTrim.emit(emitter,fragments,vertices,face,legacyInlay,
                         source.cullFace(),source.nominalFace(),source.tag(),overlay.material(),
                         SynapheiaService.sprites(snapshot,sourceOverlay.rule()).get(SynapheiaDiagonalTrim.EDGE_TILE),
                         state.getBlock() instanceof ShallowStairsBlockBase && sourceOverlay.cell() != null
@@ -1435,7 +1464,7 @@ final class SynapheiaRepeatBakedModel extends ForwardingBakedModel {
         return current;
     }
 
-    /** Separate the cutout inlay from its stone without adding surfaces. */
+    /** Compatibility only for the original alpha-cut inlay and its continuous stone backing. */
     static void offsetPolishedOverlay(MutableQuadView quad, Direction face, boolean highPolish) {
         if (!highPolish) return;
         float offset = 1.0F / 1024.0F;

@@ -26,9 +26,12 @@
 
   "entrypoints": {
     "main": [
+      "com.oliver.erydon.options.Options",
       "com.oliver.erydon.Erydon"
     ],
     "client": [
+      "com.oliver.erydon.options.OptionsClient",
+      "com.oliver.erydon.client.RendererNotice",
       "com.oliver.erydon.ErydonClient"
     ],
     "modmenu": [
@@ -55,12 +58,12 @@
   ],
 
   "recommends": {
-    "sodium": "*",
-    "indium": "*",
     "roughlyenoughitems": "*",
     "jei": "*"
   },
   "suggests": {
+    "sodium": "*",
+    "indium": "*",
     "modmenu": "*",
     "emi": "*",
     "axiom": "*"

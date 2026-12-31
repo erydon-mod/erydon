@@ -69,6 +69,11 @@ final class GeorgianWallConnectionPolicy {
                     }
                 }
             }
+            // The run excludes both joints. If every pier fits on the joint spacing,
+            // keep the equal spans even when shifting would squeeze in another pier.
+            if (jointCount == 2 && first == preferred && (count + 1) * interval == blocked.length + 1) {
+                return first;
+            }
             boolean betterEnds = count == bestCount && ends > bestEnds && (!keepPreferredOnTie || bestStart != preferred);
             if (count > bestCount || betterEnds) {
                 bestStart = first;

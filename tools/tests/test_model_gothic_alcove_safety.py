@@ -172,8 +172,16 @@ class AlcoveSafetyTests(unittest.TestCase):
             / "model"
             / "AlcoveBakedModel.java"
         ).read_text(encoding="utf-8")
-        self.assertIn('suffixes.add("back")', baked_source)
-        self.assertNotIn('suffixes.add("base")', baked_source)
+        # Gothic and Georgian use the shared back. Only Modern loads a
+        # separate floor, which never belongs in the shared component table.
+        table = baked_source.split("componentSuffixTable(boolean georgian)", 1)[1]
+        table = table.split("return List.copyOf(table);", 1)[0]
+        self.assertIn('suffixes.add("back")', table)
+        self.assertNotIn('suffixes.add("base")', table)
+        self.assertEqual(
+            [line.strip() for line in baked_source.splitlines() if 'suffixes.add("base")' in line],
+            ['if (ErydonModelFamilyIndex.isModernAlcoveBlock(blockPath)) suffixes.add("base");'],
+        )
         self.assertIn('case TRIPLE_CENTER -> "triple_side_center"', baked_source)
         self.assertIn('case TRIPLE_CENTER -> "triple_top_center"', baked_source)
         self.assertIn("suffixes.addAll(TRIPLE_MODEL_SUFFIXES);", baked_source)

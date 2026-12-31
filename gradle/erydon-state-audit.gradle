@@ -278,25 +278,27 @@ tasks.register('auditErydonHighStateBlocks') {
             if (base.startsWith('cover_')) return 'CoverBlock'
             if (base == 'light_pendant') return 'LightPendantBlock'
             if (base == 'light_pendant_halo') return 'LightPendantHaloBlock'
-            if (base.endsWith('_wall_georgian')) return 'DiagonalWallBlock'
+            if (base.endsWith('_wall_georgian') || base.endsWith('_wall_gothic')) return 'DiagonalWallBlock'
             if (base.contains('_ceiling_coffered_')) return 'CeilingBlock'
             if (base.endsWith('_layer_multiface')) return 'LayerMultifaceBlock'
             if (base.endsWith('_light_modern')) return 'LightBlock'
             if (base.endsWith('_light_wall')) return 'WallLightBlock'
+            if (base ==~ /.*_window_(modern|romanesque|byzantine)/) return 'WindowGothicBlock'
             if (base.endsWith('_window_gothic')) return 'WindowGothicBlock'
             if (base.endsWith('_window_french_georgian')) return 'WindowFrenchGeorgianBlock'
             if (base.endsWith('_window_arch')) return 'WindowArchBlock'
+            if (base.contains('_arch_layer_')) return 'ArchLayerBlock'
             if (base.endsWith('_arch_romanesque')) return 'ArchRomanesqueBlock'
             if (base.endsWith('_arch_modern')) return 'ArchRomanesqueBlock'
             if (base.endsWith('_arch_gothic')) return 'ArchRomanesqueBlock'
             if (base.endsWith('_arch_georgian')) return 'ArchRomanesqueBlock'
-            if (base.endsWith('_alcove_georgian') || base.endsWith('_alcove_gothic')) return 'AlcoveBlock'
+            if (base ==~ /.*_alcove_(georgian|gothic|modern|romanesque|byzantine)/) return 'AlcoveBlock'
             if (base.endsWith('_surround_georgian')) return 'SurroundBlock'
-            if (base.endsWith('_surround_guilloche')) return 'HandedSurroundBlock'
+            if (base.endsWith('_surround_guilloche') || base.endsWith('_surround_romanesque')) return 'HandedSurroundBlock'
             if (base.endsWith('_surround_gothic_ornate')) return 'HandedSurroundBlock'
             if (base.endsWith('_surround_modern')) return 'ModernSurroundBlock'
             if (base.endsWith('_column_square') || base.endsWith('_column_circular') || base.endsWith('_column_gothic')) return 'ColumnBlock'
-            if (base.endsWith('_cornice_modern') || base.endsWith('_cornice_georgian') || base.endsWith('_cornice_guilloche') || base.endsWith('_cornice_gothic')) return 'CorniceBlock'
+            if (base.endsWith('_cornice_modern') || base.endsWith('_cornice_georgian') || base.endsWith('_cornice_guilloche') || base.endsWith('_cornice_gothic') || base.endsWith('_cornice_romanesque')) return 'CorniceBlock'
             if (base.endsWith('_chimney_circular')) return 'ChimneyBlock'
             if (base.endsWith('_brazier')) return 'BrazierBlock'
             if (base.endsWith('_oil_burner')) return 'OilBurnerBlock'
@@ -348,6 +350,8 @@ tasks.register('auditErydonHighStateBlocks') {
                 case 'WallLightBlock':
                     return [states: 4 * counts.lightFrame * counts.lightStyle * 2,
                             properties: "facing(4) * frame(${counts.lightFrame}) * style(${counts.lightStyle}) * lit(2)"]
+                case 'ArchLayerBlock':
+                    return [states: 4 * 8 * 2 * 2, properties: 'facing(4) * layers(8) * waterlogged(2) * reflected(2)']
                 case 'ArchRomanesqueBlock':
                     return [states: 4 * counts.archArrangement * 3 * 2,
                             properties: "facing(4) * arrangement(${counts.archArrangement}) * width(3) * waterlogged(2)"]
@@ -435,6 +439,8 @@ tasks.register('auditErydonHighStateBlocks') {
                 case 'SlopeVerticalShallowBroadBlock':
                 case 'SlopeVerticalShallowNarrowBlock':
                     return 'yes: slope baked model'
+                case 'ArchLayerBlock':
+                    return 'yes: arch layer fitted to its saved section'
                 case 'ArchRomanesqueBlock':
                     return 'yes: Romanesque arch baked model'
                 case 'CeilingBlock':

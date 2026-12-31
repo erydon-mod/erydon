@@ -18,8 +18,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.WorldAccess;
 
-import java.lang.reflect.Proxy;
-import java.util.HashMap;
 import java.util.Map;
 
 /** Exercise the actual mixed-in debug stick, including its remembered-property behaviour. */
@@ -29,16 +27,12 @@ public final class WindowDebugControlsLaunchChecks {
     public static void run(WindowFrenchGeorgianBlock french) throws Exception {
         var arch = Registry.register(Registries.BLOCK, new Identifier("erydon", "window_debug_probe_arch"),
                 new WindowArchBlock(Block.Settings.copy(Blocks.STONE)));
-        Map<BlockPos, BlockState> states = new HashMap<>();
-        WorldAccess world = (WorldAccess) Proxy.newProxyInstance(WorldAccess.class.getClassLoader(),
-                new Class<?>[]{WorldAccess.class}, (proxy, method, args) -> switch (method.getName()) {
-                    case "getBlockState" -> states.get(args[0]);
-                    case "setBlockState" -> { states.put((BlockPos) args[0], (BlockState) args[1]); yield true; }
-                    default -> throw new AssertionError("Unexpected debug-stick world call " + method.getName());
-                });
+        var world = CorniceAssemblyLaunchChecks.world();
+        var states = world.states;
         var unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
         unsafeField.setAccessible(true);
         Player player = (Player) ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(Player.class);
+        player.level = world;
         var use = DebugStickItem.class.getDeclaredMethod("use", PlayerEntity.class, BlockState.class,
                 WorldAccess.class, BlockPos.class, boolean.class, ItemStack.class);
         use.setAccessible(true);
@@ -48,14 +42,28 @@ public final class WindowDebugControlsLaunchChecks {
                     : new String[]{"", "piece", "sill"};
             for (String stale : remembered) {
                 states.put(BlockPos.ORIGIN, block.getDefaultState());
+                states.put(BlockPos.ORIGIN.up(), block.getDefaultState());
                 ItemStack stick = Items.DEBUG_STICK.getDefaultStack();
                 if (!stale.isEmpty()) stick.getOrCreateSubNbt("DebugProperty").putString(id, stale);
                 use.invoke(Items.DEBUG_STICK, player, states.get(BlockPos.ORIGIN), world, BlockPos.ORIGIN, false, stick);
                 require(stick.getOrCreateSubNbt("DebugProperty").getString(id).equals("glass"),
                         "Glass was not the first visible window control");
+                world.modificationAllowed = false;
+                var snapshot = Map.copyOf(states);
+                use.invoke(Items.DEBUG_STICK, player, states.get(BlockPos.ORIGIN), world, BlockPos.ORIGIN, true, stick);
+                require(states.equals(snapshot), "Protected window was changed");
+                world.modificationAllowed = true;
                 use.invoke(Items.DEBUG_STICK, player, states.get(BlockPos.ORIGIN), world, BlockPos.ORIGIN, true, stick);
                 require(states.get(BlockPos.ORIGIN).get(WindowArchBlock.GLASS) == WindowArchBlock.Glass.TWO_WAY,
                         "First window control did not enable two-way glass");
+                require(states.get(BlockPos.ORIGIN.up()).get(WindowArchBlock.GLASS) == WindowArchBlock.Glass.TWO_WAY,
+                        "Glass control left the upper window behind");
+                player.reverse = true;
+                use.invoke(Items.DEBUG_STICK, player, states.get(BlockPos.ORIGIN), world, BlockPos.ORIGIN, true, stick);
+                require(states.get(BlockPos.ORIGIN.up()).get(WindowArchBlock.GLASS) == WindowArchBlock.Glass.NORMAL,
+                        "Reverse failed to restore the complete window");
+                player.reverse = false;
+                use.invoke(Items.DEBUG_STICK, player, states.get(BlockPos.ORIGIN), world, BlockPos.ORIGIN, true, stick);
                 BlockState beforeFlip = states.get(BlockPos.ORIGIN);
                 use.invoke(Items.DEBUG_STICK, player, beforeFlip, world, BlockPos.ORIGIN, true, stick);
                 require(states.get(BlockPos.ORIGIN) == beforeFlip.with(WindowArchBlock.GLASS, WindowArchBlock.Glass.TWO_WAY_REVERSED),
@@ -97,9 +105,13 @@ public final class WindowDebugControlsLaunchChecks {
 
     private static void require(boolean value, String message) { if (!value) throw new AssertionError(message); }
     private static final class Player extends ServerPlayerEntity {
+        ServerWorld level;
+        @Override public ServerWorld getServerWorld() { return level; }
+        @Override public boolean canModifyBlocks() { return true; }
         private Player(MinecraftServer server, ServerWorld world, GameProfile profile) { super(server, world, profile); }
         @Override public boolean isCreativeLevelTwoOp() { return true; }
-        @Override public boolean shouldCancelInteraction() { return false; }
+        boolean reverse;
+        @Override public boolean shouldCancelInteraction() { return reverse; }
         @Override public void sendMessage(Text message, boolean overlay) { }
         @Override public void sendMessageToClient(Text message, boolean overlay) { }
     }

@@ -1,0 +1,21 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "stone": "erydon:block/noxoplis_block",
+    "particle": "erydon:block/noxoplis_block"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        18,
+        32,
+        0
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    }
+  }
+}

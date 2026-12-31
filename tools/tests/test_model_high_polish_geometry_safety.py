@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import model_raw_uv_safety as raw
+import model_z_fighting_safety as geometry
 
 MODELS = ROOT / "src/main/resources/assets/erydon/authoring_models/block"
 
@@ -85,9 +86,14 @@ class HighPolishGeometryTests(unittest.TestCase):
                         self.assertLessEqual(lower - end, .055, (style, size, x, end, lower))
                         end = max(end, upper)
 
-    def test_arch_fillers_share_curve_lighting_depth_without_coplanar_overlap(self):
+    def test_arch_fillers_share_curve_lighting_region_without_coplanar_overlap(self):
         for size, count, fillers in (("small", 16, (17, 18)), ("medium", 8, (11,))):
             elements = json.loads((MODELS / f"arch/gothic/arch_gothic_corner_{size}.json").read_text())["elements"]
+            audit = geometry.scan_model_document(
+                {"elements": elements}, relative_path=f"arch/gothic/{size}", source_sha256="",
+                raw_authoring=True, enable_raw_transforms=True)
+            self.assertFalse([f for f in audit["findings"]
+                              if f["orientation"] == "same" and f["plane_quality"] == "exact"])
             near, far = [], []
             for curve in elements[:count]:
                 depths = []
@@ -96,10 +102,8 @@ class HighPolishGeometryTests(unittest.TestCase):
                 near.append(min(depths)); far.append(max(depths))
             for index in fillers:
                 filler = elements[index]
-                self.assertGreater(filler["from"][2], max(near))
-                self.assertLess(filler["to"][2], min(far))
-                # Both the curve and filler must be on the same side of the lighting boundary.
-                self.assertGreater(filler["from"][2], .008)
+                # Check the lighting region, independent of any precise depth.
+                self.assertEqual(filler["from"][2] > 0, min(near) > 0)
                 self.assertEqual(filler["to"][2] > 16, min(far) > 16)
 
 

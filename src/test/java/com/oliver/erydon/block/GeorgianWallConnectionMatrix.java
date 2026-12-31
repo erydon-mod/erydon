@@ -43,6 +43,7 @@ final class GeorgianWallConnectionMatrix {
             }
         }
         if (layouts != 5 * 4 * 34 * 34) throw new AssertionError("Unexpected number of wall layouts " + layouts);
+        verifyStyleBoundary(wall);
         verifyGlaciumAndColumns();
         return layouts;
     }
@@ -102,6 +103,71 @@ final class GeorgianWallConnectionMatrix {
         }
     }
 
+    // Use the same two-block bounds as Sodium. The foreign wall must behave exactly like
+    // an absent wall, even at a flight end and before the prospective owner has been placed.
+    private static void verifyStyleBoundary(DiagonalWallBlock wall) {
+        BlockState owner = wall.getDefaultState();
+        BlockState same = registered("glacium_aged_wall_" + (wall.hasTracery() ? "gothic" : "georgian"));
+        BlockState other = registered("glacium_wall_" + (wall.hasTracery() ? "georgian" : "gothic"));
+        BlockPos origin = BlockPos.ORIGIN;
+        for (GeorgianWallOblique arm : GeorgianWallOblique.values()) {
+            View view = new View();
+            view.origin = origin;
+            view.states.put(arm.target(origin), other);
+            if (GeorgianWallOblique.placementMask(view, origin, 0, owner) != 0
+                    || GeorgianWallOblique.visibleMask(view, origin, owner) != 0)
+                throw new AssertionError("Cross-style oblique " + arm + " from " + owner);
+            view.states.put(arm.target(origin), same);
+            if (GeorgianWallOblique.placementMask(view, origin, 0, owner) != 1 << arm.ordinal()
+                    || GeorgianWallOblique.visibleMask(view, origin, owner) != 1 << arm.ordinal())
+                throw new AssertionError("Missing same-style oblique " + arm + " from " + owner);
+        }
+        for (Direction side : Direction.Type.HORIZONTAL) {
+            View view = new View();
+            view.origin = origin;
+            view.states.put(origin, other);
+            view.states.put(origin.offset(side), other);
+            if (GeorgianWallJunction.railConnections(view, origin, owner) != 0)
+                throw new AssertionError("Mixed replacement on " + side);
+            view.states.put(origin.offset(side), same);
+            if (GeorgianWallJunction.railConnections(view, origin, owner) != GeorgianWallJunction.bit(side))
+                throw new AssertionError("Missing replacement on " + side);
+            for (Support support : Support.values()) {
+                boolean steep = support == Support.STEEP_STAIRS || support == Support.STANDARD_SLOPES;
+                BlockPos[] run = new BlockPos[4];
+                for (int i = 0; i < 4; i++) {
+                    run[i] = origin.offset(side, i).up(steep ? i : (i + 1) / 2);
+                }
+                for (int split = 1; split < 4; split++) {
+                    View both = new View();
+                    View isolated = new View();
+                    for (int i = 0; i < 4; i++) {
+                        BlockState base = supportState(support, side, i);
+                        both.states.put(run[i].down(), base);
+                        isolated.states.put(run[i].down(), base);
+                        both.states.put(run[i], i < split ? owner : other);
+                        if (i < split) isolated.states.put(run[i], owner);
+                    }
+                    for (int i = 0; i < split; i++) {
+                        BlockPos pos = both.origin = isolated.origin = run[i];
+                        Mode expected = resolve(isolated, owner, pos);
+                        Mode actual = resolve(both, owner, pos);
+                        if (!actual.equals(expected)
+                                || GeorgianWallJunction.railConnections(both, pos, owner)
+                                != GeorgianWallJunction.railConnections(isolated, pos, owner)
+                                || GeorgianWallJunction.closedFlightEnds(both, pos, actual, owner)
+                                != GeorgianWallJunction.closedFlightEnds(isolated, pos, expected, owner)
+                                || wall.hasTracery() && !GothicWallLayout.resolve(both, owner, pos)
+                                .equals(GothicWallLayout.resolve(isolated, owner, pos))) {
+                            throw new AssertionError("Foreign flight changed " + owner + " " + support
+                                    + " " + side + " split=" + split + " at " + pos + " " + actual + " vs " + expected);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static BlockState registered(String id) {
         return Registries.BLOCK.getOrEmpty(new Identifier("erydon", id)).orElseThrow().getDefaultState();
     }
@@ -151,11 +217,38 @@ final class GeorgianWallConnectionMatrix {
             }
             view.origin = pos;
             Mode actual = resolve(view, view.getBlockState(pos), pos);
+            if (wall.hasTracery()) {
+                // Include the renderer's socket and foundation decisions in
+                // the same two-block read limit as the Georgian resolver.
+                for (boolean up : List.of(false,true)) {
+                    var section = GothicWallLayout.resolve(view, view.getBlockState(pos).with(DiagonalWallBlock.UP, up), pos);
+                    if (i < 0) break;
+                    if (up && section.pier()) throw new AssertionError("Unexpected landing pier at " + pos);
+                    if (section.pier() && !steep && (i == 0 || i == 3)) {
+                        int start = i == 0 ? 4 : -4;
+                        if (section.arms().stream().noneMatch(a -> a.height() == 2*start && a.start(section.rise()) == start))
+                            throw new AssertionError("Shallow pitch lost at pier " + pos + " " + section);
+                    }
+                    if (i > 0) checkFlight(section, facing.getOpposite(), run[i-1].getY()-pos.getY(), pos);
+                    if (i < 3) checkFlight(section, facing, run[i+1].getY()-pos.getY(), pos);
+                }
+            }
             if (!expected.equals(actual)) {
                 throw new AssertionError(support + " " + facing + " low=" + low + " high=" + high
                         + " at " + pos + " expected " + expected + " got " + actual);
             }
         }
+    }
+
+    private static void checkFlight(GothicWallLayout layout, Direction direction, int dy, BlockPos pos) {
+        int count = 0;
+        for (var arm : layout.arms()) {
+            if (arm.dx() != direction.getOffsetX() || arm.dz() != direction.getOffsetZ()) continue;
+            if (arm.height() != dy*8 || arm.bottom() != dy*8-8 || arm.closed())
+                throw new AssertionError("Gothic flight at " + pos + " needs rise " + dy + " on " + direction + ", got " + arm);
+            count++;
+        }
+        if (count != 1) throw new AssertionError("Expected one Gothic arm at " + pos + " on " + direction + ", got " + layout);
     }
 
     private static BlockState supportState(Support support, Direction facing, int i) {

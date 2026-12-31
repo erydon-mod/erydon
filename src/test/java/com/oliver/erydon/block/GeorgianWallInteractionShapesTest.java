@@ -47,10 +47,8 @@ class GeorgianWallInteractionShapesTest {
         for (Direction facing : Direction.Type.HORIZONTAL) {
             int end = GeorgianWallJunction.bit(facing);
             int flatSide = 1 << (facing.getHorizontal() ^ 2);
-            var flat = GeorgianWallFlatShapes.get(false, true, flatSide, 0);
-            var joined = GeorgianWallInteractionShapes.withColumnEnds(flat, end);
-            assertSame(flat, GeorgianWallInteractionShapes.withColumnEnds(flat, 0));
-            assertSame(joined, GeorgianWallInteractionShapes.withColumnEnds(flat, end));
+            var joined = GeorgianWallFlatShapes.get(false, true, flatSide, 0, 0, end, end);
+            assertSame(joined, GeorgianWallFlatShapes.get(false, true, flatSide, 0, 0, end, end));
             var mode = mode(GeorgianWallSlopeResolver.Part.UPPER, facing,
                     GeorgianWallSlopeResolver.Profile.SHALLOW_27, GeorgianWallSlopeResolver.Variant.OFFRAMP);
             var slope = GeorgianWallInteractionShapes.shapeFor(mode, end, end, false, GeorgianWallPierFooting.FLAT);
@@ -158,7 +156,7 @@ class GeorgianWallInteractionShapesTest {
         ).getBoundingBox();
 
         assertTrue(shallowOnramp.maxZ >= 19.25D / 16.0D - EPSILON);
-        assertTrue(shallowOfframp.minZ <= -15.82177D / 16.0D + EPSILON);
+        assertEquals(-3.25D / 16.0D, shallowOfframp.minZ, EPSILON);
         assertTrue(steepOnramp.maxZ >= 19.25D / 16.0D - EPSILON);
         assertTrue(steepOfframp.minZ <= -3.25D / 16.0D + EPSILON);
     }
@@ -241,6 +239,141 @@ class GeorgianWallInteractionShapesTest {
             assertTrue(ray(pier, turn, -2, 8, 8, 18, 8, 8), "pier shaft");
             assertFalse(ray(pier, turn, 2.25, 8, -2, 2.25, 8, 18), "air outside the fluted shaft");
             assertSame(pier, GeorgianWallFlatShapes.get(true, false, bit, 0));
+        }
+    }
+
+    @Test
+    void onlyUnbranchedShallowExitsContinueAtHalfPitchToTheLevelBoundary() {
+        for (Direction uphill : Direction.Type.HORIZONTAL) {
+            int turn = uphill.getHorizontal() ^ 2;
+            int up = GeorgianWallJunction.bit(uphill);
+            int down = GeorgianWallJunction.bit(uphill.getOpposite());
+            int side = GeorgianWallJunction.bit(uphill.rotateYClockwise());
+            var on = mode(GeorgianWallSlopeResolver.Part.LOWER, uphill,
+                    GeorgianWallSlopeResolver.Profile.SHALLOW_27, GeorgianWallSlopeResolver.Variant.ONRAMP);
+            var off = mode(GeorgianWallSlopeResolver.Part.UPPER, uphill,
+                    GeorgianWallSlopeResolver.Profile.SHALLOW_27, GeorgianWallSlopeResolver.Variant.OFFRAMP);
+
+            // Sample the outer edge of the cap, clear of every spindle. The
+            // collision steps rise one pixel for every two pixels of run.
+            assertTrue(GeorgianWallJunction.straightShallowExit(on, down, 0, false));
+            assertTrue(GeorgianWallJunction.straightShallowExit(off, up, 0, false));
+            assertFalse(GeorgianWallJunction.straightShallowExit(on, down, 0, true));
+            assertFalse(GeorgianWallJunction.straightShallowExit(off, up, 0, true));
+            var lower = GeorgianWallInteractionShapes.shapeFor(on, down);
+            var upper = GeorgianWallInteractionShapes.shapeFor(off, up);
+            for (int i = 0; i < 4; i++) {
+                double lowZ = 15 - 2 * i, highZ = 1 + 2 * i;
+                assertTrue(ray(lower, turn, 12, 15 + i, lowZ, 10.5, 15 + i, lowZ));
+                assertFalse(ray(lower, turn, 12, 13 + i, lowZ, 10.5, 13 + i, lowZ));
+                assertTrue(ray(upper, turn, 12, 14 - i, highZ, 10.5, 14 - i, highZ));
+                assertFalse(ray(upper, turn, 12, 15.5 - i, highZ, 10.5, 15.5 - i, highZ));
+            }
+
+            // A return or a column needs a flat cap, even on the same axis.
+            var corner = GeorgianWallInteractionShapes.shapeFor(on, down | side);
+            var column = GeorgianWallInteractionShapes.shapeFor(off, up, up, false, GeorgianWallPierFooting.FLAT);
+            assertTrue(ray(corner, turn, 12, 14, 11, 10.5, 14, 11));
+            assertFalse(ray(corner, turn, 12, 17, 11, 10.5, 17, 11));
+            assertTrue(ray(column, turn, 12, 14, 5, 10.5, 14, 5));
+            assertFalse(ray(column, turn, 12, 11, 5, 10.5, 11, 5));
+
+            // The high exit owns the bed under exactly one neighbouring cell.
+            assertTrue(ray(upper, turn, 4, -4, -15.9, 12, -4, -15.9));
+            assertFalse(ray(upper, turn, 4, -4, -16.1, 12, -4, -16.1));
+            assertFalse(ray(column, turn, 4, -4, -15.9, 12, -4, -15.9));
+        }
+    }
+
+    @Test
+    void vaseWaistPierPanelAndMasonryTerminationMatchTheNewProfiles() {
+        for (int turn = 0; turn < 4; turn++) {
+            int side = 1 << turn;
+            int closed = 1 << (turn ^ 2);
+            VoxelShape through = GeorgianWallFlatShapes.get(false, false, side | (1 << (turn ^ 2)), 0);
+            assertTrue(ray(through, turn, -2, 5, 9.8, 18, 5, 9.8), "turned lower bowl");
+            assertFalse(ray(through, turn, -2, 9.5, 9.8, 18, 9.5, 9.8), "air beside the narrow neck");
+            assertTrue(ray(through, turn, -2, 9.5, 8.75, 18, 9.5, 8.75), "solid neck");
+            assertTrue(ray(through, turn, -2, 8, .5, 18, 8, .5), "shared border spindle");
+            assertEquals(15.03 / 16, through.getBoundingBox().maxY, EPSILON);
+            assertSame(through, CollisionShapeBudget.limit(through));
+
+            VoxelShape wallEnd = GeorgianWallFlatShapes.get(false, true, side, 0, 0, closed, 0);
+            assertFalse(ray(wallEnd, turn, -2, 8, .5, 18, 8, .5), "no cut spindle inside masonry");
+            assertTrue(ray(wallEnd, turn, -2, 14.5, .5, 18, 14.5, .5), "rail still reaches masonry");
+            VoxelShape pier = GeorgianWallFlatShapes.get(true, false, 0, 0);
+            assertFalse(ray(pier, turn, 8, 8, 1, 8, 8, 3.3), "space in panel reveal");
+            assertTrue(ray(pier, turn, 8, 8, 1, 8, 8, 3.7), "panel back");
+            assertTrue(ray(pier, turn, 4, 8, 1, 4, 8, 3.3), "outer stile");
+            assertEquals(1, pier.getBoundingBox().maxY, EPSILON);
+            assertSame(pier, CollisionShapeBudget.limit(pier));
+        }
+    }
+
+    @Test
+    void shallowLandingsKeepTheirGradeToThePierAndUseTheHighestCap() {
+        for (Direction uphill : Direction.Type.HORIZONTAL) {
+            int turn = uphill.getHorizontal() ^ 2;
+            int branch = GeorgianWallJunction.bit(uphill.rotateYClockwise());
+            var on = mode(GeorgianWallSlopeResolver.Part.LOWER, uphill,
+                    GeorgianWallSlopeResolver.Profile.SHALLOW_27, GeorgianWallSlopeResolver.Variant.ONRAMP);
+            var off = mode(GeorgianWallSlopeResolver.Part.UPPER, uphill,
+                    GeorgianWallSlopeResolver.Profile.SHALLOW_27, GeorgianWallSlopeResolver.Variant.OFFRAMP);
+            var lower = GeorgianWallInteractionShapes.shapeFor(on, branch, true);
+            var upper = GeorgianWallInteractionShapes.shapeFor(off, branch, true);
+            // Probe outside both the border spindle and the pier in the last 2 px of rail.
+            assertTrue(ray(lower, turn, 12, 21, 1.75, 10.5, 21, 1.75));
+            assertFalse(ray(lower, turn, 12, 20, 1.75, 10.5, 20, 1.75));
+            assertTrue(ray(upper, turn, 12, 7.75, 14.25, 10.5, 7.75, 14.25));
+            assertFalse(ray(upper, turn, 12, 8.5, 14.25, 10.5, 8.5, 14.25));
+            assertTrue(ray(lower, turn, 4, 22.5, 0, 4, 22.5, 8));
+            assertFalse(ray(upper, turn, 4, 16.5, 0, 4, 16.5, 8));
+
+            // A shallow rising arm and a steep rising arm share the level pedestal.
+            int flights = (1 << (3 * uphill.getHorizontal())) | (3 << (3 * uphill.getOpposite().getHorizontal()));
+            var shared = new GeorgianWallSlopeResolver.Mode(GeorgianWallSlopeResolver.Part.NONE,
+                    Direction.NORTH, GeorgianWallSlopeResolver.Profile.NONE,
+                    GeorgianWallSlopeResolver.Variant.REGULAR, flights);
+            var pier = GeorgianWallInteractionShapes.shapeFor(shared, branch, true);
+            assertTrue(ray(pier, turn, 4, 22.5, 0, 4, 22.5, 8));
+            assertFalse(ray(pier, turn, 4, 23.5, 0, 4, 23.5, 8));
+            assertFalse(ray(pier, turn, 12, 20, 1.75, 10.5, 20, 1.75));
+            assertTrue(ray(pier, turn, 4, .5, 0, 4, .5, 8));
+        }
+    }
+
+    @Test
+    void sharedLandingPierMeetsTheUndersideOfTheDeck() {
+        for (Direction side : Direction.Type.HORIZONTAL) {
+            int flights = (2 << (3 * side.getHorizontal())) | (3 << (3 * side.rotateYClockwise().getHorizontal()));
+            var shared = new GeorgianWallSlopeResolver.Mode(GeorgianWallSlopeResolver.Part.NONE,
+                    Direction.NORTH, GeorgianWallSlopeResolver.Profile.NONE,
+                    GeorgianWallSlopeResolver.Variant.REGULAR, flights);
+            var pier = GeorgianWallInteractionShapes.shapeFor(shared, GeorgianWallJunction.bit(side.getOpposite()), true);
+            int turn = side.getHorizontal();
+            assertTrue(ray(pier, turn, 4, -6.9, 0, 4, -6.9, 4));
+            assertFalse(ray(pier, turn, 4, -7.1, 0, 4, -7.1, 4));
+        }
+    }
+
+    @Test
+    void risingRailsSeatBelowThePierCapAndExposedSteepEndsKeepTheGap() {
+        for (Direction uphill : Direction.Type.HORIZONTAL) {
+            var steep = mode(GeorgianWallSlopeResolver.Part.LOWER, uphill,
+                    GeorgianWallSlopeResolver.Profile.STEEP_45, GeorgianWallSlopeResolver.Variant.REGULAR);
+            int turn = uphill.getHorizontal() ^ 2;
+            int branch = GeorgianWallJunction.bit(uphill.rotateYClockwise());
+            var pier = GeorgianWallInteractionShapes.shapeFor(steep, branch, true);
+            assertTrue(ray(pier, turn, 4, 21.5, 0, 4, 21.5, 8), "cap over rising rail");
+            assertFalse(ray(pier, turn, 4, 22.5, 0, 4, 22.5, 8), "air above cap");
+            var regular = GeorgianWallInteractionShapes.shapeFor(steep, 0);
+            var end = GeorgianWallInteractionShapes.shapeFor(steep, 0, 0,
+                    GeorgianWallJunction.bit(uphill), false, GeorgianWallPierFooting.FLAT);
+            assertTrue(ray(regular, turn, -2, 16, .5, 18, 16, .5));
+            assertFalse(ray(regular, turn, -2, 13.5, 2.5, 18, 13.5, 2.5));
+            assertTrue(ray(end, turn, -2, 13.5, 2.5, 18, 13.5, 2.5), "inset steep support");
+            assertFalse(ray(end, turn, -2, 16, .5, 18, 16, .5));
+            assertTrue(ray(end, turn, -2, 22, .5, 18, 22, .5));
         }
     }
 

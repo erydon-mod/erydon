@@ -89,6 +89,7 @@ public final class SynapheiaModelLoadingPlugin
                 return groutRule == null ? model : new SynapheiaGroutPreviewModel(model, groutRule);
             }
             if (ErydonSlopeModelClassifier.isVerticalLayerPath(blockId.getPath())
+                    || model instanceof CasementWindowBakedModel
                     || model instanceof WindowGothicBakedModel || model instanceof WindowFrenchGeorgianBakedModel) {
                 // These families select their parts from the live render state and neighbours.
                 return sharedStateModels.wrap(modelId, model,

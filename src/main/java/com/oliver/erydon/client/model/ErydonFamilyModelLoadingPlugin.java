@@ -1,6 +1,7 @@
 package com.oliver.erydon.client.model;
 
 import com.oliver.erydon.Erydon;
+import com.oliver.erydon.block.CasementWindowBlock;
 import com.oliver.erydon.block.WindowArchBlock;
 import com.oliver.erydon.block.WindowFrenchGeorgianBlock;
 import com.oliver.erydon.migration.ErydonIdMigration;
@@ -8,6 +9,9 @@ import net.minecraft.block.BlockState;
 import net.minecraft.registry.Registries;
 import com.oliver.erydon.client.profile.ErydonLoadProfiler;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
+import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
+import net.minecraft.client.render.model.ModelLoader;
+import net.minecraft.client.render.model.ModelRotation;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.render.model.json.JsonUnbakedModel;
@@ -37,6 +41,7 @@ public final class ErydonFamilyModelLoadingPlugin implements ModelLoadingPlugin 
         var gothicWindows = new ConcurrentHashMap<String, WindowGothicBakedModel.Parts>();
         var corniceProfiles = new ConcurrentHashMap<String, List<BakedQuad>>();
         EktabronMeshGeometry ektabronGeometry = new EktabronMeshGeometry();
+        var archLayers = new ArchLayerBakedModel.Geometry();
         pluginContext.addModels(extraModels());
 
         pluginContext.modifyModelAfterBake().register((model, context) -> {
@@ -72,6 +77,16 @@ public final class ErydonFamilyModelLoadingPlugin implements ModelLoadingPlugin 
 
             String path = mid.getPath();
             boolean itemModel = "inventory".equals(mid.getVariant());
+            if (path.contains("_arch_layer_")) {
+                return wrap(cache, mid, model, wrapped -> new ArchLayerBakedModel(wrapped, archLayers,
+                        itemModel ? path.replace("_arch_layer_", "_arch_") : null), "arch_layers", itemModel);
+            }
+            var casement = CasementWindowBlock.Style.fromPath(path);
+            if (casement != null) {
+                return wrap(cache, mid, model, wrapped -> new CasementWindowBakedModel(wrapped,
+                        casement, itemModel, com.oliver.erydon.client.ErydonHighPolish.twoWayEnabled(),
+                        context.textureGetter()), "casement_windows", itemModel);
+            }
             if (ErydonModelFamilyIndex.isWindowGothicBlock(path) && !itemModel) {
                 return wrap(cache, mid, model, wrapped -> new WindowGothicBakedModel(wrapped,
                         gothicWindows.computeIfAbsent(path, WindowGothicBakedModel.Parts::new),
@@ -82,6 +97,11 @@ public final class ErydonFamilyModelLoadingPlugin implements ModelLoadingPlugin 
                         "ektabrons", itemModel);
             }
             if ("cornice_assembly".equals(path)) {
+                // Only a world-aware renderer can read the saved parts. The
+                // internal carrier would otherwise be an invisible solid.
+                if (!itemModel && RendererAccess.INSTANCE.getRenderer() == null) {
+                    return context.baker().bake(ModelLoader.MISSING_ID, ModelRotation.X0_Y0);
+                }
                 return wrap(cache, mid, model, CorniceAssemblyBakedModel::new, "cornice_assemblies", itemModel);
             }
             if (path.endsWith("_column_circular_double") && !itemModel) {

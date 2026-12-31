@@ -65,7 +65,9 @@ class GlazingReflectionShaderPackTest {
                                 label + ": volumetric tint must use the original pane alpha");
                         var combined = MetallicShaderAdapter.adapt("gbuffers_water", vertex, glass.text(), true);
                         assertTrue(combined.changed(), label + ": " + combined.status());
-                        assertFalse(Pattern.compile("(?m)^\\s*#\\s*(?:if|ifdef|ifndef|else|elif|endif|define|undef|include)\\b")
+                        // ^ already matches after each line break. With a multiline whitespace
+                        // prefix the matcher rescans every subsequent blank line for each match.
+                        assertFalse(Pattern.compile("(?m)^[ \\t\\x0B\\f]*#\\s*(?:if|ifdef|ifndef|else|elif|endif|define|undef|include)\\b")
                                 .matcher(combined.fragment()).find(),
                                 label + ": runtime adapters execute after Iris preprocessing");
                         assertEquals(samplingCalls(nativeMetal.fragment()), samplingCalls(combined.fragment()),

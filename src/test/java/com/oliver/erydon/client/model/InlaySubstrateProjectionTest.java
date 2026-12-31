@@ -33,21 +33,28 @@ class InlaySubstrateProjectionTest {
         }
     }
 
-    @Test void masterOffCompositeSeparatesAlongTheTrueSlopeNormalWhileFallbackStaysUnchanged() {
-        float[][] points = points(Direction.UP, false);
-        float[][] original = java.util.Arrays.stream(points).map(float[]::clone).toArray(float[][]::new);
-        var quad = quad(points, new float[4][2]);
-        SynapheiaRepeatBakedModel.offsetSourceOverlay(quad, Direction.UP, false, -1);
-        for (int i = 0; i < 4; i++) assertArrayEquals(original[i], points[i]);
-        SynapheiaRepeatBakedModel.offsetSourceOverlay(quad, Direction.UP, false, 12);
-        float dx = points[0][0] - original[0][0], dy = points[0][1] - original[0][1];
-        assertTrue(dx < 0 && dy > 0, "Sloped composite must move along its normal, not just the vertical axis");
-        assertEquals(-0.5F, dx / dy, 0.0001F);
-        assertEquals(1.0F / 1024.0F, Math.sqrt(dx * dx + dy * dy), 0.0000001F);
-        for (int i = 0; i < 4; i++) {
-            assertEquals(dx, points[i][0] - original[i][0], 0.0000001F);
-            assertEquals(dy, points[i][1] - original[i][1], 0.0000001F);
-            assertEquals(original[i][2], points[i][2]);
+    @Test void legacySlopeCompositeKeepsItsProjectedFootprintAndFallback() {
+        for (boolean triangle : new boolean[]{false, true}) {
+            float[][] points = points(Direction.UP, triangle);
+            float[][] original = java.util.Arrays.stream(points).map(float[]::clone).toArray(float[][]::new);
+            float[][] uv = {{.1F, .3F}, {.1F, .8F}, {.6F, .8F}, {.6F, .3F}};
+            if (triangle) uv[3] = uv[2].clone();
+            var quad = quad(points, uv);
+            SynapheiaRepeatBakedModel.offsetSourceOverlay(quad, Direction.UP, false, -1);
+            for (int i = 0; i < 4; i++) assertArrayEquals(original[i], points[i]);
+            SynapheiaRepeatBakedModel.offsetSourceOverlay(quad, Direction.UP, false, 12);
+            for (int i = 0; i < 4; i++) {
+                // Project onto both tangent directions of the authored slope.
+                assertEquals(original[i][0] + .5F * original[i][1],
+                        points[i][0] + .5F * points[i][1], 1e-6F);
+                assertEquals(original[i][2], points[i][2]);
+                for (int axis = 0; axis < 3; axis++) {
+                    assertEquals(original[i][axis] - original[0][axis],
+                            points[i][axis] - points[0][axis], 1e-6F);
+                }
+                assertEquals(uv[i][0], quad.u(i));
+                assertEquals(uv[i][1], quad.v(i));
+            }
         }
     }
 

@@ -129,7 +129,8 @@ final class ErydonModelFamilyIndex {
 
     static boolean isCorniceBlock(String path) {
         path = ErydonIdMigration.legacyResourcePath(path);
-        return path.contains("cornice_gothic")
+        return path.contains("cornice_romanesque")
+                || path.contains("cornice_gothic")
                 || path.contains("cornice_georgian")
                 || path.contains("cornice_guilloche")
                 || path.contains("cornice_modern");
@@ -148,7 +149,8 @@ final class ErydonModelFamilyIndex {
 
     static boolean isSurroundBlock(String path) {
         path = ErydonIdMigration.legacyResourcePath(path);
-        return path.contains("_surround_georgian")
+        return path.contains("_surround_romanesque")
+                || path.contains("_surround_georgian")
                 || path.contains("_surround_guilloche")
                 || path.contains("_surround_gothic_ornate")
                 || path.contains("_surround_modern");
@@ -190,8 +192,12 @@ final class ErydonModelFamilyIndex {
         return ErydonIdMigration.legacyResourcePath(path).contains("_alcove_gothic");
     }
 
+    static boolean isCarvedAlcoveBlock(String path) {
+        return path.endsWith("_alcove_romanesque") || path.endsWith("_alcove_byzantine");
+    }
+
     static boolean isAlcoveBlock(String path) {
-        return isGeorgianAlcoveBlock(path) || isGothicAlcoveBlock(path) || isModernAlcoveBlock(path);
+        return isCarvedAlcoveBlock(path) || isGeorgianAlcoveBlock(path) || isGothicAlcoveBlock(path) || isModernAlcoveBlock(path);
     }
 
     static boolean isModernAlcoveBlock(String path) {

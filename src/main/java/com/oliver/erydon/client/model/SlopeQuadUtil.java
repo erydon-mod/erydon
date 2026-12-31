@@ -5,7 +5,6 @@ import net.minecraft.util.math.Direction;
 final class SlopeQuadUtil {
     static final int DIRECTION_COUNT = Direction.values().length;
     private static final float EPSILON = 0.0001F;
-    private static final float PARTIAL_BOUNDARY_OUTSET = 0.0005F;
 
     private SlopeQuadUtil() {
     }
@@ -29,25 +28,6 @@ final class SlopeQuadUtil {
             case EAST -> allNear(1.0F, x0, x1, x2, x3)
                     && coversFullUnitSquare(z0, y0, z1, y1, z2, y2, z3, y3) ? Direction.EAST : null;
         };
-    }
-
-    static float partialHorizontalBoundaryOutsetY(Direction cullFace,
-                                                  Direction nominalFace,
-                                                  float y0,
-                                                  float y1,
-                                                  float y2,
-                                                  float y3,
-                                                  float y) {
-        if (cullFace != null) {
-            return y;
-        }
-        if (nominalFace == Direction.UP && allNear(1.0F, y0, y1, y2, y3)) {
-            return y + PARTIAL_BOUNDARY_OUTSET;
-        }
-        if (nominalFace == Direction.DOWN && allNear(0.0F, y0, y1, y2, y3)) {
-            return y - PARTIAL_BOUNDARY_OUTSET;
-        }
-        return y;
     }
 
     private static boolean allNear(float expected, float a, float b, float c, float d) {

@@ -28,6 +28,13 @@ The Portorium logo and emblem also contain rendered Cinzel SemiBold lettering
 from the Cinzel Project Authors under SIL OFL 1.1. These branding exports do not
 embed an additional font file. See `BRANDING.md` for the marble provenance.
 
+## Indium
+
+Fabric 1.20.1 builds include [Indium 1.0.36](https://modrinth.com/mod/indium/version/nQHYSjxO)
+by comp500 as an unmodified nested client mod. Its Apache License 2.0 and
+upstream notices remain inside the nested JAR. See the
+[Indium source](https://github.com/comp500/Indium).
+
 ## Gradle wrapper
 
 - Component: Gradle wrapper

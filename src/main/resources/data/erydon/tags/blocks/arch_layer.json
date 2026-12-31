@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "#erydon:arch_layer_romanesque",
+    "#erydon:arch_layer_modern",
+    "#erydon:arch_layer_gothic",
+    "#erydon:arch_layer_georgian"
+  ]
+}

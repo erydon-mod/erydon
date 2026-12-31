@@ -65,6 +65,7 @@ public final class WindowFrenchGeorgianLaunchProbe implements PreLaunchEntrypoin
         WindowNoSillLaunchChecks.run();
         GeorgianWindowRenderingLaunchChecks.run(block);
         WindowGothicLaunchChecks.run();
+        CasementWindowLaunchChecks.run();
         System.out.println("ERYDON_GEORGIAN_WINDOWS_OK states=" + block.getStateManager().getStates().size()
                 + " oldStates=" + legacyStates + " layouts=" + layouts
                 + " independentKeys=preserved closedStraightCollision=single openClusterCentres=clear cornerOpenings=clear clusterSync=preserved cornerAttachment=runEnds sillSide=legacyDefault+clusterSync+placementInheritance+none");

@@ -83,9 +83,7 @@ public class LayerVerticalTranslucentBlock extends Block implements StackableLay
 
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext ctx) {
-        if (ctx.getPlayer() != null && ctx.getPlayer().isSneaking()) {
-            return StackableLayer.canThickenClickedLayer(state, ctx);
-        }
+        if (StackableLayer.placeSeparately(ctx)) return false;
         ItemStack stack = ctx.getStack();
         if (!stack.isOf(this.asItem())) return false;
         if (state.get(LAYERS) >= 8) return false;

@@ -819,11 +819,12 @@ public final class CorniceAssemblyLaunchChecks {
             if (!writeAllowed) return false;
             BlockPos fixed = pos.toImmutable(); BlockState old = states.getOrDefault(pos, Blocks.AIR.getDefaultState());
             writes.add(fixed); states.put(fixed, state);
-            if (lifecycle && (old.getBlock() instanceof CorniceBlock || old.getBlock() instanceof CorniceAssemblyBlock)
+            if (lifecycle && (old.getBlock() instanceof CorniceBlock || old.getBlock() instanceof CorniceAssemblyBlock
+                    || old.getBlock() instanceof ArchLayerBlock)
                     && old.getBlock() != state.getBlock())
                 old.getBlock().onStateReplaced(old, this, fixed, state, false);
             if (old.getBlock() != state.getBlock()) entities.remove(fixed);
-            if (state.getBlock() instanceof CorniceAssemblyBlock block) {
+            if (state.getBlock() instanceof net.minecraft.block.BlockEntityProvider block) {
                 BlockEntity entity = entities.get(fixed);
                 if (entity == null) { entity = block.createBlockEntity(fixed, state); entities.put(fixed, entity); entity.setWorld(this); }
                 entity.setCachedState(state);

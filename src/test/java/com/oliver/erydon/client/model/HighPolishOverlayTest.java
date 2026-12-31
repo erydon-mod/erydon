@@ -55,7 +55,19 @@ class HighPolishOverlayTest {
     }
 
     @Test
-    void coatingMovesOnlyOutwardAndKeepsItsSizeAndTextureCoordinates() {
+    void onlyShippedLayeredInlaysQualifyForCompatibility() {
+        assertTrue(SynapheiaRepeatBakedModel.legacyInlay("erydon", "aganite_block_bronzerose"));
+        assertTrue(SynapheiaRepeatBakedModel.legacyInlay("erydon", "aganite_rosette_bronze_block"));
+        assertTrue(SynapheiaRepeatBakedModel.legacyInlay("erydon", "nerium_trim_silver_slope_vertical_shallow_broad"));
+        for (String id : new String[]{"aganite_arch_georgian", "aganite_window_gothic",
+                "new_trim_bronze_block", "aganite_trim_bronze_window", "aganite_trim_gold_block"}) {
+            assertFalse(SynapheiaRepeatBakedModel.legacyInlay("erydon", id));
+        }
+        assertFalse(SynapheiaRepeatBakedModel.legacyInlay("other", "aganite_rosette_bronze_block"));
+    }
+
+    @Test
+    void legacyCoatingKeepsFaceExtentWindingAndTextureCoordinates() {
         for (Direction face : Direction.values()) {
             for (boolean enabled : new boolean[]{false, true}) {
                 float[][] positions = {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}};
@@ -75,11 +87,12 @@ class HighPolishOverlayTest {
                             };
                         });
                 SynapheiaRepeatBakedModel.offsetPolishedOverlay(quad, face, enabled);
-                float d = enabled ? 1F / 1024F : 0;
                 for (int i = 0; i < 4; i++) {
-                    assertEquals(original[i][0] + face.getOffsetX() * d, positions[i][0]);
-                    assertEquals(original[i][1] + face.getOffsetY() * d, positions[i][1]);
-                    assertEquals(original[i][2] + face.getOffsetZ() * d, positions[i][2]);
+                    if (!enabled) assertArrayEquals(original[i], positions[i]);
+                    for (int axis = 0; axis < 3; axis++) {
+                        assertEquals(original[i][axis] - original[0][axis],
+                                positions[i][axis] - positions[0][axis]);
+                    }
                 }
             }
         }

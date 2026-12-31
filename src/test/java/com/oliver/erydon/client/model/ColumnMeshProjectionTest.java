@@ -8,6 +8,27 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ColumnMeshProjectionTest {
+    @Test void preparedProjectionMatchesPerQuadSelectionAcrossTagsAndPassiveFamilies() {
+        for (String path : new String[]{"aganite_column_circular_double", "aganite_column_circular_pilaster",
+                "aganite_ektabron", "aganite_cornice_georgian", "aganite_coping_georgian",
+                "aganite_coping_georgian_grand", "aganite_slope", "aganite_block", "aganite_stairs_spiral_large"}) {
+            for (String namespace : new String[]{"erydon", "other"}) {
+                Identifier block = new Identifier(namespace, path);
+                var prepared = SynapheiaProjection.forBlock(block);
+                for (var lighting : Direction.values()) for (var plane : Direction.values()) {
+                    for (int tag : new int[]{0, -1, ColumnMeshNormalTransport.tag() | 7,
+                            ColumnMeshNormalTransport.tag(plane), CopingTexturePlane.tag(plane),
+                            CopingTexturePlane.corniceTag(plane)}) {
+                        for (var authored : new Direction[]{null, lighting.getOpposite()}) {
+                            assertEquals(SynapheiaRepeatBakedModel.repeatProjectionFace(block, lighting, authored, tag),
+                                    SynapheiaProjection.face(block, prepared, lighting, authored, tag));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test void columnsKeepTheirSourcePlaneAcrossLightingFaceTies() {
         for (String path : new String[]{"aganite_column_circular_double", "aganite_aged_column_circular_double"}) {
             Identifier column = new Identifier("erydon", path);

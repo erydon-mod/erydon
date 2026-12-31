@@ -1,0 +1,11 @@
+{
+  "erydon_renderer.title": "ERYDON needs a Fabric renderer",
+  "erydon_renderer.impact": "These details may be missing or simplified — %s.",
+  "erydon_renderer.sodium": "Install or enable Indium 1.0.36 with Sodium 0.5.13 for Fabric 1.20.1, or remove both and any Sodium add-ons to use Indigo. Restart Minecraft.",
+  "erydon_renderer.fabric": "Restore Fabric API 0.92.13 for 1.20.1, enable Indigo and disable conflicting renderers. Restart Minecraft.",
+  "erydon_renderer.erydon": "stonework, columns, cornices and glazing",
+  "erydon_renderer.themelios": "inlays and connected stone",
+  "erydon_renderer.daedalon": "sculptures and lanterns",
+  "erydon_renderer.oikos": "wood grain, joins, glass and hidden doors",
+  "erydon_renderer.botanikos": "lawns and hedges"
+}

@@ -134,18 +134,36 @@ final class SpiralStairCollisionLaunchChecks {
             states.put(pos, wallState);
         }
         var fixture = new Fixture(states);
+        boolean steepOverhang = false;
         for (int i = 0; i < 4; i++) {
             BlockPos pos = BlockPos.ORIGIN.north(i).up(i);
             for (Box box : wallState.getCollisionShape(fixture.view, pos).getBoundingBoxes()) {
-                double y = outerPoint(box.minY, box.maxY), z = outerPoint(box.minZ, box.maxZ);
-                if (!Double.isFinite(y) || !Double.isFinite(z)) continue;
+                double y = outerPoint(box.minY, box.maxY);
+                if (!Double.isFinite(y)) continue;
+                double z = outerPoint(box.minZ, box.maxZ);
+                if (!Double.isFinite(z)) z = (box.minZ + box.maxZ) * .5;
                 Box query = around(pos, (box.minX + box.maxX) * .5, y, z);
-                if (boundaryAxes(pos, query) != 2) continue;
                 require(owners(fixture, query).contains(pos), "Missing the rail at the edge of a Georgian stair flight");
-                return;
+                steepOverhang = true;
             }
         }
-        throw new AssertionError("Missing two-axis Georgian stair-flight witness");
+        require(steepOverhang, "Missing Georgian stair-flight vertical overhang");
+
+        // The swept steep rails now stop exactly on their mitre plane. The high
+        // shallow landing still has a real two-axis projection beneath the deck.
+        var shallow = new HashMap<BlockPos, BlockState>();
+        for (int i = 0; i < 4; i++) {
+            BlockPos pos = BlockPos.ORIGIN.north(i).up((i + 1) / 2);
+            shallow.put(pos, wallState);
+            shallow.put(pos.down(), (i % 2 == 0 ? Blocks.SMOOTH_STONE : Blocks.SMOOTH_STONE_SLAB).getDefaultState());
+        }
+        BlockPos head = BlockPos.ORIGIN.north(3).up(2);
+        shallow.put(head.north(), wallState);
+        shallow.put(head.north().down(), Blocks.SMOOTH_STONE.getDefaultState());
+        var landing = new Fixture(shallow);
+        Box projection = around(head, .5, -3 / 16D, -4 / 16D);
+        require(boundaryAxes(head, projection) == 2 && owners(landing, projection).contains(head),
+                "Missing two-axis Georgian landing collision below the next cell");
     }
 
     private static double outerPoint(double low, double high) {

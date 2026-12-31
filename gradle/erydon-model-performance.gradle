@@ -132,6 +132,7 @@ tasks.register('auditErydonModelPerformance') {
             if (base.contains('_surround_')) {
                 return 'surrounds'
             }
+            if (base ==~ /.*_window_(modern|romanesque|byzantine)/) return 'casement_windows'
             if (base.endsWith('_window_gothic')) return 'gothic_windows'
             if (base.contains('_window_french_georgian')) {
                 return 'french_georgian_windows'
@@ -139,6 +140,7 @@ tasks.register('auditErydonModelPerformance') {
             if (base.contains('_window_arch')) {
                 return 'arch_windows'
             }
+            if (base.contains('_arch_layer_')) return 'arch_layers'
             if (base.contains('_arch_romanesque')) {
                 return 'romanesque_arches'
             }
@@ -169,10 +171,12 @@ tasks.register('auditErydonModelPerformance') {
                 'arch_windows',
                 'french_georgian_windows',
                 'gothic_windows',
+                'casement_windows',
                 'romanesque_arches',
                 'modern_arches',
                 'gothic_arches',
                 'georgian_arches',
+                'arch_layers',
                 'slopes',
                 'covers',
                 'other'
@@ -218,10 +222,12 @@ tasks.register('auditErydonModelPerformance') {
                 arch_windows: 'ErydonFamilyModelLoadingPlugin',
                 french_georgian_windows: 'ErydonFamilyModelLoadingPlugin',
                 gothic_windows: 'ErydonFamilyModelLoadingPlugin',
+                casement_windows: 'ErydonFamilyModelLoadingPlugin',
                 romanesque_arches: 'ErydonFamilyModelLoadingPlugin',
                 modern_arches: 'ErydonFamilyModelLoadingPlugin',
                 gothic_arches: 'ErydonFamilyModelLoadingPlugin',
                 georgian_arches: 'ErydonFamilyModelLoadingPlugin',
+                arch_layers: 'ErydonFamilyModelLoadingPlugin',
                 slopes: 'ErydonSlopeModelLoadingPlugin',
                 covers: 'CoverModelLoadingPlugin'
         ]

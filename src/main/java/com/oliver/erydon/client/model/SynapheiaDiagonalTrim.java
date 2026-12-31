@@ -598,13 +598,13 @@ final class SynapheiaDiagonalTrim {
                                   List<PlacedSurface> neighbours, List<Edge> joinedEdges) { }
 
     static void emit(QuadEmitter emitter, List<List<Vertex>> fragments,
-                     List<SpiralStairCtmGeometry.Vertex> source, Direction face,
+                     List<SpiralStairCtmGeometry.Vertex> source, Direction face, boolean legacyInlay,
                      Direction cullFace, Direction nominalFace, int tag,
                      RenderMaterial material, Sprite sprite,int substrateRecord) {
         var lighting = source.get(0);
         // The source composite can already be 1/1024 above the stone. Keep this narrow
         // transparent ribbon just above it without replacing its world-phased interior.
-        float offset = 2.0F / 1024.0F;
+        float offset = legacyInlay ? 2.0F / 1024.0F : 0.0F;
         for (var primitive : fragments) {
             emitter.material(material);
             emitter.cullFace(cullFace);

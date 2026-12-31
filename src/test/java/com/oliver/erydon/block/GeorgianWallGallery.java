@@ -123,9 +123,27 @@ public final class GeorgianWallGallery implements ModInitializer {
             for (Direction facing : FACINGS) {
                 layout = "flat pier spacing " + facing;
                 flatPierSpacing(world, wall, new BlockPos(16 + 24 * FACINGS.indexOf(facing), 10, 1380), facing);
+                layout = "Gothic wall, all spacing settings " + facing;
+                var gothic = (DiagonalWallBlock) block("glacium_aged_wall_gothic");
+                BlockPos gothicStart = new BlockPos(16 + 24 * FACINGS.indexOf(facing), 10, 1520);
+                flatPierSpacing(world, gothic, gothicStart, facing);
+                for (int index = 0; index < 9; ++index) {
+                    BlockPos position = gothicStart.offset(facing, index);
+                    var section = GothicWallLayout.resolve(world, world.getBlockState(position), position);
+                    check(section.pier() == (index % 4 == 0), "wrong Gothic pier at " + position);
+                    check(section.arms().size() == (index == 0 || index == 8 ? 1 : 2), "lost Gothic rail at " + position);
+                    check(section.shape().getMax(Direction.Axis.Y) == (section.pier() ? 1.849 : 1.0),
+                            "Gothic selection does not cover its finial or rail at " + position);
+                }
                 layout = "pier spacing from a flat corner " + facing;
                 flatCornerPierSpacing(world, wall, new BlockPos(16 + 24 * FACINGS.indexOf(facing), 10, 1408), facing);
+                layout = "pier spacing between two flat corners " + facing;
+                betweenCornerPiers(world, (DiagonalWallBlock) block("glacium_aged_wall_georgian"),
+                        new BlockPos(24 + 32 * FACINGS.indexOf(facing), 10, 1480), facing);
             }
+            layout = "Georgian and Gothic wall boundaries";
+            int styleBoundaries = GeorgianWallStyleChecks.verify(world, wall,
+                    (DiagonalWallBlock) block("aganite_wall_gothic"), this::check);
             layout = "masonry and neighbouring blocks";
             int obstructionLayouts = GeorgianWallObstructionChecks.verify(world, wall, this::check);
             layout = "level two-by-one diagonals";
@@ -143,6 +161,9 @@ public final class GeorgianWallGallery implements ModInitializer {
             int connectionPairs = 0;
             try {
                 connectionPairs = GeorgianWallConnectionMatrix.verify(wall);
+                int traceryPairs = GeorgianWallConnectionMatrix.verify((DiagonalWallBlock) block("aganite_ashlar_wall_gothic"));
+                check(traceryPairs == connectionPairs, "Gothic landing matrix differs from Georgian");
+                System.out.println("ERYDON_GOTHIC_WALL_OK landingPairs=" + traceryPairs);
             } catch (AssertionError error) {
                 layout = "all lower/upper landing combinations";
                 check(false, error.toString());
@@ -150,7 +171,8 @@ public final class GeorgianWallGallery implements ModInitializer {
             var summary = new StringBuilder().append(slopeRuns).append(" slope runs, ").append(cornerSupports)
                     .append(" corner supports, ").append(landings).append(" shared landings, 256 flat neighbourhoods, ")
                     .append(obliqueLayouts).append(" two-by-one diagonals, ").append(obstructionLayouts)
-                    .append(" obstruction layouts, ").append(directJunctions)
+                    .append(" obstruction layouts, ").append(styleBoundaries).append(" mixed-style layouts, ")
+                    .append(directJunctions)
                     .append(" direct flight junction layouts, ").append(smoothSlopes).append(" solid smooth-slope layouts, ")
                     .append(glazedSlopes).append(" framed glazing layouts, ").append(pierLayouts)
                     .append(" slope-joint pier layouts, ").append(checks).append(" checks, ")
@@ -193,6 +215,8 @@ public final class GeorgianWallGallery implements ModInitializer {
                     Nine-block level walls with three piers: X=16, 40, 64, 88; Y=10, Z=1380.
                     Level corners with seven-block arms and spindle tips: X=16, 40, 64, 88; Y=10, Z=1408.
                     Two-by-one diagonals with an Ashlar centre: X=16 to 128 in steps of 16, Y=10, near Z=1440.
+                    Four evenly spaced piers between turns: X=24, 56, 88, 120; Y=10, Z=1480.
+                    Independent Georgian and Gothic runs: X=32, 96, 160, 224; Y=10, Z=1584 or 1648.
                     """);
             if (failures == 0) passedReport = report;
             System.out.println(report);
@@ -341,6 +365,34 @@ public final class GeorgianWallGallery implements ModInitializer {
         verifyFlatCornerPiers(world, joint, facing, armLength);
         check(world.getBlockState(tip).get(Properties.UP), "free tip should retain its spindle at " + tip);
         check(!world.getBlockState(middle).get(Properties.UP), "old pier should become a through section at " + middle);
+    }
+
+    private void betweenCornerPiers(ServerWorld world, DiagonalWallBlock wall, BlockPos start, Direction facing) {
+        int span = 12;
+        BlockPos end = start.offset(facing, span);
+        Direction side = facing.rotateYCounterclockwise();
+        BlockState support = block("glacium_aged_block").getDefaultState();
+        Map<BlockPos, BlockState> supports = new LinkedHashMap<>();
+        for (int i = 0; i <= span; i++) supports.put(start.offset(facing, i), support);
+        for (int i = 1; i <= 3; i++) {
+            supports.put(start.offset(side, i), support);
+            supports.put(end.offset(side, i), support);
+        }
+        placeLayout(world, wall, supports, false);
+        GeorgianWallObstructionChecks.loadNeighbours(world, supports.keySet());
+        wall.scheduledTick(world.getBlockState(start), world, start, world.getRandom());
+        verifyFlatCornerPiers(world, start, facing, span);
+
+        // Restore the old five-pier layout, then repair it from the opposite corner.
+        for (int i = 1; i < span; i++) {
+            BlockPos pos = start.offset(facing, i);
+            WallShape shape = i % 4 == 2 ? WallShape.TALL : WallShape.LOW;
+            BlockState saved = world.getBlockState(pos).with(cardinal(facing), shape)
+                    .with(cardinal(facing.getOpposite()), shape).with(Properties.UP, false);
+            world.setBlockState(pos, saved, Block.FORCE_STATE | Block.NOTIFY_LISTENERS);
+        }
+        GeorgianWallObstructionChecks.recalc(world, wall, end, supports.keySet(), this::check);
+        verifyFlatCornerPiers(world, start, facing, span);
     }
 
     private void verifyFlatCornerPiers(ServerWorld world, BlockPos joint, Direction facing, int armLength) {

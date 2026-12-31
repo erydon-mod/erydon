@@ -102,8 +102,9 @@ public final class WindowGothicLaunchChecks {
                 "Missing threshold");
         require(!contains(block.getCollisionShape(state.with(SILL_SIDE, SillSide.NONE), world, foot,
                 ShapeContext.absent()), face, 8, .5, 2), "No-sill opening has an obstruction");
-        require(contains(block.getOutlineShape(state, world, foot, ShapeContext.absent()), face, 8, .2, -1),
-                "Outward sill cannot be selected");
+        var sill = block.getOutlineShape(state, world, foot, ShapeContext.absent());
+        require(contains(sill, face, 8, .2, -1) && contains(sill, face, 8, -.85, -2.24)
+                && !contains(sill, face, 8, .8, -1), "Gothic sill outline changed");
     }
 
     private static void placement(WindowGothicBlock block, Direction face) throws Exception {
@@ -147,7 +148,7 @@ public final class WindowGothicLaunchChecks {
                 "Cluster recalc missed an arm");
     }
 
-    private static boolean contains(VoxelShape shape, Direction face, double x, double y, double z) {
+    static boolean contains(VoxelShape shape, Direction face, double x, double y, double z) {
         for (int i = 0; i < ((face.getHorizontal() + 2) & 3); i++) {
             double next = 16 - z;
             z = x;

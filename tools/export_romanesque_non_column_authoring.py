@@ -4,7 +4,7 @@
 The jambs and arch sides remain native Blockbench cubes. Only the shared
 keystone, whose mirrored center cuts require polygons, uses editable meshes.
 Runtime resources and the existing column master are never written here.
-Source changes can refresh an unchanged export; edited masters are protected.
+The export is frozen. Verification is read-only and protects edited masters.
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ import uuid
 import export_romanesque_arch_authoring as initial
 import generate_romanesque_arch as arch
 import model_z_fighting_safety as geometry
+import authoring_surfaces as surfaces
 
 ROOT = Path(__file__).resolve().parents[1]
 DESTINATION = Path("authoring/arches/romanesque")
@@ -83,6 +84,7 @@ def assemble(repo):
                 start = len(document["elements"])
                 shared = suffix != "side_large" or row == HEIGHT - 1
                 if suffix == "top_large":
+                    surfaces.reject_offsets(runtime, source)
                     elements = [arch.placed_element(e, None, [column * 16, row * 16, 0]) for e in runtime["elements"]]
                     source_group = "KEYSTONE__crown_center"
                     role = "KEYSTONE"
@@ -292,11 +294,11 @@ The sides and jambs are ordinary editable cubes. The central keystone uses edita
 
 16 units equal one Minecraft block. The assembly spans X=0–48, Y=0–64, Z=0–16, with the authored projections. The front is NORTH (-Z). Keep editor group rotations at zero. Blockbench UVs and texture assignments are editor preview data; placed models use automatic world texture mapping.
 
-The matching initial JSON, `non_column_assembly_manifest.json` and `non_column_assembly_preview.png` preserve the original export reference. Current generated geometry is in `arch_romanesque_non_column_current_1wide.json` through `arch_romanesque_non_column_current_6wide.json`. The `non_column_assemblies` and `non_column_assemblies_wide` previews show the current family. Saved enabled/disabled face choices are preserved; generation does not remove faces automatically. Tiny runtime face offsets prevent flicker without changing the editable master.
+The matching initial JSON, `non_column_assembly_manifest.json` and `non_column_assembly_preview.png` preserve the original export reference. Current generated geometry is in `arch_romanesque_non_column_current_1wide.json` through `arch_romanesque_non_column_current_6wide.json`. The `non_column_assemblies` and `non_column_assemblies_wide` previews show the current family. Saved enabled/disabled face choices are preserved; generation does not remove faces automatically.
 
-Only the `.bbmodel` needs editing. After saving it, run `python tools/generate_romanesque_arch.py` to update widths 1–6, repeated heights, material/finish models and interaction shapes. Check the generated files with `python tools/generate_romanesque_arch.py --check`. The generator reads both saved masters independently and never rewrites either `.bbmodel`.
+Use `python -B tools/generate_romanesque_arch.py --check` for a read-only comparison. Regeneration of both styles is frozen until the icon and all multi-cell joins have one surface per visible area. The six old non-column JSON assemblies already contain displaced vertices. Never transfer that displacement to a new master.
 
-The initial exporter is only for creating the starting editable assembly. Its manifest records the exported master's SHA-256, and it refuses to re-export an edited master. Use the family generator above for normal integration of saved edits.
+The initial exporter is read-only. Its manifest records the original SHA-256 and protects the edited master.
 """
 
 
@@ -343,7 +345,7 @@ def output_files(repo):
 
 
 def protect_edited_master(directory, desired=None):
-    """Allow source refresh only while the editable file still matches export."""
+    """Refuse to treat an edited master as the original export."""
     master = directory / (NAME + ".bbmodel")
     if not master.exists() or (desired is not None and master.read_bytes() == desired):
         return
@@ -352,7 +354,7 @@ def protect_edited_master(directory, desired=None):
     previous_hash = previous.get("editable_master_sha256")
     current_hash = hashlib.sha256(master.read_bytes()).hexdigest()
     if previous.get("master") != master.name or not previous_hash or previous_hash != current_hash:
-        raise SystemExit("The non-column master has changed or has no trusted export hash; refusing to overwrite it. Use python tools/generate_romanesque_arch.py to integrate saved edits.")
+        raise SystemExit("The non-column master has changed or has no trusted export hash; refusing to overwrite it. Use python -B tools/generate_romanesque_arch.py --check for a read-only comparison.")
 
 
 def main():
@@ -362,16 +364,14 @@ def main():
     directory = ROOT / DESTINATION
     # Refuse an edited master before attempting any source assembly or export.
     protect_edited_master(directory)
+    if not args.check:
+        parser.error("Initial export frozen. Non-column runtime references include displaced vertices. "
+                     "Preserve the editable master and inspect both settings with generate_romanesque_arch.py --check.")
     output, validation = output_files(ROOT)
     if args.check:
         changed = [name for name, data in output.items() if not (directory / name).is_file() or (directory / name).read_bytes() != data]
         if changed:
             raise SystemExit("Non-column authoring files differ from the initial export (edited master preserved): " + ", ".join(changed))
-    else:
-        protect_edited_master(directory, output[NAME + ".bbmodel"])
-        directory.mkdir(parents=True, exist_ok=True)
-        for name, data in output.items():
-            (directory / name).write_bytes(data)
     print(json.dumps(validation, indent=2))
 
 

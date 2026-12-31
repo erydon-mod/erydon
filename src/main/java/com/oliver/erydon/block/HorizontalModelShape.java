@@ -30,12 +30,8 @@ final class HorizontalModelShape {
         heightCells = heights.length - 1;
     }
 
-    HorizontalModelShape emptyCopy() {
-        return new HorizontalModelShape(heights);
-    }
-
     /** Y rotations preserve every authored height. Share those levels across components so
-     * a merged rail or capped spiral needs only one grid, including subpixel projecting rims. */
+     * a capped spiral needs only one grid, including subpixel projecting rims. */
     static HorizontalModelShape[][] readFamily(String... names) {
         JsonArray[] models = new JsonArray[names.length];
         var levels = new TreeSet<Double>();
@@ -49,7 +45,7 @@ final class HorizontalModelShape {
         }
         double[] heights = levels.stream().mapToDouble(Double::doubleValue).toArray();
         var family = new HorizontalModelShape[names.length][];
-        for (int i = 0; i < names.length; i++) family[i] = rotations(models[i], names[i], heights, null);
+        for (int i = 0; i < names.length; i++) family[i] = rotations(models[i], names[i], heights);
         return family;
     }
 
@@ -64,12 +60,7 @@ final class HorizontalModelShape {
         }
     }
 
-    HorizontalModelShape[] obliqueWallArms(String name, GeorgianWallOblique arm) {
-        return rotations(elements(name), name, heights, arm);
-    }
-
-    private static HorizontalModelShape[] rotations(JsonArray elements, String name, double[] heights,
-                                                    GeorgianWallOblique arm) {
+    private static HorizontalModelShape[] rotations(JsonArray elements, String name, double[] heights) {
         HorizontalModelShape[] rotations = {new HorizontalModelShape(heights), new HorizontalModelShape(heights),
                 new HorizontalModelShape(heights), new HorizontalModelShape(heights)};
         for (var value : elements) {
@@ -92,18 +83,6 @@ final class HorizontalModelShape {
             double cx = (x0 + x1) * .5 - ox, cz = (z0 + z1) * .5 - oz;
             double x = ox + (c * cx + s * cz) * scale, z = oz + (c * cz - s * cx) * scale;
             double halfLength = (z1 - z0) * .5 * scale;
-            if (arm != null) {
-                boolean rail = z1 - z0 > GRID / 2;
-                double start = GeorgianWallOblique.northZ((z - halfLength) / GRID, z / GRID, rail) * GRID;
-                double end = GeorgianWallOblique.northZ((z + halfLength) / GRID, z / GRID, rail) * GRID;
-                halfLength = (end - start) * .5;
-                double dx = x - GRID / 2, dz = (start + end - GRID) * .5;
-                double cos = Math.cos(arm.angle()), sin = Math.sin(arm.angle());
-                x = GRID / 2 + cos * dx + sin * dz;
-                z = GRID / 2 + cos * dz - sin * dx;
-                c = Math.cos(angle + arm.angle());
-                s = Math.sin(angle + arm.angle());
-            }
             raster(rotations, x, z, (x1 - x0) * .5 * scale, halfLength, c, s, y0, y1);
         }
         return rotations;

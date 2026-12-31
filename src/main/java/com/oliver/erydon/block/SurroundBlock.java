@@ -17,19 +17,13 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.HorizontalFacingBlock;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.EnumProperty;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Hand;
 import net.minecraft.util.StringIdentifiable;
-import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
@@ -86,8 +80,13 @@ public class SurroundBlock extends HorizontalFacingBlock implements ClusterRebui
     private static final VoxelShape SHAPE_SHORT_MANTEL_STUB_RH  = makeGeorgianShortMantleStubRhShape();
 
     private static final int FACING_COUNT = 4;
-    private final VoxelShape[][] shapeCache =
-            new VoxelShape[Section.values().length][FACING_COUNT];
+    // The two built-in piece tables are immutable. Neither table varies by finish.
+    // Keep independent storage for subclasses that may define their own geometry.
+    private static final VoxelShape[][] CLASSIC_SHAPES = new VoxelShape[Section.values().length][FACING_COUNT];
+    private static final VoxelShape[][] MODERN_SHAPES = new VoxelShape[Section.values().length][FACING_COUNT];
+    private final VoxelShape[][] shapeCache = getClass() == ModernSurroundBlock.class ? MODERN_SHAPES
+            : getClass() == SurroundBlock.class || getClass() == HandedSurroundBlock.class ? CLASSIC_SHAPES
+            : new VoxelShape[Section.values().length][FACING_COUNT];
 
     private static int facingIndex(Direction f) {
         return switch (f) {
@@ -600,46 +599,6 @@ public class SurroundBlock extends HorizontalFacingBlock implements ClusterRebui
 
         return super.isSideInvisible(state, neighborState, direction);
     }
-
-    // --- Use / debug-stick hook ----------------------------------------------
-
-    @Override
-    public ActionResult onUse(BlockState state, World world, BlockPos pos,
-                              PlayerEntity player, Hand hand, BlockHitResult hit) {
-        ItemStack held = player.getStackInHand(hand);
-
-        // Only care about debug stick
-        if (!isDebugStick(held)) {
-            return ActionResult.PASS;
-        }
-
-        if (player.isSneaking()) {
-            if (world.isClient) {
-                return ActionResult.SUCCESS;
-            }
-
-            boolean locked = toggleManualLock(world, pos);
-            if (!locked) {
-                handleClusterChangeOnPlaced(world, pos, state);
-            }
-            player.sendMessage(Text.literal("Surround mode: " + (locked ? "manual" : "auto")), true);
-            return ActionResult.SUCCESS;
-        }
-
-        // Let the debug stick handle the visible properties; section is internal.
-        return ActionResult.PASS;
-    }
-
-    private boolean isDebugStick(ItemStack stack) {
-        if (stack.isEmpty()) {
-            return false;
-        }
-
-        // Vanilla debug stick (creative-only). Replace/extend this later
-        // if you make a custom surround-debug item.
-        return stack.getItem() == Items.DEBUG_STICK;
-    }
-
 
     // --- Collision / outline shapes ------------------------------------------
 

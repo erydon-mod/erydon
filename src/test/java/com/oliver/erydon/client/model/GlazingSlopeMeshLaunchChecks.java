@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.oliver.erydon.block.GlazingSlopeGeometry;
 import com.oliver.erydon.block.GlazingSlopeGeometry.Profile;
+import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -54,7 +55,19 @@ public final class GlazingSlopeMeshLaunchChecks {
 
     public static void run() throws Exception {
         GlazingSlopePlacementLaunchChecks.run();
-        if (RendererAccess.INSTANCE.getRenderer() == null) RendererAccess.INSTANCE.registerRenderer(IndigoRenderer.INSTANCE);
+        if (RendererAccess.INSTANCE.getRenderer() == null) {
+            // A vanilla-only consumer must keep the rotated JSON model. A slope
+            // wrapper would try to create renderer meshes even in getQuads.
+            var untouched = (ModelLoadingPlugin.Context) Proxy.newProxyInstance(
+                    ModelLoadingPlugin.Context.class.getClassLoader(),
+                    new Class<?>[]{ModelLoadingPlugin.Context.class},
+                    (proxy, method, args) -> {
+                        throw new AssertionError("Missing renderer should skip model hooks: " + method);
+                    });
+            new GlazingSlopeModelLoadingPlugin().onInitializeModelLoader(Map.of(), untouched);
+            new ErydonSharedBakedGeometryPlugin().onInitializeModelLoader(untouched);
+            RendererAccess.INSTANCE.registerRenderer(IndigoRenderer.INSTANCE);
+        }
         int states = 0, rays = 0, creaseRays = 0, layerRays = 0, triangles = 0, straightVertices = 0;
         try (SpriteContents glassContents = contents("glass"); SpriteContents leadContents = contents("lead")) {
             Sprite glass = new TestSprite(glassContents, 0, 0), lead = new TestSprite(leadContents, 32, 32);

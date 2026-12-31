@@ -28,6 +28,7 @@ TOOLS_ROOT = Path(__file__).resolve().parent
 if str(TOOLS_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOLS_ROOT))
 
+import authoring_surfaces as surfaces
 import model_raw_uv_safety as raw_uv
 
 
@@ -502,6 +503,8 @@ def generate(repo_root: Path, *, check: bool) -> list[Path]:
     _merge_updates(expected, _language_updates(repo_root, georgian_ids))
     _merge_updates(expected, _ctm_updates(repo_root, georgian_ids))
 
+    # Preflight the entire batch before even a catalogue file can change.
+    surfaces.require_binding_only(expected, resources / "assets/erydon/authoring_models")
     changed = []
     for path, content in sorted(expected.items(), key=lambda item: str(item[0])):
         current = path.read_bytes() if path.exists() else None

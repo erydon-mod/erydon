@@ -166,6 +166,8 @@ def expected_outputs(repo: Path) -> dict[Path, bytes]:
         outputs[ASSETS / "blockstates" / f"{block_id}.json"] = encoded(
             json.loads(json.dumps(state).replace(SOURCE_SUFFIX, TARGET_SUFFIX)))
         wrapped = load(repo / ASSETS / "models/block/internal/wrapped" / f"{source_id}.json")
+        if wrapped.get("elements"):
+            raise ValueError(f"{source_id}: the catalogue wrapper cannot supply geometry")
         outputs[ASSETS / "models/block/internal/wrapped" / f"{block_id}.json"] = encoded(copy.deepcopy(wrapped))
         # Vanilla JSON parents cannot be raw UnbakedModels. Inherit only the
         # JSON display anchor; the family wrapper emits the material's raw icon.

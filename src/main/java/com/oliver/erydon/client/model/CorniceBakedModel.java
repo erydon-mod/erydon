@@ -82,7 +82,7 @@ public final class CorniceBakedModel implements BakedModel, FabricBakedModel {
             return;
         }
 
-        if (state.get(CorniceBlock.SHAPE) == CorniceBlock.CorniceShape.OUTER_CORNER) {
+        if (style != Style.ROMANESQUE && state.get(CorniceBlock.SHAPE) == CorniceBlock.CorniceShape.OUTER_CORNER) {
             var material = RendererAccess.INSTANCE.getRenderer().materialFinder().find();
             for (BakedQuad quad : outer(blockId.getPath(), state.get(CorniceBlock.FACING)))
                 context.getEmitter().fromVanilla(quad, material, null)
@@ -140,11 +140,13 @@ public final class CorniceBakedModel implements BakedModel, FabricBakedModel {
     @Override
     @SuppressWarnings("removal")
     public void emitItemQuads(ItemStack stack, Supplier<Random> randomSupplier, RenderContext context) {
-        context.fallbackConsumer().accept(wrapped);
+        if (!CarvedStoneModels.emitIcon(stack, context, "_cornice_romanesque")) {
+            context.fallbackConsumer().accept(wrapped);
+        }
     }
 
     private static void emitInnerCorner(RenderContext context, String blockPath, Style style, int rotation) {
-        if (style == Style.MODERN) {
+        if (style == Style.MODERN || style == Style.ROMANESQUE) {
             emit(context, blockPath, "inner", rotation);
             return;
         }
@@ -183,6 +185,7 @@ public final class CorniceBakedModel implements BakedModel, FabricBakedModel {
 
     private static Style styleForBlockPath(String blockPath) {
         blockPath = ErydonIdMigration.legacyResourcePath(blockPath);
+        if (blockPath.contains("cornice_romanesque")) return Style.ROMANESQUE;
         if (blockPath.contains("cornice_gothic")) {
             return Style.GOTHIC;
         }
@@ -212,6 +215,7 @@ public final class CorniceBakedModel implements BakedModel, FabricBakedModel {
     }
 
     private enum Style {
+        ROMANESQUE("romanesque", "outer", 0, new String[]{"straight", "inner", "outer", "icon"}),
         GOTHIC("gothic", "outer_corner", -90, new String[]{"straight", "outer_corner"}),
         GEORGIAN("georgian", "outer_corner", -90, new String[]{"straight", "outer_corner"}),
         GUILLOCHE("guilloche", "outer_corner", -90, new String[]{"straight", "outer_corner"}),
@@ -253,7 +257,7 @@ public final class CorniceBakedModel implements BakedModel, FabricBakedModel {
             return wrapped.getQuads(state, face, random);
         }
 
-        if (state.get(CorniceBlock.SHAPE) == CorniceBlock.CorniceShape.OUTER_CORNER)
+        if (style != Style.ROMANESQUE && state.get(CorniceBlock.SHAPE) == CorniceBlock.CorniceShape.OUTER_CORNER)
             return face == null ? outer(blockId.getPath(), state.get(CorniceBlock.FACING)) : List.of();
         if (state.get(CorniceBlock.SHAPE).isAngled()) {
             return face == null ? fitted(blockId.getPath(), CorniceConnections.nativeComponents(state)) : List.of();
@@ -275,7 +279,7 @@ public final class CorniceBakedModel implements BakedModel, FabricBakedModel {
                                             int rotation,
                                             Direction face,
                                             Random random) {
-        if (style == Style.MODERN) {
+        if (style == Style.MODERN || style == Style.ROMANESQUE) {
             addModelQuads(quads, blockPath, "inner", rotation, face, random);
             return;
         }

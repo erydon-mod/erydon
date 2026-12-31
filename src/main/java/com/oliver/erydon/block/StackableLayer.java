@@ -17,6 +17,11 @@ public interface StackableLayer extends Waterloggable {
         return block instanceof LayerMultifaceBlock ? LayerMultifaceBlock.singleVerticalFace(state) : null;
     }
 
+    /** The multiface variant reserves sneak for its only way to thicken all faces. */
+    static boolean placeSeparately(ItemPlacementContext context) {
+        return context.getPlayer() != null && context.getPlayer().isSneaking();
+    }
+
     static boolean canThickenClickedLayer(BlockState state, ItemPlacementContext context) {
         // The placement context also queries the adjacent cell when the original hit cannot be replaced.
         return context.canReplaceExisting() && context.getStack().isOf(state.getBlock().asItem())

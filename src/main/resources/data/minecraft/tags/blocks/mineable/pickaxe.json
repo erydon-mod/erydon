@@ -3,6 +3,15 @@
   "values": [
     "#erydon:coping",
     "#erydon:tiled",
-    "#erydon:slope_vertical_layer"
+    "#erydon:slope_vertical_layer",
+    "#erydon:arch_layer",
+    "#erydon:window_modern",
+    "#erydon:window_romanesque",
+    "#erydon:window_byzantine",
+    "#erydon:wall_gothic",
+    "#erydon:alcove_romanesque",
+    "#erydon:alcove_byzantine",
+    "#erydon:cornice_romanesque",
+    "#erydon:surround_romanesque"
   ]
 }

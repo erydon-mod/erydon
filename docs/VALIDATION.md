@@ -20,6 +20,19 @@ every standard check. CI uses `clean build` and runs the model geometry audit.
 
 ## Compiled geometry
 
+Run `./gradlew verifyErydonAuthoringSurfaces` for the read-only arch, alcove,
+window and surface checks. Both `check` and `auditErydonModelGeometrySafety`
+include this task. The latter also checks UVs and writes diagnostic reports
+under the build directory. `auditErydonModelZFighting` reports potential
+contacts in individual source models. Inspect the assembled mesh, materials,
+culling and neighbours before deciding which faces compete. Near contacts
+and opposite faces alone do not establish a conflict.
+
+The former repair and plan commands are retired. A changed legacy master
+must have a reviewed replacement for its placed mesh, icon, derived parts
+and fallback before regeneration is enabled. Keep edits out of the renderer.
+
+
 See [compiled stone surfaces](SURFACE_MESHES.md) and [window meshes](WINDOW_MESHES.md) for regeneration, fallback and comparison checks.
 
 ## Coverage
@@ -68,6 +81,23 @@ These include Java tests, ID migration, CTM path and isolation checks,
 texture-alias validation, Mod Menu checks, model performance checks, block showcase
 structure checks, and the final JAR audit.
 
+Stone face culling is enabled for solid stone layers, vertical layers, posts
+and slices. Only faces fully covered by another supported cuboid are skipped.
+Use `-Derydon.perf.stoneFaceCulling=false` on the client JVM for comparison
+or with a resource pack that changes the shape of these blocks. In a Loom
+client use `-Perydon.perf.stoneFaceCulling=false`. Check both halves, all
+axes, wet and dry variants, and joins of unequal sizes with Themelios loaded.
+
+`./gradlew benchmarkSynapheiaProjection` compares CTM face selection and UV
+projection on the same Indigo quad buffers. It checks the output checksum and
+reports median CPU time per quad. Whole-frame performance needs a client run.
+Enable prepared projection with `-Perydon.perf.synapheia_projection=true` on
+`runClient` or `-Derydon.perf.synapheia_projection=true` on the client JVM.
+The default is off. Compare off/on/off runs in a disposable world with the same
+packs, shaders and camera route. Check repeat phase and inlay alignment on
+slopes, columns, coping, cornices and large spiral stairs, including joins
+across chunk boundaries. Record stationary and flying frame times separately.
+
 `./gradlew verifyShowcaseStructures` checks the Georgian and Gothic structure
 files, their command footprints, assembled forms, translated signs and clear
 central aisles. The older `verifyGeorgianShowcaseStructure` task runs this
@@ -80,6 +110,11 @@ Inspect the results in `build/showcase-gallery` before replacing the two
 templates in `src/main/resources/data/erydon/structures/showcase/blocktypes`.
 The server task does not overwrite source files.
 
+The [Gothic wall checks](GOTHIC_TRACERY_WALL.md) share the gallery’s spacing controls
+and landing matrix. See also [crystal casements](CASEMENT_WINDOWS.md),
+[carved stone](CARVED_STONE.md) and [Gothic relief](GOTHIC_RELIEF.md) for
+the corresponding model and placement checks.
+
 `./gradlew verifyGeorgianWallGallery` builds the Georgian wall railing gallery
 with registered wall items on a local dedicated server. It checks level walls,
 shallow and steep flights, straight and diagonal landings, mid-flight branches,
@@ -89,6 +124,24 @@ section of a 45° or shallow ramp just as you would on stairs. Solid ramps,
 sloped framed glazing and stair sections can share a flight. The gallery also
 checks these placements in all four directions and compares 23,120 pairs of
 lower and upper landings in memory.
+
+Run `./gradlew test --tests '*GeorgianWall*'` for the Bath Terrace mesh,
+interaction shapes, material coverage and authored-model compatibility.
+`GeorgianWallMeshTest` checks the sixteen horizontal bearings, the 34 distinct
+masks at each end of a flight and all 608 assignments of two or more incoming
+or outgoing flights. It measures rail coverage at bends, tees and crosses and
+checks for gaps under a branch. The source face budget for a four-block bay
+with both end piers and seven balusters is 1,158 before texture subdivision.
+The existing pier controls determine spacing. Two immediately adjacent
+cardinal piers share a shorter six-sided turning. Its two halves are tested
+in all 65 combinations with at least one such neighbour. No new block states
+are needed.
+
+The placed native wall builds geometry once per local layout per resource
+reload and shares it across finishes. Resource packs overriding a wall master
+use the authored model path. When reviewing textures, check both directions of
+a diagonal under grazing light, the sill beneath a stair landing and the top
+of each crossing. Compare the native pack and Collection at the same position.
 
 For a shallow diagonal on level ground, place the next Georgian Wall two blocks
 along and one across. Leave both intervening cells clear. The gallery checks

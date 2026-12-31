@@ -1,3 +1,6 @@
 {
-  "parent": "erydon:block/glazing/block/glazing_crystal_block"
+  "parent": "erydon:block/glazing/block/glazing_crystal_block",
+  "textures": {
+    "pane": "erydon:block/glazing_crystal_icon"
+  }
 }

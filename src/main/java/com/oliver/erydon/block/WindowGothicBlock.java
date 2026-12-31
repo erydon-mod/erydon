@@ -1,6 +1,8 @@
 package com.oliver.erydon.block;
 
+import com.oliver.erydon.block.CasementWindowBlock.Style;
 import com.oliver.erydon.block.WindowFrenchGeorgianBlock.SillSide;
+import com.oliver.erydon.options.OptionPolicy;
 import com.oliver.erydon.util.ClusterRecalcSafety;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -11,7 +13,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -39,7 +41,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /** One fixed tracery head per column. Neighbours choose all pieces without saved layout states. */
-public final class WindowGothicBlock extends Block implements ClusterRebuildableBlock {
+public class WindowGothicBlock extends Block implements ClusterRebuildableBlock {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
     public static final EnumProperty<Join> JOIN = EnumProperty.of("join", Join.class);
     public static final BooleanProperty OPEN = Properties.OPEN;
@@ -113,7 +115,7 @@ public final class WindowGothicBlock extends Block implements ClusterRebuildable
 
     // Chunk meshing supplies its own snapshot. A live collision query must never
     // create a chunk or block a worker waiting for the server.
-    private static BlockState read(BlockView view, BlockPos pos) {
+    protected static BlockState read(BlockView view, BlockPos pos) {
         if (view instanceof ServerWorld server && server.getServer() != null) {
             if (!server.getServer().isOnThread()) return Blocks.AIR.getDefaultState();
             var chunk = server.getChunkManager().getWorldChunk(pos.getX() >> 4, pos.getZ() >> 4);
@@ -265,12 +267,11 @@ public final class WindowGothicBlock extends Block implements ClusterRebuildable
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
                                          PlayerEntity player, Hand hand, BlockHitResult hit) {
-        ItemStack stack = player.getStackInHand(hand);
-        if (stack.isOf(Items.DEBUG_STICK) || stack.isOf(asItem()) || player.isSneaking()
-                || hit.getSide().getAxis().isVertical()) return ActionResult.PASS;
+        if (!OptionPolicy.primary(state, player, hand) || hit.getSide().getAxis().isVertical()) return ActionResult.PASS;
         if (world.isClient()) return ActionResult.SUCCESS;
         boolean open = !state.get(OPEN);
-        sync(world, pos, state.with(OPEN, open));
+        if (!(player instanceof ServerPlayerEntity server)
+                || !OptionPolicy.apply(server, pos, state, state.with(OPEN, open))) return ActionResult.FAIL;
         world.playSound(null, pos, open ? SoundEvents.BLOCK_WOODEN_DOOR_OPEN : SoundEvents.BLOCK_WOODEN_DOOR_CLOSE,
                 SoundCategory.BLOCKS, 1, 1);
         world.emitGameEvent(player, open ? GameEvent.BLOCK_OPEN : GameEvent.BLOCK_CLOSE, pos);
@@ -310,7 +311,15 @@ public final class WindowGothicBlock extends Block implements ClusterRebuildable
         return state.isOf(this) ? sync(world, seed, state) : ClusterRecalcResult.none();
     }
 
+    public boolean applyOptions(ServerPlayerEntity player, BlockPos pos, BlockState desired) {
+        return sync(player.getServerWorld(), pos, desired, player).recalculated();
+    }
+
     private ClusterRecalcResult sync(World world, BlockPos seed, BlockState settings) {
+        return sync(world, seed, settings, null);
+    }
+
+    private ClusterRecalcResult sync(World world, BlockPos seed, BlockState settings, ServerPlayerEntity player) {
         Set<BlockPos> component = new HashSet<>();
         ArrayDeque<BlockPos> todo = new ArrayDeque<>();
         BlockPos anchor = seed.toImmutable();
@@ -334,6 +343,7 @@ public final class WindowGothicBlock extends Block implements ClusterRebuildable
         }
         ClusterRecalcResult unsafe = ClusterRecalcSafety.unsafeResult(component);
         if (unsafe != null) return unsafe;
+        if (player != null && !OptionPolicy.editable(player, component)) return ClusterRecalcResult.none();
         SYNCING.set(true);
         try {
             for (BlockPos pos : component) {
@@ -363,12 +373,23 @@ public final class WindowGothicBlock extends Block implements ClusterRebuildable
         SINGLE_RH(VoxelShapes.union(LEAF_RH.north(), box(14.5, 0, 0, 16, 16, 4))),
         POST_LEFT(box(0, 0, 0, 4, 16, 4)),
         POST_RIGHT(box(12, 0, 0, 16, 16, 4)),
+        CASEMENT_HEAD_LH(wing(0, 3, true, true)),
+        CASEMENT_HEAD_RH(wing(0, 3, false, true)),
+        ROMAN_HEAD_LH(wing(0, 3.75, true, true)),
+        ROMAN_HEAD_RH(wing(0, 3.75, false, true)),
+        ROMAN_LH(wing(0, 3.75, true, false)),
+        ROMAN_RH(wing(0, 3.75, false, false)),
+        FAN_HEAD_LH(wing(1.65, 2.75, true, true)),
+        FAN_HEAD_RH(wing(1.65, 2.75, false, true)),
+        FAN_LH(wing(1.65, 2.75, true, false)),
+        FAN_RH(wing(1.65, 2.75, false, false)),
         EMPTY(VoxelShapes.empty());
 
         private final VoxelShape[] rotations = new VoxelShape[4];
         private final VoxelShape[] withSill = new VoxelShape[4];
         private final VoxelShape[] outward = new VoxelShape[4];
         private final VoxelShape[] inward = new VoxelShape[4];
+        private final VoxelShape[][] casementSills = new VoxelShape[Style.values().length][];
 
         Shape(VoxelShape north) {
             rotations[0] = north;
@@ -377,8 +398,7 @@ public final class WindowGothicBlock extends Block implements ClusterRebuildable
 
         static {
             for (Shape shape : values()) {
-                int corner = shape == TURN_LEFT || shape == POST_LEFT ? 3
-                        : shape == TURN_RIGHT || shape == POST_RIGHT ? 1 : 0;
+                int corner = shape.corner();
                 shape.withSill[0] = VoxelShapes.union(shape.north(), sill(corner, 0, 4, 0, 1.5));
                 shape.outward[0] = VoxelShapes.union(shape.withSill[0], sill(corner, -2.25, 0, -.875, .75));
                 shape.inward[0] = VoxelShapes.union(shape.withSill[0], sill(corner, 4, 6.25, -.875, .75));
@@ -388,9 +408,40 @@ public final class WindowGothicBlock extends Block implements ClusterRebuildable
                     shape.inward[i] = turn(shape.inward[i - 1]);
                 }
             }
+            cacheCasementSills(Style.MODERN, 2.27, LEAF_LH, LEAF_RH);
+            cacheCasementSills(Style.ROMANESQUE, 2.40, ROMAN_LH, ROMAN_RH);
+            cacheCasementSills(Style.BYZANTINE, 2.29, FAN_LH, FAN_RH);
+        }
+
+        private int corner() {
+            return this == TURN_LEFT || this == POST_LEFT ? 3 : this == TURN_RIGHT || this == POST_RIGHT ? 1 : 0;
+        }
+
+        // Only these eight silhouettes can reach a casement's bottom row.
+        // The projecting nose is selectable, while collision retains just the threshold.
+        private static void cacheCasementSills(Style style, double reach, Shape left, Shape right) {
+            for (Shape shape : new Shape[]{FRAME, TURN_LEFT, TURN_RIGHT, POST_LEFT, POST_RIGHT, EMPTY, left, right}) {
+                VoxelShape[] picks = new VoxelShape[8];
+                picks[0] = VoxelShapes.union(shape.withSill[0], sill(shape.corner(), -reach, 0, 0, 1.5));
+                picks[4] = VoxelShapes.union(shape.withSill[0], sill(shape.corner(), 4, 4 + reach, 0, 1.5));
+                for (int i = 1; i < 4; i++) {
+                    picks[i] = turn(picks[i - 1]);
+                    picks[4 + i] = turn(picks[3 + i]);
+                }
+                shape.casementSills[style.ordinal()] = picks;
+            }
         }
 
         VoxelShape north() { return rotations[0]; }
+
+        private static VoxelShape wing(double jamb, double depth, boolean left, boolean head) {
+            double x = left ? 16 - jamb - depth : jamb;
+            VoxelShape leaf = box(x, 0, 0, x + depth, head ? .85 : 16, 16 - jamb);
+            if (head) return VoxelShapes.union(FRAME.north(), leaf);
+            if (jamb == 0) return leaf;
+            double base = left ? 16 - jamb : 0;
+            return VoxelShapes.union(leaf, box(base, 0, 0, base + jamb, 16, 4));
+        }
 
         private static VoxelShape sill(int corner, double z0, double z1, double y0, double y1) {
             VoxelShape primary = box(0, y0, z0, 16, y1, z1);
@@ -421,6 +472,20 @@ public final class WindowGothicBlock extends Block implements ClusterRebuildable
 
         static Shape select(BlockState state, Layout row) {
             if (!state.get(OPEN)) return frame(state);
+            if (state.getBlock() instanceof CasementWindowBlock window) {
+                Wing wing = row.top() ? row.topRail() : row.wing();
+                if (wing != Wing.NONE) {
+                    boolean left = wing == Wing.LH;
+                    return switch (window.style()) {
+                        case MODERN -> row.top() ? left ? CASEMENT_HEAD_LH : CASEMENT_HEAD_RH
+                                : left ? LEAF_LH : LEAF_RH;
+                        case ROMANESQUE -> row.top() ? left ? ROMAN_HEAD_LH : ROMAN_HEAD_RH
+                                : left ? ROMAN_LH : ROMAN_RH;
+                        case BYZANTINE -> row.top() ? left ? FAN_HEAD_LH : FAN_HEAD_RH
+                                : left ? FAN_LH : FAN_RH;
+                    };
+                }
+            }
             if (row.top()) return switch (row.topRail()) {
                 case LH -> HEAD_LH;
                 case RH -> HEAD_RH;
@@ -454,7 +519,10 @@ public final class WindowGothicBlock extends Block implements ClusterRebuildable
         Shape shape = Shape.select(state, row);
         int index = rotation(state);
         if (row.bottom() && state.get(SILL_SIDE) != SillSide.NONE) {
-            return (state.get(SILL_SIDE) == SillSide.INWARD ? shape.inward : shape.outward)[index];
+            boolean inward = state.get(SILL_SIDE) == SillSide.INWARD;
+            if (state.getBlock() instanceof CasementWindowBlock window)
+                return shape.casementSills[window.style().ordinal()][index + (inward ? 4 : 0)];
+            return (inward ? shape.inward : shape.outward)[index];
         }
         // Even with no glass or collision, the run can still be closed from its centre.
         return (shape == Shape.EMPTY ? Shape.FRAME : shape).rotations[index];

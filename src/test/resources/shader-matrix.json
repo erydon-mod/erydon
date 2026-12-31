@@ -1,0 +1,289 @@
+{
+  "7va59jcf": {
+    "project": "bsl-shaders",
+    "version": "10.1.10",
+    "sha512": "006d309d1283ba95da1f8b6f85f882c8558e33c44f32b625b4e68a0002179b76d99181716d20081239e221f78e66787c395828abc81b0f28080e89895db8b277",
+    "cases": {
+      "native": {},
+      "lab": {
+        "ADVANCED_MATERIALS": "true",
+        "MATERIAL_FORMAT": "1",
+        "PARALLAX": "false"
+      },
+      "pom": {
+        "ADVANCED_MATERIALS": "true",
+        "MATERIAL_FORMAT": "1",
+        "PARALLAX": "true"
+      },
+      "grid": {
+        "ADVANCED_MATERIALS": "true",
+        "MATERIAL_FORMAT": "1",
+        "PARALLAX": "true",
+        "MULTICOLORED_BLOCKLIGHT": "true",
+        "REFLECTION_ROUGH": "false"
+      }
+    }
+  },
+  "BnGklH5y": {
+    "project": "photon-shader",
+    "version": "v1.4",
+    "sha512": "2dec87084dccf91a72a06235ecbfb3627f066699b5f70583f06077cba61433aedbfa6af28eb68bf1cdc726149cc3d9a587517cfab59e6a24e9d6a40b6874d655",
+    "cases": {
+      "native": {},
+      "lab": {
+        "NORMAL_MAPPING": "true",
+        "SPECULAR_MAPPING": "true",
+        "TEXTURE_FORMAT": "TEXTURE_FORMAT_LAB"
+      },
+      "pom": {
+        "NORMAL_MAPPING": "true",
+        "SPECULAR_MAPPING": "true",
+        "TEXTURE_FORMAT": "TEXTURE_FORMAT_LAB",
+        "POM": "true"
+      },
+      "normal": {
+        "NORMAL_MAPPING": "true"
+      },
+      "spec": {
+        "SPECULAR_MAPPING": "true"
+      }
+    }
+  },
+  "wRYuBRyE": {
+    "project": "solas-shader",
+    "version": "3.10",
+    "sha512": "f08349c5e0887c44b2163878ac4c0b40acb7712cbf8b7ff85f184a441123831c147beaeda4b2aa92f095e2c87ecb6803a5541b2673e0dd17fc49c4a0715dc6a7",
+    "cases": {
+      "native": {},
+      "lab": {
+        "ADVANCED_MATERIALS": "true",
+        "MATERIAL_FORMAT": "1"
+      },
+      "pom": {
+        "ADVANCED_MATERIALS": "true",
+        "MATERIAL_FORMAT": "1",
+        "PARALLAX": "true"
+      },
+      "old": {
+        "ADVANCED_MATERIALS": "true",
+        "MATERIAL_FORMAT": "0"
+      }
+    }
+  },
+  "kC2Y8q1P": {
+    "project": "bliss-shader",
+    "version": "2.1.2",
+    "sha512": "dafc60be4980ec40f40edc0f2625cb0976f3c9ce5ed86383146a120480826bb1de70ef5e38b7f1437294ed4d38c6ef3c82ebef0ae4e00b8cee165788c9c18280",
+    "cases": {
+      "native": {},
+      "lab": {
+        "Specular_Reflections": "true"
+      },
+      "pom": {
+        "Specular_Reflections": "true",
+        "POM": "true"
+      },
+      "ssr": {
+        "Specular_Reflections": "true",
+        "Screen_Space_Reflections": "true",
+        "POM": "true"
+      }
+    }
+  },
+  "ymrhTBZ7": {
+    "project": "makeup-ultra-fast-shaders",
+    "version": "9.6c",
+    "sha512": "a494d1c205aea1408fec0f9e0d29af36074bc675e12d7410f8063d1e711de0dc6e23bd2239fc488ad9d5ce42fc9b60bf2edde81a4c0ddcb078df6768339a51ba",
+    "cases": {
+      "native": {},
+      "glossoff": {
+        "MATERIAL_GLOSS": "false"
+      },
+      "water": {
+        "WATER_TEXTURE": "1",
+        "SHADOW_TYPE": "0"
+      }
+    }
+  },
+  "cpD4esk9": {
+    "project": "rethinking-voxels",
+    "version": "r0.1-beta9",
+    "sha512": "1e32f41e67e527c3c60149677a05b61c6d305e440812e29abba745b8ed304954780ca48d58b834c49835790bc3c4d38f37c893c5cbdfea9edc07b72e1dabd296",
+    "cases": {
+      "native": {},
+      "lab": {
+        "RP_MODE": "3"
+      },
+      "filtered": {
+        "RP_MODE": "3",
+        "NORMAL_MAP_STRENGTH": "180",
+        "ANISOTROPIC_FILTER": "8"
+      }
+    }
+  },
+  "PBhzx8fG": {
+    "project": "mellow",
+    "version": "3.5.1",
+    "sha512": "62a1892563f27fc1ae66e047d52f2b9979c7a67c5dab3ad14089aac721f840d3f663e5b7903de0b21fe3c1798eb5eb698b867483cc32f405153803ee05e898c6",
+    "cases": {
+      "native": {},
+      "lab": {
+        "PBR_NORMAL": "true",
+        "PBR_SPECULAR": "true"
+      },
+      "pom": {
+        "PBR_NORMAL": "true",
+        "PBR_SPECULAR": "true",
+        "PBR_POM": "true"
+      },
+      "threshold": {
+        "PBR_NORMAL": "true",
+        "PBR_SPECULAR": "true",
+        "PBR_SPECULAR_RP_REFLECTIONS_THRESHOLD": "0.1",
+        "REFLECTIONS": "2"
+      },
+      "normal": {
+        "PBR_NORMAL": "true"
+      },
+      "spec": {
+        "PBR_SPECULAR": "true"
+      }
+    }
+  },
+  "m7R51bAE": {
+    "project": "super-duper-vanilla",
+    "version": "1.3.9.h2",
+    "sha512": "d66ec52ebbfff2aa20b59b664d11f1a676fba89fbe42311eb9e1b3325d944f1d4d488de576722353c487f3f3e058d39d15e83727fede22f892e9a8b129cb4480",
+    "cases": {
+      "native": {},
+      "lab": {
+        "PBR_MODE": "3"
+      },
+      "pom": {
+        "PBR_MODE": "3",
+        "PARALLAX_OCCLUSION": "true"
+      },
+      "basic": {
+        "PBR_MODE": "0"
+      },
+      "integrated": {
+        "PBR_MODE": "2"
+      }
+    }
+  },
+  "TK0ZSsk0": {
+    "project": "insanity-shader",
+    "version": "1.650",
+    "sha512": "853c610480d50b799c95c43299ac32c0146ed4dd5f833d7a7229ec1f670aac6cc84b672b72d3d572b4fc822ff772d3270cbaa5d476eed9c53b85ee73fd748310",
+    "cases": {
+      "native": {},
+      "lab": {
+        "ADVANCED_MATERIALS": "true",
+        "MATERIAL_FORMAT": "1"
+      },
+      "pomoff": {
+        "ADVANCED_MATERIALS": "true",
+        "MATERIAL_FORMAT": "1",
+        "PARALLAX": "false"
+      },
+      "old": {
+        "ADVANCED_MATERIALS": "true",
+        "MATERIAL_FORMAT": "0"
+      }
+    }
+  },
+  "6R8q1g3h": {
+    "project": "complementary-unbound",
+    "version": "r5.10.1",
+    "sha512": "a4dd92aad49c96db70c12e5958febb45aea39db9d05705b9e7cab564c3e24c7b41ed39ce900a955747f2505728198b996320117429a26854781ec47264dbad02",
+    "cases": {
+      "native": {},
+      "lab": {
+        "RP_MODE": "3"
+      },
+      "capture": {
+        "RP_MODE": "3",
+        "WORLD_SPACE_REFLECTIONS": "-1",
+        "ANISOTROPIC_FILTER": "8",
+        "NORMAL_MAP_STRENGTH": "180",
+        "POM_DISTANCE": "48"
+      },
+      "reference": {
+        "RP_MODE": "3",
+        "ANISOTROPIC_FILTER": "8",
+        "NORMAL_MAP_STRENGTH": "180",
+        "POM_DEPTH": "1.95",
+        "POM_DISTANCE": "48",
+        "POM_QUALITY": "512",
+        "COLORED_LIGHTING": "512",
+        "DIRECTIONAL_BLOCKLIGHT": "3",
+        "WORLD_SPACE_REFLECTIONS": "1",
+        "WORLD_SPACE_PLAYER_REF": "1",
+        "REFLECTION_RES": "1.0",
+        "WATER_STYLE_DEFINE": "3",
+        "RAIN_PUDDLES": "2",
+        "SHADOW_QUALITY": "3",
+        "shadowDistance": "256.0"
+      }
+    }
+  },
+  "fokAwHpM": {
+    "project": "complementary-reimagined",
+    "version": "r5.10.1",
+    "sha512": "0dd864b05e7682b7321111ffce667b7599bf61f8e99a53790a5fd6911cd16809e4b8f381b5d6b316e930e14eafafe1eb8b6e69a99c51459f931078edb224321e",
+    "cases": {
+      "native": {},
+      "lab": {
+        "RP_MODE": "3"
+      },
+      "capture": {
+        "RP_MODE": "3",
+        "WORLD_SPACE_REFLECTIONS": "-1",
+        "ANISOTROPIC_FILTER": "8",
+        "NORMAL_MAP_STRENGTH": "180",
+        "POM_DISTANCE": "48"
+      },
+      "reference": {
+        "RP_MODE": "3",
+        "ANISOTROPIC_FILTER": "8",
+        "NORMAL_MAP_STRENGTH": "180",
+        "POM_DEPTH": "1.95",
+        "POM_DISTANCE": "48",
+        "POM_QUALITY": "512",
+        "COLORED_LIGHTING": "512",
+        "DIRECTIONAL_BLOCKLIGHT": "3",
+        "WORLD_SPACE_REFLECTIONS": "1",
+        "WORLD_SPACE_PLAYER_REF": "1",
+        "REFLECTION_RES": "1.0",
+        "WATER_STYLE_DEFINE": "3",
+        "RAIN_PUDDLES": "2",
+        "SHADOW_QUALITY": "3",
+        "shadowDistance": "256.0"
+      }
+    }
+  },
+  "1ng9gVp7": {
+    "project": "complementary-unbound",
+    "version": "r5.5.1",
+    "sha512": "a79d536ad610741d3ac25faeb4f32a7fff6d25b89529b5a4919d72b9f9f817a15680a734e5ccb50efd77737ff215089adb93d7a3c02b439c25b9dab988e41c36",
+    "cases": {
+      "native": {},
+      "lab": {
+        "RP_MODE": "3"
+      }
+    }
+  },
+  "gUv7fBPN": {
+    "project": "photon-shader",
+    "version": "v1.3b",
+    "sha512": "40bcbac9c656f2965f543e4b35cd0698723b2db8b67662f1b53c14223cfbef7d60d7fbf0176f73fcadd0d1e19ba60d951ed77e9eece8c8df7dca4d2be6315309",
+    "cases": {
+      "native": {},
+      "lab": {
+        "NORMAL_MAPPING": "true",
+        "SPECULAR_MAPPING": "true",
+        "TEXTURE_FORMAT": "TEXTURE_FORMAT_LAB"
+      }
+    }
+  }
+}

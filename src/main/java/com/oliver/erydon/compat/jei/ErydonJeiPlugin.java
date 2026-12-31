@@ -45,7 +45,7 @@ public final class ErydonJeiPlugin implements IModPlugin {
         addInfo(registration, ErydonBlockCategories::isSlope,
                 "Slopes are angled shape blocks for ramps, roofs, and shaped trim. Lower, upper, steep, and vertical variants cover different edges.");
         addInfo(registration, ErydonBlockCategories::isArchitecture,
-                "Architecture blocks include arches, columns, chimneys, cornices, surrounds, and windows.");
+                "Architecture blocks include arches, alcoves, columns, chimneys, cornices, surrounds, and windows.");
         addInfo(registration, ErydonBlockCategories::isGlass,
                 "Glass sets include glazing and diaphanes blocks for transparent panes, framed glass, and lit glass details.");
         addInfo(registration, ErydonBlockCategories::isWeave,

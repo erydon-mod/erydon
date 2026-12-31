@@ -634,7 +634,11 @@ final class SynapheiaPrototypeTest {
         int verticalLayerCutoutOverlays = 0;
         int verticalLayerCutoutMippedOverlays = 0;
         Set<Identifier> georgianArches = new java.util.HashSet<>();
+        Set<String> archLayerFinishes = new java.util.HashSet<>();
         Set<Identifier> gothicWindows = new java.util.HashSet<>();
+        Set<Identifier> casementAndWallBlocks = new java.util.HashSet<>();
+        Set<Identifier> carvedBlocks = new java.util.HashSet<>();
+        Set<String> carvedFinishes = new java.util.HashSet<>();
         Set<Identifier> grandCopings = new java.util.HashSet<>();
         Set<String> diaphanesForms = new java.util.HashSet<>();
         try (var paths = Files.walk(namespaceRoot.resolve("synapheia/erydon"))) {
@@ -675,12 +679,45 @@ final class SynapheiaPrototypeTest {
                     }
                     continue;
                 }
+                if (relative.endsWith("/z_arch_layer.properties")) {
+                    String finish = path.getParent().getFileName().toString();
+                    assertTrue(archLayerFinishes.add(finish), relative);
+                    assertEquals(SynapheiaManifest.Method.REPEAT, rule.method(), relative);
+                    assertEquals(SynapheiaRepeatSelection.GRID, rule.repeatSelection(), relative);
+                    assertEquals(36, rule.tiles().size(), relative);
+                    assertEquals(Set.of(new Identifier("erydon", finish + "_arch_layer_georgian"),
+                            new Identifier("erydon", finish + "_arch_layer_gothic"),
+                            new Identifier("erydon", finish + "_arch_layer_modern"),
+                            new Identifier("erydon", finish + "_arch_layer_romanesque")), blocks, relative);
+                }
                 if (relative.startsWith("synapheia/erydon/arch_georgian/")) {
                     assertEquals(SynapheiaManifest.Method.REPEAT, rule.method(), relative);
                     assertEquals(1, blocks.size(), relative);
                     Identifier block = blocks.iterator().next();
                     assertTrue(block.getPath().endsWith("_arch_georgian"), relative);
                     assertTrue(georgianArches.add(block), "Duplicate Georgian rule: " + block);
+                    assertEquals("6", properties.getProperty("width"), relative);
+                    assertEquals("6", properties.getProperty("height"), relative);
+                }
+                if (relative.endsWith("/z_carved_stone.properties")) {
+                    assertEquals(SynapheiaManifest.Method.REPEAT, rule.method(), relative);
+                    assertEquals(36, rule.tiles().size(), relative);
+                    assertTrue(carvedFinishes.add(path.getParent().getFileName().toString()));
+                    assertTrue(blocks.size() == 2 || blocks.size() == 4, relative);
+                    for (Identifier id : blocks) {
+                        assertTrue(CarvedStoneModels.FAMILIES.stream()
+                                .anyMatch(form -> id.getPath().endsWith("_" + form)), relative);
+                        assertTrue(carvedBlocks.add(id), "Duplicate carved stone ID " + id);
+                    }
+                }
+                if (relative.endsWith("_wall_gothic.properties") || relative.endsWith("_window_modern.properties")
+                        || relative.endsWith("_window_byzantine.properties") || relative.endsWith("_window_romanesque.properties")) {
+                    assertEquals(SynapheiaManifest.Method.REPEAT, rule.method(), relative);
+                    assertEquals(36, rule.tiles().size(), relative);
+                    assertEquals(1, blocks.size(), relative);
+                    var block = blocks.iterator().next();
+                    assertTrue(relative.endsWith("a_" + block.getPath() + ".properties"), relative);
+                    assertTrue(casementAndWallBlocks.add(block), "Duplicate stone repeat rule " + block);
                     assertEquals("6", properties.getProperty("width"), relative);
                     assertEquals("6", properties.getProperty("height"), relative);
                 }
@@ -740,13 +777,18 @@ final class SynapheiaPrototypeTest {
             }
         }
         assertEquals(27 * 6, georgianArches.size(), "Every Georgian material and finish needs its own native rule");
+        assertEquals(27 * 6, archLayerFinishes.size(), "One rule per arch layer finish across the four styles");
         assertEquals(27 * 5, grandCopings.size(), "Every Grand Coping material and finish needs its own native rule");
+        assertEquals(4 * 27 * 3, casementAndWallBlocks.size());
+        assertEquals(27 * 6, carvedFinishes.size());
+        assertEquals(27 * (2 * 6 + 2 * 2), carvedBlocks.size());
         assertEquals(27 * 3, gothicWindows.size(), "Every Gothic window finish needs its own native rule");
         assertEquals(Set.of("borealis_diaphanes", "gelastrum_diaphanes", "mielonyx_diaphanes",
                 "selenephos_diaphanes"), diaphanesForms);
         // Includes isolated Ektabron rules and one rule per fresh or aged circular pilaster.
         assertEquals(1322 + 27 * 6 + 27 * 5 + 268 + 54 + 27 * 2 + gothicWindows.size()
-                + diaphanesForms.size(), repeatRules);
+                + diaphanesForms.size() + archLayerFinishes.size()
+                + casementAndWallBlocks.size() + carvedFinishes.size(), repeatRules);
         assertEquals(27 * 2 * 2, staggeredRepeatRules); // Tiled materials and their dedicated layer/slice/post contracts.
         assertEquals(192, overlayRules);
         assertEquals(192, sourceOverlayRules);

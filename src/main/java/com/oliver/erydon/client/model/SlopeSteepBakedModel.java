@@ -540,40 +540,39 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
                                                            boolean outer,
                                                            int xDegrees,
                                                            int yDegrees) {
-        return debugCornerGeometry(upperVariant, outer, xDegrees, yDegrees, false);
+        return debugCornerGeometry(upperVariant, outer, xDegrees, yDegrees);
     }
 
     static List<CornerDebugQuad> debugLiveCornerGeometry(boolean upperVariant,
                                                         boolean outer,
                                                         int xDegrees,
                                                         int yDegrees) {
-        return debugCornerGeometry(upperVariant, outer, xDegrees, yDegrees, true);
+        return debugCornerGeometry(upperVariant, outer, xDegrees, yDegrees);
     }
 
     static List<CornerDebugQuad> debugBakedCornerGeometry(boolean upperVariant,
                                                          boolean outer,
                                                          int xDegrees,
                                                          int yDegrees) {
-        return debugCornerGeometry(upperVariant, outer, xDegrees, yDegrees, true);
+        return debugCornerGeometry(upperVariant, outer, xDegrees, yDegrees);
     }
 
     static List<CornerDebugQuad> debugLogicalStraightGeometry(boolean upperVariant, int xDegrees, int yDegrees) {
-        return debugStraightGeometry(upperVariant, xDegrees, yDegrees, false);
+        return debugStraightGeometry(upperVariant, xDegrees, yDegrees);
     }
 
     static List<CornerDebugQuad> debugLiveStraightGeometry(boolean upperVariant, int xDegrees, int yDegrees) {
-        return debugStraightGeometry(upperVariant, xDegrees, yDegrees, true);
+        return debugStraightGeometry(upperVariant, xDegrees, yDegrees);
     }
 
     static List<CornerDebugQuad> debugBakedStraightGeometry(boolean upperVariant, int xDegrees, int yDegrees) {
-        return debugStraightGeometry(upperVariant, xDegrees, yDegrees, true);
+        return debugStraightGeometry(upperVariant, xDegrees, yDegrees);
     }
 
     private static List<CornerDebugQuad> debugCornerGeometry(boolean upperVariant,
                                                             boolean outer,
                                                             int xDegrees,
-                                                            int yDegrees,
-                                                            boolean applyEmitAdjustment) {
+                                                            int yDegrees) {
         FixedSlopeRotation transform = FixedSlopeRotation.of(xDegrees, yDegrees);
         List<CornerDebugQuad> quads = new ArrayList<>();
         emitCornerGeometry((nominalFace,
@@ -584,7 +583,7 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
                             u0, v0,
                             u1, v1,
                             u2, v2,
-                            u3, v3) -> addDebugQuad(quads, transform, nominalFace, applyEmitAdjustment,
+                            u3, v3) -> addDebugQuad(quads, transform, nominalFace,
                 x0, y0, z0,
                 x1, y1, z1,
                 x2, y2, z2,
@@ -598,8 +597,7 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
 
     private static List<CornerDebugQuad> debugStraightGeometry(boolean upperVariant,
                                                               int xDegrees,
-                                                              int yDegrees,
-                                                              boolean applyEmitAdjustment) {
+                                                              int yDegrees) {
         FixedSlopeRotation transform = FixedSlopeRotation.of(xDegrees, yDegrees);
         List<CornerDebugQuad> quads = new ArrayList<>();
         emitStraightGeometry((nominalFace,
@@ -610,7 +608,7 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
                               u0, v0,
                               u1, v1,
                               u2, v2,
-                              u3, v3) -> addDebugQuad(quads, transform, nominalFace, applyEmitAdjustment,
+                              u3, v3) -> addDebugQuad(quads, transform, nominalFace,
                 x0, y0, z0,
                 x1, y1, z1,
                 x2, y2, z2,
@@ -625,7 +623,6 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
     private static void addDebugQuad(List<CornerDebugQuad> quads,
                                      FixedSlopeRotation transform,
                                      Direction nominalFace,
-                                     boolean applyEmitAdjustment,
                                      float x0, float y0, float z0,
                                      float x1, float y1, float z1,
                                      float x2, float y2, float z2,
@@ -634,48 +631,31 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
                                      float u1, float v1,
                                      float u2, float v2,
                                      float u3, float v3) {
-        float sourceY0 = y0;
-        float sourceY1 = y1;
-        float sourceY2 = y2;
-        float sourceY3 = y3;
-        if (applyEmitAdjustment) {
-            Direction cullFace = SlopeQuadUtil.boundaryCullFace(nominalFace,
-                    x0, y0, z0,
-                    x1, y1, z1,
-                    x2, y2, z2,
-                    x3, y3, z3);
-            y0 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, sourceY0, sourceY1, sourceY2, sourceY3, sourceY0);
-            y1 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, sourceY0, sourceY1, sourceY2, sourceY3, sourceY1);
-            y2 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, sourceY0, sourceY1, sourceY2, sourceY3, sourceY2);
-            y3 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, sourceY0, sourceY1, sourceY2, sourceY3, sourceY3);
-        }
-
         Direction finalFace = transform.mapFace(nominalFace);
         TextureProjection projection = textureProjection(transform, nominalFace,
-                x0, sourceY0, z0,
-                x1, sourceY1, z1,
-                x2, sourceY2, z2,
-                x3, sourceY3, z3);
+                x0, y0, z0,
+                x1, y1, z1,
+                x2, y2, z2,
+                x3, y3, z3);
         float[] projectedUvs = projectedUvs(transform, projection,
-                x0, sourceY0, z0,
-                x1, sourceY1, z1,
-                x2, sourceY2, z2,
-                x3, sourceY3, z3,
+                x0, y0, z0,
+                x1, y1, z1,
+                x2, y2, z2,
+                x3, y3, z3,
                 u0, v0,
                 u1, v1,
                 u2, v2,
                 u3, v3);
         quads.add(new CornerDebugQuad(nominalFace, finalFace,
                 projection.sourceFace(), projection.finalFace(), projection.spriteFace(),
-                debugVertex(transform, x0, y0, sourceY0, z0, u0, v0, projectedUvs[0], projectedUvs[1]),
-                debugVertex(transform, x1, y1, sourceY1, z1, u1, v1, projectedUvs[2], projectedUvs[3]),
-                debugVertex(transform, x2, y2, sourceY2, z2, u2, v2, projectedUvs[4], projectedUvs[5]),
-                debugVertex(transform, x3, y3, sourceY3, z3, u3, v3, projectedUvs[6], projectedUvs[7])));
+                debugVertex(transform, x0, y0, z0, u0, v0, projectedUvs[0], projectedUvs[1]),
+                debugVertex(transform, x1, y1, z1, u1, v1, projectedUvs[2], projectedUvs[3]),
+                debugVertex(transform, x2, y2, z2, u2, v2, projectedUvs[4], projectedUvs[5]),
+                debugVertex(transform, x3, y3, z3, u3, v3, projectedUvs[6], projectedUvs[7])));
     }
 
     private static CornerDebugVertex debugVertex(FixedSlopeRotation transform,
                                                  float x,
-                                                 float adjustedY,
                                                  float sourceY,
                                                  float z,
                                                  float authoredU,
@@ -683,9 +663,9 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
                                                  float projectedU,
                                                  float projectedV) {
         return new CornerDebugVertex(
-                transform.positionX(x, adjustedY, z),
-                transform.positionY(x, adjustedY, z),
-                transform.positionZ(x, adjustedY, z),
+                transform.positionX(x, sourceY, z),
+                transform.positionY(x, sourceY, z),
+                transform.positionZ(x, sourceY, z),
                 projectedU,
                 projectedV,
                 x,
@@ -786,10 +766,6 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
                 x1, y1, z1,
                 x2, y2, z2,
                 x3, y3, z3);
-        float ay0 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y0);
-        float ay1 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y1);
-        float ay2 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y2);
-        float ay3 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y3);
         Direction finalFace = transform.mapFace(nominalFace);
         TextureProjection projection = textureProjection(transform, nominalFace,
                 x0, y0, z0,
@@ -807,10 +783,10 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
                 u2, v2,
                 u3, v3);
 
-        transform.writePosition(emitter, 0, x0, ay0, z0);
-        transform.writePosition(emitter, 1, x1, ay1, z1);
-        transform.writePosition(emitter, 2, x2, ay2, z2);
-        transform.writePosition(emitter, 3, x3, ay3, z3);
+        transform.writePosition(emitter, 0, x0, y0, z0);
+        transform.writePosition(emitter, 1, x1, y1, z1);
+        transform.writePosition(emitter, 2, x2, y2, z2);
+        transform.writePosition(emitter, 3, x3, y3, z3);
         emitter.uv(0, projectedUvs[0], projectedUvs[1]);
         emitter.uv(1, projectedUvs[2], projectedUvs[3]);
         emitter.uv(2, projectedUvs[4], projectedUvs[5]);
@@ -818,10 +794,10 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
         emitter.color(-1, -1, -1, -1);
         if (nominalFace == Direction.UP) {
             writeQuadNormal(emitter, transform,
-                    x0, ay0, z0,
-                    x1, ay1, z1,
-                    x2, ay2, z2,
-                    x3, ay3, z3);
+                    x0, y0, z0,
+                    x1, y1, z1,
+                    x2, y2, z2,
+                    x3, y3, z3);
         }
         emitter.cullFace(cullFace == null ? null : transform.mapFace(cullFace));
         emitter.nominalFace(finalFace);
@@ -1146,15 +1122,6 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
                                      float u3, float v3) {
         int[] data = new int[32];
         FixedSlopeRotation transform = FixedSlopeRotation.of(xDegrees, yDegrees);
-        Direction cullFace = SlopeQuadUtil.boundaryCullFace(nominalFace,
-                x0, y0, z0,
-                x1, y1, z1,
-                x2, y2, z2,
-                x3, y3, z3);
-        float ay0 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y0);
-        float ay1 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y1);
-        float ay2 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y2);
-        float ay3 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y3);
         Direction finalFace = transform.mapFace(nominalFace);
 
         TextureProjection projection = textureProjection(transform, nominalFace,
@@ -1172,13 +1139,13 @@ public final class SlopeSteepBakedModel implements BakedModel, FabricBakedModel 
                 u2, v2,
                 u3, v3);
 
-        packVertex(data, 0, sprite, transform, x0, ay0, z0,
+        packVertex(data, 0, sprite, transform, x0, y0, z0,
                 projectedUvs[0], projectedUvs[1]);
-        packVertex(data, 1, sprite, transform, x1, ay1, z1,
+        packVertex(data, 1, sprite, transform, x1, y1, z1,
                 projectedUvs[2], projectedUvs[3]);
-        packVertex(data, 2, sprite, transform, x2, ay2, z2,
+        packVertex(data, 2, sprite, transform, x2, y2, z2,
                 projectedUvs[4], projectedUvs[5]);
-        packVertex(data, 3, sprite, transform, x3, ay3, z3,
+        packVertex(data, 3, sprite, transform, x3, y3, z3,
                 projectedUvs[6], projectedUvs[7]);
 
         quads.add(new BakedQuad(data, -1, finalFace, sprite, true));

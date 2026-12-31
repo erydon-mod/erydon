@@ -20,7 +20,7 @@ public final class ColumnComponents {
     }
     static final int FORM_COUNT = Form.values().length;
 
-    static Family family(BlockState state) {
+    public static Family family(BlockState state) {
         String path = Registries.BLOCK.getId(state.getBlock()).getPath();
         if (path.contains("column_gothic")) return Family.GOTHIC;
         return path.contains("column_circular") ? Family.CIRCULAR : Family.SQUARE;

@@ -1,5 +1,7 @@
 package com.oliver.erydon.block;
 
+import net.minecraft.server.network.ServerPlayerEntity;
+import com.oliver.erydon.options.OptionPolicy;
 import com.oliver.erydon.state.ClusterManualLockState;
 import com.oliver.erydon.util.ClusterRecalcSafety;
 import net.minecraft.block.Block;
@@ -9,7 +11,6 @@ import net.minecraft.block.WallBlock;
 import net.minecraft.block.enums.WallShape;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
@@ -26,6 +27,7 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
+import net.minecraft.world.EmptyBlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 
@@ -84,10 +86,17 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
                                 GeorgianWallPierSpacing spacing, Set<BlockPos> positions) {}
     private static final ThreadLocal<ScheduledRun> LAST_RUN = new ThreadLocal<>();
 
+    private final boolean tracery;
+
     public DiagonalWallBlock(Settings settings) {
+        this(settings, false);
+    }
+
+    public DiagonalWallBlock(Settings settings, boolean tracery) {
         // Incline geometry is derived from the live stair/slab support, so the
         // vanilla per-state shape cache must not replace it with a flat shape.
         super(settings.dynamicBounds());
+        this.tracery = tracery;
         setDefaultState(getDefaultState()
                 .with(NORTH_EAST, false)
                 .with(SOUTH_EAST, false)
@@ -143,7 +152,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         if (state == null) {
             return null;
         }
-        GeorgianWallPierSpacing spacing = inheritedPierSpacing(context.getWorld(), context.getBlockPos());
+        GeorgianWallPierSpacing spacing = inheritedPierSpacing(context.getWorld(), context.getBlockPos(), state);
         return withDiagonalProperties(state, context.getWorld(), context.getBlockPos(), spacing);
     }
 
@@ -168,10 +177,10 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         if (world.isClient || oldState.isOf(this)) {
             return;
         }
-        setPierSpacing(world, pos, inheritedPierSpacing(world, pos));
+        setPierSpacing(world, pos, inheritedPierSpacing(world, pos, state));
         updateDiagonalNeighbors(world, pos);
         scheduleWallRebuild(world, pos);
-        scheduleNearbyWallRebuilds(world, pos, false);
+        scheduleNearbyWallRebuilds(world, pos, state, false);
     }
 
     @Override
@@ -181,38 +190,36 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             refreshSlopeNeighbours(world, pos);
         }
         if (!world.isClient && !state.isOf(newState.getBlock())) {
-            if (!(newState.getBlock() instanceof DiagonalWallBlock)) {
+            if (!sameStyle(state, newState)) {
+                LAST_RUN.remove();
                 clearPierSpacing(world, pos);
             }
             updateDiagonalNeighbors(world, pos);
-            scheduleNearbyWallRebuilds(world, pos, true);
+            scheduleNearbyWallRebuilds(world, pos, state, true);
         }
     }
 
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos,
                               PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (player.getStackInHand(hand).isOf(Items.DEBUG_STICK)) {
-            return ActionResult.PASS;
-        }
-        if (hand != Hand.MAIN_HAND
-                || player.isSneaking()
-                || hit.getSide().getAxis() == Direction.Axis.Y) {
-            return ActionResult.PASS;
-        }
-        if (world.isClient) {
-            return ActionResult.SUCCESS;
-        }
-        if (!(world instanceof ServerWorld serverWorld)) {
-            return ActionResult.PASS;
-        }
+        if (!OptionPolicy.primary(state, player, hand) || hit.getSide().getAxis().isVertical()) return ActionResult.PASS;
+        if (world.isClient) return ActionResult.SUCCESS;
+        return player instanceof ServerPlayerEntity server && changeSpacing(server, pos, true, false)
+                ? ActionResult.CONSUME : ActionResult.FAIL;
+    }
 
-        GeorgianWallPierSpacing next = pierSpacing(world, pos).next();
+    public boolean changeSpacing(ServerPlayerEntity player, BlockPos pos, boolean update, boolean reverse) {
+        var world = player.getServerWorld();
+        var current = pierSpacing(world, pos);
+        if (!update) {
+            player.sendMessage(Text.translatable("message.erydon.georgian_wall.pier_spacing",
+                    Text.translatable(current.translationKey())), true);
+            return true;
+        }
+        var values = GeorgianWallPierSpacing.values();
+        var next = reverse ? values[Math.floorMod(current.ordinal() - 1, values.length)] : current.next();
         LAST_RUN.remove();
-        ClusterRecalcResult result = ClusterRecalcSafety.run(
-                serverWorld,
-                () -> rebuildComponent(world, pos, next, false)
-        );
+        var result = ClusterRecalcSafety.run(world, () -> rebuildComponent(world, pos, next, false, player));
         if (result.recalculated()) {
             player.sendMessage(Text.translatable(
                     "message.erydon.georgian_wall.pier_spacing",
@@ -221,7 +228,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             player.sendMessage(Text.translatable(
                     "message.erydon.georgian_wall.pier_spacing.failed"), true);
         }
-        return ActionResult.CONSUME;
+        return result.recalculated();
     }
 
     @Override
@@ -272,6 +279,11 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
 
     private static ClusterRecalcResult rebuildComponent(World world, BlockPos seed,
                                                         GeorgianWallPierSpacing spacing, boolean repairCardinals) {
+        return rebuildComponent(world, seed, spacing, repairCardinals, null);
+    }
+
+    private static ClusterRecalcResult rebuildComponent(World world, BlockPos seed,
+            GeorgianWallPierSpacing spacing, boolean repairCardinals, ServerPlayerEntity player) {
         if (!(world.getBlockState(seed).getBlock() instanceof DiagonalWallBlock)) {
             return ClusterRecalcResult.none();
         }
@@ -285,6 +297,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             return unsafe;
         }
 
+        if (player != null && !OptionPolicy.editable(player, component)) return ClusterRecalcResult.none();
         setPierSpacing(world, component, spacing);
         // Connectivity depends on the walls and supports present, not on
         // temporary pier markers. Plan all the markers before notifying the
@@ -329,10 +342,10 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
     private BlockState withDiagonalProperties(BlockState state, WorldAccess world, BlockPos pos,
                                               GeorgianWallPierSpacing spacing,
                                               boolean preserveStartingPier) {
-        int rails = GeorgianWallJunction.railConnections(world, pos);
+        int rails = GeorgianWallJunction.railConnections(world, pos, state);
         var mode = GeorgianWallSlopeResolver.resolve(world, state, pos, rails);
         boolean slope = mode.isSlope();
-        int oblique = slope ? 0 : GeorgianWallOblique.placementMask(world, pos, rails);
+        int oblique = slope ? 0 : GeorgianWallOblique.placementMask(world, pos, rails, state);
         boolean isolated = !slope && rails == 0 && oblique == 0;
         boolean terminal = !slope && Integer.bitCount(rails) == 1 && oblique == 0;
         BlockState connected = state;
@@ -342,12 +355,15 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
                 if (connected.get(side) == WallShape.NONE) connected = connected.with(side, WallShape.LOW);
             } else if (!isolated && !(terminal && (rails & GeorgianWallJunction.bit(direction.getOpposite())) != 0)) {
                 connected = connected.with(side, WallShape.NONE);
-            } else if (connected.get(side) == WallShape.NONE) {
-                // Removing a rail can uncover a masonry termination that was
-                // hidden by the former route. Reapply only that vanilla rule.
+            } else {
                 BlockPos neighbour = pos.offset(direction);
                 BlockState target = world.getBlockState(neighbour);
-                if (!target.isAir()) {
+                // Vanilla may already have set this side via the walls tag. Clear
+                // it even on an isolated wall or the end of a straight run.
+                if (target.getBlock() instanceof DiagonalWallBlock && !sameStyle(state, target)) {
+                    connected = connected.with(side, WallShape.NONE);
+                } else if (connected.get(side) == WallShape.NONE && !target.isAir()) {
+                    // Removing a rail can expose a previously hidden masonry end.
                     BlockState vanilla = super.getStateForNeighborUpdate(state, direction, target, world, pos, neighbour);
                     connected = connected.with(side, normalizedShape(vanilla.get(side)));
                 }
@@ -473,10 +489,12 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         BlockState sides = saved;
         for (Direction direction : Direction.Type.HORIZONTAL) {
             BlockPos neighbourPos = pos.offset(direction);
-            BlockState vanilla = super.getStateForNeighborUpdate(
-                    sides, direction, world.getBlockState(neighbourPos), world, pos, neighbourPos);
+            BlockState neighbour = world.getBlockState(neighbourPos);
             EnumProperty<WallShape> property = cardinalProperty(direction);
-            boolean connected = vanilla.get(property) != WallShape.NONE;
+            boolean connected = neighbour.getBlock() instanceof DiagonalWallBlock
+                    ? sameStyle(saved, neighbour)
+                    : super.getStateForNeighborUpdate(sides, direction, neighbour, world, pos, neighbourPos)
+                            .get(property) != WallShape.NONE;
             if (connected != (sides.get(property) != WallShape.NONE)) {
                 sides = sides.with(property, connected ? WallShape.LOW : WallShape.NONE);
             }
@@ -486,7 +504,8 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
 
     private static Set<BlockPos> collectConnectedComponent(BlockView world, BlockPos seed) {
         Set<BlockPos> component = new LinkedHashSet<>();
-        if (!(ClusterRecalcSafety.getBlockState(world, seed).getBlock() instanceof DiagonalWallBlock)) {
+        BlockState owner = ClusterRecalcSafety.getBlockState(world, seed);
+        if (!(owner.getBlock() instanceof DiagonalWallBlock)) {
             return component;
         }
 
@@ -501,7 +520,7 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
             BlockPos pos = queue.removeFirst();
             for (BlockPos neighbor : connectedNeighbours(world, pos)) {
                 if (component.contains(neighbor)
-                        || !(ClusterRecalcSafety.getBlockState(world, neighbor).getBlock() instanceof DiagonalWallBlock)) {
+                        || !sameStyle(owner, ClusterRecalcSafety.getBlockState(world, neighbor))) {
                     continue;
                 }
                 if (!ClusterRecalcSafety.claim(neighbor)) {
@@ -559,15 +578,21 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
     }
 
     private static VoxelShape interactionShape(BlockState state, BlockView world, BlockPos pos, boolean culling) {
+        if (state.getBlock() instanceof DiagonalWallBlock wall && wall.tracery) {
+            // Both sides of the pierced web are visible through its openings.
+            return culling ? VoxelShapes.empty() : GothicWallLayout.resolve(world, state, pos).shape();
+        }
         GeorgianWallSlopeResolver.Mode mode = GeorgianWallSlopeResolver.resolve(world, state, pos);
+        boolean checkEnds = !culling && world != EmptyBlockView.INSTANCE
+                && !(world instanceof ServerWorld server && !server.getServer().isOnThread());
         if (mode.isSlope()) {
             var joins = GeorgianWallJunction.slopeArms(world, pos, state, mode);
             int arms = joins.rails();
             boolean pier = arms != 0 && GeorgianWallJunction.hasPier(state, mode);
-            VoxelShape shape = GeorgianWallInteractionShapes.shapeFor(mode, arms, joins.columns(), pier,
+            int closed = checkEnds ? GeorgianWallJunction.closedFlightEnds(world, pos, mode, state) : 0;
+            int oblique = culling ? 0 : GeorgianWallOblique.visibleMask(world, pos, state);
+            return GeorgianWallInteractionShapes.shapeFor(mode, arms, joins.columns(), closed, oblique, pier,
                     pier ? GeorgianWallPierFooting.at(world, pos, mode) : GeorgianWallPierFooting.FLAT);
-            return culling ? shape : GeorgianWallFlatShapes.withObliqueLanding(shape,
-                    GeorgianWallOblique.visibleMask(world, pos, state));
         }
         WallShape north = state.get(NORTH_SHAPE), east = state.get(EAST_SHAPE);
         WallShape south = state.get(SOUTH_SHAPE), west = state.get(WEST_SHAPE);
@@ -577,15 +602,15 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         boolean post = up && !pier;
         if (culling) return cachedCullingShape(pier, post, cardinal, diagonal);
         int candidates = GeorgianWallOblique.candidates(cardinal, diagonal, up);
-        VoxelShape shape = GeorgianWallFlatShapes.get(pier, post, cardinal, diagonal,
-                GeorgianWallOblique.mask(world, pos, candidates));
-        return GeorgianWallInteractionShapes.withColumnEnds(shape, GeorgianWallJunction.flatColumnEnds(world, pos, state));
-    }
-
-    static VoxelShape jointPierShape(int arms) {
-        // Flat multipart components are indexed clockwise from north; junction arms start at south.
-        int cardinals = ((arms & 3) << 2) | ((arms >> 2) & 3);
-        return GeorgianWallFlatShapes.get(true, false, cardinals, 0);
+        int oblique = GeorgianWallOblique.mask(world, pos, candidates, state);
+        if (!checkEnds) return GeorgianWallFlatShapes.get(pier, post, cardinal, diagonal, oblique);
+        var ends = GeorgianWallJunction.flatEnds(world, pos, state);
+        if (ends.foreign() != 0) {
+            int foreign = GeorgianWallOblique.northFirst(ends.foreign());
+            cardinal &= ~(foreign & 15);
+            diagonal &= ~(foreign >>> 4);
+        }
+        return GeorgianWallFlatShapes.get(pier, post, cardinal, diagonal, oblique, ends.rails(), ends.columns());
     }
 
     private static BlockState withPierState(BlockState state,
@@ -710,7 +735,15 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         return state.get(UP) && hasTallCardinal(state);
     }
 
-    private static boolean hasTallCardinal(BlockState state) {
+    boolean hasTracery() { return tracery; }
+
+    // Finishes can mix along a run. The two rail profiles cannot meet.
+    static boolean sameStyle(BlockState first, BlockState second) {
+        return first.getBlock() instanceof DiagonalWallBlock a
+                && second.getBlock() instanceof DiagonalWallBlock b && a.tracery == b.tracery;
+    }
+
+    static boolean hasTallCardinal(BlockState state) {
         return hasTallCardinal(state.get(NORTH_SHAPE), state.get(EAST_SHAPE), state.get(SOUTH_SHAPE), state.get(WEST_SHAPE));
     }
 
@@ -819,13 +852,13 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
                 || GeorgianWallSlopeResolver.isPierFreeShallowStairEndpoint(world, state, pos));
     }
 
-    private static GeorgianWallPierSpacing inheritedPierSpacing(WorldAccess world, BlockPos pos) {
+    private static GeorgianWallPierSpacing inheritedPierSpacing(WorldAccess world, BlockPos pos, BlockState state) {
         int stored = ClusterManualLockState.getInt(world, PIER_SPACING_SCOPE, pos);
         if (stored != 0) {
             return GeorgianWallPierSpacing.fromStoredValue(stored);
         }
-        for (BlockPos neighbor : spacingNeighbours(world, pos)) {
-            if (!(world.getBlockState(neighbor).getBlock() instanceof DiagonalWallBlock)) {
+        for (BlockPos neighbor : spacingNeighbours(world, pos, state)) {
+            if (!sameStyle(state, world.getBlockState(neighbor))) {
                 continue;
             }
             int neighborStored = ClusterManualLockState.getInt(world, PIER_SPACING_SCOPE, neighbor);
@@ -868,9 +901,9 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         }
     }
 
-    private static List<BlockPos> spacingNeighbours(BlockView world, BlockPos pos) {
+    private static List<BlockPos> spacingNeighbours(BlockView world, BlockPos pos, BlockState state) {
         Set<BlockPos> neighbours = new LinkedHashSet<>(planarNeighbours(pos));
-        GeorgianWallOblique.addNeighbours(world, pos, neighbours);
+        GeorgianWallOblique.addNeighbours(world, pos, neighbours, state);
         for (Direction direction : Direction.Type.HORIZONTAL) {
             neighbours.add(pos.offset(direction).up());
             neighbours.add(pos.offset(direction).down());
@@ -878,13 +911,13 @@ public class DiagonalWallBlock extends WallBlock implements ClusterRebuildableBl
         return List.copyOf(neighbours);
     }
 
-    private static void scheduleNearbyWallRebuilds(World world, BlockPos pos, boolean removed) {
+    private static void scheduleNearbyWallRebuilds(World world, BlockPos pos, BlockState owner, boolean removed) {
         if (world.isClient || ClusterRecalcSafety.isActive()) {
             return;
         }
-        // A two-by-one neighbour is outside vanilla's notifications, including
-        // after removal when the old run has already split into two components.
-        for (int bits = GeorgianWallOblique.mask(world, pos); bits != 0; bits &= bits - 1) {
+        // A two-by-one neighbour is outside vanilla's notifications. Use the
+        // departing state too, since the cell can now contain a different style.
+        for (int bits = GeorgianWallOblique.mask(world, pos, owner); bits != 0; bits &= bits - 1) {
             BlockPos neighbour = GeorgianWallOblique.first(bits).target(pos);
             refreshWallAt(world, neighbour);
             // Placement already schedules the entire joined component.

@@ -48,6 +48,7 @@ FORMS = {
     "Square Column": ("Colonne carrée", "角柱", "f"),
     "Circular Chimney": ("Cheminée circulaire", "円形の煙突", "f"),
     "Arch Window": ("Fenêtre cintrée", "アーチ窓", "f"),
+    "Arch Layer": ("Couche d’arc", "アーチレイヤー", "m"),  # The style modifies the arc.
     "Modern Light": ("Lampe moderne", "モダンな照明", "f"),
     "Wall Light": ("Applique murale", "壁付け照明", "f"),
     "Pendant Light": ("Suspension", "ペンダント照明", "f"),
@@ -57,6 +58,7 @@ FORMS = {
     "Block": ("Bloc", "ブロック", "m"),
     "Slab": ("Dalle", "ハーフブロック", "f"),
     "Stairs": ("Escalier", "階段", "m"),
+    "Window": ("Fenêtre", "窓", "f"),
     "Wall": ("Muret", "塀", "m"),
     "Layer": ("Couche", "レイヤー", "f"),
     "Slope": ("Pente", "斜面", "f"),

@@ -20,6 +20,6 @@ The left side is the approved design source. Runtime models mirror it across X f
 
 Do not replace the master by exporting it through the single-block Java format. Keep the editable `.bbmodel`; cube-based detailing preserves the simplest conversion path.
 
-Regenerate runtime models and the current assembled references with `python tools/generate_romanesque_arch.py`. Check that they match the saved master with `python tools/generate_romanesque_arch.py --check`. The generator does not write the editable `.bbmodel`. The initial export tool refuses to overwrite an edited master.
+Use `python -B tools/generate_romanesque_arch.py --check` for a read-only comparison of both settings. Regeneration is frozen. In the unbiased icon, up faces 89 and 96 overlap. Fit or clip the surfaces and verify both styles, the icon, wide joins, fallback and mesh digests together. Existing depth adjustments are legacy data only. The initial export tool cannot overwrite the master.
 
 The separate non-column setting is editable in **arch_romanesque_non_column_3wide.bbmodel**. It contains the current shared crown and plain jambs, assembled three blocks wide and four high. See [NON_COLUMN_README.md](NON_COLUMN_README.md) for its groups and how its edits will be carried across the family. Save changes in that `.bbmodel`; the exporter preserves edited masters.

@@ -280,7 +280,7 @@ public final class CopingBlock extends HorizontalFacingBlock implements Waterlog
                 result[surface.ordinal()][facing.getHorizontal()]=alignedShape(surface.fit.pose(facing),design);
                 continue;
             }
-            VoxelShape shape = VoxelShapes.empty();
+            var slices = new java.util.ArrayList<VoxelShape>();
             double gradient = surface.gradient(), length = Math.sqrt(1 + gradient * gradient);
             double normalX = gradient / length, normalY = 1 / length;
             // 1/32-cell sampling follows the support slopes' existing collision resolution.
@@ -297,9 +297,9 @@ public final class CopingBlock extends HorizontalFacingBlock implements Waterlog
                     case NORTH -> VoxelShapes.cuboid(z1, y1, 1-x2, z2, y2, 1-x1);
                     default -> VoxelShapes.cuboid(x1, y1, z1, x2, y2, z2);
                 };
-                shape = VoxelShapes.union(shape, box);
+                slices.add(box);
             }
-            result[surface.ordinal()][facing.getHorizontal()] = shape.simplify();
+            result[surface.ordinal()][facing.getHorizontal()] = ShapeUnion.of(slices);
         }
         return result;
     }
@@ -310,7 +310,7 @@ public final class CopingBlock extends HorizontalFacingBlock implements Waterlog
         double zRadius=Math.abs(sine)*run+Math.abs(cosine)*cross;
         double step=1/32.0;
         int first=(int)Math.floor((pose.centreZ()-zRadius)/step),last=(int)Math.ceil((pose.centreZ()+zRadius)/step);
-        VoxelShape shape=VoxelShapes.empty();
+        var slices = new java.util.ArrayList<VoxelShape>();
         for(int row=first;row<last;row++) {
             double z=(row+.5)*step-pose.centreZ();
             double a=(-run-sine*z)/cosine,b=(run-sine*z)/cosine;
@@ -318,9 +318,9 @@ public final class CopingBlock extends HorizontalFacingBlock implements Waterlog
             double low=Math.max(Math.min(a,b),Math.min(c,d)),high=Math.min(Math.max(a,b),Math.max(c,d));
             if(low>=high) continue;
             double margin=step/2*Math.max(Math.abs(sine/cosine),Math.abs(cosine/sine));
-            shape=VoxelShapes.union(shape,VoxelShapes.cuboid(pose.centreX()+low-margin,0,row*step,
+            slices.add(VoxelShapes.cuboid(pose.centreX()+low-margin,0,row*step,
                     pose.centreX()+high+margin,design.thickness(),(row+1)*step));
         }
-        return shape.simplify();
+        return ShapeUnion.of(slices);
     }
 }

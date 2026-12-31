@@ -52,6 +52,18 @@ tasks.register('verifyWideArches', JavaExec) {
             systemProperty 'fabric.addMods', mods.collect { it.absolutePath }.join(File.pathSeparator)
             systemProperty 'fabric.remapClasspathFile', file('.gradle/loom-cache/remapClasspath.txt').absolutePath
         }
+        def gameJar = classpath.files.find { candidate ->
+            if (!candidate.name.startsWith('minecraft-merged-') || !candidate.name.endsWith('.jar')) return false
+            new java.util.jar.JarFile(candidate).withCloseable { it.getEntry('net/minecraft/client/main/Main.class') != null }
+        }
+        if (gameJar == null) throw new GradleException('The named Minecraft client archive is missing from the arch probe classpath')
+        systemProperty 'fabric.gameJarPath', gameJar.absolutePath
+        if (System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT).contains('windows')) {
+            def argumentFile = new File(root, 'launch-classpath.args')
+            argumentFile.setText('-classpath\n"' + classpath.asPath.replace('\\', '/') + '"\n', 'UTF-8')
+            classpath = files()
+            jvmArgs '@' + argumentFile.absolutePath
+        }
         args '--gameDir', root.absolutePath, '--version', '1.20.1', '--accessToken', '0'
     }
 }

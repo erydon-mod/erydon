@@ -1,5 +1,7 @@
 package com.oliver.erydon.block;
 
+import net.minecraft.server.network.ServerPlayerEntity;
+import com.oliver.erydon.options.OptionPolicy;
 import com.oliver.erydon.state.ClusterManualLockState;
 import com.oliver.erydon.util.ClusterRecalcSafety;
 import net.minecraft.block.Block;
@@ -12,8 +14,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.DirectionProperty;
@@ -162,26 +162,28 @@ public class AlcoveBlock extends HorizontalFacingBlock implements Waterloggable,
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos,
                               PlayerEntity player, Hand hand, BlockHitResult hit) {
-        ItemStack held = player.getStackInHand(hand);
-        if (!held.isOf(Items.DEBUG_STICK)) {
+        if (!OptionPolicy.primary(state, player, hand) || hit.getSide().getAxis() != state.get(FACING).getAxis())
             return ActionResult.PASS;
-        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        return player instanceof ServerPlayerEntity server && changeWidth(server, pos, true, false)
+                ? ActionResult.CONSUME : ActionResult.FAIL;
+    }
 
-        if (world.isClient) {
-            return ActionResult.SUCCESS;
-        }
-
-        Set<BlockPos> component = collectComponent(world, pos, state.get(FACING));
-        if (component.isEmpty()) {
-            return ActionResult.PASS;
-        }
-
-        AlcoveClusterWidth current = inferWidthOverride(world, component);
-        AlcoveClusterWidth next = current.next(player.isSneaking(), maxClusterWidth);
-        applyWidthOverride(world, component, next);
-        updateClusterAround(world, pos);
-        player.sendMessage(Text.literal("Alcove cluster width: " + next.debugLabel()), true);
-        return ActionResult.CONSUME;
+    public boolean changeWidth(ServerPlayerEntity player, BlockPos pos, boolean update, boolean reverse) {
+        var world = player.getServerWorld();
+        return ClusterRecalcSafety.run(world, () -> {
+            var component = collectComponent(world, pos, world.getBlockState(pos).get(FACING));
+            if (!OptionPolicy.editable(player, component)) return false;
+            var width = inferWidthOverride(world, component);
+            if (update) {
+                width = width.next(reverse, maxClusterWidth);
+                applyWidthOverride(world, component, width);
+                recalcCluster(world, pos);
+            }
+            player.sendMessage(Text.translatable(update ? "item.minecraft.debug_stick.update"
+                    : "item.minecraft.debug_stick.select", "width", width.debugLabel()), true);
+            return true;
+        });
     }
 
     @Override
@@ -472,7 +474,7 @@ public class AlcoveBlock extends HorizontalFacingBlock implements Waterloggable,
     }
 
     boolean mayProjectDiagonally() {
-        return geometryProfile == GeometryProfile.GEORGIAN || geometryProfile == GeometryProfile.GOTHIC;
+        return geometryProfile != GeometryProfile.MODERN;
     }
 
     boolean hasGeorgianCrest(BlockState state) {
@@ -482,6 +484,9 @@ public class AlcoveBlock extends HorizontalFacingBlock implements Waterloggable,
 
     @Override
     public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) {
+        if (geometryProfile == GeometryProfile.ROMANESQUE || geometryProfile == GeometryProfile.BYZANTINE) {
+            return getShape(state);
+        }
         // Preserve the established rendering occlusion separately from player interaction.
         AlcovePart part = state.get(PART);
         AlcoveSpan span = state.get(SPAN);
@@ -579,7 +584,9 @@ public class AlcoveBlock extends HorizontalFacingBlock implements Waterloggable,
     public enum GeometryProfile {
         MODERN,
         GOTHIC,
-        GEORGIAN
+        GEORGIAN,
+        ROMANESQUE,
+        BYZANTINE
     }
 
     public enum AlcovePart implements StringIdentifiable {

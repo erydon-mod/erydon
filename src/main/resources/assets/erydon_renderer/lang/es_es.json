@@ -1,0 +1,11 @@
+{
+  "erydon_renderer.title": "ERYDON necesita un renderizador de Fabric",
+  "erydon_renderer.impact": "Algunos detalles pueden faltar o verse simplificados — %s.",
+  "erydon_renderer.sodium": "Usa Sodium 0.5.13 con Indium 1.0.36 para Fabric 1.20.1 o quita ambos y los complementos de Sodium para usar Indigo. Reinicia Minecraft.",
+  "erydon_renderer.fabric": "Restaura Fabric API 0.92.13 para 1.20.1, activa Indigo y desactiva los renderizadores incompatibles. Reinicia Minecraft.",
+  "erydon_renderer.erydon": "mampostería, cornisas, ventanas y vidrio",
+  "erydon_renderer.themelios": "incrustaciones y piedra conectada",
+  "erydon_renderer.daedalon": "esculturas y faroles",
+  "erydon_renderer.oikos": "uniones de estantes, vidrio y puertas ocultas",
+  "erydon_renderer.botanikos": "césped y setos"
+}

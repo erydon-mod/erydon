@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
 public final class GeorgianWallSlopeModelLoadingPlugin
-        implements PreparableModelLoadingPlugin<GeorgianWallSlopeModelLoadingPlugin.PreparedModels> {
+        implements PreparableModelLoadingPlugin<GeorgianWallSlopeModelLoadingPlugin.WallModels> {
     private static final Identifier SHALLOW_UPPER_MODEL = new Identifier(
             Erydon.MOD_ID,
             "authoring_models/block/wall/georgian/wall_georgian_27_upper.json"
@@ -63,8 +63,24 @@ public final class GeorgianWallSlopeModelLoadingPlugin
             "georgian_wall_slope"
     );
 
-    public static CompletableFuture<PreparedModels> load(ResourceManager resourceManager, Executor executor) {
-        return CompletableFuture.supplyAsync(() -> new PreparedModels(
+    public record WallModels(GeorgianWallRenderMeshes meshes, PreparedModels custom) {}
+
+    public static CompletableFuture<WallModels> load(ResourceManager resourceManager, Executor executor) {
+        return CompletableFuture.supplyAsync(() -> {
+            // Keep authored geometry overrides working. Texture-only packs use the native mesh.
+            for (Identifier id : new Identifier[]{SHALLOW_UPPER_MODEL, SHALLOW_LOWER_MODEL,
+                    SHALLOW_LOWER_ONRAMP_MODEL, SHALLOW_UPPER_OFFRAMP_MODEL, STEEP_MODEL, STEEP_ONRAMP_MODEL,
+                    STEEP_OFFRAMP_MODEL, FLAT_SIDE_MODEL, FLAT_DIAGONAL_MODEL, POST_MODEL, PIER_MODEL, PIER_STUB_MODEL}) {
+                if (resourceManager.getAllResources(id).size() > 1) {
+                    return new WallModels(null, customModels(resourceManager));
+                }
+            }
+            return new WallModels(new GeorgianWallRenderMeshes(), null);
+        }, executor);
+    }
+
+    private static PreparedModels customModels(ResourceManager resourceManager) {
+        return new PreparedModels(
                 loadModel(resourceManager, SHALLOW_UPPER_MODEL),
                 loadModel(resourceManager, SHALLOW_LOWER_MODEL),
                 loadModel(resourceManager, SHALLOW_LOWER_ONRAMP_MODEL),
@@ -77,7 +93,7 @@ public final class GeorgianWallSlopeModelLoadingPlugin
                 loadModel(resourceManager, POST_MODEL),
                 loadModel(resourceManager, PIER_MODEL),
                 loadModel(resourceManager, PIER_STUB_MODEL)
-        ), executor);
+        );
     }
 
     private static GeorgianWallSlopeGeometry loadModel(ResourceManager resourceManager, Identifier id) {
@@ -102,7 +118,7 @@ public final class GeorgianWallSlopeModelLoadingPlugin
     }
 
     @Override
-    public void onInitializeModelLoader(PreparedModels data, ModelLoadingPlugin.Context context) {
+    public void onInitializeModelLoader(WallModels data, ModelLoadingPlugin.Context context) {
         context.modifyModelAfterBake().addPhaseOrdering(ModelModifier.WRAP_LAST_PHASE, MODEL_PHASE);
         context.modifyModelAfterBake().addPhaseOrdering(
                 MODEL_PHASE,
@@ -115,7 +131,7 @@ public final class GeorgianWallSlopeModelLoadingPlugin
                     || !isGeorgianWall(modelId.getPath())) {
                 return model;
             }
-            return new GeorgianWallSlopeBakedModel(model, data);
+            return new GeorgianWallSlopeBakedModel(model, data.custom(), data.meshes());
         });
     }
 

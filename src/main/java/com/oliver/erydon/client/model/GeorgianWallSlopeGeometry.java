@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import com.oliver.erydon.block.GeorgianWallJunction;
 import com.oliver.erydon.block.GeorgianWallOblique;
 import com.oliver.erydon.block.GeorgianWallPierFooting;
+import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -195,18 +196,38 @@ final class GeorgianWallSlopeGeometry {
     // Split once per orientation on resource reload. Synapheia still selects the
     // material, tile and UV phase at the actual world position for every fragment.
     PreparedArm prepareOblique(GeorgianWallOblique arm) {
-        var positions = new it.unimi.dsi.fastutil.floats.FloatArrayList();
-        var faces = new ArrayList<Direction>();
+        var prepared = new PreparedBuilder();
         for (var surface : obliqueArm(arm).surfaces) {
-            var rotated = rotate(surface.vertices, arm.major);
+            prepared.add(rotate(surface.vertices, arm.major), false);
+        }
+        return prepared.finish();
+    }
+
+    /** Split projections at integral texture cell boundaries once per layout. The active
+     * Synapheia pass still selects the material, phase and any overlays at the world position. */
+    static PreparedArm prepareMesh(GeorgianWallMesh.Layout layout) {
+        var prepared = new PreparedBuilder();
+        for (var quad : GeorgianWallMesh.build(layout)) {
+            prepared.add(new Vector3f[]{position(quad.a()), position(quad.b()), position(quad.c()), position(quad.d())}, true);
+        }
+        return prepared.finish();
+    }
+
+    private static final class PreparedBuilder {
+        private final FloatArrayList positions = new FloatArrayList(256 * 12);
+        private final List<Direction> faces = new ArrayList<>(256);
+
+        void add(Vector3f[] points, boolean preserveThinSurfaces) {
             // The narrow facets of a round baluster are real vertical faces even
             // when the unnormalised cross product is very small.
-            Direction face = closestDirection(rotated, 0);
+            Direction face = preserveThinSurfaces ? projection(points) : closestDirection(points, 0);
             var vertices = new ArrayList<SpiralStairCtmGeometry.Vertex>(4);
-            for (var v : rotated) {
+            for (var v : points) {
                 vertices.add(new SpiralStairCtmGeometry.Vertex(v.x, v.y, v.z, -1, 0, false, 0, 0, 0));
             }
-            for (var part : SpiralStairCtmGeometry.split(face, vertices)) {
+            var parts = preserveThinSurfaces ? SpiralStairCtmGeometry.splitPreservingThinSurfaces(face, vertices)
+                    : SpiralStairCtmGeometry.split(face, vertices);
+            for (var part : parts) {
                 for (var quad : SynapheiaRepeatBakedModel.repeatPrimitives(part.vertices(), false)) {
                     faces.add(face);
                     for (int i = 0; i < 4; i++) {
@@ -218,7 +239,25 @@ final class GeorgianWallSlopeGeometry {
                 }
             }
         }
-        return new PreparedArm(positions.toFloatArray(), faces.toArray(Direction[]::new));
+
+        PreparedArm finish() {
+            return new PreparedArm(positions.toFloatArray(), faces.toArray(Direction[]::new));
+        }
+    }
+
+    // Use the whole face, including both triangles on a pitched shoe. Choose
+    // the same texture plane on both sides of a 45-degree seam despite float noise.
+    private static Direction projection(Vector3f[] points) {
+        Vector3f normal = new Vector3f(points[2]).sub(points[0]).cross(new Vector3f(points[3]).sub(points[1]));
+        float x = Math.abs(normal.x), y = Math.abs(normal.y), z = Math.abs(normal.z);
+        float threshold = Math.max(x, Math.max(y, z)) * (1 - EPSILON);
+        if (y >= threshold) return normal.y < 0 ? Direction.DOWN : Direction.UP;
+        if (x >= threshold) return normal.x < 0 ? Direction.WEST : Direction.EAST;
+        return normal.z < 0 ? Direction.NORTH : Direction.SOUTH;
+    }
+
+    private static Vector3f position(GeorgianWallMesh.Point p) {
+        return new Vector3f((float) ((8 + p.x()) / 16), (float) (p.y() / 16), (float) ((8 + p.z()) / 16));
     }
 
     record PreparedArm(float[] positions, Direction[] faces) {

@@ -156,7 +156,6 @@ public final class SlopeBakedModel implements BakedModel, FabricBakedModel {
         emitNorthOuterCorner(emitter, sprites, transform);
         emitWestOuterCorner(emitter, sprites, transform);
         emitOuterSlopeFaces(emitter, sprites, transform);
-        emitOuterApexCover(emitter, sprites, transform);
     }
 
     private static void emitNativeInnerCorner(RenderContext context, FaceSprites sprites, FixedSlopeRotation transform) {
@@ -283,20 +282,6 @@ public final class SlopeBakedModel implements BakedModel, FabricBakedModel {
         }
     }
 
-    private static void emitOuterApexCover(QuadEmitter emitter, FaceSprites sprites, FixedSlopeRotation transform) {
-        float cap = 1.0F / SIDE_STEPS;
-        float lift = 0.0005F;
-        emitQuad(emitter, sprites, transform, Direction.UP,
-                0.0F, 1.0F + lift, 0.0F,
-                0.0F, 1.0F - cap + lift, cap,
-                cap, 1.0F - cap + lift, cap,
-                cap, 1.0F - cap + lift, 0.0F,
-                0.0F, 0.0F,
-                0.0F, cap * 16.0F,
-                cap * 16.0F, cap * 16.0F,
-                cap * 16.0F, 0.0F);
-    }
-
     private static void emitNorthInnerCorner(QuadEmitter emitter, FaceSprites sprites, FixedSlopeRotation transform) {
         emitNorthOuterCorner(emitter, sprites, transform);
     }
@@ -364,16 +349,12 @@ public final class SlopeBakedModel implements BakedModel, FabricBakedModel {
                 x1, y1, z1,
                 x2, y2, z2,
                 x3, y3, z3);
-        float ay0 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y0);
-        float ay1 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y1);
-        float ay2 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y2);
-        float ay3 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y3);
 
         Direction finalFace = transform.mapFace(nominalFace);
-        transform.writePosition(emitter, 0, x0, ay0, z0);
-        transform.writePosition(emitter, 1, x1, ay1, z1);
-        transform.writePosition(emitter, 2, x2, ay2, z2);
-        transform.writePosition(emitter, 3, x3, ay3, z3);
+        transform.writePosition(emitter, 0, x0, y0, z0);
+        transform.writePosition(emitter, 1, x1, y1, z1);
+        transform.writePosition(emitter, 2, x2, y2, z2);
+        transform.writePosition(emitter, 3, x3, y3, z3);
         emitter.uv(0,
                 SlopeWorldUv.projectedU(transform, nominalFace, finalFace, x0, y0, z0, u0, v0),
                 SlopeWorldUv.projectedV(transform, nominalFace, finalFace, x0, y0, z0, u0, v0));
@@ -627,27 +608,18 @@ public final class SlopeBakedModel implements BakedModel, FabricBakedModel {
                                      float u3, float v3) {
         int[] data = new int[32];
         FixedSlopeRotation transform = FixedSlopeRotation.of(xDegrees, yDegrees);
-        Direction cullFace = SlopeQuadUtil.boundaryCullFace(nominalFace,
-                x0, y0, z0,
-                x1, y1, z1,
-                x2, y2, z2,
-                x3, y3, z3);
-        float ay0 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y0);
-        float ay1 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y1);
-        float ay2 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y2);
-        float ay3 = SlopeQuadUtil.partialHorizontalBoundaryOutsetY(cullFace, nominalFace, y0, y1, y2, y3, y3);
 
         Direction finalFace = transform.mapFace(nominalFace);
-        packVertex(data, 0, sprite, transform, x0, ay0, z0,
+        packVertex(data, 0, sprite, transform, x0, y0, z0,
                 SlopeWorldUv.projectedU(transform, nominalFace, finalFace, x0, y0, z0, u0, v0),
                 SlopeWorldUv.projectedV(transform, nominalFace, finalFace, x0, y0, z0, u0, v0));
-        packVertex(data, 1, sprite, transform, x1, ay1, z1,
+        packVertex(data, 1, sprite, transform, x1, y1, z1,
                 SlopeWorldUv.projectedU(transform, nominalFace, finalFace, x1, y1, z1, u1, v1),
                 SlopeWorldUv.projectedV(transform, nominalFace, finalFace, x1, y1, z1, u1, v1));
-        packVertex(data, 2, sprite, transform, x2, ay2, z2,
+        packVertex(data, 2, sprite, transform, x2, y2, z2,
                 SlopeWorldUv.projectedU(transform, nominalFace, finalFace, x2, y2, z2, u2, v2),
                 SlopeWorldUv.projectedV(transform, nominalFace, finalFace, x2, y2, z2, u2, v2));
-        packVertex(data, 3, sprite, transform, x3, ay3, z3,
+        packVertex(data, 3, sprite, transform, x3, y3, z3,
                 SlopeWorldUv.projectedU(transform, nominalFace, finalFace, x3, y3, z3, u3, v3),
                 SlopeWorldUv.projectedV(transform, nominalFace, finalFace, x3, y3, z3, u3, v3));
 

@@ -11,6 +11,14 @@ tasks.register('verifyErydonModelGeometryTooling', Exec) {
             file('tools/model_uv_safety.py'),
             file('tools/model_raw_uv_safety.py'),
             file('tools/model_z_fighting_safety.py'),
+            file('tools/authoring_surfaces.py'),
+            file('tools/georgian_alcove_coplanar.py'),
+            file('tools/generate_gothic_arch.py'),
+            file('tools/generate_gothic_alcove.py'),
+            file('tools/generate_window_meshes.py'),
+            file('tools/generate_surface_meshes.py'),
+            file('tools/mesh_panel_order.py'),
+            file('tools/export_romanesque_arch_authoring.py'),
             file('tools/generate_georgian_alcove.py'),
             file('tools/generate_georgian_window_corners.py'),
             file('tools/generate_grand_coping.py'),
@@ -30,7 +38,7 @@ tasks.register('verifyErydonModelGeometryTooling', Exec) {
     inputs.dir(file('tools/tests'))
 
     commandLine(
-            modelGeometryPython.get(),
+            modelGeometryPython.get(), '-B',
             '-m', 'unittest', 'discover',
             '-s', 'tools/tests',
             '-p', 'test_model_*_safety.py',
@@ -61,7 +69,7 @@ tasks.register('auditErydonRawModelUvs', Exec) {
         modelGeometryReportDirectory.get().asFile.mkdirs()
     }
     commandLine(
-            modelGeometryPython.get(),
+            modelGeometryPython.get(), '-B',
             'tools/model_raw_uv_safety.py',
             rawRoot.absolutePath,
             '--loader-source', loaderSource.absolutePath,
@@ -91,7 +99,7 @@ tasks.register('auditErydonModelUvs', Exec) {
         modelGeometryReportDirectory.get().asFile.mkdirs()
     }
     commandLine(
-            modelGeometryPython.get(),
+            modelGeometryPython.get(), '-B',
             'tools/model_uv_safety.py',
             sourceRoot.absolutePath,
             '--json-report', jsonReport.get().asFile.absolutePath,
@@ -124,7 +132,7 @@ tasks.register('auditErydonModelZFighting', Exec) {
         modelGeometryReportDirectory.get().asFile.mkdirs()
     }
     commandLine(
-            modelGeometryPython.get(),
+            modelGeometryPython.get(), '-B',
             'tools/model_z_fighting_safety.py',
             standardRoot.absolutePath,
             rawRoot.absolutePath,
@@ -134,7 +142,28 @@ tasks.register('auditErydonModelZFighting', Exec) {
     )
 }
 
+// IDEA, check and CI use the same read-only entry points.
+def surfaceChecks = [
+        'GeorgianArch', 'RomanesqueArch', 'GeorgianAlcove', 'GothicArch', 'GothicAlcove',
+        'GeorgianWindowCorners', 'WindowMeshes', 'SurfaceMeshes'
+].collect { family ->
+    def script = family.replaceAll(/([a-z])([A-Z])/, '$1_$2').toLowerCase(Locale.ROOT)
+    tasks.register('checkErydon' + family + 'Source', Exec) {
+        group = 'verification'
+        description = "Checks $family source and bindings in memory, without writing models."
+        workingDir project.projectDir
+        commandLine modelGeometryPython.get(), '-B', 'tools/generate_' + script + '.py', '--check'
+    }
+}
+
+tasks.register('verifyErydonAuthoringSurfaces') {
+    group = 'verification'
+    description = 'Checks compiled surfaces, frozen legacy assemblies and binding-only generators.'
+    dependsOn surfaceChecks
+}
+
 tasks.register('auditErydonModelGeometrySafety') {
+    dependsOn tasks.named('verifyErydonAuthoringSurfaces')
     group = 'verification'
     description = 'Runs all read-only ERYDON model geometry safety audits.'
     dependsOn tasks.named('auditErydonModelUvs')
@@ -159,12 +188,13 @@ tasks.register('verifyGeorgianWallPierAssets', Exec) {
     project.ext.recordVerificationPass(delegate)
 
     commandLine(
-            modelGeometryPython.get(),
+            modelGeometryPython.get(), '-B',
             'tools/generate_georgian_wall_pier.py',
             '--check'
     )
 }
 
 tasks.named('check') {
+    dependsOn tasks.named('verifyErydonAuthoringSurfaces')
     dependsOn tasks.named('verifyGeorgianWallPierAssets')
 }

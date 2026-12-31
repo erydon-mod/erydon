@@ -1,5 +1,5 @@
 // JUnit owns standalone test classes. The headless Java entry points share the
-// remaining compiled fixtures, including two JUnit classes used as helpers.
+// remaining compiled fixtures, including JUnit classes used as helpers.
 def testClasses = sourceSets.test.output.classesDirs
 def probeClasses = layout.buildDirectory.dir('classes/verification-probes')
 def prepareProbeClasses = tasks.register('prepareVerificationProbeClasses', Sync) {
@@ -10,6 +10,7 @@ def prepareProbeClasses = tasks.register('prepareVerificationProbeClasses', Sync
     }
     from(testClasses) {
         include '**/SlopeNeighbourOcclusionTest.class', '**/SlopeNeighbourOcclusionTest$*.class',
+                '**/StoneFaceCullingTest.class', '**/StoneFaceCullingTest$*.class',
                 '**/HighPolishShaderPackTest.class', '**/HighPolishShaderPackTest$*.class'
     }
 }

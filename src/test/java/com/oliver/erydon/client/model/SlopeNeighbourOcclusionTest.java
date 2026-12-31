@@ -91,6 +91,45 @@ class SlopeNeighbourOcclusionTest {
     }
 
     @Test
+    void stackedSteepHalvesMeetAtTheBlockPlaneWithoutCoveringTheSameAreaTwice() throws Exception {
+        int pairs = 0;
+        List<Mesh> all = meshes();
+        for (Mesh lower : all) {
+            if (lower.model != SlopeSteepBakedModel.class || lower.variant != 0) continue;
+            Mesh upper = all.stream().filter(m -> m.model == lower.model && m.variant == 1
+                    && m.method.equals(lower.method) && m.x == lower.x && m.y == lower.y).findFirst().orElseThrow();
+            Direction face = FixedSlopeRotation.of(lower.x, lower.y).mapFace(Direction.DOWN);
+            Area contact = flatContact(lower, face);
+            assertFalse(contact.isEmpty(), lower.label());
+            contact.exclusiveOr(flatContact(upper, face.getOpposite()));
+            assertTrue(contact.isEmpty(), "Stacked profiles disagree at " + lower.label());
+            pairs++;
+        }
+        assertEquals(24, pairs);
+    }
+
+    private static Area flatContact(Mesh mesh, Direction face) {
+        Area result = new Area();
+        for (Quad quad : mesh.quads) {
+            if (quad.face() != face || Arrays.stream(quad.vertices)
+                    .anyMatch(v -> Math.abs(v[1] - quad.vertices[0][1]) > 1.e-6F)) continue;
+            for (float[] point : quad.vertices) {
+                assertEquals(face == Direction.UP ? 1 : 0, point[1], 1.e-6, mesh.label());
+            }
+            // A full opaque neighbour against the contact can hide it. Neighbours
+            // beside it or on the opposite side must leave its visible area alone.
+            assertFalse(SlopeNeighbourOcclusion.transform(bit(face)).transform(quad.view()), mesh.label());
+            assertTrue(SlopeNeighbourOcclusion.transform(63 ^ bit(face)).transform(quad.view()), mesh.label());
+            Area piece = boundaryArea(List.of(quad), face);
+            Area overlap = new Area(result);
+            overlap.intersect(piece);
+            assertTrue(overlap.isEmpty(), mesh.label());
+            result.add(piece);
+        }
+        return result;
+    }
+
+    @Test
     void actualOppositeExtrusionSurfacesHaveEqualDomainsIncludingPomTriangles() throws Exception {
         int pairs = 0, rejected = 0;
         for (Mesh mesh : meshes()) {
