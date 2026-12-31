@@ -21,6 +21,8 @@ import org.slf4j.LoggerFactory;
 /** The measured profile stays automatic. Additional programs require explicit local testing. */
 public final class TerrainRouteProfile {
     private static final Logger LOGGER = LoggerFactory.getLogger("erydon/terrain-route");
+    // A/B control, read once. Cannot authorize a profile or affect Daedalon.
+    private static final boolean DISABLED = Boolean.getBoolean("erydon.disable.ordinaryTerrain");
     static final boolean EXPERIMENTAL = experimentalTerrainEnabled();
     private static final boolean TRACE = Boolean.getBoolean("erydon.debug.ordinaryTerrain");
     private static final String NAME = "ComplementaryUnbound_r5.10_dev6.zip";
@@ -66,7 +68,7 @@ public final class TerrainRouteProfile {
     }
 
     public static boolean enabled() {
-        if (!RenderSystem.isOnRenderThread()) return false;
+        if (DISABLED || !RenderSystem.isOnRenderThread()) return false;
         var config = Iris.getIrisConfig();
         if (config == null) return false;
         String name = config.getShaderPackName().orElse("");

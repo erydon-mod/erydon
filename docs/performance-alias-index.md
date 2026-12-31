@@ -1,19 +1,17 @@
-# Experimental texture-alias index
+# Texture-alias index
 
-Pack 01 adds an immutable prefix index to each texture-alias wrapper. It narrows
-the aliases considered by `findResources`; opening files, physical-file priority,
+Each texture-alias wrapper builds an immutable prefix index. It narrows
+the aliases considered by `findResources`. Opening files, physical-file priority,
 resource-pack priority, namespaces and blob/hash validation are unchanged.
 No streams or resource-manager results are cached. Closing/reopening a pack
 creates a fresh wrapper and index.
 
-The default is **off**. Enable before opening packs with the child Minecraft JVM
-property `-Derydon.perf.alias_index=true`, or pass `--alias-index` to the measurement
-runner's `prepare` command. The runner records and forwards the same flag value.
-For a direct foundation Gradle run, use `-Perydon.perf.alias_index=true` with the
-other required foundation arguments. Restart between feature-mode trials.
+The default is **on** as of 2.1.8 for Minecraft 1.20.1. To compare with the
+linear scan, set `-Derydon.perf.alias_index=false` on the Minecraft JVM before
+opening the pack. Restart between runs. When using a measurement runner, check
+the value it passes to the child JVM, since an explicit flag overrides the default.
 
-Both baseline and indexed variants run the complete texture-alias resource-manager
-regression suite:
+Run the resource-manager suite with both the default and the linear fallback.
 
 ```text
 gradlew test --tests '*TextureAlias*'
@@ -27,7 +25,9 @@ probe checks the current generated native-mod alias catalogue and estimates inde
 construction/retained-memory costs. Helper timings are not Minecraft loading or
 FPS measurements, and do not establish a player-visible gain.
 
-Keep the experiment disabled by default pending controlled loading/reload trials,
-including the construction and memory cost. Use identical resource packs on both
-sides. The uncertain 64x archive supplied for the earlier review was not used for
-this pass, and no CTM properties or textures were changed.
+In a full-profile comparison using the same 64× pack, JFR attributed about 71 GB
+of temporary allocations to `TextureAliasResourcePack.findResources` before the
+change and about 12 GB afterward. These are weighted sample estimates over the
+entire startup. Peak heap use is a separate measurement. Other loading changes
+were active in the second run, so the overall speedup cannot be assigned to this
+index alone. The texture files and connected-texture rules are unchanged.

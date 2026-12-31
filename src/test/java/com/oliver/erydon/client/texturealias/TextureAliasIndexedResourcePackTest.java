@@ -3,14 +3,14 @@ package com.oliver.erydon.client.texturealias;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 
-/** Run the complete resource-manager regression suite with indexed enumeration. */
+/** Compare the indexed default in the base suite with the linear fallback here. */
 class TextureAliasIndexedResourcePackTest extends TextureAliasResourcePackTest {
     private static String previous;
 
     @BeforeAll
-    static void enableIndex() {
+    static void disableIndex() {
         previous = System.getProperty("erydon.perf.alias_index");
-        System.setProperty("erydon.perf.alias_index", "true");
+        System.setProperty("erydon.perf.alias_index", "false");
     }
 
     @AfterAll

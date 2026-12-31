@@ -16,6 +16,37 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class OrdinaryTerrainRouteTest {
     @Test
+    @org.junit.jupiter.api.parallel.ResourceLock(org.junit.jupiter.api.parallel.Resources.SYSTEM_PROPERTIES)
+    void launchVetoIsReadOnceAndWinsOverExperimentalOptInWithoutGL() throws Exception {
+        String disable = "erydon.disable.ordinaryTerrain";
+        String optIn = "erydon.experimental.complementaryTerrain";
+        String oldDisable = System.getProperty(disable);
+        String oldOptIn = System.getProperty(optIn);
+        // Use the real class with no game or GL classes visible. A veto must
+        // return before consulting the active Iris pipeline, even on reload.
+        var urls = new java.net.URL[]{
+                TerrainRouteProfile.class.getProtectionDomain().getCodeSource().getLocation(),
+                org.slf4j.LoggerFactory.class.getProtectionDomain().getCodeSource().getLocation()};
+        var thread = Thread.currentThread();
+        var previousLoader = thread.getContextClassLoader();
+        try (var loader = new java.net.URLClassLoader(urls, ClassLoader.getPlatformClassLoader())) {
+            // Keep SLF4J's service lookup inside the same isolated loader.
+            thread.setContextClassLoader(loader);
+            System.setProperty(disable, "true");
+            System.setProperty(optIn, "true");
+            var route = Class.forName(TerrainRouteProfile.class.getName(), true, loader);
+            var enabled = route.getMethod("enabled");
+            assertEquals(false, enabled.invoke(null));
+            System.clearProperty(disable);
+            assertEquals(false, enabled.invoke(null));
+        } finally {
+            thread.setContextClassLoader(previousLoader);
+            if (oldDisable == null) System.clearProperty(disable); else System.setProperty(disable, oldDisable);
+            if (oldOptIn == null) System.clearProperty(optIn); else System.setProperty(optIn, oldOptIn);
+        }
+    }
+
+    @Test
     void terrainOptInIsLocalToOneInstanceAndDefaultsOff(@TempDir Path root) throws Exception {
         Path config = Files.createDirectory(root.resolve("config"));
         Path file = config.resolve("erydon-complementary.properties");

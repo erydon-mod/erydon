@@ -109,6 +109,10 @@ final class InstalledShaderTestSupport {
 
     /** Driver compile/link is separate from Iris's syntax parser and requires local graphics. */
     static void validateProgram(String label, String vertex, String fragment) {
+        validateProgram(label, vertex, null, fragment, vertex.contains("mc_Entity"));
+    }
+
+    static void validateProgram(String label, String vertex, String geometry, String fragment, boolean terrain) {
         if (!driverValidationEnabled()) return;
         ensureContext();
         // Iris also rewrites legacy GLSL and vertex attributes before driver compilation.
@@ -117,15 +121,16 @@ final class InstalledShaderTestSupport {
                 ? TransformPatcher.patchVanilla(label, vertex, null, null, null, fragment,
                     AlphaTest.ALWAYS, false, false, new ShaderAttributeInputs(true, true, true, true, true),
                     new Object2ObjectOpenHashMap<>())
-                : vertex.contains("mc_Entity")
-                ? TransformPatcher.patchSodium(label, vertex, null, null, null, fragment, AlphaTest.ALWAYS,
+                : terrain
+                ? TransformPatcher.patchSodium(label, vertex, geometry, null, null, fragment, AlphaTest.ALWAYS,
                     new ShaderAttributeInputs(true, true, false, true, true), new Object2ObjectOpenHashMap<>())
-                : TransformPatcher.patchComposite(label, vertex, null, fragment,
+                : TransformPatcher.patchComposite(label, vertex, geometry, fragment,
                     label.contains("deferred") ? TextureStage.DEFERRED : TextureStage.COMPOSITE_AND_FINAL,
                     new Object2ObjectOpenHashMap<>());
         vertex = patched.get(PatchShaderType.VERTEX);
         fragment = patched.get(PatchShaderType.FRAGMENT);
         int vertexShader = 0;
+        int geometryShader = 0;
         int fragmentShader = 0;
         int program = 0;
         try {
@@ -134,11 +139,17 @@ final class InstalledShaderTestSupport {
             program = GL20.glCreateProgram();
             GL20.glAttachShader(program, vertexShader);
             GL20.glAttachShader(program, fragmentShader);
+            if (geometry != null) {
+                geometryShader = compile(label + " geometry", org.lwjgl.opengl.GL32.GL_GEOMETRY_SHADER,
+                        patched.get(PatchShaderType.GEOMETRY));
+                GL20.glAttachShader(program, geometryShader);
+            }
             GL20.glLinkProgram(program);
             assertEquals(GL20.GL_TRUE, GL20.glGetProgrami(program, GL20.GL_LINK_STATUS),
                     label + " link: " + GL20.glGetProgramInfoLog(program));
         } finally {
             if (program != 0) GL20.glDeleteProgram(program);
+            if (geometryShader != 0) GL20.glDeleteShader(geometryShader);
             if (vertexShader != 0) GL20.glDeleteShader(vertexShader);
             if (fragmentShader != 0) GL20.glDeleteShader(fragmentShader);
             // The matrix never reuses a rendered program. Do not retain hundreds of
@@ -150,6 +161,23 @@ final class InstalledShaderTestSupport {
             } catch (ReflectiveOperationException exception) {
                 throw new IllegalStateException("Cannot release Iris's test compiler cache", exception);
             }
+        }
+    }
+
+    static void validateCompute(String label, String source) {
+        ensureContext();
+        var stage = label.endsWith("shadowcomp.csh") ? TextureStage.SHADOWCOMP : TextureStage.DEFERRED;
+        String patched = TransformPatcher.patchCompute(label, source, stage, new Object2ObjectOpenHashMap<>());
+        int shader = compile(label, org.lwjgl.opengl.GL43.GL_COMPUTE_SHADER, patched);
+        int program = GL20.glCreateProgram();
+        try {
+            GL20.glAttachShader(program, shader);
+            GL20.glLinkProgram(program);
+            assertEquals(GL20.GL_TRUE, GL20.glGetProgrami(program, GL20.GL_LINK_STATUS),
+                    label + " link: " + GL20.glGetProgramInfoLog(program));
+        } finally {
+            GL20.glDeleteProgram(program);
+            GL20.glDeleteShader(shader);
         }
     }
 

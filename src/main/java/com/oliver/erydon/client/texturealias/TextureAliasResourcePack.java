@@ -41,7 +41,7 @@ public class TextureAliasResourcePack implements ResourcePack {
         this.delegate = delegate;
         this.namespace = namespace;
         this.aliases = manifest.aliases();
-        this.aliasIndex = Boolean.getBoolean("erydon.perf.alias_index")
+        this.aliasIndex = Boolean.parseBoolean(System.getProperty("erydon.perf.alias_index", "true"))
                 ? new AliasPrefixIndex(this.aliases) : null;
 
         Map<String, String> expectedHashesByTarget = new LinkedHashMap<>();
