@@ -52,6 +52,7 @@ tasks.register('verifyGothicWindows', Exec) {
     group = 'verification'
     description = 'Checks Gothic window components, item models and repeat rules against every Georgian finish.'
     inputs.file('tools/generate_gothic_windows.py')
+    inputs.file('src/main/resources/assets/erydon/meshes/windows.json')
     inputs.files(fileTree('src/main/resources/assets') {
         include 'erydon/blockstates/*_window_french_georgian.json'
         include 'erydon/blockstates/*_window_gothic.json', 'erydon/models/item/*_window_gothic.json'

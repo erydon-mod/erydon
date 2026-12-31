@@ -55,7 +55,7 @@ class RawNormalOffsetSafetyTests(unittest.TestCase):
         model["elements"][0]["faces"]["south"]["erydon_normal_offset"] = 0.05
         self.assertEqual(before, scanner._effective_uv_range_distances(model, raw_authoring=True))
 
-    def test_offset_removes_exact_coplanar_finding_in_runtime_geometry(self):
+    def test_legacy_fallback_is_checked_at_its_emitted_depth_without_writing(self):
         model = {"elements": [
             {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"south": {"texture": "#stone"}}},
             {"from": [2, 2, 0], "to": [14, 14, 16], "faces": {"south": {"texture": "#stone"}}},
@@ -64,7 +64,9 @@ class RawNormalOffsetSafetyTests(unittest.TestCase):
                 "enable_raw_transforms": True}
         self.assertEqual(len(scanner.scan_model_document(model, **args)["findings"]), 1)
         model["elements"][1]["faces"]["south"]["erydon_normal_offset"] = 0.002
+        saved = copy.deepcopy(model)
         self.assertEqual(scanner.scan_model_document(model, **args)["findings"], [])
+        self.assertEqual(saved, model)
 
     def test_scanner_rejects_invalid_offsets(self):
         for value in (None, True, "0.01", [0.01], {}, -0.001, 0.050000001, math.nan, math.inf):
@@ -198,16 +200,12 @@ class GeorgianPlacedGeometrySafetyTests(unittest.TestCase):
                         self.assertFalse(conflicts, f"{len(conflicts)} conflicts in {suffixes}: {pairs}")
         self.assertEqual(checked, 24)
 
-    def test_every_generated_georgian_child_has_bounded_face_offsets_and_no_internal_conflicts(self):
+    def test_every_legacy_georgian_child_loads_without_internal_conflicts(self):
         checked = 0
         for path in self.raw_root().glob("alcove_georgian_*.json"):
             checked += 1
             with self.subTest(model=path.name):
                 document = json.loads(path.read_text(encoding="utf-8"))
-                for element in document["elements"]:
-                    for face in element["faces"].values():
-                        self.assertGreaterEqual(face.get("erydon_normal_offset", 0), 0)
-                        self.assertLessEqual(face.get("erydon_normal_offset", 0), .004)
                 report = scanner.scan_model_document(
                     document, relative_path=path.name, source_sha256="",
                     raw_authoring=True, enable_raw_transforms=True,
@@ -272,26 +270,26 @@ class GeorgianPlacedGeometrySafetyTests(unittest.TestCase):
                     self.assertFalse(conflicts, f"{len(conflicts)} owner-cell conflicts in {width}x{height} cluster")
         self.assertEqual(checked, 12)
 
-    def test_global_face_coloring_is_deterministic_and_preserves_all_design_geometry(self):
-        models = {path.name: json.loads(path.read_text(encoding="utf-8"))
+    def test_audit_reports_a_cross_child_conflict_without_changing_either_owner(self):
+        models = {path.name: json.loads(path.read_bytes())
                   for path in self.raw_root().glob("alcove_georgian_*.json")}
-        def without_bias(documents):
-            copy_documents = copy.deepcopy(documents)
-            for document in copy_documents.values():
-                for element in document["elements"]:
-                    for face in element["faces"].values():
-                        face.pop("erydon_normal_offset", None)
-            return copy_documents
-        before = without_bias(models)
-        stats = global_coplanar.separate(models)
-        first = copy.deepcopy(models)
-        self.assertEqual(before, without_bias(models), "Face separation changed authored geometry or mapping")
-        self.assertEqual(stats["single_cell_states_checked"], 24)
-        self.assertEqual(stats["cluster_layouts_checked"], 12)
-        self.assertEqual(stats["remaining_exact_same_plane_overlaps"], 0)
-        self.assertLess(stats["max_normal_offset"], .05)
-        self.assertEqual(stats, global_coplanar.separate(models))
-        self.assertEqual(first, models)
+        before = copy.deepcopy(models)
+        report = global_coplanar.audit(models)
+        self.assertEqual(24, report["single_cell_states_checked"])
+        self.assertEqual(12, report["cluster_layouts_checked"])
+        self.assertEqual([], report["conflicts"])
+        self.assertEqual(before, models)
+
+        # An edited neighbouring child duplicates the back. No individual
+        # child scan can see this ownership conflict in the assembled state.
+        back = "alcove_georgian_single_back.json"
+        top = "alcove_georgian_single_top.json"
+        models[top] = copy.deepcopy(models[back])
+        before = copy.deepcopy(models)
+        report = global_coplanar.audit(models)
+        self.assertTrue(any(layout == "cluster/1/1" and {a[0], b[0]} == {back, top} and area > 0
+                            for layout, a, b, area in report["conflicts"]))
+        self.assertEqual(before, models)
 
 
 if __name__ == "__main__":

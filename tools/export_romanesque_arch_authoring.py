@@ -19,6 +19,7 @@ import struct
 import uuid
 
 import model_z_fighting_safety as geometry
+import authoring_surfaces as surfaces
 
 ROOT = Path(__file__).resolve().parents[1]
 DESTINATION = Path("authoring/arches/romanesque")
@@ -138,6 +139,10 @@ def assemble(repo):
             for role, suffix, degrees in selected_components(definitions[arrangement]):
                 source_path = MODELS / f"arch_romanesque_{suffix}.json"
                 source = load(repo / source_path)
+                surfaces.reject_offsets(source, source_path)
+                if not source.get("elements"):
+                    raise ValueError(f"{source_path} is now a display anchor. Initial export frozen. "
+                                     "Use the saved Romanesque master and the read-only family check.")
                 start = len(document["elements"])
                 for index, cube in enumerate(source["elements"]):
                     document["elements"].append(element(cube, degrees, translation, f"{suffix}_{index + 1:03d}"))
@@ -329,7 +334,7 @@ The matching `arch_romanesque_3wide.json` is a generated geometry reference. `as
 
 Do not replace the master by exporting it through the single-block Java format. Keep the editable `.bbmodel`; cube-based detailing preserves the simplest conversion path.
 
-The authoring export can be checked with `python tools/export_romanesque_arch_authoring.py --check`. Re-exporting refuses to overwrite an edited master.
+The original export is frozen. Use `python -B tools/generate_romanesque_arch.py --check` to check both edited masters without writing any geometry.
 """
 
 
@@ -337,7 +342,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    document = assemble(ROOT)
+    if not args.check:
+        parser.error("Initial export frozen. The old components are empty display anchors. "
+                     "Preserve the editable master and inspect both settings with generate_romanesque_arch.py --check.")
+    try:
+        document = assemble(ROOT)
+    except (ValueError, KeyError) as error:
+        parser.error(f"Cannot reconstruct the historical assembly from current resources: {error}")
     native = native_project(ROOT, document)
     validation = verify(ROOT, document, native)
     sources = {c["source"] for c in document["__erydon_authoring"]["components"]}
@@ -356,14 +367,6 @@ def main():
             raise SystemExit("Authoring files differ from the initial export (edited master preserved): " + ", ".join(changed))
         if not (directory/"assembly_preview.png").is_file():
             raise SystemExit("Missing assembly preview")
-    else:
-        master = directory/(NAME + ".bbmodel")
-        if master.exists() and master.read_bytes() != output[master.name]:
-            raise SystemExit("The editable master has changed; refusing to overwrite it")
-        directory.mkdir(parents=True, exist_ok=True)
-        for name, data in output.items():
-            (directory/name).write_bytes(data)
-        preview(document).save(directory/"assembly_preview.png")
     print(json.dumps(validation, indent=2))
 
 

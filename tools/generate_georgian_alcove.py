@@ -7,7 +7,6 @@ are rebuilt as mitres rather than overlapping scaled rectangles.
 """
 from __future__ import annotations
 
-import argparse
 import copy
 import hashlib
 import json
@@ -15,8 +14,8 @@ import math
 from pathlib import Path
 import uuid
 
+import authoring_surfaces as surfaces
 import model_z_fighting_safety as geometry
-import georgian_alcove_coplanar as coplanar
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = Path("src/main/resources/assets/erydon")
@@ -52,6 +51,7 @@ def translate(element, xyz):
 
 
 def native_to_raw(project):
+    surfaces.reject_offsets(project, "Blockbench project")
     groups = {group["uuid"]: group for group in project["groups"]}
     elements, by_uuid, owners = [], {}, {}
     for index, cube in enumerate(project["elements"]):
@@ -112,6 +112,7 @@ def faces(document):
 
 def baked_element(element, transform):
     """Apply one affine map to already rotated faces; keep quads planar."""
+    surfaces.reject_offsets({"elements": [element]}, "Georgian alcove component")
     output_faces = {}
     points = []
     for face in faces(raw_document([element])):
@@ -260,7 +261,7 @@ def native_project(document, texture, width):
     return project
 
 
-def generate(repo: Path):
+def _derive(repo: Path):
     project = load(repo / MASTER)
     master, owners, _ = native_to_raw(project)
     source = master["elements"]
@@ -382,8 +383,7 @@ def generate(repo: Path):
                 top_world.append((owner, output, False))
         register("top", top_world)
 
-    # Unbiased assembled design references retain all authored faces. Rendering
-    # offsets are added to packaged children only, after this exact export.
+    # Assemble the design directly, before any rendering or mesh replacement.
     assemblies = {}
     for width in (1, 2, 3):
         document = raw_document([])
@@ -438,7 +438,6 @@ def generate(repo: Path):
     for width in (1, 2):
         output[DESIGN / f"alcove_georgian_{width}wide.json"] = encoded(assemblies[width])
         output[DESIGN / f"alcove_georgian_{width}wide.bbmodel"] = encoded(native_project(assemblies[width], project["textures"], width))
-    separation = coplanar.separate(models)
     for name, document in models.items():
         document["erydon_split_world_uv"] = True
         output[RAW / name] = encoded(document)
@@ -455,8 +454,6 @@ def generate(repo: Path):
             "master": MASTER.as_posix(), "master_sha256": hashlib.sha256((repo / MASTER).read_bytes()).hexdigest(),
             "master_cubes": len(master["elements"]), "derived_widths": [1, 2],
             "material_finish_variants": len(variants), "component_models": len(models),
-            "coplanar_faces_separated": separation["coplanar_faces_separated"],
-            "face_separation": separation,
             "middle_strip_height": 16,
             "collision_slice_units": .25, "fixed_jamb_inner_edge_units": jamb_width,
             "ridge_segments_per_side": len(ridge["left"]), "crest_vertical_shifts_units": crest_shifts,
@@ -465,30 +462,13 @@ def generate(repo: Path):
                       "Narrow mouldings retain authored perpendicular thickness and share mitred joints.",
                       "Pilasters, capitals, plinths and crest retain their authored dimensions.",
                       "Physically top-row capitals are promoted even when grouped in the middle row.",
-                      "Exact overlapping faces use graph-colored microscopic offsets without shifting texture phase.",
                       "Runtime UV-cell tessellation preserves overhangs and atlas-safe samples."]})
     return output
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    output = generate(ROOT)
-    changed = [path for path, data in output.items() if not (ROOT / path).is_file() or (ROOT / path).read_bytes() != data]
-    if args.check:
-        if changed:
-            print(f"Georgian outputs need regeneration: {len(changed)} files")
-            for path in changed[:12]: print(path)
-            return 1
-        print(f"Georgian outputs match the edited three-wide BB source ({len(output)} files).")
-    else:
-        for path in changed:
-            (ROOT / path).parent.mkdir(parents=True, exist_ok=True)
-            (ROOT / path).write_bytes(output[path])
-        print(f"Generated Georgian alcoves: {len(changed)} changed, {len(output)} outputs; master BB untouched.")
-    return 0
+def generate(repo, *, check=False):
+    return surfaces.check_frozen(repo, "alcove_georgian", _derive, check=check)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    surfaces.main(__doc__, ROOT, generate)

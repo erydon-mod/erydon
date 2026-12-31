@@ -97,11 +97,11 @@ class GothicArchSafetyTests(unittest.TestCase):
                  if not path.exists() or path.read_bytes() != content],
             )
 
-    def test_medium_filler_is_inset_and_meets_cap_without_coplanar_overlap(self) -> None:
+    def test_medium_filler_meets_cap_without_moving_either_surface(self) -> None:
         model = load_json(AUTHORING / "arch_gothic_corner_medium.json")
         cap, filler = model["elements"][9], model["elements"][11]
-        self.assertGreater(filler["from"][2], cap["from"][2])
-        self.assertLess(filler["to"][2], cap["to"][2])
+        normalized = GENERATOR._normalize_authoring_model(model, suffix="corner_medium")
+        self.assertEqual(model["elements"], normalized["elements"])
         self.assertEqual(cap["from"][1], filler["to"][1])
         self.assertEqual(cap["to"][0], filler["to"][0])
         self.assertGreaterEqual(filler["from"][0], cap["from"][0])
@@ -129,8 +129,8 @@ class GothicArchSafetyTests(unittest.TestCase):
         upper = load_json(AUTHORING / "arch_gothic_corner_large_upper.json")
         filler = next(e for e in upper["elements"]
                       if e.get("name") == "gothic_large_upper_gap_filler")
-        self.assertEqual([12.52145, 0, 0.001], filler["from"])
-        self.assertEqual([13.63776, 12.94126, 15.999], filler["to"])
+        self.assertEqual([12.52145, 0], filler["from"][:2])
+        self.assertEqual([13.63776, 12.94126], filler["to"][:2])
         # The formerly exposed upper strip retains its exact world bounds,
         # now rendered and lit by the upper block rather than its lower neighbour.
         self.assertAlmostEqual(28.94126, filler["to"][1] + 16)

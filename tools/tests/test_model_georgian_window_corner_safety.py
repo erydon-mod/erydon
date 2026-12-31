@@ -140,6 +140,38 @@ class GeorgianWindowCornerSafetyTest(unittest.TestCase):
             rail = generator.load(generator.MODELS / f"window_french_georgian_sill_{suffix}.json")["elements"][0]
             self.assertEqual((1, 15), (rail["from"][2], rail["to"][2]))
 
+    def test_unreviewed_fanlight_and_child_changes_fail_preflight(self):
+        generated = generator.outputs()
+        generator.verify_bindings(generated)
+        post = generator.MODELS / "window_french_georgian_open_corner_post.json"
+        child = next(p for p in generated if not p.name.startswith(generator.PREFIX))
+        original = post.read_bytes()
+        shifted = copy.deepcopy(generated[post])
+        shifted["elements"][0]["to"][2] += 0.001
+        with self.assertRaisesRegex(ValueError, "bypass the reviewed window mesh"):
+            generator.verify_bindings({post: shifted})
+        with self.assertRaisesRegex(ValueError, "material child"):
+            generator.verify_bindings({child: shifted})
+        self.assertEqual(post.read_bytes(), original)
+        for name in generator.CORNER_MASTERS:
+            path = generator.MODELS / (name.split("/")[-1] + ".json")
+            corner = copy.deepcopy(generated[path])
+            corner["elements"][0]["to"][0] += .001
+            with self.assertRaisesRegex(ValueError, "bypass the reviewed window mesh"):
+                generator.verify_bindings({path: corner})
+
+    def test_reformatted_neighbour_cannot_silently_disable_the_placed_mesh(self):
+        from unittest.mock import patch
+        read = Path.read_text
+        for suffix in ("open_upper_single_lh", "open_upper_single_rh", "closed_upper_single",
+                       "closed_lower_single", "sill"):
+            source = generator.MODELS / (generator.PREFIX + suffix + ".json")
+            def reformatted(path, *args, **kwargs):
+                return read(path, *args, **kwargs) + (" " if path == source else "")
+            with self.subTest(suffix=suffix), patch.object(Path, "read_text", reformatted):
+                with self.assertRaisesRegex(ValueError, "source digest"):
+                    generator.verify_bindings({})
+
     def test_generated_outputs_are_current_and_bounded(self):
         outputs = generator.outputs()
         self.assertEqual(656, len(outputs))  # Eight shared shapes and 81 material bindings each.

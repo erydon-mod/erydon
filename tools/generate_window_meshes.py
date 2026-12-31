@@ -18,6 +18,7 @@ from shapely.ops import unary_union
 
 import model_z_fighting_safety as audit
 from generate_large_column_meshes import polygons, quadrangulate, sub
+from mesh_panel_order import panel_order
 
 ASSETS = Path(__file__).resolve().parents[1] / "src/main/resources/assets/erydon"
 MODELS = ASSETS / "models/block/window"
@@ -298,15 +299,23 @@ def generate(name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
     data = {name: generate(name) for name in REVIEWED}
+    reference = ASSETS / "meshes/windows.json"
+    if reference.is_file():
+        previous = json.loads(reference.read_text(encoding="utf-8"))
+        for name, plan in data.items():
+            old = previous.get(name, {})
+            if old.get("sha256") == plan["sha256"] and old.get("elements") == plan["elements"]:
+                plan["faces"] = panel_order(plan["faces"], old["faces"])
     for name, digest in CORNER_PARTS.items():
         source = (MODELS / (name + ".json")).read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
         require(hashlib.sha256(source).hexdigest() == digest, f"Review changed corner master {name}")
         data[name] = dict(sha256=digest, elements=[], faces=[])
     text = json.dumps(data, separators=(",", ":")) + "\n"
-    if parser.parse_args().check:
+    if args.check:
         require(OUTPUT.read_text(encoding="utf-8") == text, "Stale window meshes")
-    else:
+    elif not OUTPUT.is_file() or OUTPUT.read_text(encoding="utf-8") != text:
         OUTPUT.parent.mkdir(parents=True, exist_ok=True)
         OUTPUT.write_text(text, encoding="utf-8", newline="\n")
 

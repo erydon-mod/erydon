@@ -6,16 +6,16 @@ prederived geometry, so placement needs no whole-arch scaling at render time.
 """
 from __future__ import annotations
 
-import argparse
 import copy
 from collections import defaultdict
 import hashlib
 import math
 from pathlib import Path
 
+import authoring_surfaces as surfaces
+
 import generate_georgian_alcove as alcove
 import generate_romanesque_arch as mesh
-import model_z_fighting_safety as geometry
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = Path('authoring/arches/georgian')
@@ -252,73 +252,13 @@ def assembly(models,width,height=None):
     return result
 
 
-def separate(models):
-    graph = defaultdict(set)
-    observations = 0
-    verifying = False
-    def scan(document,label,suffix=None):
-        nonlocal observations
-        report = geometry.scan_model_document(mesh.clean(document),relative_path=label,source_sha256='',
-                                             raw_authoring=True,enable_raw_transforms=True)
-        if report['unsupported']:
-            raise ValueError(f'Unsupported geometry in {label}: {report["unsupported"][:3]}')
-        for finding in report['findings']:
-            if finding['orientation']!='same':continue
-            # Include the icon's near tier after miniature projection.
-            if finding['plane_quality']!='exact' and suffix!='icon':continue
-            nodes = []
-            for end in ('a','b'):
-                record = finding[end]
-                nodes.append((suffix,record['element'],record['face']) if suffix else
-                             tuple(document['elements'][record['element']]['_nodes'][record['face']]))
-            a,b = nodes
-            if verifying:
-                raise ValueError(f'Face overlap left in {label}: {a}, {b}')
-            if a==b:
-                raise ValueError(f'Repeated source face overlaps itself in {label}: {a}')
-            graph[a].add(b);graph[b].add(a);observations+=1
-    layouts = [(w,h) for w in range(1,7) for h in range(1,6)]
-    def inspect_all():
-        for suffix,doc in models.items():scan(doc,suffix,suffix)
-        for width,height in layouts:scan(assembly(models,width,height),f'cluster/{width}/{height}')
-    inspect_all()
-    colors = {}
-    for node in sorted(graph,key=lambda n:(-len(graph[n]),n)):
-        occupied = {colors[n] for n in graph[node] if n in colors}
-        colors[node] = next(i for i in range(len(occupied)+1) if i not in occupied)
-    # Select a microscopic step whose final emitted planes do not coincide
-    # with another authored plane. Every candidate gets a complete rescan.
-    last_error = None
-    for step in (.000375,.000431,.000527,.000613):
-        for doc in models.values():
-            for e in doc['elements']:
-                for face in e['faces'].values():face.pop('erydon_normal_offset',None)
-        max_offset = max(colors.values(),default=0)*step
-        if max_offset>=.05:raise ValueError('Microscopic face separation limit exceeded')
-        for (suffix,index,face),color in colors.items():
-            if color:models[suffix]['elements'][index]['faces'][face]['erydon_normal_offset']=round(color*step,8)
-        verifying = True
-        try:
-            inspect_all()
-            break
-        except ValueError as error:
-            last_error = error
-    else:
-        raise last_error
-    return {'standalone_models_checked':len(models),'cluster_layouts_checked':len(layouts),
-        'observed_overlap_pairs':observations,'unique_overlap_edges':sum(map(len,graph.values()))//2,
-        'coplanar_faces_separated':sum(c>0 for c in colors.values()),'max_normal_offset':max_offset,
-        'normal_offset_step':step,'remaining_exact_same_plane_overlaps':0,'remaining_icon_near_same_plane_overlaps':0}
-
-
-def generate(repo):
+def _derive(repo):
     models,profiles,project = models_from_master(repo)
     references = {width:assembly(models,width) for width in range(1,7)}
     models['icon'] = raw_document([mesh.baked(e,lambda p:(p[0]/3,p[1]/3,p[2]/3+16/3))
                                   for e in references[3]['elements']])
     if set(models)!=set(suffixes()):raise ValueError('Georgian suffix contract mismatch')
     collisions = {suffix:mesh.collision_boxes(doc['elements']) for suffix,doc in models.items() if suffix!='icon'}
-    separation = separate(models)
     output = {RAW/f'arch_georgian_{suffix}.json':alcove.encoded(mesh.clean(doc)) for suffix,doc in models.items()}
     for suffix in models:
         anchor = {'parent':'minecraft:block/block','textures':{'particle':'#stone'},'elements':[]}
@@ -342,29 +282,14 @@ def generate(repo):
         'master_sha256':hashlib.sha256((repo/MASTER).read_bytes()).hexdigest(),'master_cubes':len(project['elements']),
         'mirror_policy':'Authoritative LEFT; pure X mirror on RIGHT','material_finish_variants':len(modern_ids),
         'component_templates':len(models),'fixed_jamb_inner_edge_units':JAMB,'collision_grid_units':.25,
-        'collision_quantization':'Bounds rounded outward on all axes','profiles':profiles,'face_separation':separation,
+        'collision_quantization':'Bounds rounded outward on all axes','profiles':profiles,
         'assemblies':{str(w):{'height_blocks':d['__erydon_authoring']['height_blocks'],'elements':len(d['elements'])} for w,d in references.items()}})
     return output
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check',action='store_true')
-    args = parser.parse_args()
-    output = generate(ROOT)
-    changed = [p for p,b in output.items() if not (ROOT/p).is_file() or (ROOT/p).read_bytes()!=b]
-    if args.check:
-        if changed:
-            print(f'Georgian arch outputs need regeneration: {len(changed)} files')
-            for p in changed[:12]:print(p)
-            return 1
-        print(f'Georgian arch outputs match the edited BB ({len(output)} files).')
-        return 0
-    for path,body in output.items():
-        (ROOT/path).parent.mkdir(parents=True,exist_ok=True)
-        (ROOT/path).write_bytes(body)
-    print(f'Generated Georgian arches: {len(changed)} changed, {len(output)} outputs; master BB untouched.')
-    return 0
+def generate(repo, *, check=False):
+    return surfaces.check_frozen(repo, "arch_georgian", _derive, check=check)
 
 
-if __name__=='__main__':raise SystemExit(main())
+if __name__ == "__main__":
+    surfaces.main(__doc__, ROOT, generate)

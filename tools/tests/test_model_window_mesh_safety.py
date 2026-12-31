@@ -42,6 +42,29 @@ def sealed(faces):
 
 
 class WindowMeshTests(unittest.TestCase):
+    def test_gothic_binding_checks_masters_before_deriving_any_files(self):
+        import generate_gothic_windows as gothic
+        from unittest.mock import patch
+        read = Path.read_text
+        for suffix in ("head", "lower", "icon"):
+            master = gothic.MODELS / f"window_gothic_{suffix}.json"
+            def changed(path, *args, **kwargs):
+                text = read(path, *args, **kwargs)
+                if path != master:
+                    return text
+                if suffix == "head":
+                    return text + " "
+                model = json.loads(text)
+                face = next(iter(model["elements"][0]["faces"].values()))
+                face["cullface"] = "north"
+                return json.dumps(model)
+            with (self.subTest(suffix=suffix), patch.object(Path, "read_text", changed),
+                  patch.object(sys, "argv", ["generate_gothic_windows.py"]),
+                  patch.object(gothic, "files") as files):
+                with self.assertRaisesRegex(ValueError, "bypass|culling"):
+                    gothic.main()
+                files.assert_not_called()
+
     @classmethod
     def setUpClass(cls):
         cls.meshes = json.loads((ASSETS / "meshes/windows.json").read_text(encoding="utf-8"))

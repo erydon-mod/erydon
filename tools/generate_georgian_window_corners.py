@@ -3,7 +3,8 @@
 The authored ordinary-window templates remain authoritative. Fixed frame stone,
 UVs and pane coatings are retained; the cluster jamb is clipped below the fanlight
 to clear its opening, and exposed stone cuts gain implicit-UV caps.
-Source hashes use canonical JSON so checkout line endings do not affect the contract.
+Wing selection uses canonical JSON. Mesh bindings require the same normalized
+source bytes as the runtime loader, even when the parsed JSON is unchanged.
 """
 
 from __future__ import annotations
@@ -152,11 +153,47 @@ def outputs() -> dict[Path, dict]:
     return result
 
 
+# Four fixed corners use authored geometry outside the compiled head plan.
+CORNER_MASTERS = {
+    "french_georgian/window_french_georgian_open_corner_upper_multi_lh": "e83b12eec87fedb297aa6a264c13108f14dd71dd4709542d780b7e24a5f9c62a",
+    "french_georgian/window_french_georgian_open_corner_upper_multi_rh": "9aa8adcef2304c01a6049636fd11684c4c4d922fb632ed807ecd43d82be038a9",
+    "french_georgian/window_french_georgian_open_corner_upper_single_lh": "3eb718914aa452cc25c8be6c94b8519333d77e0bf4ae3110f1fd66994ebca067",
+    "french_georgian/window_french_georgian_open_corner_upper_single_rh": "9788f37ad2ee7cbd0fc89df31cb190c34bfb5d843c2bc2b28c779e674319c65d"
+}
+
+
+def verify_bindings(generated):
+    """Preflight the complete batch, including the post used by corner clipping."""
+    plans = load(ROOT / "src/main/resources/assets/erydon/meshes/windows.json")
+    for suffix in ("open_upper_single_lh", "open_upper_single_rh", "closed_upper_single",
+                   "closed_lower_single", "sill"):
+        source = MODELS / (PREFIX + suffix + ".json")
+        expected = plans.get("french_georgian/" + source.stem, {}).get("sha256")
+        if hashlib.sha256(source.read_text(encoding="utf-8").encode()).hexdigest() != expected:
+            raise ValueError(f"{source.name}: source digest would bypass the compiled window mesh. "
+                             "Review the corner and its straight neighbour together. No files written.")
+    for path, model in generated.items():
+        existing = load(path) if path.is_file() else {}
+        if not path.name.startswith(PREFIX):
+            if model.get("elements") or existing.get("elements"):
+                raise ValueError(f"{path.name}: material child overrides the shared window geometry")
+            continue
+        key = "french_georgian/" + path.stem
+        digest = CORNER_MASTERS.get(key) or plans.get(key, {}).get("sha256")
+        proposal = (json.dumps(model, indent=2) + "\n").encode()
+        if hashlib.sha256(proposal).hexdigest() != digest:
+            raise ValueError(f"{path.name}: proposal would bypass the reviewed window mesh. "
+                             "Review the fanlight, rail and post together. No files written.")
+        if path.is_file() and hashlib.sha256(path.read_text(encoding="utf-8").encode()).hexdigest() != digest:
+            raise ValueError(f"{path.name}: changed window master. Preserve the edit and review its mesh digest.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Verify current generated outputs without writing")
     args = parser.parse_args()
     generated = outputs()
+    verify_bindings(generated)
     mismatches = []
     for path, content in generated.items():
         if path.is_file() and load(path) == content:

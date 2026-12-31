@@ -16,6 +16,7 @@ from pathlib import Path
 import uuid
 
 import model_z_fighting_safety as geometry
+import authoring_surfaces as surfaces
 
 DESIGN = Path("authoring/arches/romanesque")
 MASTER = DESIGN / "arch_romanesque_non_column_3wide.bbmodel"
@@ -45,6 +46,7 @@ def native_elements(native):
     """Return implicit-UV cube/raw-polygon elements from a Generic BB element."""
     if native.get("export", True) is False:
         raise ValueError(f"Non-exported element needs an explicit decision: {native['name']}")
+    surfaces.reject_offsets({"elements": [native]}, native["name"])
     kind = native.get("type", "cube")
     if kind == "cube":
         result = {key: copy.deepcopy(native[key]) for key in ("name", "from", "to")}

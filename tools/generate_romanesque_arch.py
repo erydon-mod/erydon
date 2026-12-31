@@ -7,7 +7,6 @@ profile depth, columns and plinths retain their authored dimensions.
 """
 from __future__ import annotations
 
-import argparse
 import copy
 from collections import defaultdict
 import hashlib
@@ -15,6 +14,8 @@ import json
 import math
 import sys
 from pathlib import Path
+
+import authoring_surfaces as surfaces
 
 import export_romanesque_arch_authoring as initial
 import generate_georgian_alcove as shared
@@ -124,6 +125,11 @@ def transform_solid(solid, transform):
 
 def baked(element, transform, face_map=None, reflected=False):
     """Bake a map into implicit-UV face vertices, preserving hidden-face masks."""
+    surfaces.reject_offsets({"elements": [element]}, "Arch component")
+    return _map_faces(element, transform, face_map, reflected)
+
+
+def _map_faces(element, transform, face_map=None, reflected=False):
     face_map = face_map or {}
     output = {"name": element.get("name", "component"), "faces": {}}
     if '_nodes' in element:
@@ -182,6 +188,7 @@ def x_mirror(element, width):
 
 def master_elements(repo):
     project, baseline = load(repo / MASTER), load(repo / DESIGN / "arch_romanesque_3wide.json")
+    surfaces.reject_offsets(project, MASTER)
     groups = {g["uuid"]: g for g in project["groups"]}
     owners = {}
     def walk(nodes, path=()):
@@ -402,7 +409,12 @@ def placed_element(element, right, translation):
 
 
 def identified(element, suffix, index):
-    result = copy.deepcopy(element)
+    # Read-only assembly probes need the actual old loader output. Materialize
+    # it only here, before placement, never in the normal import/bake helpers.
+    if any("erydon_normal_offset" in face for face in element["faces"].values()):
+        result = _map_faces(element, lambda point: point)
+    else:
+        result = copy.deepcopy(element)
     result['_nodes'] = {face: (suffix, index, face) for face in element['faces']}
     return result
 
@@ -505,88 +517,7 @@ def clean(document):
     return result
 
 
-def separate(models):
-    """Color source faces across standalone components and live layouts."""
-    graph = defaultdict(set)
-    observations = 0
-    scaled_repeat_nodes = set()
-    verifying = False
-
-    def scan(doc, label, suffix=None):
-        nonlocal observations
-        report = geometry.scan_model_document(clean(doc), relative_path=label,
-            source_sha256='', raw_authoring=True, enable_raw_transforms=True)
-        unexpected = [u for u in report['unsupported']
-                      if u['reason'] != 'zero-thickness element is unsupported']
-        if unexpected:
-            raise ValueError(f'Unsupported geometry in {label}: {unexpected[:3]}')
-        for finding in report['findings']:
-            if finding['orientation'] != 'same' or (finding['plane_quality'] != 'exact' and suffix!='icon'):
-                continue
-            nodes = []
-            for end in ('a', 'b'):
-                record = finding[end]
-                if suffix:
-                    node = (suffix, record['element'], record['face'])
-                else:
-                    node = tuple(doc['elements'][record['element']]['_nodes'][record['face']])
-                nodes.append(node)
-            a, b = nodes
-            if verifying:
-                raise ValueError(f'Face separation left an overlap in {label}: {a}, {b}')
-            if a == b:
-                # WideArchLayout projects the crown continuation in Y while
-                # retaining body Y scale 1. A nonzero source bias separates
-                # the repeated boundary face; verification below proves it.
-                if not label.startswith('cluster/') or int(label.split('/')[1]) < 4:
-                    raise ValueError(f'A repeated source face overlaps itself in {label}: {a}')
-                scaled_repeat_nodes.add(a)
-                graph[a]
-                observations += 1
-                continue
-            graph[a].add(b)
-            graph[b].add(a)
-            observations += 1
-
-    layouts = [(width,height,style) for width in (1,2,3)
-               for height in (1,2,3,4) for style in (False,True)]
-    layouts += [(width,height,style) for width in (4,5,6)
-                for height in sorted({1,2,3,4,(2*width+2)//3+2})
-                for style in (False,True)]
-
-    def inspect_all():
-        for suffix, doc in models.items():
-            scan(doc, suffix, suffix)
-        for width,height,style in layouts:
-            doc = assembly(models,width,height,style) if width<=3 else wide_assembly(models,width,height,style)
-            scan(doc, f'cluster/{width}/{height}/{style}')
-
-    inspect_all()
-    colors = {}
-    for node in sorted(graph, key=lambda n:(-len(graph[n]),n)):
-        occupied = {colors[n] for n in graph[node] if n in colors}
-        start = 1 if node in scaled_repeat_nodes else 0
-        colors[node] = next(i for i in range(start,len(occupied)+start+1) if i not in occupied)
-    # The miniature icon also compresses existing 0.001-unit gaps. Choose a
-    # level wider than the audit's near-plane tier after the quarter scale.
-    bias_step = .000375
-    max_offset = max(colors.values(), default=0)*bias_step
-    if max_offset >= .05:
-        raise ValueError('Microscopic face separation limit exceeded')
-    for (suffix,i,face), color in colors.items():
-        if color:
-            models[suffix]['elements'][i]['faces'][face]['erydon_normal_offset'] = round(color*bias_step,8)
-    verifying = True
-    inspect_all()
-    return {'standalone_models_checked':len(models), 'cluster_layouts_checked':len(layouts),
-            'observed_overlap_pairs':observations, 'unique_overlap_edges':sum(map(len,graph.values()))//2,
-            'overlap_face_nodes':len(graph), 'coplanar_faces_separated':sum(v>0 for v in colors.values()),
-            'scaled_repeat_source_faces':len(scaled_repeat_nodes),
-            'normal_offset_step':bias_step, 'max_normal_offset':max_offset,
-            'remaining_exact_same_plane_overlaps':0, 'remaining_icon_near_same_plane_overlaps':0}
-
-
-def generate(repo):
+def _derive(repo):
     models, delta = models_from_master(repo)
     import derive_romanesque_non_column as non_column
     non_column_models, non_column_report = non_column.derive_components(repo, sys.modules[__name__])
@@ -596,7 +527,6 @@ def generate(repo):
     icon_elements = [baked(e,lambda p:(p[0]/4+2,p[1]/4,p[2]/4+6)) for e in assemblies[3]['elements']]
     models['icon']=raw_document(icon_elements)
     collisions={suffix:collision_boxes(doc['elements']) for suffix,doc in models.items() if suffix!='icon'}
-    separation=separate(models)
     output={RAW/f'arch_romanesque_{suffix}.json':encoded(clean(doc)) for suffix,doc in models.items()}
     fixture=load(repo/FIXTURE)['models']
     for suffix in models:
@@ -633,24 +563,13 @@ def generate(repo):
         'component_templates':len(models),'material_finish_variants':len(ids),'narrow_alignment':{str(k):list(v) for k,v in ALIGNMENT.items()},
         'narrow_core_xy_scale':'width/3','profile_depth_scale':1,'collision_slice_units':.25,
         'collision_grid_units':.25, 'collision_quantization':'Bounds rounded outward on all axes',
-        'face_separation':separation,
         'assemblies':{str(w):{'height_blocks':doc['__erydon_authoring']['height_blocks'],'elements':len(doc['elements'])} for w,doc in assemblies.items()}})
     return output
 
 
-def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--check',action='store_true');args=parser.parse_args()
-    output=generate(ROOT);changed=[p for p,b in output.items() if not (ROOT/p).is_file() or (ROOT/p).read_bytes()!=b]
-    if args.check:
-        if changed:
-            print(f'Romanesque outputs need regeneration: {len(changed)} files')
-            for p in changed[:12]:print(p)
-            return 1
-        print(f'Romanesque outputs match the edited BB ({len(output)} files).')
-        return 0
-    for p,b in output.items():(ROOT/p).parent.mkdir(parents=True,exist_ok=True);(ROOT/p).write_bytes(b)
-    print(f'Generated Romanesque arches: {len(changed)} changed, {len(output)} outputs; master BB untouched.')
-    return 0
+def generate(repo, *, check=False):
+    return surfaces.check_frozen(repo, "arch_romanesque", _derive, check=check)
 
 
-if __name__=='__main__':raise SystemExit(main())
+if __name__ == "__main__":
+    surfaces.main(__doc__, ROOT, generate)

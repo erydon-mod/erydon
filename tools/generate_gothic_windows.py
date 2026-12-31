@@ -1,5 +1,6 @@
 """Bind the shared Gothic components to the French Georgian material set."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -37,12 +38,32 @@ def files():
                            "textures": {"stone": stone}}
 
 
+def verify_masters():
+    plans = json.loads((ROOT / "meshes/windows.json").read_bytes())
+    for suffix in (*SUFFIXES, "icon"):
+        path = MODELS / f"window_gothic_{suffix}.json"
+        source = path.read_text(encoding="utf-8").encode()
+        elements = json.loads(source)["elements"]
+        if not elements or any("cullface" in f for c in elements for f in c["faces"].values()):
+            raise ValueError(f"{path}: review empty geometry or changed culling before binding materials")
+        if suffix == "head" and hashlib.sha256(source).hexdigest() != plans.get("gothic/window_gothic_head", {}).get("sha256"):
+            raise ValueError(f"{path}: changed master would bypass the Gothic mesh. No files written.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    verify_masters()
     expected = set()
-    for path, obj in files():
+    bindings = list(files())
+    for path, obj in bindings:
+        if not path.is_relative_to(ROOT / "models"):
+            continue
+        current = json.loads(path.read_bytes()) if path.is_file() else {}
+        if obj.get("elements") or current.get("elements"):
+            raise SystemExit(f"{path}: window binding cannot replace authored geometry. No files written.")
+    for path, obj in bindings:
         text = obj if isinstance(obj, str) else json.dumps(obj, indent=2) + "\n"
         if args.check:
             if not path.exists() or path.read_text(encoding="utf-8") != text:
@@ -51,10 +72,6 @@ def main():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8", newline="\n")
         expected.add(path)
-    for suffix in (*SUFFIXES, "icon"):
-        path = MODELS / f"window_gothic_{suffix}.json"
-        elements = json.loads(path.read_text(encoding="utf-8"))["elements"]
-        assert elements and not any("cullface" in f for c in elements for f in c["faces"].values())
     actual = set(MODELS.glob("*_window_gothic_*.json")) | set(CTM.glob("*/a_*_window_gothic.properties"))
     for folder in ("blockstates", "models/block/internal/wrapped", "models/item"):
         actual.update((ROOT / folder).glob("*_window_gothic.json"))

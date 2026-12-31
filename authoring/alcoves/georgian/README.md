@@ -29,18 +29,18 @@ Pilasters, plinths, capitals and the crest retain their authored dimensions.
 The one-wide crest and flat roof move together to follow its fitted arch apex.
 You do not need to edit the narrower projects unless you want a different design.
 
-After changing the master, run `python tools/generate_georgian_alcove.py` from
-the repository root, then use `--check` to verify the generated outputs.
+Run `python -B tools/generate_georgian_alcove.py --check` from the repository
+root for a read-only comparison. Regeneration is frozen. In an unbiased icon,
+north faces 57 and 109 overlap. Fit or clip the competing surfaces and verify
+the shared back, multi-cell joins, icon and fallback with their mesh digests
+before enabling new output. Never reapply the old depth adjustments.
 The generator never writes the master BB project or the Modern alcove family.
 The middle jamb strips stop at their block boundary so taller alcoves repeat
 cleanly. The complete top section owns its side walls and capitals, including
 capital cubes placed physically in the top row but grouped in `MIDDLE`.
-Microscopic offsets separate overlapping rendered faces while
-keeping the authored cubes and their texture phase.
 Coordinates may extend beyond 0–16. The runtime `erydon_split_world_uv` option
 splits implicit texture mapping into atlas-safe cells without moving geometry.
-`erydon_normal_offset` separates only coincident faces, in model units; it is
-validated in the range 0–0.05 and applied after texture coordinates are calculated.
+Existing `erydon_normal_offset` values are legacy fallback data only.
 Generated curved shells and mitred pieces use `erydon_vertices` for exact
 four-vertex faces and native meshes in the narrower Blockbench projects.
 The master stays cubes. Roles are identified from the component groups and
@@ -48,7 +48,7 @@ geometry, so replacing cubes does not require retaining their original UUIDs.
 
 The assemblies reproduce the current placed geometry, including its open
 floor. They are design sources outside the packaged assets. Editing them does
-not update the game until the generator is run. Modern keeps its original design.
+not update the game. Modern keeps its original design.
 
 `assembly_manifest.json` records the source components, cell offsets, and
 geometry checks for the initial plain assemblies. `derivation_manifest.json`
