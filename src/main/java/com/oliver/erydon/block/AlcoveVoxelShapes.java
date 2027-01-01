@@ -21,6 +21,16 @@ final class AlcoveVoxelShapes {
     }
 
     static VoxelShape fromBoxes(List<double[]> boxes, boolean cacheOutline) {
+        return build(boxes, cacheOutline ? Outline.CACHED : Outline.PLAIN);
+    }
+
+    static VoxelShape forAlcove(List<double[]> boxes) {
+        return build(boxes, Outline.ALCOVE);
+    }
+
+    private enum Outline { PLAIN, CACHED, ALCOVE }
+
+    private static VoxelShape build(List<double[]> boxes, Outline mode) {
         if (boxes.isEmpty()) return VoxelShapes.empty();
         double[][] coordinates = new double[3][];
         for (int axis = 0; axis < 3; axis++) {
@@ -45,13 +55,13 @@ final class AlcoveVoxelShapes {
                 }
             }
         }
-        return cacheOutline
-                ? new CachedOutlineShape(cells, coordinates[0], coordinates[1], coordinates[2])
+        return mode != Outline.PLAIN
+                ? new CachedOutlineShape(cells, coordinates[0], coordinates[1], coordinates[2], mode == Outline.ALCOVE)
                 : new AuthoredShape(cells, coordinates[0], coordinates[1], coordinates[2]);
     }
 
     static VoxelShape fromGrid(VoxelSet cells, double[] x, double[] y, double[] z) {
-        return new CachedOutlineShape(cells, x, y, z);
+        return new CachedOutlineShape(cells, x, y, z, false);
     }
 
     private static class AuthoredShape extends ArrayVoxelShape {
@@ -67,16 +77,25 @@ final class AlcoveVoxelShapes {
         }
     }
 
-    // Cache the exact vanilla edge sequence lazily. Collision and raycasts still use
-    // the original grid and boxes, and an untargeted shape keeps no edge buffer.
+    // Keep the exact grid and box list for picking. Only the edge traversal of a stone
+    // alcove borrows its capped collision outline, which already caches the edge buffer.
     private static final class CachedOutlineShape extends AuthoredShape {
+        private final boolean alcove;
         private volatile double[] outline;
 
-        private CachedOutlineShape(VoxelSet cells, double[] x, double[] y, double[] z) {
+        private CachedOutlineShape(VoxelSet cells, double[] x, double[] y, double[] z, boolean alcove) {
             super(cells, x, y, z);
+            this.alcove = alcove;
         }
 
         @Override public void forEachEdge(VoxelShapes.BoxConsumer consumer) {
+            if (alcove) {
+                VoxelShape highlight = CollisionShapeBudget.limit(this);
+                if (highlight != this) {
+                    highlight.forEachEdge(consumer);
+                    return;
+                }
+            }
             double[] edges = outline;
             if (edges == null) edges = prepareOutline();
             for (int i = 0; i < edges.length; i += 6) {

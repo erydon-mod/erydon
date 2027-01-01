@@ -171,8 +171,8 @@ final class ArchitecturalInteractionShapes {
             };
             if (carved) {
                 String suffix = part.asString() + "_" + span.asString();
-                return AlcoveVoxelShapes.fromBoxes(boxes(folder, suffix).stream()
-                        .map(box -> rotateFromNorth(box, facing.getOpposite())).toList(), true);
+                return AlcoveVoxelShapes.forAlcove(boxes(folder, suffix).stream()
+                        .map(box -> rotateFromNorth(box, facing.getOpposite())).toList());
             }
             List<double[]> south = new ArrayList<>();
             // All three native back components are a 16 x 16 x 2 slab.
@@ -184,7 +184,7 @@ final class ArchitecturalInteractionShapes {
             }
             List<double[]> rotated = new ArrayList<>(south.size());
             for (double[] b : south) rotated.add(rotateFromNorth(b, facing.getOpposite()));
-            return AlcoveVoxelShapes.fromBoxes(rotated, true);
+            return AlcoveVoxelShapes.forAlcove(rotated);
         });
     }
 

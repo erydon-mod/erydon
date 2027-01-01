@@ -48,6 +48,27 @@ class AlcoveVoxelShapesTest {
         assertEquals(original.getBoundingBoxes(), cached.getBoundingBoxes());
     }
 
+    @Test
+    void alcoveHighlightsUseTheBudgetWithoutChangingPickingBoxes() {
+        var boxes = new ArrayList<double[]>();
+        for (int i = 0; i < 64; i++) {
+            boxes.add(new double[]{i / 64.0, 0, 0, (i + .5) / 64.0, 1, 1});
+        }
+        var exact = AlcoveVoxelShapes.fromBoxes(boxes);
+        var other = AlcoveVoxelShapes.fromBoxes(boxes, true);
+        var alcove = AlcoveVoxelShapes.forAlcove(boxes);
+        var collision = CollisionShapeBudget.limit(alcove);
+        assertTrue(alcove.getBoundingBoxes().size() > CollisionShapeBudget.MAX_BOXES);
+        assertTrue(collision.getBoundingBoxes().size() <= CollisionShapeBudget.MAX_BOXES);
+        assertEquals(edgesOf(exact), edgesOf(other));
+        var highlight = edgesOf(alcove);
+        assertFalse(highlight.isEmpty());
+        assertTrue(highlight.size() < edgesOf(exact).size());
+        assertEquals(edgesOf(collision), highlight);
+        assertEquals(highlight, edgesOf(alcove));
+        assertEquals(exact.getBoundingBoxes(), alcove.getBoundingBoxes());
+    }
+
     private static List<List<Double>> edgesOf(VoxelShape shape) {
         var edges = new ArrayList<List<Double>>();
         shape.forEachEdge((x0, y0, z0, x1, y1, z1) -> edges.add(List.of(x0, y0, z0, x1, y1, z1)));
