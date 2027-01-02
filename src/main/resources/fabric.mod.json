@@ -57,15 +57,10 @@
     {"config": "erydon-ordinary-terrain.mixins.json", "environment": "client"}
   ],
 
-  "recommends": {
-    "roughlyenoughitems": "*",
-    "jei": "*"
-  },
   "suggests": {
     "sodium": "*",
     "indium": "*",
     "modmenu": "*",
-    "emi": "*",
     "axiom": "*"
   }
 
